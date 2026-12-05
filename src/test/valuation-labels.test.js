@@ -168,3 +168,8 @@ test("exposure snapshot restore validates records, merges by ID, and caps histor
   assert.ok(frontend.includes('.slice(0,30)'));
   assert.ok(frontend.includes('file.size>2e6'));
 });
+
+test("exposure backup restore rechecks wallet identity after asynchronous file read", () => {
+  assert.ok(frontend.includes('const fileText=await file.text();if(exposureHistoryKey()!==key)'));
+  assert.ok(frontend.includes('Wallet changed while reading the backup; reconnect and try again'));
+});
