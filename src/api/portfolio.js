@@ -100,21 +100,25 @@ export default async function handler(req, res) {
     });
   }
 
+  const { valid: validTokens, invalid: invalidTokens } = partitionRegistryTokens(registry.tokens);
+
   try {
     await verifyBaseRpc();
   } catch (error) {
     return res.status(502).json({
       address, chainId: 8453, fetchedAt: new Date().toISOString(),
-      registryCount: registry.tokens.length, scannableTokenCount: 0, invalidRegistryTokenCount: 0, registryPages: registry.pages, registryComplete: registry.complete,
+      registryCount: registry.tokens.length, scannableTokenCount: validTokens.length, invalidRegistryTokenCount: invalidTokens.length, registryPages: registry.pages, registryComplete: registry.complete,
       registryError: null, scanComplete: false,
-      scanStats: { tokensDiscovered: registry.tokens.length, successfulReads: 0, failedReads: registry.tokens.length, holdingsFound: 0 },
-      failures: [{ error: error.message }], holdings: [],
+      scanStats: { tokensDiscovered: registry.tokens.length, successfulReads: 0, failedReads: validTokens.length, holdingsFound: 0 },
+      failures: [
+        ...invalidTokens.map((token) => ({ ...token, error: "Invalid contract address or unsupported token decimals in registry" })),
+        { error: error.message },
+      ], holdings: [],
       source: "Coinbase Tokenized Stocks API + Base Multicall3 eth_call",
       valuationNote: "Base Mainnet RPC verification failed. No wallet balance conclusion can be drawn.",
     });
   }
 
-  const { valid: validTokens, invalid: invalidTokens } = partitionRegistryTokens(registry.tokens);
   const holdings = [];
   const failures = [];
   let successfulReads = 0;
