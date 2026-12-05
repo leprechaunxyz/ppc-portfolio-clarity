@@ -207,3 +207,33 @@ test("legacy handler never forwards bodies for GET, HEAD, or OPTIONS", async () 
     else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
   }
 });
+
+
+test("authenticated Cloud Sync responses are always private and non-cacheable", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async () => new Response(JSON.stringify({ authenticated: true, address: "0xabc" }), {
+    status: 200,
+    headers: {
+      "content-type": "application/json",
+      "cache-control": "public, max-age=3600",
+    },
+  });
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const res = createMockResponse();
+    await handler({
+      method: "GET",
+      url: "/api/reviews?action=session",
+      headers: { cookie: "ppc-session=private-user-session" },
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.headers["cache-control"], "private, no-store, max-age=0");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
