@@ -23,7 +23,7 @@ test("position-linked timeline labels the actual valuation source", () => {
 import vm from "node:vm";
 
 test("24h portfolio return reports its DEX-only coverage denominator", () => {
-  const match = frontend.match(/function yt\\(e\\)\\{[\\s\\S]*?function bt\\(e\\)\\{[\\s\\S]*?\\}\\}/);
+  const match = frontend.match(/function yt\(e\)\{[\s\S]*?function bt\(e\)\{[\s\S]*?\}\}/);
   assert.ok(match, "24h valuation functions are present");
   const { yt, bt } = vm.runInNewContext(match[0] + ";({ yt, bt })");
   const result = bt([
@@ -39,7 +39,7 @@ test("24h portfolio return reports its DEX-only coverage denominator", () => {
 });
 
 test("24h portfolio return stays unavailable when no valid DEX observations exist", () => {
-  const match = frontend.match(/function yt\\(e\\)\\{[\\s\\S]*?function bt\\(e\\)\\{[\\s\\S]*?\\}\\}/);
+  const match = frontend.match(/function yt\(e\)\{[\s\S]*?function bt\(e\)\{[\s\S]*?\}\}/);
   assert.ok(match, "24h valuation functions are present");
   const { bt } = vm.runInNewContext(match[0] + ";({ bt })");
   const result = bt([
