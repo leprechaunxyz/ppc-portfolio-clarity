@@ -1,5 +1,5 @@
 const FORMS = new Set(["10-K","10-Q","8-K","20-F","6-K","S-1","S-3","DEF 14A"]);
-function normalizeSymbol(value) { return String(value || "").trim().toUpperCase().replace(/\\.\w+$/, "").replace(/C$/, ""); }
+function normalizeSymbol(value) { return String(value || "").trim().toUpperCase().replace(/\.\w+$/, "").replace(/C$/, ""); }
 function resolveCompanies(registry, symbols, query) {
   const entries = Object.values(registry || {}).filter((entry) => entry && entry.cik_str && entry.ticker);
   const wanted = new Set((symbols || []).map(normalizeSymbol).filter(Boolean));
@@ -22,7 +22,7 @@ function normalizeFilings(payload, company, limit = 12) {
     const primary = String(recent.primaryDocument?.[i] || "");
     const filedAt = String(recent.filingDate?.[i] || "");
     const cik = String(company.cik_str).padStart(10, "0");
-    if (!accession || !/^\\d{10}$/.test(cik) || !/^[A-Za-z0-9._-]+$/.test(primary)) continue;
+    if (!accession || !/^\d{10}$/.test(cik) || !/^[A-Za-z0-9._-]+$/.test(primary)) continue;
     results.push({
       symbol: normalizeSymbol(company.ticker), company: company.title || company.ticker,
       title: company.title + " filed " + form, form, filedAt,
