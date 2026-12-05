@@ -140,3 +140,12 @@ test("selected exposure comparisons reload the snapshot from the active wallet s
 test("deleting exposure snapshots uses the active wallet-scoped store", () => {
   assert.ok(frontend.includes('const t=exposureHistoryKey(),o=s.dataset.deleteExposure;if(!t)'));
 });
+
+test("wallet transitions clear any historical comparison selection and result", () => {
+  assert.ok(frontend.includes('s!==n.account&&(n.account=s,document.getElementById("exposure-compare-select")&&(document.getElementById("exposure-compare-select").selectedIndex=0),document.getElementById("exposure-compare-result")?.replaceChildren()'));
+  assert.ok(frontend.includes('n.portfolioLoaded=!1,n.portfolioScan=null,n.markets=[],n.research=null'));
+});
+
+test("late balance responses from a previous wallet cannot overwrite the active wallet balance", () => {
+  assert.ok(frontend.includes('pe.request({method:"eth_getBalance",params:[s,"latest"]}).then(t=>{if(n.account===s)n.balance='));
+});
