@@ -52,3 +52,20 @@ test("24h portfolio return stays unavailable when no valid DEX observations exis
   assert.equal(result.total, 2);
   assert.equal(result.coveragePercent, 0);
 });
+
+
+test("historical exposure positions preserve valuation source and observation time", () => {
+  assert.ok(frontend.includes('priceBasis:r.basis,observedAt:r.market?.observedAt||r.h.navUpdatedAt||null'));
+});
+
+test("portfolio attribution excludes positions whose valuation source changed or is missing", () => {
+  assert.ok(frontend.includes('if(!ae.priceBasis||ae.priceBasis!==Z.priceBasis){sourceMismatch++;continue}if(![le,V,oe,Te].every(Number.isFinite)||oe<=0||Te<=0)continue;'));
+  assert.ok(frontend.includes('same recorded valuation source'));
+  assert.ok(frontend.includes('same-source matched contracts'));
+  assert.ok(frontend.includes('sourceMismatch,entered:Ie'));
+  assert.ok(frontend.includes('contracts excluded because valuation source changed'));
+});
+
+test("new exposure snapshots retain priced and unpriced coverage counts", () => {
+  assert.ok(frontend.includes('valuationCoverage:{pricedPositions:u.length,unpricedPositions:Math.max(0,Number(t.dataset.exposureUnpriced||0)),totalPositions:u.length+Math.max(0,Number(t.dataset.exposureUnpriced||0))}'));
+});
