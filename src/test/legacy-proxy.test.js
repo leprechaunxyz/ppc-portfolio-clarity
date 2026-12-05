@@ -70,3 +70,92 @@ test("request header forwarding is an explicit auth and representation allowlist
   assert.equal(headers.has("x-user-id"), false);
   assert.equal(headers.get("x-vercel-protection-bypass"), "trusted-server-secret");
 });
+
+
+function createMockResponse() {
+  return {
+    headers: {},
+    statusCode: 200,
+    body: undefined,
+    setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+    end(value) { this.body = value; },
+  };
+}
+
+test("legacy handler forwards the browser session cookie and preserves upstream 401", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  let captured;
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({ error: "Sign in to access your saved PPC data" }), {
+      status: 401,
+      headers: { "content-type": "application/json", "cache-control": "no-store" },
+    });
+  };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const res = createMockResponse();
+    await handler({
+      method: "GET",
+      url: "/api/reviews?action=watchlist",
+      headers: { cookie: "ppc-session=user-session", authorization: "Bearer user-token" },
+    }, res);
+    assert.equal(captured.url, "https://ppc-portfolio-clarity-9b5jszibc-leprechaunxyz-3113.vercel.app/api/reviews?action=watchlist");
+    assert.equal(captured.options.headers.get("cookie"), "ppc-session=user-session");
+    assert.equal(captured.options.headers.get("authorization"), "Bearer user-token");
+    assert.equal(captured.options.headers.get("x-vercel-protection-bypass"), "trusted-bypass");
+    assert.equal(res.statusCode, 401);
+    assert.match(String(res.body), /Sign in to access/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
+
+test("legacy handler forwards the selected user's POST body without trusting spoofed identity headers", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  let captured;
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async (url, options) => {
+    captured = { url, options };
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const res = createMockResponse();
+    await handler({
+      method: "POST",
+      url: "/api/reviews?action=watchlist",
+      headers: {
+        cookie: "ppc-session=account-a",
+        "content-type": "application/json",
+        "x-user-id": "account-b",
+        "x-forwarded-host": "attacker.example",
+      },
+      body: { tokenAddress: "0x1111111111111111111111111111111111111111", symbol: "TEST", issuerName: "Test Inc." },
+    }, res);
+    assert.equal(captured.options.headers.get("cookie"), "ppc-session=account-a");
+    assert.equal(captured.options.headers.has("x-user-id"), false);
+    assert.equal(captured.options.headers.has("x-forwarded-host"), false);
+    assert.deepEqual(JSON.parse(captured.options.body), {
+      tokenAddress: "0x1111111111111111111111111111111111111111",
+      symbol: "TEST",
+      issuerName: "Test Inc.",
+    });
+    assert.equal(res.statusCode, 200);
+    assert.match(String(res.body), /"ok":true/);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
