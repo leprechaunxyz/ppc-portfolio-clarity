@@ -7,6 +7,7 @@ const registry = {
   a: { cik_str: 320193, ticker: "AAPL", title: "Apple Inc." },
   b: { cik_str: 1318605, ticker: "TSLA", title: "Tesla, Inc." },
   c: { cik_str: 1234567, ticker: "PINE", title: "Pineapple Financial Inc." },
+  d: { cik_str: 1418121, ticker: "APLE", title: "Apple Hospitality REIT, Inc." },
 };
 test("normalizes tokenized-stock suffixes and resolves SEC tickers", () => {
   assert.equal(normalizeSymbol("AAPLc"), "AAPL");
@@ -15,6 +16,7 @@ test("normalizes tokenized-stock suffixes and resolves SEC tickers", () => {
 test("query resolution matches issuer names without substring false positives", () => {
   assert.deepEqual(resolveCompanies(registry, [], "Tesla").map((x) => x.ticker), ["TSLA"]);
   assert.deepEqual(resolveCompanies(registry, [], "Apple").map((x) => x.ticker), ["AAPL"]);
+  assert.deepEqual(resolveCompanies(registry, [], "Apple Hospitality").map((x) => x.ticker), ["APLE"]);
 });
 test("normalizes only supported recent SEC filing records into official URLs", () => {
   const filings = normalizeFilings({ filings: { recent: {
