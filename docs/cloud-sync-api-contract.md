@@ -61,3 +61,22 @@ This inventory is derived from the deployed frontend bundle on branch `recovery/
 ## Verification boundary
 
 This contract is a frontend-derived inventory, not a complete backend specification. In particular, DELETE semantics for watchlist/alerts, persistence guarantees, rate limits, nonce lifecycle, and account-isolation behavior require authenticated integration tests against the legacy service. Do not infer those semantics from this document.
+
+
+## Authentication lifecycle audit (frontend-observed)
+
+The current frontend implements challenge issuance (POST /api/reviews?action=challenge), wallet signing (personal_sign), verification (POST /api/reviews?action=verify), and session restoration (GET /api/reviews?action=session). The client bundle does not reference a logout action or a session-renewal action.
+
+This is an integration gap, not proof that the legacy service lacks those capabilities. The legacy service remains the authority for nonce consumption, expiry enforcement, signature recovery, session rotation, revocation, and per-user authorization. Do not invent logout or renew action names or treat clearing browser state as server-side logout.
+
+Before claiming the authentication lifecycle is complete, verify these cases against the legacy service using two controlled test wallets and independent cookie jars:
+
+1. A challenge is bound to the requested wallet, expires, and can be consumed only once.
+2. A signature from wallet A cannot authenticate wallet B; malformed, expired, reused, and wrong-address signatures are rejected.
+3. A session cookie is HttpOnly, Secure, and has an intentional SameSite policy; session responses are private/no-store.
+4. Session expiry and revocation are enforced server-side; an expired/revoked cookie cannot access reviews, watchlist, alerts, preferences, or push subscription data.
+5. Logging out invalidates the server-side session, not only local UI state; replaying the old cookie fails.
+6. Switching wallets and signing in as B cannot expose A's saved reviews, watchlist, alerts, preferences, or push subscriptions.
+7. Challenge and verification endpoints have abuse controls (rate limits, bounded payloads, and safe error responses).
+
+Until the backend contract or authenticated integration evidence is available, logout, renewal, nonce replay resistance, and session revocation remain **unverified**. The unauthenticated session check returning { authenticated: false, address: null } confirms only the anonymous response path.
