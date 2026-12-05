@@ -32,6 +32,8 @@ test("forwarded headers preserve app auth and add the bypass only server-side", 
   assert.equal(headers.has("host"), false);
   assert.equal(headers.has("content-length"), false);
   assert.equal(headers.has("connection"), false);
+  assert.equal(headers.has("x-forwarded-for"), false);
+  assert.equal(headers.has("x-vercel-id"), false);
 });
 
 test("request bodies preserve strings and serialize objects", () => {
@@ -49,4 +51,22 @@ test("legacy asset URL accepts a bundle path", () => {
 
 test("legacy asset URL rejects traversal paths", () => {
   assert.throws(() => buildLegacyAssetUrl("../private.env"), /Unsupported legacy asset path/);
+});
+
+test("request header forwarding is an explicit auth and representation allowlist", () => {
+  const headers = buildForwardHeaders({
+    cookie: "ppc-session=abc",
+    authorization: "Bearer test",
+    "content-type": "application/json",
+    accept: "application/json",
+    "x-forwarded-host": "attacker.example",
+    "x-user-id": "forged-user",
+    "x-vercel-protection-bypass": "attacker-secret",
+  }, "trusted-server-secret");
+  assert.equal(headers.get("cookie"), "ppc-session=abc");
+  assert.equal(headers.get("authorization"), "Bearer test");
+  assert.equal(headers.get("content-type"), "application/json");
+  assert.equal(headers.has("x-forwarded-host"), false);
+  assert.equal(headers.has("x-user-id"), false);
+  assert.equal(headers.get("x-vercel-protection-bypass"), "trusted-server-secret");
 });
