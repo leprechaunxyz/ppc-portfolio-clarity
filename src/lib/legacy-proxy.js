@@ -66,13 +66,16 @@ export function createLegacyApiHandler(endpoint) {
       });
       res.statusCode = upstream.status;
       for (const name of [
-        "cache-control", "content-type", "etag", "last-modified", "vary",
+        "content-type", "etag", "last-modified", "vary",
         "www-authenticate", "access-control-allow-origin",
         "access-control-allow-methods", "access-control-allow-headers",
       ]) {
         const value = upstream.headers.get(name);
         if (value) res.setHeader(name, value);
       }
+      // This route carries authenticated, per-user research data and session state.
+      // Never allow an upstream cache header to make it publicly cacheable.
+      res.setHeader("cache-control", "private, no-store, max-age=0");
       const cookies = upstream.headers.getSetCookie?.() || [];
       if (cookies.length) res.setHeader("set-cookie", cookies);
       res.end(Buffer.from(await upstream.arrayBuffer()));
