@@ -5,7 +5,7 @@ function resolveCompanies(registry, symbols, query) {
   const wanted = new Set((symbols || []).map(normalizeSymbol).filter(Boolean));
   if (query) {
     const q = String(query).trim().toLowerCase();
-    const normalizeCompanyName = (value) => String(value || "").toLowerCase().replace(/\\b(incorporated|inc|corporation|corp|company|co|limited|ltd)\\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    const normalizeCompanyName = (value) => String(value || "").toLowerCase().replace(/\b(incorporated|inc|corporation|corp|company|co|limited|ltd)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
     const exactName = entries.filter((entry) => normalizeCompanyName(entry.title) === normalizeCompanyName(q));
     const exact = entries.filter((entry) => String(entry.ticker).toLowerCase() === q || String(entry.title || "").toLowerCase() === q);
     const normalizeWords = (value) => " " + String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
