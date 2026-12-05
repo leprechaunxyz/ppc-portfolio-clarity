@@ -119,8 +119,8 @@ test("exposure history CSV handles snapshots with no position records without in
 });
 
 test("exposure snapshot storage is restricted to a valid normalized wallet address", () => {
-  assert.ok(frontend.includes('function wt(){return typeof n.account==="string"&&/^0x[a-f0-9]{40}$/i.test(n.account)?"ppc-exposure-history:"+n.account.toLowerCase():null}'));
-  assert.ok(frontend.includes('const N=wt();let k=[];try{const r=JSON.parse(N?localStorage.getItem(N)||"[]":"[]")'));
+  assert.ok(frontend.includes('function exposureHistoryKey(){return typeof n.account==="string"&&/^0x[a-f0-9]{40}$/i.test(n.account)?"ppc-exposure-history:"+n.account.toLowerCase():null}'));
+  assert.ok(frontend.includes('const N=exposureHistoryKey();let k=[];try{const r=JSON.parse(N?localStorage.getItem(N)||"[]":"[]")'));
   assert.ok(frontend.includes('if(!l){i&&(i.textContent="Connect a wallet before saving exposure history.")'));
   assert.ok(frontend.includes('if(!s){w("Connect a wallet before exporting exposure history");return}'));
 });
@@ -132,11 +132,11 @@ test("saved exposure snapshots record their owning wallet and reject mismatched 
 });
 
 test("selected exposure comparisons reload the snapshot from the active wallet store", () => {
-  assert.ok(frontend.includes('const historyKey=wt();if(!historyKey)'));
+  assert.ok(frontend.includes('const historyKey=exposureHistoryKey();if(!historyKey)'));
   assert.ok(frontend.includes('saved.find(v=>v&&v.id===s.value&&(!v.account||v.account===n.account.toLowerCase()))'));
   assert.ok(frontend.includes('That snapshot is not available in the connected wallet'));
 });
 
 test("deleting exposure snapshots uses the active wallet-scoped store", () => {
-  assert.ok(frontend.includes('const t=wt(),o=s.dataset.deleteExposure;if(!t)'));
+  assert.ok(frontend.includes('const t=exposureHistoryKey(),o=s.dataset.deleteExposure;if(!t)'));
 });
