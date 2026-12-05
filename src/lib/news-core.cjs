@@ -7,7 +7,8 @@ function resolveCompanies(registry, symbols, query) {
     const q = String(query).trim().toLowerCase();
     const exact = entries.filter((entry) => String(entry.ticker).toLowerCase() === q || String(entry.title || "").toLowerCase() === q);
     const normalizeWords = (value) => " " + String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
-    const partial = exact.length ? exact : entries.filter((entry) => normalizeWords(entry.title).includes(" " + q.replace(/[^a-z0-9]+/g, " ").trim() + " ") || String(entry.ticker).toLowerCase() === q);
+    const phrase = " " + q.replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    const partial = exact.length ? exact : entries.filter((entry) => normalizeWords(entry.title).includes(phrase) || String(entry.ticker).toLowerCase() === q);
     for (const entry of partial.slice(0, 8)) wanted.add(normalizeSymbol(entry.ticker));
   }
   return entries.filter((entry) => wanted.has(normalizeSymbol(entry.ticker))).slice(0, 8);
@@ -24,13 +25,34 @@ function normalizeFilings(payload, company, limit = 12) {
     const filedAt = String(recent.filingDate?.[i] || "");
     const cik = String(company.cik_str).padStart(10, "0");
     if (!accession || !/^\d{10}$/.test(cik) || !/^[A-Za-z0-9._-]+$/.test(primary)) continue;
-    results.push({
-      symbol: normalizeSymbol(company.ticker), company: company.title || company.ticker,
-      title: company.title + " filed " + form, form, filedAt,
-      url: "https://www.sec.gov/Archives/edgar/data/" + Number(cik) + "/" + accession + "/" + primary,
-      source: "SEC EDGAR", sourceType: "official_filing",
-    });
+    results.push({ symbol: normalizeSymbol(company.ticker), company: company.title || company.ticker, title: company.title + " filed " + form, form, filedAt, url: "https://www.sec.gov/Archives/edgar/data/" + Number(cik) + "/" + accession + "/" + primary, source: "SEC EDGAR", sourceType: "official_filing" });
   }
   return results;
 }
-module.exports = { normalizeSymbol, resolveCompanies, normalizeFilings };
+function decodeXml(value) {
+  return String(value || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
+}
+function tagValue(xml, tag) {
+  const match = String(xml || "").match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  return match ? decodeXml(match[1]) : "";
+}
+function parseNewsRss(xml, symbol, limit = 12) {
+  const items = [];
+  const blocks = String(xml || "").match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) || [];
+  for (const block of blocks) {
+    const title = tagValue(block, "title"), rawLink = tagValue(block, "link");
+    const publishedAt = tagValue(block, "pubDate"), source = tagValue(block, "source");
+    let url;
+    try { url = new URL(rawLink); } catch { continue; }
+    if (url.protocol !== "https:" || !title || !publishedAt || Number.isNaN(Date.parse(publishedAt))) continue;
+    if (items.some((item) => item.url === url.toString())) continue;
+    items.push({ symbol: normalizeSymbol(symbol), title, url: url.toString(), publishedAt: new Date(publishedAt).toISOString(), source: source || url.hostname.replace(/^www\./, ""), sourceType: "news_discovery", provider: "Google News RSS" });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+module.exports = { normalizeSymbol, resolveCompanies, normalizeFilings, parseNewsRss };
