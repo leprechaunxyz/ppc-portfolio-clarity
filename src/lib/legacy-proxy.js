@@ -41,7 +41,6 @@ export function createLegacyApiHandler(endpoint) {
       res.end(JSON.stringify({ error: "Legacy API bridge is not configured" }));
       return;
     }
-
     let target;
     try { target = buildLegacyTargetUrl(req.url, endpoint); }
     catch {
@@ -49,7 +48,6 @@ export function createLegacyApiHandler(endpoint) {
       res.end("Not found");
       return;
     }
-
     try {
       const method = String(req.method || "GET").toUpperCase();
       const body = method === "GET" || method === "HEAD" ? undefined : serializeRequestBody(req.body);
@@ -79,6 +77,63 @@ export function createLegacyApiHandler(endpoint) {
       res.statusCode = 502;
       res.setHeader("content-type", "application/json; charset=utf-8");
       res.end(JSON.stringify({ error: "Portfolio service temporarily unavailable" }));
+    }
+  };
+}
+
+export function buildLegacyAssetUrl(assetPath) {
+  const value = String(assetPath || "");
+  const safe = /^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value);
+  if (!safe || value.split("/").some((part) => part === "." || part === "..")) {
+    throw new Error("Unsupported legacy asset path");
+  }
+  return new URL("/assets/" + value, LEGACY_ORIGIN).toString();
+}
+
+export function createLegacyAssetHandler() {
+  return async function legacyAssetHandler(req, res) {
+    const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    if (!secret) {
+      res.statusCode = 503;
+      res.setHeader("content-type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ error: "Legacy asset bridge is not configured" }));
+      return;
+    }
+    let target;
+    try {
+      const request = new URL(req.url || "/", "https://ppc.invalid");
+      target = buildLegacyAssetUrl(request.searchParams.get("asset"));
+    } catch {
+      res.statusCode = 400;
+      res.end("Invalid asset path");
+      return;
+    }
+    if (!["GET", "HEAD"].includes(String(req.method || "GET").toUpperCase())) {
+      res.statusCode = 405;
+      res.setHeader("allow", "GET, HEAD");
+      res.end("Method not allowed");
+      return;
+    }
+    try {
+      const upstream = await fetch(target, {
+        method: req.method || "GET",
+        headers: buildForwardHeaders(req.headers, secret),
+        redirect: "manual",
+      });
+      res.statusCode = upstream.status;
+      for (const name of ["content-type", "etag", "last-modified"]) {
+        const value = upstream.headers.get(name);
+        if (value) res.setHeader(name, value);
+      }
+      res.setHeader("cache-control", "public, max-age=31536000, immutable");
+      if (String(req.method).toUpperCase() === "HEAD") { res.end(); return; }
+      res.end(Buffer.from(await upstream.arrayBuffer()));
+    } catch (error) {
+      console.error("Legacy asset proxy failed", {
+        message: error instanceof Error ? error.message : "Unknown error",
+      });
+      res.statusCode = 502;
+      res.end("Legacy asset temporarily unavailable");
     }
   };
 }
