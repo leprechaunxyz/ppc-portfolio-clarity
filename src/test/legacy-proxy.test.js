@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildForwardHeaders,
   buildLegacyTargetUrl,
+  buildLegacyAssetUrl,
   serializeRequestBody,
 } from "../lib/legacy-proxy.js";
 
@@ -37,4 +38,15 @@ test("request bodies preserve strings and serialize objects", () => {
   assert.equal(serializeRequestBody('{"enabled":true}'), '{"enabled":true}');
   assert.equal(serializeRequestBody({ enabled: true }), '{"enabled":true}');
   assert.equal(serializeRequestBody(undefined), undefined);
+});
+
+test("legacy asset URL accepts a bundle path", () => {
+  assert.equal(
+    buildLegacyAssetUrl("appkit-B-f3Virz.js"),
+    "https://ppc-portfolio-clarity-9b5jszibc-leprechaunxyz-3113.vercel.app/assets/appkit-B-f3Virz.js",
+  );
+});
+
+test("legacy asset URL rejects traversal paths", () => {
+  assert.throws(() => buildLegacyAssetUrl("../private.env"), /Unsupported legacy asset path/);
 });
