@@ -37,11 +37,44 @@ async function readBatch(calls) {
 }
 
 async function loadRegistry() {
-  const response = await fetch("https://api.coinbase.com/v1/tokenized-stocks?include_zero_supply=false&page_size=500");
-  if (!response.ok) throw new Error("Coinbase token registry returned HTTP " + response.status);
-  const payload = await response.json();
-  const tokens = Array.isArray(payload.tokens) ? payload.tokens : [];
-  return { tokens, complete: !payload.next_page_token, pages: 1 };
+  const tokens = [];
+  let pageToken = null;
+  let pages = 0;
+  for (let index = 0; index < 10; index++) {
+    const url = new URL("https://api.coinbase.com/v1/tokenized-stocks");
+    url.searchParams.set("include_zero_supply", "false");
+    url.searchParams.set("page_size", "500");
+    if (pageToken) url.searchParams.set("page_token", pageToken);
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Coinbase token registry returned HTTP " + response.status);
+    const payload = await response.json();
+    tokens.push(...(Array.isArray(payload.tokens) ? payload.tokens : []));
+    pages++;
+    pageToken = payload.next_page_token || null;
+    if (!pageToken) break;
+  }
+  return { tokens, complete: !pageToken, pages };
+}
+
+async function verifyBaseRpc() {
+  let lastError;
+  for (const rpc of RPCS) {
+    try {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_chainId", params: [] }),
+      });
+      if (!response.ok) throw new Error("Base RPC returned HTTP " + response.status);
+      const payload = await response.json();
+      if (payload.error) throw new Error(payload.error.message || "Could not verify RPC chain");
+      if (Number(BigInt(payload.result)) !== 8453) throw new Error("RPC endpoint is not Base Mainnet");
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("Could not verify Base Mainnet RPC");
 }
 
 export default async function handler(req, res) {
@@ -64,6 +97,20 @@ export default async function handler(req, res) {
       scanComplete: false, scanStats: { tokensDiscovered: 0, successfulReads: 0, failedReads: 0, holdingsFound: 0 },
       failures: [], holdings: [], source: "Coinbase Tokenized Stocks API + Base Multicall3 eth_call",
       valuationNote: "A failed registry request is not evidence of zero exposure.",
+    });
+  }
+
+  try {
+    await verifyBaseRpc();
+  } catch (error) {
+    return res.status(502).json({
+      address, chainId: 8453, fetchedAt: new Date().toISOString(),
+      registryCount: registry.tokens.length, registryPages: registry.pages, registryComplete: registry.complete,
+      registryError: null, scanComplete: false,
+      scanStats: { tokensDiscovered: registry.tokens.length, successfulReads: 0, failedReads: registry.tokens.length, holdingsFound: 0 },
+      failures: [{ error: error.message }], holdings: [],
+      source: "Coinbase Tokenized Stocks API + Base Multicall3 eth_call",
+      valuationNote: "Base Mainnet RPC verification failed. No wallet balance conclusion can be drawn.",
     });
   }
 
