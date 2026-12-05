@@ -1,5 +1,3 @@
-const SEC_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json";
-const SEC_DATA = "https://data.sec.gov/submissions";
 const FORMS = new Set(["10-K","10-Q","8-K","20-F","6-K","S-1","S-3","DEF 14A"]);
 function normalizeSymbol(value) { return String(value || "").trim().toUpperCase().replace(/\\.\w+$/, "").replace(/C$/, ""); }
 function resolveCompanies(registry, symbols, query) {
