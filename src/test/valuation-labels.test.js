@@ -69,3 +69,13 @@ test("portfolio attribution excludes positions whose valuation source changed or
 test("new exposure snapshots retain priced and unpriced coverage counts", () => {
   assert.ok(frontend.includes('valuationCoverage:{pricedPositions:u.length,unpricedPositions:Math.max(0,Number(t.dataset.exposureUnpriced||0)),totalPositions:u.length+Math.max(0,Number(t.dataset.exposureUnpriced||0))}'));
 });
+
+
+test("historical allocation comparison uses verified contract addresses instead of ticker symbols", () => {
+  assert.ok(frontend.includes('const previous=new Map(I.positions.filter(r=>r&&r.address).map(r=>[String(r.address).toLowerCase(),r])),current=new Map(y.map(r=>[r.address,r]))'));
+  assert.ok(frontend.includes('Contract-level allocation change since previous snapshot'));
+  assert.ok(frontend.includes('currentPositions=JSON.parse(document.querySelector("[data-exposure-history]")?.dataset.exposurePositions||"[]")'));
+  assert.ok(frontend.includes('String(k.address).toLowerCase()'));
+  assert.ok(frontend.includes('P.textContent="Contract allocation changes"'));
+  assert.ok(!frontend.includes('I.issuers.find(F=>F.symbol===r.symbol)'));
+});
