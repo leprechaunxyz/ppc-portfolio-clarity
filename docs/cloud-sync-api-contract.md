@@ -17,7 +17,7 @@ This inventory is derived from the deployed frontend bundle on branch `recovery/
 |---|---|---|---|
 | `/api/reviews?action=watchlist` | GET | Session cookie; no body | Expects `watchlist` entries with address/token_address, symbol, and name/issuer_name. |
 | Same | POST | `{ tokenAddress, symbol, issuerName }` | Adds or syncs one company. |
-| Same | DELETE | No body | Removes the cloud watchlist entry (current client calls DELETE without an item body). |
+| Same | DELETE | No body | \`{ tokenAddress, symbol, issuerName }\` for the company being removed. The client passes the selected saved company as the DELETE body. |
 
 ## Alerts and notification history
 
