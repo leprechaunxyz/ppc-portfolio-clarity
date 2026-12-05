@@ -6,7 +6,9 @@ function resolveCompanies(registry, symbols, query) {
   if (query) {
     const q = String(query).trim().toLowerCase();
     const exact = entries.filter((entry) => String(entry.ticker).toLowerCase() === q || String(entry.title || "").toLowerCase() === q);
-    const partial = exact.length ? exact : entries.filter((entry) => String(entry.title || "").toLowerCase().includes(q) || String(entry.ticker).toLowerCase().includes(q));
+    const escaped = q.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\const partial = exact.length ? exact : entries.filter((entry) => String(entry.title || "").toLowerCase().includes(q) || String(entry.ticker).toLowerCase().includes(q));");
+    const phrase = new RegExp("(^|[^a-z0-9])" + escaped + "($|[^a-z0-9])", "i");
+    const partial = exact.length ? exact : entries.filter((entry) => phrase.test(String(entry.title || "")) || String(entry.ticker).toLowerCase() === q);
     for (const entry of partial.slice(0, 8)) wanted.add(normalizeSymbol(entry.ticker));
   }
   return entries.filter((entry) => wanted.has(normalizeSymbol(entry.ticker))).slice(0, 8);
