@@ -2,11 +2,11 @@ const LEGACY_ORIGIN =
   process.env.PPC_LEGACY_ORIGIN ||
   "https://ppc-portfolio-clarity-9b5jszibc-leprechaunxyz-3113.vercel.app";
 
-const HOP_BY_HOP_HEADERS = new Set([
-  "connection", "content-length", "host", "keep-alive",
-  "proxy-authenticate", "proxy-authorization", "te", "trailer",
-  "transfer-encoding", "upgrade", "x-vercel-protection-bypass",
+const FORWARDED_REQUEST_HEADERS = new Set([
+  "accept", "authorization", "content-type", "cookie",
+  "if-modified-since", "if-none-match",
 ]);
+const ALLOWED_API_METHODS = new Set(["GET", "HEAD", "POST", "DELETE", "OPTIONS"]);
 
 export function buildLegacyTargetUrl(requestUrl, endpoint) {
   const request = new URL(requestUrl || "/", "https://ppc.invalid");
@@ -19,7 +19,7 @@ export function buildForwardHeaders(incomingHeaders = {}, bypassSecret = "") {
   const headers = new Headers();
   for (const [name, rawValue] of Object.entries(incomingHeaders)) {
     const key = name.toLowerCase();
-    if (HOP_BY_HOP_HEADERS.has(key) || rawValue == null) continue;
+    if (!FORWARDED_REQUEST_HEADERS.has(key) || rawValue == null) continue;
     headers.set(key, Array.isArray(rawValue) ? rawValue.join(", ") : String(rawValue));
   }
   if (bypassSecret) headers.set("x-vercel-protection-bypass", bypassSecret);
@@ -34,6 +34,14 @@ export function serializeRequestBody(body) {
 
 export function createLegacyApiHandler(endpoint) {
   return async function legacyApiHandler(req, res) {
+    const method = String(req.method || "GET").toUpperCase();
+    if (!ALLOWED_API_METHODS.has(method)) {
+      res.statusCode = 405;
+      res.setHeader("allow", "GET, HEAD, POST, DELETE, OPTIONS");
+      res.setHeader("content-type", "application/json; charset=utf-8");
+      res.end(JSON.stringify({ error: "Method not allowed" }));
+      return;
+    }
     const bypassSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
     if (!bypassSecret) {
       res.statusCode = 503;
@@ -49,8 +57,7 @@ export function createLegacyApiHandler(endpoint) {
       return;
     }
     try {
-      const method = String(req.method || "GET").toUpperCase();
-      const body = method === "GET" || method === "HEAD" ? undefined : serializeRequestBody(req.body);
+      const body = method === "GET" || method === "HEAD" || method === "OPTIONS" ? undefined : serializeRequestBody(req.body);
       const upstream = await fetch(target, {
         method,
         headers: buildForwardHeaders(req.headers, bypassSecret),
