@@ -88,3 +88,11 @@ test("selected snapshot comparisons exclude overlapping contracts with changed o
   assert.ok(frontend.includes('Not comparable — valuation source changed or metadata missing'));
   assert.ok(frontend.includes('contracts excluded because valuation source changed or its metadata is missing'));
 });
+
+test("selected snapshot comparisons disclose valuation coverage changes and legacy unknown coverage", () => {
+  assert.ok(frontend.includes('previousCoverage=o.valuationCoverage&&typeof o.valuationCoverage==="object"?o.valuationCoverage:null'));
+  assert.ok(frontend.includes('currentCoverage={pricedPositions:currentPositions.length,unpricedPositions:currentUnpriced,totalPositions:currentPositions.length+currentUnpriced}'));
+  assert.ok(frontend.includes('coverageChanged=!!previousCoverage&&["pricedPositions","unpricedPositions","totalPositions"].some(k=>Number(previousCoverage[k])!==Number(currentCoverage[k]))'));
+  assert.ok(frontend.includes('Valuation coverage changed since the saved snapshot.'));
+  assert.ok(frontend.includes('Saved snapshot has no coverage metadata; coverage comparability is unknown.'));
+});
