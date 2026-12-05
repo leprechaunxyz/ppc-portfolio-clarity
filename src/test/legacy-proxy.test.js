@@ -159,3 +159,51 @@ test("legacy handler forwards the selected user's POST body without trusting spo
     else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
   }
 });
+
+
+test("legacy handler rejects unsupported methods before contacting the upstream", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalled = false;
+  globalThis.fetch = async () => { fetchCalled = true; throw new Error("must not fetch"); };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const res = createMockResponse();
+    await handler({ method: "PUT", url: "/api/reviews?action=watchlist", headers: {} }, res);
+    assert.equal(res.statusCode, 405);
+    assert.equal(res.headers.allow, "GET, HEAD, POST, DELETE, OPTIONS");
+    assert.match(String(res.body), /Method not allowed/);
+    assert.equal(fetchCalled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("legacy handler never forwards bodies for GET, HEAD, or OPTIONS", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const seen = [];
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async (_url, options) => {
+    seen.push({ method: options.method, body: options.body });
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    for (const method of ["GET", "HEAD", "OPTIONS"]) {
+      const res = createMockResponse();
+      await handler({ method, url: "/api/reviews?action=session", headers: {}, body: { forged: true } }, res);
+      assert.equal(res.statusCode, 204);
+    }
+    assert.deepEqual(seen, [
+      { method: "GET", body: undefined },
+      { method: "HEAD", body: undefined },
+      { method: "OPTIONS", body: undefined },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
