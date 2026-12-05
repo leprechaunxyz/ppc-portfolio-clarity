@@ -99,7 +99,7 @@ test("selected snapshot comparisons disclose valuation coverage changes and lega
 
 test("exposure history CSV exports contract-level valuation evidence and snapshot coverage metadata", () => {
   assert.ok(frontend.includes('"Valuation coverage status","Priced positions","Unpriced positions","Total positions","Contract address","Symbol","Name","Shares","Reference price USD","Reference value USD","Price basis","Price observed at"'));
-  assert.ok(frontend.includes('h=Array.isArray(d.positions)?d.positions:[]'));
+  assert.ok(frontend.includes('h=Array.isArray(d.positions)?d.positions.filter(g=>g&&typeof g==="object"&&!Array.isArray(g)):[]'));
   assert.ok(frontend.includes('g.address,g.symbol,g.name,g.shares,g.price,g.value,g.priceBasis,g.observedAt'));
   assert.ok(frontend.includes('coverage=v?"known":"unknown"'));
   assert.ok(frontend.includes('v?.pricedPositions??"",v?.unpricedPositions??"",v?.totalPositions??""'));
