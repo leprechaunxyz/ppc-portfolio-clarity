@@ -8,5 +8,5 @@
     "test": "node --test",
     "build": "vite build"
   },
-  "devDependencies": { "vite": "7.2.7" }
+  "devDependencies": { "vite": "7.3.8" }
 }
