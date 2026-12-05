@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "PPC — Portfolio Clarity",
+  "short_name": "PPC",
+  "description": "Read-only portfolio intelligence for supported tokenized stocks on Base.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b110d",
+  "theme_color": "#0b110d",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
