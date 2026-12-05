@@ -237,3 +237,39 @@ test("authenticated Cloud Sync responses are always private and non-cacheable", 
     else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
   }
 });
+
+
+test("legacy handler preserves multiple session cookies and their security attributes", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async () => {
+    const headers = new Headers({ "content-type": "application/json" });
+    headers.append("set-cookie", "ppc-session=session-value; Path=/; HttpOnly; Secure; SameSite=Lax");
+    headers.append("set-cookie", "ppc-refresh=refresh-value; Path=/; HttpOnly; Secure; SameSite=Strict");
+    return new Response(JSON.stringify({ authenticated: true }), { status: 200, headers });
+  };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const res = createMockResponse();
+    await handler({
+      method: "POST",
+      url: "/api/reviews?action=session",
+      headers: { cookie: "ppc-session=prior-session", "content-type": "application/json" },
+      body: { action: "renew" },
+    }, res);
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(res.headers["set-cookie"], [
+      "ppc-session=session-value; Path=/; HttpOnly; Secure; SameSite=Lax",
+      "ppc-refresh=refresh-value; Path=/; HttpOnly; Secure; SameSite=Strict",
+    ]);
+    assert.match(res.headers["set-cookie"][0], /HttpOnly; Secure; SameSite=Lax/);
+    assert.match(res.headers["set-cookie"][1], /HttpOnly; Secure; SameSite=Strict/);
+    assert.equal(res.headers["cache-control"], "private, no-store, max-age=0");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
