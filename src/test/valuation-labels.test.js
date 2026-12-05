@@ -149,3 +149,22 @@ test("wallet transitions clear any historical comparison selection and result", 
 test("late balance responses from a previous wallet cannot overwrite the active wallet balance", () => {
   assert.ok(frontend.includes('pe.request({method:"eth_getBalance",params:[s,"latest"]}).then(t=>{if(n.account===s)n.balance='));
 });
+
+test("exposure snapshot backup export is wallet-scoped and versioned", () => {
+  assert.ok(frontend.includes('format:"ppc-exposure-history",version:1,account:n.account.toLowerCase()'));
+  assert.ok(frontend.includes('data-export-exposure-backup'));
+  assert.ok(frontend.includes('(!v.account||v.account===n.account.toLowerCase())'));
+});
+
+test("exposure snapshot restore rejects a backup belonging to another wallet", () => {
+  assert.ok(frontend.includes('backup.account.toLowerCase()!==n.account.toLowerCase()'));
+  assert.ok(frontend.includes('Backup does not belong to the connected wallet or has an unsupported format'));
+  assert.ok(frontend.includes('Connect the destination wallet before restoring snapshots'));
+});
+
+test("exposure snapshot restore validates records, merges by ID, and caps history at 30", () => {
+  assert.ok(frontend.includes('valid.length!==backup.snapshots.length'));
+  assert.ok(frontend.includes('byId.set(v.id,{...v,account:n.account.toLowerCase()})'));
+  assert.ok(frontend.includes('.slice(0,30)'));
+  assert.ok(frontend.includes('file.size>2e6'));
+});
