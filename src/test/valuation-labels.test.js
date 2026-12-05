@@ -105,3 +105,15 @@ test("exposure history CSV exports contract-level valuation evidence and snapsho
   assert.ok(frontend.includes('v?.pricedPositions??"",v?.unpricedPositions??"",v?.totalPositions??""'));
   assert.ok(frontend.includes('else l.push([...meta,"","","","","","","",""]'));
 });
+
+test("exposure history CSV safely skips malformed legacy snapshot and position entries", () => {
+  assert.ok(frontend.includes('t=d.filter(r=>r&&typeof r==="object"&&!Array.isArray(r))'));
+  assert.ok(frontend.includes('d.positions.filter(g=>g&&typeof g==="object"&&!Array.isArray(g))'));
+  assert.ok(frontend.includes('else l.push([...meta,"","","","","","","",""]'));
+});
+
+test("exposure history CSV handles snapshots with no position records without inventing contracts", () => {
+  assert.ok(frontend.includes('h.length)h.forEach(g=>l.push([...meta,g.address,g.symbol,g.name,g.shares,g.price,g.value,g.priceBasis,g.observedAt]'));
+  assert.ok(frontend.includes('else l.push([...meta,"","","","","","","",""]'));
+  assert.ok(frontend.includes('const v=d.valuationCoverage&&typeof d.valuationCoverage==="object"?d.valuationCoverage:null'));
+});
