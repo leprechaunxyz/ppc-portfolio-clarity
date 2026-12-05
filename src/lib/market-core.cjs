@@ -33,6 +33,16 @@ function normalizeMarketPairs(pairList, requested, observedAt = new Date().toISO
       });
     }
   }
+  const requestOrder = new Map([...wanted].map((address, index) => [address, index]));
+  pairs.sort((a, b) => {
+    const order = (requestOrder.get(a.address) ?? Number.MAX_SAFE_INTEGER) - (requestOrder.get(b.address) ?? Number.MAX_SAFE_INTEGER);
+    if (order) return order;
+    const priceRank = Number(b.priceUsd != null) - Number(a.priceUsd != null);
+    if (priceRank) return priceRank;
+    const liquidityA = Number.isFinite(a.liquidityUsd) && a.liquidityUsd > 0 ? a.liquidityUsd : 0;
+    const liquidityB = Number.isFinite(b.liquidityUsd) && b.liquidityUsd > 0 ? b.liquidityUsd : 0;
+    return liquidityB - liquidityA;
+  });
   return pairs;
 }
 module.exports = { normalizeMarketPairs };
