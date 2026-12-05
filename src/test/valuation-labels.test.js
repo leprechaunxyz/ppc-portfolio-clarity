@@ -189,3 +189,16 @@ test("snapshot restore uses validated reads and verified writes", () => {
   assert.ok(frontend.includes('const existing=readExposureHistory(key),current=existing.filter'));
   assert.ok(frontend.includes('writeExposureHistory(key,restored)'));
 });
+
+test("corrupt exposure history exposes wallet-scoped raw export and explicit clear controls", () => {
+  assert.ok(frontend.includes('data-export-exposure-raw'));
+  assert.ok(frontend.includes('data-clear-exposure-corrupt'));
+  assert.ok(frontend.includes('ppc-exposure-history-raw-recovery'));
+  assert.ok(frontend.includes('Download the original wallet-scoped storage value before clearing it.'));
+});
+
+test("corrupt history clear refuses readable data and verifies removal", () => {
+  assert.ok(frontend.includes('if(valid){w("History is readable; refusing to clear it as corrupted");return}'));
+  assert.ok(frontend.includes('localStorage.removeItem(key);if(localStorage.getItem(key)!==null)throw new Error("Storage removal could not be verified")'));
+  assert.ok(frontend.includes('Damaged history cleared for this wallet only'));
+});
