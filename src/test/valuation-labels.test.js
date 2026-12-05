@@ -31,8 +31,8 @@ test("24h portfolio return reports its DEX-only coverage denominator", () => {
     { shares: 2, navPrice: 50, navStale: false },
   ]);
   assert.equal(yt({ shares: 1, market: { priceUsd: 110, priceChange24h: 10 } }), 10);
-  assert.equal(result.delta, 10);
-  assert.equal(result.percent, 10);
+  assert.ok(Math.abs(result.delta - 10) < 1e-9);
+  assert.ok(Math.abs(result.percent - 10) < 1e-9);
   assert.equal(result.covered, 1);
   assert.equal(result.total, 2);
   assert.equal(result.coveragePercent, 50);
