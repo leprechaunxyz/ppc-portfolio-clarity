@@ -19,3 +19,36 @@ test("largest holding ranking excludes stale issuer NAV when no DEX price exists
 test("position-linked timeline labels the actual valuation source", () => {
   assert.ok(frontend.includes('(T?.priceUsd!=null?"DEX pool observation":f.navStale?"No current reference":"Issuer NAV reference")'));
 });
+
+import vm from "node:vm";
+
+test("24h portfolio return reports its DEX-only coverage denominator", () => {
+  const match = frontend.match(/function yt\\(e\\)\\{[\\s\\S]*?function bt\\(e\\)\\{[\\s\\S]*?\\}\\}/);
+  assert.ok(match, "24h valuation functions are present");
+  const { yt, bt } = vm.runInNewContext(match[0] + ";({ yt, bt })");
+  const result = bt([
+    { shares: 1, market: { priceUsd: 110, priceChange24h: 10 } },
+    { shares: 2, navPrice: 50, navStale: false },
+  ]);
+  assert.equal(yt({ shares: 1, market: { priceUsd: 110, priceChange24h: 10 } }), 10);
+  assert.equal(result.delta, 10);
+  assert.equal(result.percent, 10);
+  assert.equal(result.covered, 1);
+  assert.equal(result.total, 2);
+  assert.equal(result.coveragePercent, 50);
+});
+
+test("24h portfolio return stays unavailable when no valid DEX observations exist", () => {
+  const match = frontend.match(/function yt\\(e\\)\\{[\\s\\S]*?function bt\\(e\\)\\{[\\s\\S]*?\\}\\}/);
+  assert.ok(match, "24h valuation functions are present");
+  const { bt } = vm.runInNewContext(match[0] + ";({ bt })");
+  const result = bt([
+    { shares: 1, market: { priceUsd: 10, priceChange24h: -100 } },
+    { shares: 0, market: { priceUsd: 10, priceChange24h: 5 } },
+  ]);
+  assert.equal(result.delta, null);
+  assert.equal(result.percent, null);
+  assert.equal(result.covered, 0);
+  assert.equal(result.total, 2);
+  assert.equal(result.coveragePercent, 0);
+});
