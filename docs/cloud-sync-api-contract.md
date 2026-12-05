@@ -1,0 +1,63 @@
+# Cloud Sync API contract
+
+This inventory is derived from the deployed frontend bundle on branch `recovery/restore-live-app`. It records the request shapes currently used by the client; response fields are documented only where the client consumes them. The authenticated legacy service remains the system of record.
+
+## Authentication and saved reviews
+
+| Route | Method | Client request | Client use / observed response |
+|---|---|---|---|
+| `/api/reviews` | GET | Session cookie; no body | Loads `reviews`; client indexes by `review_key`. Requires authenticated session. |
+| `/api/reviews?action=session` | GET | Session cookie; no body | Session restore; expects `authenticated` and `address`. |
+| `/api/reviews?action=challenge` | POST | `{ address }` | Wallet-signature challenge; expects `message`, `nonce`, and optionally `issuedAt`, `expiresAt`. |
+| `/api/reviews?action=verify` | POST | `{ address, nonce, signature, issuedAt, expiresAt }` | Verifies wallet signature; expects `authenticated`. |
+
+## Watchlist
+
+| Route | Method | Client request | Client use / observed response |
+|---|---|---|---|
+| `/api/reviews?action=watchlist` | GET | Session cookie; no body | Expects `watchlist` entries with address/token_address, symbol, and name/issuer_name. |
+| Same | POST | `{ tokenAddress, symbol, issuerName }` | Adds or syncs one company. |
+| Same | DELETE | No body | Removes the cloud watchlist entry (current client calls DELETE without an item body). |
+
+## Alerts and notification history
+
+| Route | Method | Client request | Client use / observed response |
+|---|---|---|---|
+| `/api/reviews?action=alerts` | GET | Session cookie; no body | Expects `events` and `subscriptions`. |
+| Same | POST | `{ symbol, enabled: true, minPriority }` | Enables/updates a company alert. |
+| Same | DELETE | `{ symbol, enabled: false, minPriority }` | Removes a company alert. |
+| `/api/reviews?action=alert-event` | POST | `{ symbol, eventKey, title, sourceUrl, publishedAt, eventType, priority }` | Records an observed alert event. |
+| `/api/reviews?action=alert-events-read` | POST | `{ eventKey }` or `{ all: true }` | Marks one or all events read. |
+
+## Notification and email preferences
+
+| Route | Method | Client request | Client use / observed response |
+|---|---|---|---|
+| `/api/reviews?action=notification-preferences` | GET | Session cookie; no body | Expects `preferences` (client uses `notifyElevated`, `notifyStandard`). |
+| Same | POST | `{ notifyElevated, notifyStandard }` | Saves notification preferences. |
+| `/api/reviews?action=email-preferences` | GET | Session cookie; no body | Expects `preferences`, `providerConfigured`. |
+| Same | POST | `{ email, enabled, cadence }` | Saves email delivery settings. |
+| `/api/reviews?action=email-delivery-status` | GET | Session cookie; no body | Expects `counts` and `providerConfigured`. |
+| `/api/reviews?action=monitoring-status` | GET | Session cookie; no body | Expects `monitoring` and `intervalHours`. |
+
+## Web Push
+
+| Route | Method | Client request | Client use / observed response |
+|---|---|---|---|
+| `/api/reviews?action=push-public-key` | GET | Session cookie; no body | Expects `publicKey`. |
+| `/api/reviews?action=push-subscription` | POST | PushSubscription JSON from `subscription.toJSON()` | Saves a browser push subscription. |
+| Same | DELETE | `{ endpoint }` | Removes a browser push subscription. |
+
+## Proxy and security invariants
+
+- The frontend uses the same-origin `/api/reviews` route; the API handler delegates to the legacy service.
+- The proxy forwards only the explicit request-header allowlist: `accept`, `authorization`, `content-type`, `cookie`, `if-modified-since`, and `if-none-match`.
+- The server-side Vercel protection-bypass secret is set by the proxy and cannot be overridden by a client header.
+- Supported methods are GET, HEAD, POST, DELETE, and OPTIONS. Unsupported methods return 405.
+- GET, HEAD, and OPTIONS do not forward a request body.
+- Authentication must remain enforced by the legacy service. Do not replace its session, nonce, signature verification, or per-user authorization without a verified backend schema and migration plan.
+- The client only explicitly sends `credentials: "include"` on some push/email calls; ordinary same-origin fetches use the browser's same-origin credential behavior.
+
+## Verification boundary
+
+This contract is a frontend-derived inventory, not a complete backend specification. In particular, DELETE semantics for watchlist/alerts, persistence guarantees, rate limits, nonce lifecycle, and account-isolation behavior require authenticated integration tests against the legacy service. Do not infer those semantics from this document.
