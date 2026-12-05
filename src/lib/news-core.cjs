@@ -5,10 +5,12 @@ function resolveCompanies(registry, symbols, query) {
   const wanted = new Set((symbols || []).map(normalizeSymbol).filter(Boolean));
   if (query) {
     const q = String(query).trim().toLowerCase();
+    const normalizeCompanyName = (value) => String(value || "").toLowerCase().replace(/\\b(incorporated|inc|corporation|corp|company|co|limited|ltd)\\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    const exactName = entries.filter((entry) => normalizeCompanyName(entry.title) === normalizeCompanyName(q));
     const exact = entries.filter((entry) => String(entry.ticker).toLowerCase() === q || String(entry.title || "").toLowerCase() === q);
     const normalizeWords = (value) => " " + String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
     const phrase = " " + q.replace(/[^a-z0-9]+/g, " ").trim() + " ";
-    const partial = exact.length ? exact : entries.filter((entry) => normalizeWords(entry.title).includes(phrase) || String(entry.ticker).toLowerCase() === q);
+    const partial = exact.length ? exact : exactName.length ? exactName : entries.filter((entry) => normalizeWords(entry.title).includes(phrase) || String(entry.ticker).toLowerCase() === q);
     for (const entry of partial.slice(0, 8)) wanted.add(normalizeSymbol(entry.ticker));
   }
   return entries.filter((entry) => wanted.has(normalizeSymbol(entry.ticker))).slice(0, 8);
