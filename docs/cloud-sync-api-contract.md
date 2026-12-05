@@ -80,3 +80,21 @@ Before claiming the authentication lifecycle is complete, verify these cases aga
 7. Challenge and verification endpoints have abuse controls (rate limits, bounded payloads, and safe error responses).
 
 Until the backend contract or authenticated integration evidence is available, logout, renewal, nonce replay resistance, and session revocation remain **unverified**. The unauthenticated session check returning { authenticated: false, address: null } confirms only the anonymous response path.
+
+
+## Preview end-to-end smoke test (2026-12-05)
+
+Tested against preview deployment commit `c055534bfb76f7c6fd2dbbff23c918b1c09115c7`; production was not modified.
+
+- Desktop landing page loaded and rendered the primary product CTA; no uncaught page errors.
+- Workspace navigation opened `#/overview` and exposed the expected dashboard navigation.
+- Watchlist search for Apple returned Apple Inc. / AAPLc with its verified Base Mainnet contract.
+- One Add action displayed the saved confirmation and populated both Saved Companies and Money Train.
+- The saved entry survived a full page reload and remained present in both sections.
+- Mobile viewport (390px wide) passed landing, dashboard, and Watchlist checks with no horizontal document overflow.
+- Live token registry returned 236 entries.
+- Base portfolio scan for the zero address completed 236/236 balance reads with no failed reads and zero holdings.
+- DexScreener returned Base market pairs for the Apple contract when queried through the `addresses` parameter. Symbol-only requests return no pairs; the market route expects contract addresses.
+- Anonymous Cloud Sync session request returned `authenticated: false` and `address: null` with `Cache-Control: private, no-store, max-age=0`.
+
+This smoke test does **not** verify wallet signature authentication, authenticated Cloud Sync persistence, logout/revocation, or two-wallet data isolation. Those remain subject to the authenticated integration checklist above.
