@@ -120,7 +120,7 @@ test("exposure history CSV handles snapshots with no position records without in
 
 test("exposure snapshot storage is restricted to a valid normalized wallet address", () => {
   assert.ok(frontend.includes('function exposureHistoryKey(){return typeof n.account==="string"&&/^0x[a-f0-9]{40}$/i.test(n.account)?"ppc-exposure-history:"+n.account.toLowerCase():null}'));
-  assert.ok(frontend.includes('const N=exposureHistoryKey();let k=[];try{const r=JSON.parse(N?localStorage.getItem(N)||"[]":"[]")'));
+  assert.ok(frontend.includes('const N=exposureHistoryKey();let k=[],historyError="",historyRaw=null;try{if(N){historyRaw=localStorage.getItem(N);const r=readExposureHistory(N)') );
   assert.ok(frontend.includes('if(!l){i&&(i.textContent="Connect a wallet before saving exposure history.")'));
   assert.ok(frontend.includes('if(!s){w("Connect a wallet before exporting exposure history");return}'));
 });
