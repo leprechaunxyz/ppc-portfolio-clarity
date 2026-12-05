@@ -15,3 +15,7 @@ test("exposure breakdown labels DEX only when a usable USD price exists", () => 
 test("largest holding ranking excludes stale issuer NAV when no DEX price exists", () => {
   assert.ok(frontend.includes('b.shares*(b.market?.priceUsd??(!b.navStale?b.navPrice:0))-g.shares*(g.market?.priceUsd??(!g.navStale?g.navPrice:0))'));
 });
+
+test("position-linked timeline labels the actual valuation source", () => {
+  assert.ok(frontend.includes('(T?.priceUsd!=null?"DEX pool observation":f.navStale?"No current reference":"Issuer NAV reference")'));
+});
