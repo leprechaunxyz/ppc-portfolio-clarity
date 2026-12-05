@@ -173,3 +173,19 @@ test("exposure backup restore rechecks wallet identity after asynchronous file r
   assert.ok(frontend.includes('const fileText=await file.text();if(exposureHistoryKey()!==key)'));
   assert.ok(frontend.includes('Wallet changed while reading the backup; reconnect and try again'));
 });
+
+test("exposure history reads reject corrupted or non-array storage instead of overwriting it", () => {
+  assert.ok(frontend.includes('function readExposureHistory(key){const raw=localStorage.getItem(key);if(raw==null||raw==="")return[];const parsed=JSON.parse(raw);if(!Array.isArray(parsed))throw new Error("Saved exposure history is corrupted; export or clear the damaged entry before continuing");return parsed}'));
+  assert.ok(frontend.includes('p=readExposureHistory(l)}catch(err){i&&(i.textContent=err.message);w(err.message);return}'));
+});
+
+test("exposure history writes verify persisted bytes and surface storage failures", () => {
+  assert.ok(frontend.includes('function writeExposureHistory(key,records){const serialized=JSON.stringify(records);localStorage.setItem(key,serialized);if(localStorage.getItem(key)!==serialized)throw new Error("Snapshot storage verification failed; no successful save can be confirmed");return true}'));
+  assert.ok(frontend.includes('Could not save snapshot: "+(err?.message||"browser storage unavailable")'));
+  assert.ok(frontend.includes('Could not remove snapshot: "+(err?.message||"browser storage unavailable")'));
+});
+
+test("snapshot restore uses validated reads and verified writes", () => {
+  assert.ok(frontend.includes('const existing=readExposureHistory(key),current=existing.filter'));
+  assert.ok(frontend.includes('writeExposureHistory(key,restored)'));
+});
