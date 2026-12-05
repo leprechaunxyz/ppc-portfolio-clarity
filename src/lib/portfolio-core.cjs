@@ -32,4 +32,19 @@ function buildHolding(token, rawBalance, nowMs = Date.now()) {
   };
 }
 
-module.exports = { buildHolding };
+function partitionRegistryTokens(tokens) {
+  const valid = [];
+  const invalid = [];
+  for (const token of Array.isArray(tokens) ? tokens : []) {
+    const address = String(token?.contract_address || "");
+    const decimals = Number(token?.decimals);
+    if (!/^0x[a-fA-F0-9]{40}$/.test(address) || !Number.isInteger(decimals) || decimals < 0 || decimals > 36) {
+      invalid.push({ address: /^0x[a-fA-F0-9]{40}$/.test(address) ? address : null, symbol: token?.symbol || null });
+    } else {
+      valid.push(token);
+    }
+  }
+  return { valid, invalid };
+}
+
+module.exports = { buildHolding, partitionRegistryTokens };
