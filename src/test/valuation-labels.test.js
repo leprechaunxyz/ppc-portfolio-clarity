@@ -202,3 +202,8 @@ test("corrupt history clear refuses readable data and verifies removal", () => {
   assert.ok(frontend.includes('localStorage.removeItem(key);if(localStorage.getItem(key)!==null)throw new Error("Storage removal could not be verified")'));
   assert.ok(frontend.includes('Damaged history cleared for this wallet only'));
 });
+
+test("damaged exposure history cannot be cleared until its raw recovery export is triggered", () => {
+  assert.ok(frontend.includes('exposureRawRecoveryExportedFor=key;w("Downloaded raw wallet history for recovery")'));
+  assert.ok(frontend.includes('if(exposureRawRecoveryExportedFor!==key){w("Download the raw recovery file before clearing damaged history");return}'));
+});
