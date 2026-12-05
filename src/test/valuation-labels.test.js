@@ -79,3 +79,12 @@ test("historical allocation comparison uses verified contract addresses instead 
   assert.ok(frontend.includes('P.textContent="Contract allocation changes"'));
   assert.ok(!frontend.includes('I.issuers.find(F=>F.symbol===r.symbol)'));
 });
+
+test("selected snapshot comparisons exclude overlapping contracts with changed or missing valuation sources", () => {
+  assert.ok(frontend.includes('basisBefore=typeof before?.priceBasis==="string"?before.priceBasis.trim():""'));
+  assert.ok(frontend.includes('basisNow=typeof now?.priceBasis==="string"?now.priceBasis.trim():""'));
+  assert.ok(frontend.includes('comparable=!overlap||(!!basisBefore&&basisBefore===basisNow)'));
+  assert.ok(frontend.includes('delta:comparable?currentValue-previousValue:null'));
+  assert.ok(frontend.includes('Not comparable — valuation source changed or metadata missing'));
+  assert.ok(frontend.includes('contracts excluded because valuation source changed or its metadata is missing'));
+});
