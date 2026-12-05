@@ -1,7 +1,7 @@
 import portfolioCore from "../lib/portfolio-core.cjs";
 import multicall from "../lib/multicall.cjs";
 
-const { buildHolding } = portfolioCore;
+const { buildHolding, partitionRegistryTokens } = portfolioCore;
 const { MULTICALL3, encodeAggregate3, decodeAggregate3 } = multicall;
 const RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
 const BALANCE_OF = "70a08231";
@@ -93,7 +93,7 @@ export default async function handler(req, res) {
   } catch (error) {
     return res.status(502).json({
       address, chainId: 8453, fetchedAt: new Date().toISOString(),
-      registryCount: 0, registryPages: 0, registryComplete: false, registryError: error.message,
+      registryCount: 0, scannableTokenCount: 0, invalidRegistryTokenCount: 0, registryPages: 0, registryComplete: false, registryError: error.message,
       scanComplete: false, scanStats: { tokensDiscovered: 0, successfulReads: 0, failedReads: 0, holdingsFound: 0 },
       failures: [], holdings: [], source: "Coinbase Tokenized Stocks API + Base Multicall3 eth_call",
       valuationNote: "A failed registry request is not evidence of zero exposure.",
@@ -105,7 +105,7 @@ export default async function handler(req, res) {
   } catch (error) {
     return res.status(502).json({
       address, chainId: 8453, fetchedAt: new Date().toISOString(),
-      registryCount: registry.tokens.length, registryPages: registry.pages, registryComplete: registry.complete,
+      registryCount: registry.tokens.length, scannableTokenCount: 0, invalidRegistryTokenCount: 0, registryPages: registry.pages, registryComplete: registry.complete,
       registryError: null, scanComplete: false,
       scanStats: { tokensDiscovered: registry.tokens.length, successfulReads: 0, failedReads: registry.tokens.length, holdingsFound: 0 },
       failures: [{ error: error.message }], holdings: [],
@@ -114,10 +114,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const validTokens = registry.tokens.filter((token) =>
-    /^0x[a-fA-F0-9]{40}$/.test(String(token.contract_address || "")) &&
-    Number.isInteger(Number(token.decimals)) && Number(token.decimals) >= 0 && Number(token.decimals) <= 36
-  );
+  const { valid: validTokens, invalid: invalidTokens } = partitionRegistryTokens(registry.tokens);
   const holdings = [];
   const failures = [];
   let successfulReads = 0;
@@ -160,23 +157,28 @@ export default async function handler(req, res) {
   }
 
   const registryComplete = registry.complete;
-  const scanComplete = registryComplete && failures.length === 0 && successfulReads === validTokens.length;
+  const scanComplete = registryComplete && invalidTokens.length === 0 && failures.length === 0 && successfulReads === validTokens.length;
   return res.status(200).json({
     address,
     chainId: 8453,
     fetchedAt: new Date().toISOString(),
-    registryCount: validTokens.length,
+    registryCount: registry.tokens.length,
+    scannableTokenCount: validTokens.length,
+    invalidRegistryTokenCount: invalidTokens.length,
     registryPages: registry.pages,
     registryComplete,
     registryError: registryComplete ? null : "Coinbase registry pagination is incomplete",
     scanComplete,
     scanStats: {
-      tokensDiscovered: validTokens.length,
+      tokensDiscovered: registry.tokens.length,
       successfulReads,
       failedReads: failures.length,
       holdingsFound: holdings.length,
     },
-    failures,
+    failures: [
+      ...invalidTokens.map((token) => ({ ...token, error: "Invalid contract address or unsupported token decimals in registry" })),
+      ...failures,
+    ],
     holdings,
     source: "Coinbase Tokenized Stocks API + Base Multicall3 eth_call",
     valuationNote: "NAV is an issuer/Chainlink reference value, not an executable bid or ask. Values are withheld when the NAV timestamp is missing or older than 24 hours. A scan marked incomplete must not be interpreted as a zero-holdings result.",
