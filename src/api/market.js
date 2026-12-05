@@ -1,2 +1,38 @@
-import { createLegacyApiHandler } from "../lib/legacy-proxy.js";
-export default createLegacyApiHandler("market");
+import marketCore from "../lib/market-core.cjs";
+const { normalizeMarketPairs } = marketCore;
+
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  res.setHeader("Cache-Control", "s-maxage=60, stale-while-revalidate=120");
+  if (req.method === "OPTIONS") return res.status(204).end();
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+
+  const requested = [...new Set(String(req.query?.addresses || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter((value) => /^0x[a-fA-F0-9]{40}$/.test(value))
+    .map((value) => value.toLowerCase()))].slice(0, 30);
+
+  if (!requested.length) return res.status(200).json({
+    pairs: [], requestedAddresses: [], fetchedAt: new Date().toISOString(), source: "DexScreener",
+  });
+
+  try {
+    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","));
+    if (!response.ok) throw new Error("DexScreener returned HTTP " + response.status);
+    const payload = await response.json();
+    const fetchedAt = new Date().toISOString();
+    const pairs = normalizeMarketPairs(payload.pairs || [], requested, fetchedAt);
+    return res.status(200).json({
+      fetchedAt, requestedAddresses: requested, pairs, source: "DexScreener",
+      note: "DEX prices and liquidity are market observations, not issuer NAV or executable quotes. Quote-side price changes are withheld when they cannot be derived reliably.",
+    });
+  } catch (error) {
+    return res.status(502).json({
+      fetchedAt: new Date().toISOString(), requestedAddresses: requested, pairs: [],
+      source: "DexScreener", error: "Market data is temporarily unavailable",
+      detail: error instanceof Error ? error.message : "Unknown upstream error",
+    });
+  }
+}
