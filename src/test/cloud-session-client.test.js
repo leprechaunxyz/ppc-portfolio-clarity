@@ -128,3 +128,37 @@ test("late review data cannot populate a different wallet session", async () => 
   assert.equal(client.getState().authenticated,false);
   assert.deepEqual(client.getState().cloudReviews,{});
 });
+
+test("Cloud Sync merges remote and local watchlists once by normalized contract address", async () => {
+  const remoteAddress="0xcccccccccccccccccccccccccccccccccccccccc";
+  const localAddress="0xdddddddddddddddddddddddddddddddddddddddd";
+  const localDuplicate=remoteAddress.toUpperCase().replace("0X","0x");
+  const posted=[];
+  let saved=[];
+  const client=createCloudSyncClient({
+    fetchImpl:async (url,options={})=>{
+      if(url==="/api/reviews?action=session")return ok({authenticated:false,address:null},401);
+      if(url==="/api/reviews?action=challenge")return payloadFor(url,options.method);
+      if(url==="/api/reviews?action=verify")return ok({authenticated:true});
+      if(url==="/api/reviews")return ok({reviews:[]});
+      if(url==="/api/reviews?action=watchlist"&&options.method==="POST"){posted.push(JSON.parse(options.body));return ok({success:true});}
+      if(url==="/api/reviews?action=watchlist")return ok({watchlist:[{address:remoteAddress,name:"Remote Company",symbol:"REM"}]});
+      return payloadFor(url,options.method);
+    },
+    getProvider:()=>({request:async()=>"0xsig"}),
+    getLocalWatchlist:()=>[
+      {address:localDuplicate,name:"Remote Company duplicate",symbol:"REM"},
+      {address:localAddress,name:"Local Company",symbol:"LOC"}
+    ],
+    setLocalWatchlist:items=>{saved=items;}
+  });
+  await client.setAccount(A);
+  await client.signIn();
+  assert.deepEqual(saved,[
+    {address:remoteAddress,name:"Remote Company",symbol:"REM"},
+    {address:localAddress,name:"Local Company",symbol:"LOC"}
+  ]);
+  assert.deepEqual(posted,[
+    {tokenAddress:localAddress,symbol:"LOC",issuerName:"Local Company"}
+  ]);
+});
