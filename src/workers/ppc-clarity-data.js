@@ -201,7 +201,7 @@ export default {
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
     const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
-    return json({monitoring:results,intervalHours:6});
+    return json({monitoring:results,intervalHours:1});
    }
    if(path==="/reviews"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
@@ -225,16 +225,15 @@ export default {
   } catch(e){return json({error:"Storage operation failed",detail:String(e?.message||e)},500)}
  },
  async scheduled(controller,env,ctx){
-  const base="https://ppc-portfolio-clarity.vercel.app";
+  // Temporary public API-only deployment for scheduled news until the Next.js production API is live.
+  // Temporary public API-only deployment for scheduled news until the Next.js production API is live.
+  const base="https://ppc-portfolio-clarity-9b5jszibc-leprechaunxyz-3113.vercel.app";
   const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
   if(subs.length){
   const bySymbol=new Map();
   for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
   const symbols=[...bySymbol.keys()];
-  for(let i=0;i<symbols.length;i+=8){
-   const batch=symbols.slice(i,i+8),checkedAt=new Date().toISOString();
-   try{
-    const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"applicatio
+  for(
 
 --- TRUNCATED ---
-Response was ~6,810 tokens (limit: 6,000). Use more specific queries to reduce response size.
+Response was ~6,869 tokens (limit: 6,000). Use more specific queries to reduce response size.
