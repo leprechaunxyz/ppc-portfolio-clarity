@@ -131,6 +131,22 @@ export default function CloudSync() {
     }catch(error){setMessage(error?.message||"Could not update company alerts.");}
     finally{setPreferenceBusy(false);}
   }
+  async function markAlertRead(eventKey) {
+    setPreferenceBusy(true);
+    try{
+      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventKey})});
+      setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>item.event_key===eventKey?{...item,is_read:1}:item)}));
+    }catch(error){setMessage(error?.message||"Could not update alert status.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function markAllAlertsRead() {
+    setPreferenceBusy(true);
+    try{
+      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({all:true})});
+      setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>({...item,is_read:1}))}));
+    }catch(error){setMessage(error?.message||"Could not update alert status.");}
+    finally{setPreferenceBusy(false);}
+  }
   async function saveNotificationPreferences(patch) {
     setPreferenceBusy(true);
     const next={...sync.notificationPreferences,...patch};
@@ -195,6 +211,20 @@ export default function CloudSync() {
     {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid #27312b",paddingTop:10}}>
       <summary style={{cursor:"pointer",color:"#c5f27b",fontSize:10}}>Manage alerts, email and push preferences</summary>
       <div style={{display:"grid",gap:14,marginTop:14}}>
+        <section>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+            <b style={{fontSize:10}}>Recent account alerts</b>
+            {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
+          </div>
+          {sync.alertEvents?.length?sync.alertEvents.slice(0,8).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #27312b",opacity:item.is_read?0.65:1}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}>
+              <b style={{fontSize:11}}>{item.symbol} · {item.title}</b>
+              {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
+            </div>
+            <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
+            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#c5f27b",fontSize:10,marginTop:4}}>Review source ↗</a>}
+          </article>):<p style={muted}>No account alerts have been recorded yet.</p>}
+        </section>
         <section>
           <b style={{fontSize:10}}>Company alerts</b>
           <p style={muted}>Choose which tracked companies should generate account alerts.</p>
