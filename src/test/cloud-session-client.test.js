@@ -162,3 +162,32 @@ test("Cloud Sync merges remote and local watchlists once by normalized contract 
     {tokenAddress:localAddress,symbol:"LOC",issuerName:"Local Company"}
   ]);
 });
+
+test("wallet switch during watchlist merge prevents stale account data from being persisted", async () => {
+  const posting=deferred(),started=deferred();
+  const localAddress="0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  let localWrites=0;
+  const client=createCloudSyncClient({
+    fetchImpl:async (url,options={})=>{
+      if(url==="/api/reviews?action=session")return ok({authenticated:false,address:null},401);
+      if(url==="/api/reviews?action=challenge")return payloadFor(url,options.method);
+      if(url==="/api/reviews?action=verify")return ok({authenticated:true});
+      if(url==="/api/reviews")return ok({reviews:[]});
+      if(url==="/api/reviews?action=watchlist"&&options.method==="POST"){started.resolve();return posting.promise;}
+      if(url==="/api/reviews?action=watchlist")return ok({watchlist:[]});
+      return payloadFor(url,options.method);
+    },
+    getProvider:()=>({request:async()=>"0xsig"}),
+    getLocalWatchlist:()=>[{address:localAddress,name:"Local Company",symbol:"LOC"}],
+    setLocalWatchlist:()=>{localWrites++;}
+  });
+  await client.setAccount(A);
+  const signing=client.signIn();
+  await started.promise;
+  await client.setAccount(B);
+  posting.resolve(ok({success:true}));
+  await assert.rejects(signing,/account changed while Cloud Sync data was loading/i);
+  assert.equal(client.getState().account,B);
+  assert.equal(client.getState().authenticated,false);
+  assert.equal(localWrites,0);
+});
