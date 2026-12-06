@@ -40,6 +40,7 @@ export default function CloudSync() {
         const next=state?.isConnected&&state?.address?state.address:null;
         if(!active)return;
         setAccount(next);
+        setConsent(false);
         setMessage(next?"Checking this wallet's Cloud Sync session…":"Connect a wallet to enable Cloud Sync.");
         client.setAccount(next).then(()=>{
           if(!active)return;
