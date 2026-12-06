@@ -12,7 +12,7 @@
     "build": "npm run build:legacy && next build",
     "dev": "next dev",
     "start": "next start",
-    "build:legacy": "vite build --outDir .legacy-build && node scripts/copy-legacy-assets.mjs"
+    "build:legacy": "vite build --outDir .legacy-build && node ./copy-legacy-assets.mjs"
   },
   "dependencies": {
     "@reown/appkit": "1.8.24",
