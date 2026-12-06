@@ -241,3 +241,37 @@ test("every Cloud Sync client action maps to its matching Cloudflare Worker endp
     }
   }
 });
+
+test("private evidence reviews are saved under the authenticated account and retain the investigated wallet", async () => {
+  const owner = Wallet.createRandom();
+  const investigatedWallet = Wallet.createRandom();
+  const cookie = "ppc_session=" + createSessionToken(owner.address, ENV.PPC_AUTH_SECRET);
+  let forwarded;
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async (url, options) => {
+      assert.equal(new URL(String(url)).pathname, "/reviews");
+      forwarded = JSON.parse(options.body);
+      return jsonResponse({ ok: true, reviewedAt: "2026-12-06T16:00:00.000Z" });
+    },
+  });
+  const res = mockResponse();
+  await handler(request("POST", "/api/reviews", {
+    address: investigatedWallet.address,
+    walletAddress: investigatedWallet.address,
+    symbol: "RKT",
+    issuerName: "Rocket Companies",
+    reviewKey: "source-sec-filing-123",
+    sourceUrl: "https://www.sec.gov/Archives/edgar/data/example",
+    sourceTitle: "Annual report",
+    claimText: "Revenue disclosure",
+    status: "challenged",
+    rationale: "The filing does not support the cited claim.",
+  }, cookie), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(forwarded.address, owner.address.toLowerCase());
+  assert.equal(forwarded.walletAddress, investigatedWallet.address.toLowerCase());
+  assert.equal(forwarded.symbol, "RKT");
+  assert.equal(forwarded.reviewKey, "source-sec-filing-123");
+  assert.equal(forwarded.status, "challenged");
+});
