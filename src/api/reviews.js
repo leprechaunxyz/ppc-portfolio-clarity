@@ -1,2 +1,3 @@
-import { createLegacyApiHandler } from "../lib/legacy-proxy.js";
-export default createLegacyApiHandler("reviews");
+import { createCloudSyncApiHandler } from "../lib/cloud-sync-api.js";
+
+export default createCloudSyncApiHandler();
