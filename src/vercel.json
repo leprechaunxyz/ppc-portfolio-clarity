@@ -2,16 +2,5 @@
   "buildCommand": "npm run check && npm test && npm run build",
   "installCommand": "npm install --no-audit --no-fund",
   "framework": "nextjs",
-  "rewrites": [],
-  "headers": [
-    {
-      "source": "/assets/(.*)",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "public, max-age=31536000, immutable"
-        }
-      ]
-    }
-  ]
+  "rewrites": []
 }
