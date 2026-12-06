@@ -15,12 +15,18 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [items,setItems] = useState([]);
   const [status,setStatus] = useState("Ready");
   useEffect(() => {
-    try { const value=JSON.parse(localStorage.getItem(KEY)||"[]"); setSaved(Array.isArray(value)?value:[]); } catch { setSaved([]); }
+    const syncSaved = () => {
+      try { const value=JSON.parse(localStorage.getItem(KEY)||"[]"); setSaved(Array.isArray(value)?value:[]); } catch { setSaved([]); }
+    };
+    syncSaved();
+    window.addEventListener("storage", syncSaved);
+    window.addEventListener("ppc:watchlist-updated", syncSaved);
     if(mode==="signals" || mode==="research"){
       fetch("/api/news").then(r=>r.ok?r.json():Promise.reject(new Error("Feed unavailable")))
         .then(p=>setItems(Array.isArray(p.items)?p.items.slice(0,8):[]))
         .catch(()=>setStatus("Live publisher feed is currently unavailable."));
     }
+    return () => { window.removeEventListener("storage", syncSaved); window.removeEventListener("ppc:watchlist-updated", syncSaved); };
   },[mode]);
   function remove(address){
     const next=saved.filter(x=>String(x.address).toLowerCase()!==String(address).toLowerCase());
