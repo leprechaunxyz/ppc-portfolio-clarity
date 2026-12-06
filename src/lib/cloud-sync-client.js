@@ -69,7 +69,7 @@ export function createCloudSyncClient({
       }))
       .filter(item => normalizeAddress(item.address) && item.name && item.symbol);
     const merged = new Map();
-    for (const item of [...remoteItems, ...(getLocalWatchlist() || [])]) {
+    for (const item of [...(getLocalWatchlist() || []), ...remoteItems]) {
       const key = normalizeAddress(item.address);
       if (key && item.name && item.symbol) merged.set(key, { address: key, name: item.name, symbol: item.symbol });
     }
