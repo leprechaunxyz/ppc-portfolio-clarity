@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import WalletConnect from "./WalletConnect";
 
 const NAV = [
   ["Overview","/overview"],["Portfolio","/portfolio"],["Signals","/signals"],["Research","/research"],
@@ -45,7 +46,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       <div style={{borderTop:"1px solid #27312b",marginTop:20,padding:"16px 10px",fontSize:10,color:"#87948a"}}>BASE MAINNET · READ-ONLY</div>
     </aside>
     <main style={main}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #27312b",paddingBottom:15,color:"#87948a",fontSize:10}}><span>PPC / {title.toUpperCase()}</span><a href="/portfolio" style={{color:"#c5f27b",textDecoration:"none"}}>Portfolio ↗</a></div>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #27312b",paddingBottom:15,color:"#87948a",fontSize:10}}><span>PPC / {title.toUpperCase()}</span><WalletConnect /></div>
       <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#c5f27b",fontWeight:750}}>{eyebrow}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#929d94",margin:0}}>{description}</p></header>
       {mode==="signals"||mode==="research" ? <section style={panel}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2>{items.length?items.map((item,i)=><article key={item.url||i} style={{padding:"13px 0",borderTop:"1px solid #27312b"}}><b>{item.title}</b><p style={{color:"#929d94",fontSize:11}}>{item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b"}}>Review source ↗</a>}</article>):<p style={{color:"#929d94"}}>{status==="Ready"?"No publisher items returned yet.":"Publisher feed unavailable; retry later."}</p>}</section> :
       <section style={panel}><div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>{mode==="saved"?"Saved Companies":title+" workspace"}</h2><span style={{color:"#c5f27b",fontSize:10}}>{saved.length} tracked</span></div>
