@@ -113,7 +113,7 @@ function getWorkerConfig(env) {
 }
 
 async function callWorker(fetchImpl, config, path, method, data, addressInQuery = false) {
-  const url = new URL(path, config.base);
+  const url = new URL(config.base + path);
   if (addressInQuery && data?.address) url.searchParams.set("address", data.address);
   const options = {
     method,
