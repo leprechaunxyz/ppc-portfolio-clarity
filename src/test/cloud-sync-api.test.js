@@ -212,6 +212,7 @@ test("every Cloud Sync client action maps to its matching Cloudflare Worker endp
     ["email-preferences", "POST", "/email-preferences"],
     ["email-delivery-status", "GET", "/email-delivery-status"],
     ["push-public-key", "GET", "/push-public-key"],
+    ["push-subscription", "GET", "/push-subscriptions"],
     ["push-subscription", "POST", "/push-subscriptions"],
     ["push-subscription", "DELETE", "/push-subscriptions"],
   ];
