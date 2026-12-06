@@ -82,7 +82,7 @@ export default function WatchlistPage() {
     <main className={styles.page}>
       <header className={styles.top}>
         <a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a>
-        <nav><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a></nav>
+        <nav style={{flexWrap:"wrap",justifyContent:"flex-end"}}><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a><a href="/signals">Signals</a><a href="/investigations">Investigations</a><a href="/dossiers">Dossiers</a><a href="/connections">Connections</a><a href="/evidence">Evidence</a><a href="/saved-companies">Saved</a><a href="/money-train">Money Train</a><a href="/settings">Settings</a></nav>
       <WalletConnect /></header>
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
