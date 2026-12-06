@@ -28,6 +28,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [settingsMessage,setSettingsMessage] = useState("");
+  const [targetWallet,setTargetWallet] = useState("");
+  const [cloudReviews,setCloudReviews] = useState([]);
+  const [reviewSource,setReviewSource] = useState(null);
+  const [reviewStatus,setReviewStatus] = useState("unresolved");
+  const [reviewRationale,setReviewRationale] = useState("");
+  const [reviewBusy,setReviewBusy] = useState(false);
+  const [reviewLoading,setReviewLoading] = useState(false);
+  const [reviewMessage,setReviewMessage] = useState("");
 
   useEffect(() => {
     const syncSaved = () => {
@@ -62,6 +70,46 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     };
   },[mode]);
 
+  useEffect(() => {
+    if(mode!=="evidence")return;
+    let active=true;
+    setReviewLoading(true);
+    fetch("/api/reviews",{credentials:"include",cache:"no-store"})
+      .then(async response=>{const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Enable Cloud Sync to load private evidence reviews.");return payload;})
+      .then(payload=>{if(active)setCloudReviews(Array.isArray(payload.reviews)?payload.reviews:[]);})
+      .catch(error=>{if(active)setReviewMessage(error.message||"Private evidence reviews are unavailable.");})
+      .finally(()=>{if(active)setReviewLoading(false);});
+    return ()=>{active=false;};
+  },[mode]);
+
+  function openEvidenceReview(source) {
+    const existing=cloudReviews.find(item=>item.source_url===source.url&&item.symbol===selectedSymbol&&(!targetWallet||String(item.wallet_address||"").toLowerCase()===targetWallet.trim().toLowerCase()));
+    setReviewSource(source);
+    setReviewStatus(existing?.status||"unresolved");
+    setReviewRationale(existing?.rationale||"");
+    setReviewMessage("");
+  }
+
+  async function saveEvidenceReview(event) {
+    event.preventDefault();
+    const company=saved.find(item=>item.address===selectedAddress);
+    const symbol=selectedSymbol||company?.symbol;
+    const wallet=targetWallet.trim();
+    if(!/^0x[a-fA-F0-9]{40}$/.test(wallet)){setReviewMessage("Enter the Base wallet address this evidence relates to.");return;}
+    if(!symbol||!reviewSource?.url){setReviewMessage("Select a tracked company and a source before saving.");return;}
+    setReviewBusy(true);setReviewMessage("Saving private evidence review…");
+    const reviewKey="source-"+String(reviewSource.url).toLowerCase().replace(/[^a-z0-9_-]/g,"-").slice(0,150);
+    const body={walletAddress:wallet,symbol,issuerName:company?.name||symbol,reviewKey,sourceUrl:reviewSource.url,sourceTitle:reviewSource.title||"Issuer source",claimText:reviewSource.description||"",status:reviewStatus,rationale:reviewRationale.trim()};
+    try{
+      const response=await fetch("/api/reviews",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"Could not save this evidence review. Enable Cloud Sync and retry.");
+      const reviewedAt=payload.reviewedAt||new Date().toISOString();
+      setCloudReviews(current=>{const next=current.filter(item=>item.review_key!==reviewKey||item.wallet_address?.toLowerCase()!==wallet.toLowerCase());return [{review_key:reviewKey,source_url:reviewSource.url,source_title:body.sourceTitle,claim_text:body.claimText,status:reviewStatus,rationale:body.rationale,reviewed_at:reviewedAt,wallet_address:wallet.toLowerCase(),symbol,issuer_name:body.issuerName,history:[]},...next];});
+      setReviewMessage("Evidence review saved to this wallet’s private Cloud Sync account.");
+    }catch(error){setReviewMessage(error.message||"Could not save this evidence review.");}
+    finally{setReviewBusy(false);}
+  }
   function persistSaved(next) {
     setSaved(next); localStorage.setItem(KEY,JSON.stringify(next));
     window.dispatchEvent(new CustomEvent("ppc:watchlist-updated",{detail:next}));
@@ -169,13 +217,25 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
       {mode==="evidence"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Primary-source evidence register</h2><p style={{color:"#929d94",fontSize:10}}>{status}</p>
-        <h3 style={{fontSize:11,marginTop:18}}>SEC filings</h3>
-        {filings.length?filings.map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #27312b"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#929d94",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Open SEC filing ↗</a>}</article>):<p style={{color:"#929d94",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}
+        <p style={{color:"#929d94",fontSize:11}}>Review an SEC filing or publisher source and save your assessment privately to the connected Cloud Sync account.</p>
+        <label style={{display:"grid",gap:6,maxWidth:520,color:"#929d94",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:10,font:"inherit"}} /></label>
+        <h3 style={{fontSize:11,marginTop:22}}>SEC filings</h3>
+        {filings.length?filings.map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #27312b"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#929d94",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC"})} style={{background:"transparent",border:"1px solid #536244",color:"#c5f27b",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#929d94",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}
         <h3 style={{fontSize:11,marginTop:20}}>News discovery leads</h3>
-        {items.length?items.map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #27312b"}}><b>{item.title}</b><p style={{color:"#929d94",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Review publisher ↗</a>}</article>):<p style={{color:"#929d94",fontSize:11}}>No news discovery items returned.</p>}
-        <p style={{color:"#657168",fontSize:10,marginTop:18}}>SEC filings are primary-source records. News items are discovery leads and must be verified against the original publisher.</p>
+        {items.length?items.map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #27312b"}}><b>{item.title}</b><p style={{color:"#929d94",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source})} style={{background:"transparent",border:"1px solid #536244",color:"#c5f27b",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#929d94",fontSize:11}}>No news discovery items returned.</p>}
+        {reviewSource&&<form onSubmit={saveEvidenceReview} style={{display:"grid",gap:10,border:"1px solid #536244",padding:14,marginTop:18,background:"#0d120f"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><b style={{fontSize:11}}>Evidence assessment</b><button type="button" onClick={()=>setReviewSource(null)} style={{background:"transparent",border:0,color:"#929d94"}}>Close</button></div>
+          <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
+          <label style={{display:"grid",gap:5,color:"#929d94",fontSize:10}}>Assessment<select value={reviewStatus} onChange={event=>setReviewStatus(event.target.value)} style={{background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}}><option value="confirmed">Confirmed</option><option value="challenged">Challenged</option><option value="unresolved">Unresolved</option></select></label>
+          <label style={{display:"grid",gap:5,color:"#929d94",fontSize:10}}>Rationale / research notes<textarea value={reviewRationale} onChange={event=>setReviewRationale(event.target.value)} rows={3} maxLength={2000} placeholder="Explain what the source supports, contradicts or leaves unresolved…" style={{background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9,font:"inherit",resize:"vertical"}} /></label>
+          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"#c5f27b",border:"1px solid #536244",color:"#10160b",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
+        </form>}
+        {reviewMessage&&<p role="status" style={{color:"#c5f27b",fontSize:10}}>{reviewMessage}</p>}
+        <section style={{borderTop:"1px solid #27312b",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"#929d94",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
+          {cloudReviews.length?cloudReviews.map(review=><article key={review.review_key+review.wallet_address} style={{padding:"10px 0",borderTop:"1px solid #27312b"}}><b style={{fontSize:11}}>{review.symbol} · {review.source_title}</b><p style={{color:"#929d94",fontSize:10}}>{review.status} · {review.reviewed_at||"Review saved"} · {review.wallet_address}</p>{review.rationale&&<p style={{color:"#c7d0c8",fontSize:11,whiteSpace:"pre-wrap"}}>{review.rationale}</p>}{review.source_url&&<a href={review.source_url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#929d94",fontSize:11}}>No private evidence reviews are saved for this account yet. Enable Cloud Sync to begin.</p>}
+        </section>
+        <p style={{color:"#657168",fontSize:10,marginTop:18}}>SEC filings are primary-source records. News items are discovery leads and must be verified against the original publisher. Evidence reviews are private to the authenticated Cloud Sync wallet.</p>
       </section>}
-
       {mode==="connections"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Tracked company network</h2><span style={{color:"#c5f27b",fontSize:10}}>{saved.length} nodes</span></div>
         <p style={{color:"#929d94",fontSize:11}}>A registry-backed map of companies in your tracking universe. Each node is a verified Base token contract; no off-chain ownership or corporate relationship is inferred.</p>
