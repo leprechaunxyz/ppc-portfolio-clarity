@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import WalletConnect from "./WalletConnect";
+import CloudSync from "./CloudSync";
 
 const NAV = [
   ["Overview","/overview"],["Portfolio","/portfolio"],["Signals","/signals"],["Research","/research"],
@@ -124,6 +125,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     <main data-native-main style={main}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #27312b",paddingBottom:15,color:"#87948a",fontSize:10}}><span>PPC / {title.toUpperCase()}</span><WalletConnect /></div>
       <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#c5f27b",fontWeight:750}}>{eyebrow}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#929d94",margin:0}}>{description}</p></header>
+      <CloudSync />
 
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#c5f27b",fontSize:10}}>{items.length} source items</span></div>
