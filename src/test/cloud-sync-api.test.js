@@ -232,7 +232,8 @@ test("every Cloud Sync client action maps to its matching Cloudflare Worker endp
     assert.equal(captured.url.pathname, "/v1" + expectedPath, action + " " + method);
     assert.equal(captured.options.headers["x-ppc-service"], ENV.PPC_DATA_WORKER_SECRET);
     if (method === "GET") {
-      assert.equal(captured.url.searchParams.get("address"), wallet.address.toLowerCase());
+      if (action === "push-public-key") assert.equal(captured.url.searchParams.has("address"), false);
+      else assert.equal(captured.url.searchParams.get("address"), wallet.address.toLowerCase());
     } else {
       const forwarded = JSON.parse(captured.options.body);
       assert.equal(forwarded.address, wallet.address.toLowerCase());
