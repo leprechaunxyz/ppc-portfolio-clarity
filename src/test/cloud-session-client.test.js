@@ -1,57 +1,130 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { createCloudSyncClient } from "../lib/cloud-sync-client.js";
 
-const bundle = await readFile(new URL("../public/assets/index-CzdTiGqH.js", import.meta.url), "utf8");
+const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const ok = (payload, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => payload });
+function deferred() {
+  let resolve, reject;
+  const promise = new Promise((yes,no) => { resolve=yes; reject=no; });
+  return { promise, resolve, reject };
+}
+function payloadFor(url, method = "GET") {
+  if (url === "/api/reviews?action=session") return ok({ authenticated:false, address:null }, 401);
+  if (url === "/api/reviews?action=challenge") return ok({ message:"PPC sign-in\nIssued At: 2026-12-06T00:00:00.000Z\nExpiration Time: 2026-12-06T00:10:00.000Z", nonce:"nonce-1", issuedAt:"2026-12-06T00:00:00.000Z", expiresAt:"2026-12-06T00:10:00.000Z" });
+  if (url === "/api/reviews?action=verify") return ok({ authenticated:true });
+  if (url === "/api/reviews") return ok({ reviews:[{ review_key:"evidence-1", status:"confirmed" }] });
+  if (url === "/api/reviews?action=watchlist") return ok({ watchlist:[] });
+  if (url === "/api/reviews?action=alerts") return ok({ subscriptions:[{symbol:"RKT",enabled:1,min_priority:"all"}],events:[{event_key:"alert-1"}] });
+  if (url === "/api/reviews?action=notification-preferences") return ok({ preferences:{notifyElevated:false,notifyStandard:true} });
+  if (url === "/api/reviews?action=monitoring-status") return ok({ monitoring:[{symbol:"RKT"}],intervalHours:6 });
+  if (url === "/api/reviews?action=email-preferences") return ok({ preferences:{email:"test@example.com",enabled:true,cadence:"daily"},providerConfigured:true });
+  if (url === "/api/reviews?action=email-delivery-status") return ok({ counts:{queued:1,retry:0,sent:2,failed:0},providerConfigured:true });
+  return ok({});
+}
+function createClient(fetchImpl, provider = { request:async()=> "0xsig" }, onState = () => {}) {
+  return createCloudSyncClient({ fetchImpl, getProvider:()=>provider, getLocalWatchlist:()=>[], setLocalWatchlist:()=>{}, onState });
+}
 
-test("wallet account changes clear account-scoped Cloud Sync state", () => {
-  const accountChange = bundle.match(/s!==n\.account&&\(n\.account=s,[\s\S]{0,900}?s\?\(ns\(s\)/);
-  assert.ok(accountChange, "wallet account subscription should reset state before restoring the new session");
-  for (const field of [
-    "n.authenticated=!1",
-    "n.cloudReviews={}",
-    "n.alertSubscriptions={}",
-    "n.alertEvents=[]",
-    "n.emailPreferences=",
-    "n.monitoringStatus=[]",
-    "n.pushEnabled=!1",
-  ]) assert.ok(accountChange[0].includes(field), `account switch must clear ${field}`);
+test("wallet account changes clear every account-scoped Cloud Sync field", async () => {
+  const client=createClient(async (url,options={})=>payloadFor(url,options.method));
+  await client.setAccount(A);
+  await client.signIn();
+  assert.equal(client.getState().authenticated,true);
+  assert.equal(client.getState().cloudReviews["evidence-1"].status,"confirmed");
+  assert.equal(client.getState().alertSubscriptions.RKT,"all");
+  assert.equal(client.getState().alertEvents.length,1);
+  assert.equal(client.getState().emailPreferences.email,"test@example.com");
+  assert.equal(client.getState().monitoringStatus.length,1);
+  await client.setAccount(B);
+  const state=client.getState();
+  assert.equal(state.account,B);
+  assert.equal(state.authenticated,false);
+  assert.deepEqual(state.cloudReviews,{});
+  assert.deepEqual(state.alertSubscriptions,{});
+  assert.deepEqual(state.alertEvents,[]);
+  assert.deepEqual(state.emailPreferences,{email:"",enabled:false,cadence:"immediate",providerConfigured:false,counts:{queued:0,retry:0,sent:0,failed:0}});
+  assert.deepEqual(state.monitoringStatus,[]);
+  assert.equal(state.pushEnabled,false);
 });
 
-test("late session restore cannot authenticate a wallet that is no longer connected", () => {
-  assert.ok(
-    bundle.includes("n.account?.toLowerCase()!==e.toLowerCase()"),
-    "session restore must compare the requested address to the currently connected wallet",
-  );
+test("late session restore cannot authenticate a wallet that is no longer connected", async () => {
+  const first=deferred();let sessionCalls=0;
+  const client=createClient(async url=>{
+    if(url==="/api/reviews?action=session"){sessionCalls++;return sessionCalls===1?first.promise:ok({authenticated:false,address:null},401);}
+    return payloadFor(url);
+  });
+  const restoreA=client.setAccount(A);
+  const restoreB=client.setAccount(B);
+  first.resolve(ok({authenticated:true,address:A}));
+  await Promise.all([restoreA,restoreB]);
+  assert.equal(client.getState().account,B);
+  assert.equal(client.getState().authenticated,false);
 });
 
-
-test("wallet account changes cancel a pending challenge before requesting a signature", () => {
-  const start = bundle.indexOf("async function ls()");
-  const end = bundle.indexOf("function Ae(){", start);
-  const signIn = bundle.slice(start, end);
-  const changed = signIn.indexOf("Wallet account changed during sign-in. No signature was requested.");
-  const sign = signIn.indexOf('method:"personal_sign"');
-  assert.ok(start >= 0 && end > start, "sign-in handler should be present");
-  assert.ok(changed >= 0 && changed < sign, "challenge response must be discarded before asking the wallet to sign");
+test("account change cancels a pending challenge before requesting a signature", async () => {
+  const challenge=deferred(),started=deferred();let signatureCalls=0,verifyCalls=0;
+  const client=createClient(async url=>{
+    if(url==="/api/reviews?action=challenge"){started.resolve();return challenge.promise;}
+    if(url==="/api/reviews?action=verify"){verifyCalls++;return ok({authenticated:true});}
+    return payloadFor(url);
+  },{request:async()=>{signatureCalls++;return "0xsig";}});
+  await client.setAccount(A);
+  const signing=client.signIn();
+  await started.promise;
+  await client.setAccount(B);
+  challenge.resolve(payloadFor("/api/reviews?action=challenge"));
+  await assert.rejects(signing,/No signature was requested/);
+  assert.equal(signatureCalls,0);
+  assert.equal(verifyCalls,0);
 });
 
-test("wallet account changes after signing prevent challenge verification", () => {
-  const start = bundle.indexOf("async function ls()");
-  const end = bundle.indexOf("function Ae(){", start);
-  const signIn = bundle.slice(start, end);
-  const signed = signIn.indexOf("Wallet account changed while signing. Verification was cancelled.");
-  const verify = signIn.indexOf("/api/reviews?action=verify");
-  assert.ok(signed >= 0 && signed < verify, "signature must not be submitted for a wallet that is no longer active");
+test("account change after signing prevents challenge verification", async () => {
+  const signature=deferred(),started=deferred();let verifyCalls=0;
+  const client=createClient(async url=>{
+    if(url==="/api/reviews?action=verify"){verifyCalls++;return ok({authenticated:true});}
+    return payloadFor(url);
+  },{request:async()=>{started.resolve();return signature.promise;}});
+  await client.setAccount(A);
+  const signing=client.signIn();
+  await started.promise;
+  await client.setAccount(B);
+  signature.resolve("0xsig");
+  await assert.rejects(signing,/Verification was cancelled/);
+  assert.equal(verifyCalls,0);
 });
 
-test("late verification and data responses cannot populate a different wallet session", () => {
-  const start = bundle.indexOf("async function ls()");
-  const end = bundle.indexOf("function Ae(){", start);
-  const signIn = bundle.slice(start, end);
-  const verified = signIn.indexOf("Wallet account changed during verification. Sign in again with the active wallet.");
-  const auth = signIn.indexOf("n.authenticated=!0");
-  assert.ok(verified >= 0 && verified < auth, "verification result must be checked before setting authenticated state");
-  assert.ok((signIn.match(/n\.account\?\.toLowerCase\(\)!==e/g) || []).length >= 5,
-    "account identity must be rechecked after asynchronous account-scoped requests");
+test("late verification cannot authenticate a different wallet session", async () => {
+  const verification=deferred(),started=deferred();let reviewReads=0;
+  const client=createClient(async url=>{
+    if(url==="/api/reviews?action=verify"){started.resolve();return verification.promise;}
+    if(url==="/api/reviews"){reviewReads++;return payloadFor(url);}
+    return payloadFor(url);
+  });
+  await client.setAccount(A);
+  const signing=client.signIn();
+  await started.promise;
+  await client.setAccount(B);
+  verification.resolve(ok({authenticated:true}));
+  await assert.rejects(signing,/active wallet/);
+  assert.equal(reviewReads,0);
+  assert.equal(client.getState().authenticated,false);
+});
+
+test("late review data cannot populate a different wallet session", async () => {
+  const reviews=deferred(),started=deferred();
+  const client=createClient(async url=>{
+    if(url==="/api/reviews") { started.resolve(); return reviews.promise; }
+    return payloadFor(url);
+  });
+  await client.setAccount(A);
+  const signing=client.signIn();
+  await started.promise;
+  await client.setAccount(B);
+  reviews.resolve(ok({reviews:[{review_key:"stale",status:"confirmed"}]}));
+  await assert.rejects(signing,/data was loading/);
+  assert.equal(client.getState().account,B);
+  assert.equal(client.getState().authenticated,false);
+  assert.deepEqual(client.getState().cloudReviews,{});
 });
