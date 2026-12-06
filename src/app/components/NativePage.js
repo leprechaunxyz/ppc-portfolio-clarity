@@ -34,10 +34,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const value=readJSON(KEY,[]);
       const next=Array.isArray(value)?value:[];
       setSaved(next);
-      if(!selectedAddress && next.length) {
-        setSelectedAddress(next[0].address);
-        setSelectedSymbol(next[0].symbol);
-      }
+      setSelectedAddress(current=>next.some(item=>item.address===current)?current:(next[0]?.address||""));
+      setSelectedSymbol(current=>next.some(item=>item.symbol===current)?current:(next[0]?.symbol||""));
     };
     const syncNotes = () => {
       const value=readJSON(NOTES_KEY,[]);
