@@ -94,6 +94,7 @@ export function createCloudSyncClient({
     const results = await Promise.allSettled([
       requestJSON("/api/reviews"),
       requestJSON("/api/reviews?action=alerts"),
+      requestJSON("/api/reviews?action=alert-events"),
       requestJSON("/api/reviews?action=notification-preferences"),
       requestJSON("/api/reviews?action=monitoring-status"),
       requestJSON("/api/reviews?action=email-preferences"),
@@ -103,10 +104,11 @@ export function createCloudSyncClient({
     const reviews = results[0];
     if (reviews.status === "rejected") throw reviews.reason;
     const alerts = results[1].status === "fulfilled" ? results[1].value : { subscriptions: [], events: [] };
-    const notification = results[2].status === "fulfilled" ? results[2].value : {};
-    const monitoring = results[3].status === "fulfilled" ? results[3].value : {};
-    const email = results[4].status === "fulfilled" ? results[4].value : {};
-    const delivery = results[5].status === "fulfilled" ? results[5].value : {};
+    const alertEvents = results[2].status === "fulfilled" ? results[2].value : {};
+    const notification = results[3].status === "fulfilled" ? results[3].value : {};
+    const monitoring = results[4].status === "fulfilled" ? results[4].value : {};
+    const email = results[5].status === "fulfilled" ? results[5].value : {};
+    const delivery = results[6].status === "fulfilled" ? results[6].value : {};
     state = {
       ...state,
       account: address,
@@ -115,7 +117,7 @@ export function createCloudSyncClient({
       alertSubscriptions: Object.fromEntries((alerts.subscriptions || [])
         .filter(item => Number(item.enabled) === 1 || item.enabled === true)
         .map(item => [String(item.symbol).toUpperCase(), item.min_priority || "all"])),
-      alertEvents: Array.isArray(alerts.events) ? alerts.events : [],
+      alertEvents: Array.isArray(alertEvents.events) ? alertEvents.events : [],
       notificationPreferences: notification.preferences || { notifyElevated: true, notifyStandard: true },
       monitoringStatus: Array.isArray(monitoring.monitoring) ? monitoring.monitoring : [],
       monitoringIntervalHours: Number(monitoring.intervalHours) || 6,
