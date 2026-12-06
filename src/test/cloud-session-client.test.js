@@ -192,3 +192,38 @@ test("wallet switch during watchlist merge prevents stale account data from bein
   assert.equal(client.getState().authenticated,false);
   assert.equal(localWrites,0);
 });
+
+
+test("removing a locally saved company deletes its authenticated remote watchlist record", async () => {
+  const remoteAddress="0xcccccccccccccccccccccccccccccccccccccccc";
+  const calls=[];
+  let local=[];
+  const client=createCloudSyncClient({
+    fetchImpl:async (url,options={})=>{
+      calls.push({url,method:options.method||"GET",body:options.body?JSON.parse(options.body):null});
+      if(url==="/api/reviews?action=session")return ok({authenticated:false,address:null},401);
+      if(url==="/api/reviews?action=challenge")return payloadFor(url,options.method);
+      if(url==="/api/reviews?action=verify")return ok({authenticated:true});
+      if(url==="/api/reviews")return ok({reviews:[]});
+      if(url==="/api/reviews?action=watchlist")return ok({watchlist:[{address:remoteAddress,name:"Remote Company",symbol:"REM"}]});
+      return payloadFor(url,options.method);
+    },
+    getProvider:()=>({request:async()=>"0xsig"}),
+    getLocalWatchlist:()=>local,
+    setLocalWatchlist:items=>{local=items;}
+  });
+  await client.setAccount(A);
+  await client.signIn();
+  assert.equal(local.length,1);
+  assert.equal(local[0].address,remoteAddress);
+
+  // Simulate the Watchlist page removing the company from local storage.
+  local=[];
+  await client.syncWatchlistFromLocal();
+
+  const deletions=calls.filter(call=>call.url==="/api/reviews?action=watchlist"&&call.method==="DELETE");
+  assert.equal(deletions.length,1);
+  assert.deepEqual(deletions[0].body,{tokenAddress:remoteAddress});
+  assert.deepEqual(local,[]);
+  assert.equal(calls.some(call=>call.url==="/api/reviews?action=watchlist"&&call.method==="POST"),false);
+});
