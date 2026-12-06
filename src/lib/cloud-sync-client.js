@@ -52,7 +52,7 @@ export function createCloudSyncClient({
     return payload;
   }
 
-  async function syncWatchlist(address, token) {
+  async function syncWatchlist(address, token, { pruneRemote = false } = {}) {
     let remote;
     try {
       remote = await requestJSON("/api/reviews?action=watchlist");
@@ -68,12 +68,35 @@ export function createCloudSyncClient({
         symbol: item.symbol,
       }))
       .filter(item => normalizeAddress(item.address) && item.name && item.symbol);
+    const localItems = (getLocalWatchlist() || [])
+      .map(item => ({ ...item, address: normalizeAddress(item.address) }))
+      .filter(item => item.address && item.name && item.symbol);
+    const localAddresses = new Set(localItems.map(item => item.address));
+    const retainedRemoteItems = pruneRemote
+      ? remoteItems.filter(item => localAddresses.has(normalizeAddress(item.address)))
+      : remoteItems;
+    if (pruneRemote) {
+      for (const item of remoteItems) {
+        if (!current(address, token)) return;
+        const key = normalizeAddress(item.address);
+        if (localAddresses.has(key)) continue;
+        try {
+          await requestJSON("/api/reviews?action=watchlist", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tokenAddress: key }),
+          });
+        } catch (error) {
+          if (current(address, token)) onError(error);
+        }
+      }
+    }
     const merged = new Map();
-    for (const item of [...(getLocalWatchlist() || []), ...remoteItems]) {
+    for (const item of [...localItems, ...retainedRemoteItems]) {
       const key = normalizeAddress(item.address);
       if (key && item.name && item.symbol) merged.set(key, { address: key, name: item.name, symbol: item.symbol });
     }
-    const remoteAddresses = new Set(remoteItems.map(item => normalizeAddress(item.address)));
+    const remoteAddresses = new Set(retainedRemoteItems.map(item => normalizeAddress(item.address)));
     for (const item of merged.values()) {
       if (!current(address, token)) return;
       if (remoteAddresses.has(normalizeAddress(item.address))) continue;
@@ -88,6 +111,13 @@ export function createCloudSyncClient({
       }
     }
     if (current(address, token)) setLocalWatchlist([...merged.values()]);
+  }
+
+  function syncWatchlistFromLocal() {
+    const address = account;
+    const token = generation;
+    if (!address || !state.authenticated) return Promise.resolve(false);
+    return syncWatchlist(address, token, { pruneRemote: true });
   }
 
   async function loadAuthenticatedData(address, token) {
@@ -206,5 +236,5 @@ export function createCloudSyncClient({
     publish();
   }
 
-  return { setAccount, signIn, refresh, destroy, getState: snapshot };
+  return { setAccount, signIn, refresh, syncWatchlistFromLocal, destroy, getState: snapshot };
 }
