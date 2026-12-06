@@ -7,12 +7,11 @@
     "node": ">=22 <27"
   },
   "scripts": {
-    "check": "node --check public/assets/index-CzdTiGqH.js && node --check api/assets.js && node --check api/market.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check api/legacy-assets.js && node --check lib/legacy-proxy.js && node --check vite.config.js && node --check appkit.js",
+    "check": "node --check api/assets.js && node --check api/market.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check api/legacy-assets.js && node --check lib/legacy-proxy.js && node --check appkit.js",
     "test": "node --test",
-    "build": "npm run build:legacy && next build",
+    "build": "next build",
     "dev": "next dev",
-    "start": "next start",
-    "build:legacy": "vite build --outDir .legacy-build && node ./copy-legacy-assets.mjs"
+    "start": "next start"
   },
   "dependencies": {
     "@reown/appkit": "1.8.24",
