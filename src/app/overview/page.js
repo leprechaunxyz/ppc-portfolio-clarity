@@ -15,14 +15,15 @@ export default function OverviewPage() {
   const [news, setNews] = useState([]);
   const [status, setStatus] = useState("Loading live data…");
   useEffect(() => {
-    setSaved(savedCompanies());
+    const initialSaved = savedCompanies();
+    setSaved(initialSaved);
     const sync = () => setSaved(savedCompanies());
     window.addEventListener("storage", sync);
     window.addEventListener("ppc:watchlist-updated", sync);
     let active = true;
     Promise.all([
       fetch("/api/assets").then(async r => { if (!r.ok) throw new Error("Asset registry unavailable"); return r.json(); }),
-      fetch("/api/news").then(async r => { if (!r.ok) throw new Error("News feed unavailable"); return r.json(); }).catch(() => ({items: []}))
+      fetch(initialSaved.length ? "/api/news?symbols=" + encodeURIComponent(initialSaved.map(item => item.symbol).filter(Boolean).slice(0, 8).join(",")) : "/api/news").then(async r => { if (!r.ok) throw new Error("News feed unavailable"); return r.json(); }).catch(() => ({items: []}))
     ]).then(([assets, headlines]) => {
       if (!active) return;
       const tokens = Array.isArray(assets.tokens) ? assets.tokens : Array.isArray(assets.assets) ? assets.assets : [];
@@ -34,7 +35,7 @@ export default function OverviewPage() {
   }, []);
   return <main className={styles.page}>
     <header className={styles.top}><a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a><nav style={{flexWrap:"wrap",justifyContent:"flex-end"}}><a className={styles.active} href="/overview">Overview</a><a href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a><a href="/signals">Signals</a><a href="/investigations">Investigations</a><a href="/dossiers">Dossiers</a><a href="/connections">Connections</a><a href="/evidence">Evidence</a><a href="/saved-companies">Saved</a><a href="/money-train">Money Train</a><a href="/settings">Settings</a></nav><WalletConnect /></header>
-    <section className={styles.hero}><div className={styles.kicker}>PORTFOLIO INTELLIGENCE · BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p>One place to follow supported tokenized companies, review issuer developments and understand your portfolio context.</p><div className={styles.actions}><a href="/watchlist">Explore companies <span>↗</span></a><a className={styles.secondary} href="/legacy">Open full application</a></div></section>
+    <section className={styles.hero}><div className={styles.kicker}>PORTFOLIO INTELLIGENCE · BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p>One place to follow supported tokenized companies, review issuer developments and understand your portfolio context.</p><div className={styles.actions}><a href="/watchlist">Explore companies <span>↗</span></a><a className={styles.secondary} href="/portfolio">Open portfolio</a></div></section>
     <section className={styles.stats}>
       <article><span>Saved companies</span><strong>{saved.length}</strong><small>Stored in this browser</small></article>
       <article><span>Money Train</span><strong>{saved.length}</strong><small>Automatically mirrors Saved Companies</small></article>
