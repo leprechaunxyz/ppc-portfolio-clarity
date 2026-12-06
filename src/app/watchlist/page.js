@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./watchlist.module.css";
+import WalletConnect from "../components/WalletConnect";
 
 const STORAGE_KEY = "ppc-watchlist";
 
@@ -82,7 +83,7 @@ export default function WatchlistPage() {
       <header className={styles.top}>
         <a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a>
         <nav><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a></nav>
-      </header>
+      <WalletConnect /></header>
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
         <h1>Watchlist</h1>
