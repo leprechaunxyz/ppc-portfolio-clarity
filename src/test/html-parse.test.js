@@ -1,11 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parse } from "parse5";
 
-test("production landing HTML has no parser errors", () => {
-  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-  const errors = [];
-  parse(html, { onParseError: (error) => errors.push(error) });
-  assert.deepEqual(errors, []);
+test("native Next.js root layout imports the global design system and metadata", () => {
+  const layout = readFileSync(new URL("../app/layout.js", import.meta.url), "utf8");
+  assert.match(layout, /globals\.css/);
+  assert.match(layout, /metadata/);
+  assert.match(layout, /PPC Portfolio Clarity/);
+});
+
+test("root route enters the native React overview instead of an HTML entrypoint", () => {
+  const page = readFileSync(new URL("../app/page.js", import.meta.url), "utf8");
+  assert.match(page, /redirect\(["']\/overview["']\)/);
 });

@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+
+const port = 3187;
+const origin = "http://127.0.0.1:" + port;
+const routes = [
+  ["/", "Know what you hold."],
+  ["/overview", "Know what you hold."],
+  ["/watchlist", "Watchlist"],
+  ["/portfolio", "Portfolio"],
+  ["/research", "Research"],
+  ["/signals", "Signals"],
+  ["/investigations", "Investigations"],
+  ["/dossiers", "Dossiers"],
+  ["/connections", "Connections"],
+  ["/evidence", "Evidence"],
+  ["/saved-companies", "Saved Companies"],
+  ["/money-train", "Money Train"],
+  ["/settings", "Settings"],
+];
+
+const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], {
+  cwd: process.cwd(),
+  env: { ...process.env, PORT: String(port) },
+  stdio: "ignore",
+});
+
+try {
+  let ready = false;
+  for (let attempt = 0; attempt < 60; attempt++) {
+    if (server.exitCode !== null) throw new Error("Next.js production server exited before becoming ready.");
+    try {
+      const response = await fetch(origin + "/overview");
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await delay(250);
+  }
+  assert.equal(ready, true, "Next.js production server did not become ready.");
+
+  for (const [path, expected] of routes) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 200, path + " should return HTTP 200");
+    assert.match(response.headers.get("content-type") || "", /text\/html/i, path + " should render HTML");
+    const html = await response.text();
+    assert.match(html, /<html[^>]*data-theme="dark"/i, path + " should use the native dark theme");
+    assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
+    assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
+    assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
+    assert.ok(html.includes(expected), path + " should render its expected page content");
+    process.stdout.write("PASS " + path + "\n");
+  }
+  process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
+} finally {
+  server.kill("SIGTERM");
+}

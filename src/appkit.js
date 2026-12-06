@@ -3,7 +3,7 @@ import { EthersAdapter } from "@reown/appkit-adapter-ethers";
 import { base } from "@reown/appkit/networks";
 
 const projectId =
-  import.meta.env.VITE_REOWN_PROJECT_ID ||
+  process.env.NEXT_PUBLIC_REOWN_PROJECT_ID ||
   "5918c78cd3a96bce3c5844506d6cdba7";
 
 if (!projectId) throw new Error("Missing Reown project ID");

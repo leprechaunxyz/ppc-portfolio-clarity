@@ -1,0 +1,274 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { createCloudSyncClient } from "../../lib/cloud-sync-client";
+import { mergeCloudSyncViewState } from "../../lib/cloud-sync-view-state";
+
+const WATCHLIST_KEY = "ppc-watchlist";
+
+function decodeVapidKey(value) {
+  const base64=String(value||"").replace(/-/g,"+").replace(/_/g,"/");
+  const padded=base64+"=".repeat((4-base64.length%4)%4);
+  return Uint8Array.from(atob(padded),char=>char.charCodeAt(0));
+}
+
+export default function CloudSync() {
+  const kitRef=useRef(null);
+  const providerRef=useRef(null);
+  const clientRef=useRef(null);
+  const [account,setAccount]=useState(null);
+  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[]});
+  const [message,setMessage]=useState("Checking wallet connection…");
+  const [busy,setBusy]=useState(false);
+  const [consent,setConsent]=useState(false);
+  const [watchlist,setWatchlist]=useState([]);
+  const [preferenceBusy,setPreferenceBusy]=useState(false);
+  const [emailDraft,setEmailDraft]=useState("");
+  const [emailEnabled,setEmailEnabled]=useState(false);
+  const [emailCadence,setEmailCadence]=useState("immediate");
+
+  useEffect(()=>{
+    let active=true;
+    try { const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]"); setWatchlist(Array.isArray(local)?local:[]); } catch {}
+    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}clientRef.current?.syncWatchlistFromLocal?.().catch(error=>active&&setMessage(error?.message||"Could not sync Watchlist changes."));};
+    window.addEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+    window.addEventListener("storage",syncLocalWatchlist);
+    let unsubAccount;
+    let unsubProviders;
+    import("../../appkit.js").then(({appKit})=>{
+      if(!active)return;
+      kitRef.current=appKit;
+      const client=createCloudSyncClient({
+        getProvider:()=>providerRef.current,
+        getLocalWatchlist:()=>{
+          try{return JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");}catch{return [];}
+        },
+        setLocalWatchlist:items=>{
+          localStorage.setItem(WATCHLIST_KEY,JSON.stringify(items));
+          if(active)setWatchlist(items);
+        },
+        onState:next=>{if(active)setSync(current=>mergeCloudSyncViewState(next,current));},
+        onError:error=>{if(active)setMessage(error?.message||"Cloud Sync could not refresh account data.");}
+      });
+      clientRef.current=client;
+      unsubProviders=appKit.subscribeProviders(state=>{providerRef.current=state?.eip155||null;});
+      unsubAccount=appKit.subscribeAccount(state=>{
+        const next=state?.isConnected&&state?.address?state.address:null;
+        if(!active)return;
+        setAccount(next);
+        setConsent(false);
+        setMessage(next?"Checking this wallet's Cloud Sync session…":"Connect a wallet to enable Cloud Sync.");
+        client.setAccount(next).then(()=>{
+          if(!active)return;
+          setMessage(client.getState().authenticated?"Cloud Sync connected for this wallet.":next?"Wallet connected. Enable Cloud Sync to authenticate this account.":"Connect a wallet to enable Cloud Sync.");
+        }).catch(error=>active&&setMessage(error?.message||"Could not restore the Cloud Sync session."));
+      });
+    }).catch(()=>active&&setMessage("Cloud Sync could not initialize. Wallet connection may still be used for portfolio scans."));
+    return ()=>{
+      active=false;
+      window.removeEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+      window.removeEventListener("storage",syncLocalWatchlist);
+      if(typeof unsubAccount==="function")unsubAccount();
+      if(typeof unsubProviders==="function")unsubProviders();
+      clientRef.current?.destroy();
+      clientRef.current=null;
+    };
+  },[]);
+
+  async function openWallet(){
+    if(!kitRef.current){setMessage("Wallet connection is still initializing. Please retry.");return;}
+    try{await kitRef.current.open({view:"Connect"});}
+    catch(error){setMessage(error?.message||"Wallet connection could not be opened.");}
+  }
+  async function signIn(){
+    if(!account){setConsent(false);await openWallet();return;}
+    if(!clientRef.current){setMessage("Cloud Sync is still initializing. Please retry.");return;}
+    if(!providerRef.current){setMessage("Wallet signing provider is not ready. Reconnect your wallet and retry.");return;}
+    setBusy(true);setConsent(false);setMessage("Requesting a one-time wallet message signature…");
+    try{
+      await clientRef.current.signIn();
+      setMessage("Cloud Sync connected. Reviews, saved companies and alert settings are synced for this wallet.");
+    }catch(error){setMessage(error?.message||"Cloud Sync sign-in failed. Please retry.");}
+    finally{setBusy(false);}
+  }
+  async function refresh(){
+    if(!clientRef.current){setMessage("Cloud Sync is still initializing. Please retry.");return;}
+    setBusy(true);setMessage("Refreshing private Cloud Sync data…");
+    try{await clientRef.current.refresh();setMessage("Cloud Sync data refreshed.");}
+    catch(error){setMessage(error?.message||"Cloud Sync refresh failed. Re-authenticate if the session expired.");}
+    finally{setBusy(false);}
+  }
+
+
+  useEffect(()=>{
+    if(!sync.authenticated)return;
+    setEmailDraft(sync.emailPreferences?.email||"");
+    setEmailEnabled(!!sync.emailPreferences?.enabled);
+    setEmailCadence(sync.emailPreferences?.cadence||"immediate");
+    cloudRequest("/api/reviews?action=push-subscription")
+      .then(payload=>setSync(current=>({...current,pushEnabled:!!payload.enabled})))
+      .catch(()=>{});
+  },[sync.authenticated,sync.emailPreferences?.email,sync.emailPreferences?.enabled,sync.emailPreferences?.cadence]);
+
+  async function cloudRequest(url,options={}) {
+    const response=await fetch(url,{credentials:"include",...options,headers:{Accept:"application/json",...(options.headers||{})}});
+    const payload=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(payload.error||payload.message||"Cloud Sync request failed.");
+    return payload;
+  }
+  async function toggleAlert(symbol,enabled) {
+    setPreferenceBusy(true);
+    try{
+      await cloudRequest("/api/reviews?action=alerts",{method:enabled?"POST":"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,enabled,minPriority:"all"})});
+      setSync(current=>{
+        const next={...current.alertSubscriptions};
+        if(enabled)next[symbol]="all";else delete next[symbol];
+        return {...current,alertSubscriptions:next};
+      });
+      setMessage(enabled?symbol+" alerts enabled.":symbol+" alerts disabled.");
+    }catch(error){setMessage(error?.message||"Could not update company alerts.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function markAlertRead(eventKey) {
+    setPreferenceBusy(true);
+    try{
+      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventKey})});
+      setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>item.event_key===eventKey?{...item,is_read:1}:item)}));
+    }catch(error){setMessage(error?.message||"Could not update alert status.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function markAllAlertsRead() {
+    setPreferenceBusy(true);
+    try{
+      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({all:true})});
+      setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>({...item,is_read:1}))}));
+    }catch(error){setMessage(error?.message||"Could not update alert status.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function saveNotificationPreferences(patch) {
+    setPreferenceBusy(true);
+    const next={...sync.notificationPreferences,...patch};
+    try{
+      const payload=await cloudRequest("/api/reviews?action=notification-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});
+      setSync(current=>({...current,notificationPreferences:payload.preferences||next}));
+      setMessage("Browser notification preferences saved.");
+    }catch(error){setMessage(error?.message||"Could not save notification preferences.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function saveEmailPreferences() {
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address to save email delivery settings.");return;}
+    setPreferenceBusy(true);
+    try{
+      const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
+      setSync(current=>({...current,emailPreferences:{...current.emailPreferences,...(payload.preferences||{}),providerConfigured:!!payload.providerConfigured}}));
+      setMessage(emailEnabled?"Email delivery settings saved.":"Email alerts disabled.");
+    }catch(error){setMessage(error?.message||"Could not save email settings.");}
+    finally{setPreferenceBusy(false);}
+  }
+  async function togglePush() {
+    setPreferenceBusy(true);
+    try{
+      if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.isSecureContext)throw new Error("Background push is not supported in this browser context.");
+      const registration=await navigator.serviceWorker.register("/sw.js");
+      await navigator.serviceWorker.ready;
+      let subscription=await registration.pushManager.getSubscription();
+      if(subscription&&sync.pushEnabled){
+        await cloudRequest("/api/reviews?action=push-subscription",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})});
+        setSync(current=>({...current,pushEnabled:false}));
+        await subscription.unsubscribe();
+        setMessage("Background push disabled.");
+      }else{
+        let created=false;
+        if(!subscription){
+          if(!("Notification" in window))throw new Error("This browser does not support notifications.");
+          if(await Notification.requestPermission()!=="granted")throw new Error("Allow browser notifications to enable background push.");
+          const key=await cloudRequest("/api/reviews?action=push-public-key");
+          subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(key.publicKey)});
+          created=true;
+        }
+        try{
+          await cloudRequest("/api/reviews?action=push-subscription",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(subscription.toJSON())});
+        }catch(error){if(created)await subscription.unsubscribe();throw error;}
+        setSync(current=>({...current,pushEnabled:true}));
+        setMessage("Background push enabled for this wallet.");
+      }
+    }catch(error){setMessage(error?.message||"Could not configure background push.");}
+    finally{setPreferenceBusy(false);}
+  }
+
+  const button={border:"1px solid #536244",background:sync.authenticated?"#172119":"#c5f27b",color:sync.authenticated?"#c5f27b":"#10160b",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
+  const muted={color:"#929d94",fontSize:10};
+  return <section style={{border:"1px solid #27312b",background:"#111614",padding:14,marginTop:12}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+      <div><div style={{color:"#c5f27b",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
+      <span style={{color:sync.authenticated?"#c5f27b":"#929d94",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
+    </div>
+    <p style={{...muted,margin:"9px 0"}}>{message}</p>
+    {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
+    <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
+      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
+      {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
+    </div>
+
+    {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid #27312b",paddingTop:10}}>
+      <summary style={{cursor:"pointer",color:"#c5f27b",fontSize:10}}>Manage alerts, email and push preferences</summary>
+      <div style={{display:"grid",gap:14,marginTop:14}}>
+        <section>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+            <b style={{fontSize:10}}>Recent account alerts</b>
+            {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
+          </div>
+          {sync.alertEvents?.length?sync.alertEvents.slice(0,8).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #27312b",opacity:item.is_read?0.65:1}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}>
+              <b style={{fontSize:11}}>{item.symbol} · {item.title}</b>
+              {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
+            </div>
+            <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
+            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#c5f27b",fontSize:10,marginTop:4}}>Review source ↗</a>}
+          </article>):<p style={muted}>No account alerts have been recorded yet.</p>}
+        </section>
+        <section>
+          <b style={{fontSize:10}}>Company alerts</b>
+          <p style={muted}>Choose which tracked companies should generate account alerts.</p>
+          {watchlist.length?watchlist.map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#c1cbc2"}}>
+            <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
+            {item.name} · {item.symbol}
+          </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
+        </section>
+        <section style={{borderTop:"1px solid #27312b",paddingTop:12}}>
+          <b style={{fontSize:10}}>Browser notifications</b>
+          {["notifyElevated","notifyStandard"].map(key=><label key={key} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#c1cbc2"}}>
+            <input type="checkbox" checked={!!sync.notificationPreferences?.[key]} disabled={preferenceBusy} onChange={event=>saveNotificationPreferences({[key]:event.target.checked})} />
+            {key==="notifyElevated"?"Notify on elevated-priority developments":"Notify on standard-priority developments"}
+          </label>)}
+          <button type="button" disabled={preferenceBusy} onClick={togglePush} style={{...button,marginTop:7}}>{sync.pushEnabled?"Disable background push":"Enable background push"}</button>
+        </section>
+        <section style={{borderTop:"1px solid #27312b",paddingTop:12,display:"grid",gap:8}}>
+          <b style={{fontSize:10}}>Email delivery</b>
+          <label style={{fontSize:10,color:"#929d94"}}>Email address<input type="email" value={emailDraft} onChange={event=>setEmailDraft(event.target.value)} placeholder="name@example.com" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}} /></label>
+          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"#c1cbc2"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
+          <label style={{fontSize:10,color:"#929d94"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
+          <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
+          <small style={muted}>Queue {sync.emailPreferences?.counts?.queued||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
+        </section>
+      </div>
+    </details>}
+
+    {consent&&<div role="dialog" aria-modal="true" aria-labelledby="cloud-sync-consent-title" style={{position:"fixed",inset:0,zIndex:10050,background:"rgba(0,0,0,.78)",display:"grid",placeItems:"center",padding:18}}>
+      <div style={{maxWidth:520,width:"100%",background:"#111614",border:"1px solid #536244",padding:22,boxShadow:"0 20px 80px rgba(0,0,0,.5)"}}>
+        <div style={{color:"#c5f27b",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / WALLET AUTHENTICATION</div>
+        <h2 id="cloud-sync-consent-title" style={{fontSize:22,margin:"10px 0"}}>One message signature required</h2>
+        <p style={{color:"#c1cbc2",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to sign a one-time authentication message to prove you control this address and enable private account sync.</p>
+        <div style={{borderTop:"1px solid #27312b",borderBottom:"1px solid #27312b",padding:"12px 0",margin:"14px 0",fontSize:11,color:"#aab6ab"}}>
+          <p><b style={{color:"#eef2ec"}}>What it does:</b> authenticates your wallet for private Cloud Sync.</p>
+          <p><b style={{color:"#eef2ec"}}>What it does not do:</b> no transaction, no gas fee, no token approval, and no transfer of funds.</p>
+        </div>
+        <p style={{color:"#edb57a",fontSize:10}}>Only continue if your wallet requests a message signature. Reject any transaction or token-approval request.</p>
+        <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:18}}>
+          <button type="button" onClick={()=>setConsent(false)} style={{...button,background:"transparent",color:"#c1cbc2"}}>Cancel</button>
+          <button type="button" onClick={signIn} disabled={busy} style={button}>Continue to wallet</button>
+        </div>
+      </div>
+    </div>}
+  </section>;
+}
