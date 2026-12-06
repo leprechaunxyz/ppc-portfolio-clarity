@@ -1,0 +1,41 @@
+import { createAppKit } from "@reown/appkit";
+import { EthersAdapter } from "@reown/appkit-adapter-ethers";
+import { base } from "@reown/appkit/networks";
+
+const projectId =
+  import.meta.env.VITE_REOWN_PROJECT_ID ||
+  "5918c78cd3a96bce3c5844506d6cdba7";
+
+if (!projectId) throw new Error("Missing Reown project ID");
+
+const appKit = createAppKit({
+  adapters: [new EthersAdapter()],
+  networks: [base],
+  defaultNetwork: base,
+  enableWalletConnect: true,
+  enableInjected: true,
+  enableEIP6963: true,
+  allWallets: "SHOW",
+  // Prefer app deep links over universal links for mobile wallet handoff.
+  // Universal links can open a second browser context and strand the dApp modal.
+  experimental_preferUniversalLinks: false,
+  debug: false,
+  showWallets: true,
+  projectId,
+  metadata: {
+    name: "PPC — Portfolio Clarity",
+    description: "Read-only Base tokenized-stock portfolio intelligence",
+    url: window.location.origin,
+    icons: [new URL("/favicon.svg", window.location.origin).toString()],
+  },
+  themeMode: "dark",
+  themeVariables: {
+    "--w3m-accent": "#c5f27b",
+    "--w3m-color-mix": "#0b0e0d",
+    "--w3m-color-mix-strength": 24,
+    "--w3m-border-radius-master": "0px",
+  },
+  features: { analytics: false, email: false, socials: [] },
+});
+
+export { appKit };

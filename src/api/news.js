@@ -1,26 +1,57 @@
 import newsCore from "../lib/news-core.cjs";
-
-const { filingText, extract8KSections, isLikelyCompanyNews, xml, containsExactPhrase } = newsCore;
-const companies = {
-  AAPL: { name: "Apple", cik: "0000320193" },
-  MSFT: { name: "Microsoft", cik: "0000789019" },
-  NVDA: { name: "NVIDIA", cik: "0001045810" },
-  META: { name: "Meta Platforms", cik: "0001326801" },
-  GOOGL: { name: "Alphabet", cik: "0001652044" },
-  AMZN: { name: "Amazon", cik: "0001018724" },
-  TSLA: { name: "Tesla", cik: "0001318605" },
-  MSTR: { name: "Strategy", cik: "0001050446" },
-  COIN: { name: "Coinbase", cik: "0001679788" },
-  CRCL: { name: "Circle", cik: "0001876042" },
-  INTC: { name: "Intel", cik: "0000050863" },
-  ORCL: { name: "Oracle", cik: "0001341439" },
-  SNDK: { name: "SanDisk", cik: "0002023554" },
-  SPCX: { name: "SpaceX", cik: null }
-};
-const NEWS_HEADERS = { "User-Agent": "PPC Portfolio Intelligence/1.0", "Accept": "application/rss+xml, application/xml, text/xml" };
-const SEC_USER_AGENT = String(process.env.SEC_USER_AGENT || "").trim();
-const SEC_HEADERS = { "User-Agent": SEC_USER_AGENT, "Accept": "application/json, text/html" };
-const NEWS_ANGLES = [
-  { suffix: "stock", angle: "general coverage" },
-  { suffix: "(lawsuit OR investigation OR recall OR breach OR delay OR regulatory OR downgrade OR impairment OR loss)", angle: "potential downside context" },
-  { suffix: "(guidance OR contract OR launch OR approval OR growth OR expansion OR results)", angle: "potential upside or operating cont��󞀀
+const { normalizeSymbol, resolveCompanies, normalizeFilings, parseNewsRss } = newsCore;
+const SEC_HEADERS = { "user-agent": process.env.SEC_USER_AGENT || "PPC Portfolio Clarity research contact support@ppc.example", "accept-encoding": "gzip, deflate" };
+async function loadSecFilings(companies) {
+  const results = await Promise.all(companies.map(async (company) => {
+    const cik = String(company.cik_str).padStart(10, "0");
+    const response = await fetch("https://data.sec.gov/submissions/CIK" + cik + ".json", { headers: SEC_HEADERS });
+    if (!response.ok) throw new Error("SEC submissions returned HTTP " + response.status + " for " + company.ticker);
+    return normalizeFilings(await response.json(), company);
+  }));
+  return results.flat().sort((a,b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 60);
+}
+async function loadNewsDiscovery(companies, symbols, query) {
+  const searches = companies.length
+    ? companies.map((company) => ({ symbol: company.ticker, query: '"' + company.title + '"' }))
+    : (symbols.length ? symbols : [query]).map((symbol) => ({ symbol, query: String(symbol) }));
+  const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
+  const batches = await Promise.allSettled(unique.map(async (search) => {
+    const params = new URLSearchParams({ q: search.query, hl: "en-US", gl: "US", ceid: "US:en" });
+    const response = await fetch("https://news.google.com/rss/search?" + params.toString(), {
+      headers: { "user-agent": "PPC Portfolio Clarity/1.0 (+research discovery)", accept: "application/rss+xml, application/xml, text/xml" },
+    });
+    if (!response.ok) throw new Error("News RSS returned HTTP " + response.status);
+    return parseNewsRss(await response.text(), search.symbol, 12);
+  }));
+  const items = batches.flatMap((result) => result.status === "fulfilled" ? result.value : []);
+  const deduped = [...new Map(items.map((item) => [item.url, item])).values()];
+  return { items: deduped.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 60), failures: batches.filter((result) => result.status === "rejected").length };
+}
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+  if (req.method === "OPTIONS") return res.status(204).end();
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+  const symbols = String(req.query?.symbols || "").split(",").map((v) => v.trim()).filter(Boolean).slice(0, 8);
+  const query = String(req.query?.q || "").trim().slice(0, 120);
+  if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
+  try {
+    const registryResponse = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: SEC_HEADERS });
+    if (!registryResponse.ok) throw new Error("SEC ticker directory returned HTTP " + registryResponse.status);
+    const companies = resolveCompanies(await registryResponse.json(), symbols, query);
+    const [sec, news] = await Promise.allSettled([loadSecFilings(companies), loadNewsDiscovery(companies, symbols.map(normalizeSymbol), query)]);
+    const filings = sec.status === "fulfilled" ? sec.value : [];
+    const items = news.status === "fulfilled" ? news.value.items : [];
+    const secError = sec.status === "rejected" ? sec.reason?.message || "SEC unavailable" : null;
+    const newsFailures = news.status === "fulfilled" ? news.value.failures : 1;
+    return res.status(200).json({
+      items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
+      diagnostics: { symbolsRequested: symbols.length, companiesMatched: companies.length, secFailures: secError ? 1 : 0, secError, newsSearchFailures: newsFailures, newsDiscoveryAvailable: news.status === "fulfilled" && newsFailures < Math.max(1, companies.length || symbols.length) },
+      note: "SEC records are primary-source filings. News RSS results are discovery leads; verify claims against the linked publisher source.",
+      partial: Boolean(secError || newsFailures),
+    });
+  } catch (error) {
+    return res.status(502).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), error: "Research sources are temporarily unavailable", detail: error.message });
+  }
+}

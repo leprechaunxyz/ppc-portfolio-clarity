@@ -1,4 +1,60 @@
-function decode(s){return s.replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&#(\d+);/g,(_,n)=>String.fromCharCode(Number(n))).replace(/&#x([a-f\d]+);/gi,(_,n)=>String.fromCharCode(parseInt(n,16)));}
-function filingText(html){return decode(html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi," ").replace(/<\/(p|div|tr|h[1-6]|li|br|table)>/gi,"\n").replace(/<[^>]+>/g," ").replace(/[\t\f\r ]+/g," ").replace(/\n[ \t]+/g,"\n")).replace(/\n{3,}/g,"\n\n").trim();}
-function classifySection(item){
- const map={"1.01":{category:"Material agreement",description:"A material definitive agreement is reported. Review counterparties, obligations, conditions and termination clauses.",review:["Counterparty identity","Consideration and obligations","Conditions precedent","Termination rights"]},"1.02":{category:"Agreement termination",description:"A material definitive agreement termination is reported. Determine whether termination is expected, disputed or completed.",review:["Reason for termination","Effective date","Financial consequences","Replacement arrangements"]},"2.02":{category:"Financial results or update",description:"Results of operations or financial condition are reported. Compare the filing with prior guidance and reported periods.",review:["Revenue and profitability","Guidance changes","Cash flow and liquidity","Non-GAAP reconciliation"]},"2.03":{category��󞀀
+const FORMS = new Set(["10-K","10-Q","8-K","20-F","6-K","S-1","S-3","DEF 14A"]);
+function normalizeSymbol(value) { return String(value || "").trim().toUpperCase().replace(/\.\w+$/, "").replace(/C$/, ""); }
+function resolveCompanies(registry, symbols, query) {
+  const entries = Object.values(registry || {}).filter((entry) => entry && entry.cik_str && entry.ticker);
+  const wanted = new Set((symbols || []).map(normalizeSymbol).filter(Boolean));
+  if (query) {
+    const q = String(query).trim().toLowerCase();
+    const normalizeCompanyName = (value) => String(value || "").toLowerCase().replace(/\b(incorporated|inc|corporation|corp|company|co|limited|ltd)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+    const exactName = entries.filter((entry) => normalizeCompanyName(entry.title) === normalizeCompanyName(q));
+    const exact = entries.filter((entry) => String(entry.ticker).toLowerCase() === q || String(entry.title || "").toLowerCase() === q);
+    const normalizeWords = (value) => " " + String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    const phrase = " " + q.replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    const partial = exact.length ? exact : exactName.length ? exactName : entries.filter((entry) => normalizeWords(entry.title).includes(phrase) || String(entry.ticker).toLowerCase() === q);
+    for (const entry of partial.slice(0, 8)) wanted.add(normalizeSymbol(entry.ticker));
+  }
+  return entries.filter((entry) => wanted.has(normalizeSymbol(entry.ticker))).slice(0, 8);
+}
+function normalizeFilings(payload, company, limit = 12) {
+  const recent = payload?.filings?.recent || {};
+  const forms = recent.form || [];
+  const results = [];
+  for (let i = 0; i < forms.length && results.length < limit; i++) {
+    const form = String(forms[i] || "");
+    if (!FORMS.has(form)) continue;
+    const accession = String(recent.accessionNumber?.[i] || "").replace(/-/g, "");
+    const primary = String(recent.primaryDocument?.[i] || "");
+    const filedAt = String(recent.filingDate?.[i] || "");
+    const cik = String(company.cik_str).padStart(10, "0");
+    if (!accession || !/^\d{10}$/.test(cik) || !/^[A-Za-z0-9._-]+$/.test(primary)) continue;
+    results.push({ symbol: normalizeSymbol(company.ticker), company: company.title || company.ticker, title: company.title + " filed " + form, form, filedAt, url: "https://www.sec.gov/Archives/edgar/data/" + Number(cik) + "/" + accession + "/" + primary, source: "SEC EDGAR", sourceType: "official_filing" });
+  }
+  return results;
+}
+function decodeXml(value) {
+  return String(value || "").replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
+}
+function tagValue(xml, tag) {
+  const match = String(xml || "").match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  return match ? decodeXml(match[1]) : "";
+}
+function parseNewsRss(xml, symbol, limit = 12) {
+  const items = [];
+  const blocks = String(xml || "").match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) || [];
+  for (const block of blocks) {
+    const title = tagValue(block, "title"), rawLink = tagValue(block, "link");
+    const publishedAt = tagValue(block, "pubDate"), source = tagValue(block, "source");
+    let url;
+    try { url = new URL(rawLink); } catch { continue; }
+    if (url.protocol !== "https:" || !title || !publishedAt || Number.isNaN(Date.parse(publishedAt))) continue;
+    if (items.some((item) => item.url === url.toString())) continue;
+    items.push({ symbol: normalizeSymbol(symbol), title, url: url.toString(), publishedAt: new Date(publishedAt).toISOString(), source: source || url.hostname.replace(/^www\./, ""), sourceType: "news_discovery", provider: "Google News RSS" });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+module.exports = { normalizeSymbol, resolveCompanies, normalizeFilings, parseNewsRss };

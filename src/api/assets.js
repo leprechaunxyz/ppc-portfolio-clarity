@@ -1,7 +1,50 @@
-export default async function handler(req,res){
-  res.setHeader("Access-Control-Allow-Origin","*");res.setHeader("Access-Control-Allow-Methods","GET,OPTIONS");res.setHeader("Cache-Control","s-maxage=300, stale-while-revalidate=600");
-  if(req.method==="OPTIONS")return res.status(204).end();if(req.method!=="GET")return res.status(405).json({error:"Method not allowed"});
-  try{let all=[],page=null,pagesRead=0;for(let i=0;i<10;i++){const u=new URL("https://api.coinbase.com/v1/tokenized-stocks");u.searchParams.set("include_zero_supply","false");u.searchParams.set("page_size","500");if(page)u.searchParams.set("page_token",page);const r=await fetch(u);if(!r.ok)throw new Error("Coinbase token registry returned "+r.status);const j=await r.json();all.push(...(j.tokens||[]));pagesRead++;page=j.next_page_token;if(!page)break;}
-  return res.status(200).json({chainId:8453,pagesRead,paginationComplete:!page,source:"Coinbase Tokenized Stocks API",sourceUrl:"https://api.coinbase.com/v1/tokenized-stocks",fetchedAt:new Date().toISOString(),tokens:all.map(t=>({address:t.contract_address,symbol:t.symbol,name:t.name,decimals:t.decimals,icon:t.icon_url,isin:t.isin,multiplier:t.multiplier??1,navPrice:t.nav_price??null,navUpdatedAt:t.nav_price_updated_at??null,totalSupply:t.total_supply??null,pausedFeatures:t.paused_features||[]}))});}
-  catch(e){return res.status(502).json({error:"Could not load verified token registry",detail:e.message})}
+export default async function handler(req, res) {
+  res.setHeader("Access-Control-Allow-Origin", "*");
+  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
+  res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
+  if (req.method === "OPTIONS") return res.status(204).end();
+  if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
+
+  try {
+    const tokens = [];
+    let pageToken = null;
+    let pagesRead = 0;
+    for (let page = 0; page < 10; page++) {
+      const url = new URL("https://api.coinbase.com/v1/tokenized-stocks");
+      url.searchParams.set("include_zero_supply", "false");
+      url.searchParams.set("page_size", "500");
+      if (pageToken) url.searchParams.set("page_token", pageToken);
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Coinbase token registry returned HTTP " + response.status);
+      const payload = await response.json();
+      tokens.push(...(Array.isArray(payload.tokens) ? payload.tokens : []));
+      pagesRead++;
+      pageToken = payload.next_page_token || null;
+      if (!pageToken) break;
+    }
+    const normalized = tokens.map((token) => ({
+      address: token.contract_address,
+      symbol: token.symbol,
+      name: token.name,
+      decimals: token.decimals,
+      icon: token.icon_url ?? null,
+      isin: token.isin ?? null,
+      multiplier: token.multiplier ?? 1,
+      navPrice: token.nav_price ?? null,
+      navUpdatedAt: token.nav_price_updated_at ?? null,
+      totalSupply: token.total_supply ?? null,
+      pausedFeatures: token.paused_features || [],
+    }));
+    return res.status(200).json({
+      chainId: 8453,
+      pagesRead,
+      paginationComplete: !pageToken,
+      source: "Coinbase Tokenized Stocks API",
+      sourceUrl: "https://api.coinbase.com/v1/tokenized-stocks",
+      fetchedAt: new Date().toISOString(),
+      tokens: normalized,
+    });
+  } catch (error) {
+    return res.status(502).json({ error: "Could not load verified token registry", detail: error.message });
+  }
 }
