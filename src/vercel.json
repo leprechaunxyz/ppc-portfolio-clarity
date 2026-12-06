@@ -1,5 +1,5 @@
 {
-  "buildCommand": "npm run check && npm test && npm run build",
+  "buildCommand": "npm run check && npm test && npm run build && npm run smoke",
   "installCommand": "npm install --no-audit --no-fund",
   "framework": "nextjs",
   "rewrites": []
