@@ -83,7 +83,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   },[mode]);
 
   function openEvidenceReview(source) {
-    const existing=cloudReviews.find(item=>item.source_url===source.url&&item.symbol===selectedSymbol&&(!targetWallet||String(item.wallet_address||"").toLowerCase()===targetWallet.trim().toLowerCase()));
+    const existing=cloudReviews.find(item=>item.source_url===source.url&&item.symbol===selectedSymbol&&(!!targetWallet&&String(item.wallet_address||"").toLowerCase()===targetWallet.trim().toLowerCase()));
     setReviewSource(source);
     setReviewStatus(existing?.status||"unresolved");
     setReviewRationale(existing?.rationale||"");
@@ -218,6 +218,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="evidence"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Primary-source evidence register</h2><p style={{color:"#929d94",fontSize:10}}>{status}</p>
         <p style={{color:"#929d94",fontSize:11}}>Review an SEC filing or publisher source and save your assessment privately to the connected Cloud Sync account.</p>
+        <label style={{display:"grid",gap:6,maxWidth:520,color:"#929d94",fontSize:10,marginTop:14}}>Tracked company<select value={selectedAddress} onChange={event=>{const company=saved.find(item=>item.address===event.target.value);if(company)selectCompany(company);}} style={{background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:10}}>{saved.map(company=><option key={company.address} value={company.address}>{company.name} ({company.symbol})</option>)}</select></label>
         <label style={{display:"grid",gap:6,maxWidth:520,color:"#929d94",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:10,font:"inherit"}} /></label>
         <h3 style={{fontSize:11,marginTop:22}}>SEC filings</h3>
         {filings.length?filings.map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #27312b"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#929d94",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#c5f27b",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC"})} style={{background:"transparent",border:"1px solid #536244",color:"#c5f27b",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#929d94",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}
