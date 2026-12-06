@@ -35,11 +35,11 @@ async function sendWebPush(env,sub,payload){
 
 async function queueAlertEmail(env,userId,eventKey,symbol,title,priority,sourceUrl,createdAt){
  const pref=await env.DB.prepare("SELECT email,enabled,cadence,last_digest_at FROM alert_email_preferences WHERE user_id=?").bind(userId).first();
- if(!pref||!pref.enabled||!/^\\S+@\\S+\\.\\S+$/.test(pref.email||""))return;
+ if(!pref||!pref.enabled||!/^\S+@\S+\.\S+$/.test(pref.email||""))return;
  const cadence=pref.cadence==="daily"?"daily":"immediate";
  const due=cadence==="daily"?(pref.last_digest_at?new Date(Date.parse(pref.last_digest_at)+86400000).toISOString():new Date(Date.parse(createdAt)+86400000).toISOString()):createdAt;
  const subject=symbol+" · "+priority;
- const body=title+"\\n\\n"+(sourceUrl||"")+(sourceUrl?"\\n\\n":"")+"PPC Portfolio Clarity · "+symbol+" · "+priority;
+ const body=title+"\n\n"+(sourceUrl||"")+(sourceUrl?"\n\n":"")+"PPC Portfolio Clarity · "+symbol+" · "+priority;
  await env.DB.prepare("INSERT INTO alert_email_queue(id,user_id,event_key,to_email,subject,body,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,?,'queued',0,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),userId,eventKey,pref.email,subject,body,due,createdAt).run();
 }
 async function deliverQueuedEmails(env){
@@ -51,7 +51,7 @@ async function deliverQueuedEmails(env){
   const pref=await env.DB.prepare("SELECT cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first(),daily=pref?.cadence==="daily";
   const batches=daily?[items]:items.map(x=>[x]);
   for(const batch of batches){
-   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\\n"+x.body).join("\\n\\n────────────\\n\\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
+   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\\n\\n────────────\\n\\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
     const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body})});
     if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+(await response.text()).slice(0,180));
@@ -147,7 +147,7 @@ export default {
    }
    if(path==="/email-preferences"&&request.method==="POST"){
     const d=await request.json(),address=(d.address||"").toLowerCase(),email=String(d.email||"").trim().toLowerCase(),cadence=d.cadence==="daily"?"daily":"immediate",enabled=d.enabled===true;
-    if(!/^0x[0-9a-f]{40}$/.test(address)||email.length>254||!/^\\S+@\\S+\\.\\S+$/.test(email))return json({error:"Enter a valid email address"},400);
+    if(!/^0x[0-9a-f]{40}$/.test(address)||email.length>254||!/^\S+@\S+\.\S+$/.test(email))return json({error:"Enter a valid email address"},400);
     const now=new Date().toISOString();await env.DB.prepare("INSERT INTO alert_email_preferences(user_id,email,enabled,cadence,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET email=excluded.email,enabled=excluded.enabled,cadence=excluded.cadence,updated_at=excluded.updated_at").bind(address,email,enabled?1:0,cadence,now).run();
     return json({ok:true,preferences:{email,enabled,cadence,updatedAt:now},providerConfigured:!!(env.RESEND_API_KEY&&env.PPC_EMAIL_FROM)});
    }
