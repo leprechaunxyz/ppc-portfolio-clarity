@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./portfolio.module.css";
 import WalletConnect from "../components/WalletConnect";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -13,9 +13,8 @@ export default function PortfolioPage() {
   const [data,setData]=useState(null);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
-  async function scan(event) {
-    event.preventDefault(); setError(""); setData(null);
-    const wallet=address.trim();
+  async function runScan(wallet) {
+    setError(""); setData(null);
     if(!ADDRESS.test(wallet)){setError("Enter a valid 0x wallet address (42 characters).");return;}
     setLoading(true);
     try {
@@ -26,6 +25,14 @@ export default function PortfolioPage() {
     } catch(cause){setError(cause.message || "Could not read this wallet.");}
     finally{setLoading(false);}
   }
+  async function scan(event) {
+    event.preventDefault();
+    await runScan(address.trim());
+  }
+  useEffect(() => {
+    const wallet = new URLSearchParams(window.location.search).get("address") || "";
+    if (ADDRESS.test(wallet)) { setAddress(wallet); runScan(wallet); }
+  }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
