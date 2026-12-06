@@ -30,7 +30,7 @@ export default function CloudSync() {
   useEffect(()=>{
     let active=true;
     try { const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]"); setWatchlist(Array.isArray(local)?local:[]); } catch {}
-    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}};
+    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}clientRef.current?.syncWatchlistFromLocal?.().catch(error=>active&&setMessage(error?.message||"Could not sync Watchlist changes."));};
     window.addEventListener("ppc:watchlist-updated",syncLocalWatchlist);
     window.addEventListener("storage",syncLocalWatchlist);
     let unsubAccount;
