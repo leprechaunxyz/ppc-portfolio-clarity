@@ -237,6 +237,11 @@ export function createCloudSyncApiHandler({
     if (method !== "GET") {
       const body = parseBody(req.body);
       data = { ...body, address: session.address };
+      if (action === "" && data.walletAddress !== undefined) {
+        const investigatedWallet = normalizeAddress(data.walletAddress);
+        if (!investigatedWallet) return send(res, 400, { error: "A valid investigated wallet address is required." });
+        data.walletAddress = investigatedWallet;
+      }
     }
     const result = await safeCallWorker(fetchImpl, config, route.path, method, data, method === "GET" && route.address);
     return send(res, result.status, result.payload);
