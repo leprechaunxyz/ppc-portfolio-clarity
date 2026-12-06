@@ -183,6 +183,12 @@ export default {
    }
 
    if(path==="/push-public-key"&&request.method==="GET")return json({publicKey:VAPID_PUBLIC_KEY});
+   if(path==="/push-subscriptions"&&request.method==="GET"){
+    const address=(url.searchParams.get("address")||"").toLowerCase();
+    if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
+    const {results=[]}=await env.DB.prepare("SELECT endpoint FROM alert_push_subscriptions WHERE user_id=?").bind(address).all();
+    return json({enabled:results.length>0});
+   }
    if(path==="/push-subscriptions"&&request.method==="POST"){
     const d=await request.json(),address=(d.address||"").toLowerCase(),endpoint=String(d.endpoint||""),p256dh=String(d.keys?.p256dh||""),auth=String(d.keys?.auth||"");
     let parsed;try{parsed=new URL(endpoint)}catch{return json({error:"Invalid push endpoint"},400)}
