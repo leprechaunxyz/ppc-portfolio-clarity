@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createCloudSyncClient } from "../../lib/cloud-sync-client";
+import { mergeCloudSyncViewState } from "../../lib/cloud-sync-view-state";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 
