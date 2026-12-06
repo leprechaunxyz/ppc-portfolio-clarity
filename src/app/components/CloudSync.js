@@ -142,7 +142,7 @@ export default function CloudSync() {
     finally{setPreferenceBusy(false);}
   }
   async function saveEmailPreferences() {
-    if(emailEnabled&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address before enabling email alerts.");return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address to save email delivery settings.");return;}
     setPreferenceBusy(true);
     try{
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
@@ -215,8 +215,8 @@ export default function CloudSync() {
           <b style={{fontSize:10}}>Email delivery</b>
           <label style={{fontSize:10,color:"#929d94"}}>Email address<input type="email" value={emailDraft} onChange={event=>setEmailDraft(event.target.value)} placeholder="name@example.com" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}} /></label>
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"#c1cbc2"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
-          <label style={{fontSize:10,color:"#929d94"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option><option value="weekly">Weekly digest</option></select></label>
-          <button type="button" disabled={preferenceBusy||(emailEnabled&&!emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
+          <label style={{fontSize:10,color:"#929d94"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
+          <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
           <small style={muted}>Queue {sync.emailPreferences?.counts?.queued||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
         </section>
       </div>
