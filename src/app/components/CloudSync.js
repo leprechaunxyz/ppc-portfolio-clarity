@@ -137,7 +137,7 @@ export default function CloudSync() {
     finally{setPreferenceBusy(false);}
   }
   async function saveEmailPreferences() {
-    if(emailEnabled&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address before enabling email alerts.");return;}
+    if(emailEnabled&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address before enabling email alerts.");return;}
     setPreferenceBusy(true);
     try{
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
