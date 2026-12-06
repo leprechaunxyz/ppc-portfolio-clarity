@@ -1,0 +1,39 @@
+name: Next.js CI
+
+on:
+  push:
+    branches:
+      - main
+      - migration/react-nextjs-foundation
+    paths:
+      - "src/**"
+      - ".github/workflows/nextjs-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - ".github/workflows/nextjs-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install dependencies
+        working-directory: src
+        run: npm install --no-audit --no-fund
+      - name: Validate and test
+        working-directory: src
+        run: npm run check && npm test
+      - name: Build Next.js application
+        working-directory: src
+        run: npm run build
