@@ -171,8 +171,8 @@ export function createCloudSyncClient({
     });
     if (!current(address, token)) throw new Error("Wallet account changed during sign-in. No signature was requested.");
     if (!challenge.message || !challenge.nonce) throw new Error(challenge.error || "Could not start secure sign-in.");
-    const issuedAt = challenge.issuedAt || challenge.message.match(/Issued At: ([^\\r\\n]+)/)?.[1];
-    const expiresAt = challenge.expiresAt || challenge.message.match(/Expiration Time: ([^\\r\\n]+)/)?.[1];
+    const issuedAt = challenge.issuedAt || challenge.message.match(/Issued At: ([^\r\n]+)/)?.[1];
+    const expiresAt = challenge.expiresAt || challenge.message.match(/Expiration Time: ([^\r\n]+)/)?.[1];
     const signature = await provider.request({ method: "personal_sign", params: [challenge.message, address] });
     if (!current(address, token)) throw new Error("Wallet account changed while signing. Verification was cancelled.");
 
