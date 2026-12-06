@@ -16,7 +16,8 @@ function payloadFor(url, method = "GET") {
   if (url === "/api/reviews?action=verify") return ok({ authenticated:true });
   if (url === "/api/reviews") return ok({ reviews:[{ review_key:"evidence-1", status:"confirmed" }] });
   if (url === "/api/reviews?action=watchlist") return ok({ watchlist:[] });
-  if (url === "/api/reviews?action=alerts") return ok({ subscriptions:[{symbol:"RKT",enabled:1,min_priority:"all"}],events:[{event_key:"alert-1"}] });
+  if (url === "/api/reviews?action=alerts") return ok({ subscriptions:[{symbol:"RKT",enabled:1,min_priority:"all"}] });
+  if (url === "/api/reviews?action=alert-events") return ok({ events:[{event_key:"alert-1"}] });
   if (url === "/api/reviews?action=notification-preferences") return ok({ preferences:{notifyElevated:false,notifyStandard:true} });
   if (url === "/api/reviews?action=monitoring-status") return ok({ monitoring:[{symbol:"RKT"}],intervalHours:6 });
   if (url === "/api/reviews?action=email-preferences") return ok({ preferences:{email:"test@example.com",enabled:true,cadence:"daily"},providerConfigured:true });
