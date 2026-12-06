@@ -233,7 +233,40 @@ export default {
   const bySymbol=new Map();
   for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
   const symbols=[...bySymbol.keys()];
-  for(
-
---- TRUNCATED ---
-Response was ~6,869 tokens (limit: 6,000). Use more specific queries to reduce response size.
+  for(let i=0;i<symbols.length;i+=8){
+   const batch=symbols.slice(i,i+8),checkedAt=new Date().toISOString();
+   try{
+    const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+    if(!response.ok)throw new Error("News source returned HTTP "+response.status);
+    const payload=await response.json(),items=payload.items||[];
+    for(const symbol of batch){
+     const count=items.filter(item=>String(item.symbol||"").replace(/c$/i,"").toUpperCase()===symbol).length;
+     await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'success',NULL,?) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='success',error=NULL,items_seen=excluded.items_seen").bind(symbol,checkedAt,count).run();
+    }
+    for(const item of items){
+     const symbol=String(item.symbol||"").replace(/c$/i,"").toUpperCase();
+     if(!bySymbol.has(symbol)||!item.title||!item.url)continue;
+     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(item.url)));
+     const eventKey="cron-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+     const priority=item.assessment?.reviewPriority==="Elevated review focus"?"Elevated review focus":"Standard review";
+     for(const subscription of bySymbol.get(symbol)){
+      if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
+      if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
+      if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
+      const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,checkedAt).run();
+      if(Number(inserted.meta?.changes||0)>0){
+       const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=?").bind(subscription.userId).all();
+       for(const pushSub of pushSubs){try{const sent=await sendWebPush(env,pushSub,{title:symbol+" · "+priority,body:String(item.title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/watchlist"});if(sent.expired)await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(subscription.userId,pushSub.endpoint).run()}catch(pushError){console.warn("PPC push delivery failed",String(pushError?.message||pushError).slice(0,160))}}
+       await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(item.title).slice(0,400),priority,String(item.url).slice(0,1000),checkedAt);
+      }
+     }
+    }
+   }catch(error){
+    const message=String(error?.message||error).slice(0,240);
+    for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,checkedAt,message).run();
+   }
+  }
+  }
+  await deliverQueuedEmails(env);
+ }
+};
