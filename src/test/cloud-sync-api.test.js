@@ -188,3 +188,55 @@ test("missing Worker or signing secrets fail closed without exposing private dat
   assert.equal(res.statusCode, 503);
   assert.match(parse(res).error, /not configured/i);
 });
+
+test("every Cloud Sync client action maps to its matching Cloudflare Worker endpoint", async () => {
+  const wallet = Wallet.createRandom();
+  const other = Wallet.createRandom();
+  const cookie = "ppc_session=" + createSessionToken(wallet.address, ENV.PPC_AUTH_SECRET);
+  const cases = [
+    ["", "GET", "/reviews"],
+    ["", "POST", "/reviews"],
+    ["watchlist", "GET", "/watchlist"],
+    ["watchlist", "POST", "/watchlist"],
+    ["watchlist", "DELETE", "/watchlist"],
+    ["alerts", "GET", "/alerts"],
+    ["alerts", "POST", "/alerts"],
+    ["alerts", "DELETE", "/alerts"],
+    ["alert-events", "GET", "/alert-events"],
+    ["alert-events", "POST", "/alert-events"],
+    ["alert-events/read", "POST", "/alert-events/read"],
+    ["notification-preferences", "GET", "/notification-preferences"],
+    ["notification-preferences", "POST", "/notification-preferences"],
+    ["monitoring-status", "GET", "/monitoring-status"],
+    ["email-preferences", "GET", "/email-preferences"],
+    ["email-preferences", "POST", "/email-preferences"],
+    ["email-delivery-status", "GET", "/email-delivery-status"],
+    ["push-public-key", "GET", "/push-public-key"],
+    ["push-subscription", "POST", "/push-subscriptions"],
+    ["push-subscription", "DELETE", "/push-subscriptions"],
+  ];
+  for (const [action, method, expectedPath] of cases) {
+    let captured;
+    const handler = createCloudSyncApiHandler({
+      env: { ...ENV, PPC_DATA_WORKER_URL: "https://worker.example/v1/" },
+      fetchImpl: async (url, options) => {
+        captured = { url: new URL(String(url)), options };
+        return jsonResponse({ ok: true });
+      },
+    });
+    const query = action ? "?action=" + encodeURIComponent(action) : "";
+    const body = method === "GET" ? undefined : { address: other.address, probe: action || "reviews" };
+    const res = mockResponse();
+    await handler(request(method, "/api/reviews" + query, body, cookie), res);
+    assert.equal(res.statusCode, 200, action + " " + method);
+    assert.equal(captured.url.pathname, "/v1" + expectedPath, action + " " + method);
+    assert.equal(captured.options.headers["x-ppc-service"], ENV.PPC_DATA_WORKER_SECRET);
+    if (method === "GET") {
+      assert.equal(captured.url.searchParams.get("address"), wallet.address.toLowerCase());
+    } else {
+      const forwarded = JSON.parse(captured.options.body);
+      assert.equal(forwarded.address, wallet.address.toLowerCase());
+      assert.equal(forwarded.probe, action || "reviews");
+    }
+  }
+});
