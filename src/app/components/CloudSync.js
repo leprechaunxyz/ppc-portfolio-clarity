@@ -29,6 +29,9 @@ export default function CloudSync() {
   useEffect(()=>{
     let active=true;
     try { const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]"); setWatchlist(Array.isArray(local)?local:[]); } catch {}
+    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}};
+    window.addEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+    window.addEventListener("storage",syncLocalWatchlist);
     let unsubAccount;
     let unsubProviders;
     import("../../appkit.js").then(({appKit})=>{
@@ -63,6 +66,8 @@ export default function CloudSync() {
     }).catch(()=>active&&setMessage("Cloud Sync could not initialize. Wallet connection may still be used for portfolio scans."));
     return ()=>{
       active=false;
+      window.removeEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+      window.removeEventListener("storage",syncLocalWatchlist);
       if(typeof unsubAccount==="function")unsubAccount();
       if(typeof unsubProviders==="function")unsubProviders();
       clientRef.current?.destroy();
