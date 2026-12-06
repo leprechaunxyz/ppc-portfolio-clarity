@@ -51,7 +51,7 @@ async function deliverQueuedEmails(env){
   const pref=await env.DB.prepare("SELECT cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first(),daily=pref?.cadence==="daily";
   const batches=daily?[items]:items.map(x=>[x]);
   for(const batch of batches){
-   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\\n\\n────────────\\n\\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
+   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
     const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body})});
     if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+(await response.text()).slice(0,180));
