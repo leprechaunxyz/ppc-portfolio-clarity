@@ -13,3 +13,10 @@ test("scheduled push notifications target the native Watchlist route", () => {
   assert.match(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/watchlist"/);
   assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/#\/watchlist"/);
 });
+
+test("Cloud Sync email delivery accepts normal addresses and formats message bodies", () => {
+  assert.match(worker, /!\/\^\\S\+@\\S\+\\\.\\S\+\$\//);
+  assert.doesNotMatch(worker, /!\/\^\\\\S\+@/);
+  assert.match(worker, /join\("\\n\\n────────────\\n\\n"\)/);
+  assert.doesNotMatch(worker, /join\("\\\\n/);
+});
