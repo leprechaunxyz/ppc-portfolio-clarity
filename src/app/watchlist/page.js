@@ -81,7 +81,7 @@ export default function WatchlistPage() {
     <main className={styles.page}>
       <header className={styles.top}>
         <a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a>
-        <nav><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/legacy">Legacy experience</a></nav>
+        <nav><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a></nav>
       </header>
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
