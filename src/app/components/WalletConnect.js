@@ -9,10 +9,17 @@ export default function WalletConnect() {
   const [busy,setBusy]=useState(false);
   useEffect(()=>{
     let unsubscribe;
+    let unsubscribeEvents;
     let active=true;
     import("../../appkit.js").then(({appKit})=>{
       if(!active)return;
       setKit(appKit);
+      unsubscribeEvents=appKit.subscribeEvents?.(({data})=>{
+        if(data?.event==="CONNECT_ERROR"){
+          const detail=data?.properties?.message||data?.properties?.error||"Wallet connection could not be completed.";
+          setError(typeof detail==="string"?detail:"Wallet connection failed. Check the wallet and retry.");
+        }
+      });
       try {
         unsubscribe=appKit.subscribeAccount((state)=>{
           setAddress(state?.isConnected && state?.address ? state.address : "");
@@ -20,7 +27,7 @@ export default function WalletConnect() {
         });
       } catch {}
     }).catch(()=>active&&setError("Wallet service could not initialize."));
-    return ()=>{active=false;if(typeof unsubscribe==="function")unsubscribe();};
+    return ()=>{active=false;if(typeof unsubscribe==="function")unsubscribe();if(typeof unsubscribeEvents==="function")unsubscribeEvents();};
   },[]);
   async function connect(){
     if(!kit){setError("Wallet service is still loading. Please try again.");return;}
