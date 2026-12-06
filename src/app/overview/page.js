@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import styles from "./overview.module.css";
 import WalletConnect from "../components/WalletConnect";
+import CloudSync from "../components/CloudSync";
 
 const KEY = "ppc-watchlist";
 function savedCompanies() {
@@ -34,7 +35,7 @@ export default function OverviewPage() {
     return () => { active = false; window.removeEventListener("storage", sync); window.removeEventListener("ppc:watchlist-updated", sync); };
   }, []);
   return <main className={styles.page}>
-    <header className={styles.top}><a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a><nav style={{flexWrap:"wrap",justifyContent:"flex-end"}}><a className={styles.active} href="/overview">Overview</a><a href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a><a href="/signals">Signals</a><a href="/investigations">Investigations</a><a href="/dossiers">Dossiers</a><a href="/connections">Connections</a><a href="/evidence">Evidence</a><a href="/saved-companies">Saved</a><a href="/money-train">Money Train</a><a href="/settings">Settings</a></nav><WalletConnect /></header>
+    <header className={styles.top}><a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a><nav style={{flexWrap:"wrap",justifyContent:"flex-end"}}><a className={styles.active} href="/overview">Overview</a><a href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a><a href="/signals">Signals</a><a href="/investigations">Investigations</a><a href="/dossiers">Dossiers</a><a href="/connections">Connections</a><a href="/evidence">Evidence</a><a href="/saved-companies">Saved</a><a href="/money-train">Money Train</a><a href="/settings">Settings</a></nav><WalletConnect /></header><CloudSync />
     <section className={styles.hero}><div className={styles.kicker}>PORTFOLIO INTELLIGENCE · BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p>One place to follow supported tokenized companies, review issuer developments and understand your portfolio context.</p><div className={styles.actions}><a href="/watchlist">Explore companies <span>↗</span></a><a className={styles.secondary} href="/portfolio">Open portfolio</a></div></section>
     <section className={styles.stats}>
       <article><span>Saved companies</span><strong>{saved.length}</strong><small>Stored in this browser</small></article>
