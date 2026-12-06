@@ -57,11 +57,13 @@ export default function CloudSync() {
   },[]);
 
   async function openWallet(){
-    try{await kitRef.current?.open({view:"Connect"});}
+    if(!kitRef.current){setMessage("Wallet connection is still initializing. Please retry.");return;}
+    try{await kitRef.current.open({view:"Connect"});}
     catch(error){setMessage(error?.message||"Wallet connection could not be opened.");}
   }
   async function signIn(){
-    if(!account){await openWallet();return;}
+    if(!account){setConsent(false);await openWallet();return;}
+    if(!clientRef.current){setMessage("Cloud Sync is still initializing. Please retry.");return;}
     if(!providerRef.current){setMessage("Wallet signing provider is not ready. Reconnect your wallet and retry.");return;}
     setBusy(true);setConsent(false);setMessage("Requesting a one-time wallet message signature…");
     try{
@@ -71,6 +73,7 @@ export default function CloudSync() {
     finally{setBusy(false);}
   }
   async function refresh(){
+    if(!clientRef.current){setMessage("Cloud Sync is still initializing. Please retry.");return;}
     setBusy(true);setMessage("Refreshing private Cloud Sync data…");
     try{await clientRef.current.refresh();setMessage("Cloud Sync data refreshed.");}
     catch(error){setMessage(error?.message||"Cloud Sync refresh failed. Re-authenticate if the session expired.");}
@@ -87,7 +90,7 @@ export default function CloudSync() {
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
-      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy?.6:1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy?.6:1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
+      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy?.6:1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
       {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
     </div>
     {consent&&<div role="dialog" aria-modal="true" aria-labelledby="cloud-sync-consent-title" style={{position:"fixed",inset:0,zIndex:10050,background:"rgba(0,0,0,.78)",display:"grid",placeItems:"center",padding:18}}>
