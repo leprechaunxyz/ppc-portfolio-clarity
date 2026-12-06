@@ -7,7 +7,7 @@
     "node": ">=22 <25"
   },
   "scripts": {
-    "check": "node --check api/assets.js && node --check api/market.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check lib/legacy-proxy.js && node --check appkit.js",
+    "check": "node --check api/assets.js && node --check api/market.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check lib/cloud-sync-api.js && node --check appkit.js",
     "test": "node --test",
     "build": "next build",
     "dev": "next dev",
