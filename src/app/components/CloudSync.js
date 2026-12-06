@@ -137,6 +137,7 @@ export default function CloudSync() {
     finally{setPreferenceBusy(false);}
   }
   async function saveEmailPreferences() {
+    if(emailEnabled&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address before enabling email alerts.");return;}
     setPreferenceBusy(true);
     try{
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
@@ -182,7 +183,7 @@ export default function CloudSync() {
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
-      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy?.6:1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
+      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
       {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
     </div>
 
