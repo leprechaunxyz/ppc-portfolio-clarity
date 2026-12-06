@@ -30,7 +30,7 @@ export default function PortfolioPage() {
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
   const scanLabel=data ? (data.scanComplete ? "Complete scan" : "Partial scan — review warnings") : "Read-only result";
   return <main className={styles.page}>
-    <header className={styles.top}><a className={styles.brand} href="/overview">PPC <span>PORTFOLIO CLARITY</span></a><nav><a href="/overview">Overview</a><a href="/watchlist">Watchlist</a><a className={styles.active} href="/portfolio">Portfolio</a><a href="/legacy">Full app</a></nav></header>
+    <header className={styles.top}><a className={styles.brand} href="/overview">PPC <span>PORTFOLIO CLARITY</span></a><nav><a href="/overview">Overview</a><a href="/watchlist">Watchlist</a><a className={styles.active} href="/portfolio">Portfolio</a><a href="/research">Research</a></nav></header>
     <section className={styles.heading}><div className={styles.kicker}>READ-ONLY WALLET INTELLIGENCE</div><h1>Portfolio</h1><p>Inspect supported tokenized-stock holdings on Base. This scan is read-only; it does not request a wallet connection or authorize transactions.</p></section>
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">Base wallet address</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off"/><button disabled={loading}>{loading?"Scanning…":"Scan wallet →"}</button></div><small>Paste a public wallet address. No private key or signature required.</small></form>
     {error&&<p className={styles.error} role="alert">{error}</p>}
