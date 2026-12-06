@@ -273,3 +273,37 @@ test("legacy handler preserves multiple session cookies and their security attri
     else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
   }
 });
+
+
+test("legacy Cloud Sync proxy keeps two independent browser session cookies isolated", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalSecret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  const seen = [];
+  process.env.VERCEL_AUTOMATION_BYPASS_SECRET = "trusted-bypass";
+  globalThis.fetch = async (_url, options) => {
+    const cookie = options.headers.get("cookie");
+    seen.push(cookie);
+    const account = cookie?.match(/ppc-session=([^;]+)/)?.[1] || "anonymous";
+    return new Response(JSON.stringify({ authenticated: account !== "anonymous", account }), {
+      status: 200,
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=3600" },
+    });
+  };
+  try {
+    const { createLegacyApiHandler } = await import("../lib/legacy-proxy.js");
+    const handler = createLegacyApiHandler("reviews");
+    const sessionA = createMockResponse();
+    const sessionB = createMockResponse();
+    await handler({ method: "GET", url: "/api/reviews?action=session", headers: { cookie: "ppc-session=wallet-a" } }, sessionA);
+    await handler({ method: "GET", url: "/api/reviews?action=session", headers: { cookie: "ppc-session=wallet-b" } }, sessionB);
+    assert.deepEqual(seen, ["ppc-session=wallet-a", "ppc-session=wallet-b"]);
+    assert.deepEqual(JSON.parse(String(sessionA.body)), { authenticated: true, account: "wallet-a" });
+    assert.deepEqual(JSON.parse(String(sessionB.body)), { authenticated: true, account: "wallet-b" });
+    assert.equal(sessionA.headers["cache-control"], "private, no-store, max-age=0");
+    assert.equal(sessionB.headers["cache-control"], "private, no-store, max-age=0");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalSecret === undefined) delete process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+    else process.env.VERCEL_AUTOMATION_BYPASS_SECRET = originalSecret;
+  }
+});
