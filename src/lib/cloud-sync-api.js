@@ -131,6 +131,14 @@ async function callWorker(fetchImpl, config, path, method, data, addressInQuery 
   return { status: response.status, payload };
 }
 
+async function safeCallWorker(fetchImpl, config, path, method, data, addressInQuery = false) {
+  try {
+    return await callWorker(fetchImpl, config, path, method, data, addressInQuery);
+  } catch {
+    return { status: 502, payload: { error: "Cloud Sync storage is temporarily unavailable." } };
+  }
+}
+
 export function createCloudSyncApiHandler({
   fetchImpl = (...args) => fetch(...args),
   env = process.env,
@@ -169,7 +177,7 @@ export function createCloudSyncApiHandler({
       const nonce = randomBytes(24).toString("hex");
       const issuedAt = new Date(now).toISOString();
       const expiresAt = new Date(now + CHALLENGE_AGE_MS).toISOString();
-      const challenge = await callWorker(fetchImpl, config, "/challenge", "POST", {
+      const challenge = await safeCallWorker(fetchImpl, config, "/challenge", "POST", {
         address, nonce, expiresAt: Date.parse(expiresAt),
       });
       if (challenge.status < 200 || challenge.status >= 300 || !challenge.payload?.ok) {
@@ -205,7 +213,7 @@ export function createCloudSyncApiHandler({
       catch { recovered = null; }
       if (recovered !== address) return send(res, 401, { error: "Wallet signature could not be verified." });
 
-      const consumed = await callWorker(fetchImpl, config, "/challenge/consume", "POST", { address, nonce });
+      const consumed = await safeCallWorker(fetchImpl, config, "/challenge/consume", "POST", { address, nonce });
       if (consumed.status < 200 || consumed.status >= 300 || consumed.payload?.valid !== true) {
         return send(res, 401, { error: "This sign-in challenge has expired or was already used. Please retry." });
       }
@@ -230,7 +238,7 @@ export function createCloudSyncApiHandler({
       const body = parseBody(req.body);
       data = { ...body, address: session.address };
     }
-    const result = await callWorker(fetchImpl, config, route.path, method, data, method === "GET" && route.address);
+    const result = await safeCallWorker(fetchImpl, config, route.path, method, data, method === "GET" && route.address);
     return send(res, result.status, result.payload);
   };
 }
