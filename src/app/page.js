@@ -40,7 +40,7 @@ export default function HomePage() {
 
   return (
     <>
-      <div style={{position:"relative",zIndex:20,padding:"7px 16px",background:"#172119",borderBottom:"1px solid #40513a",textAlign:"right",font:"11px system-ui"}}><span style={{display:"flex",gap:18,justifyContent:"flex-end"}}><a href="/overview" style={{color:"#c5f27b",fontWeight:700,textDecoration:"none"}}>Native React Overview →</a><a href="/watchlist" style={{color:"#c5f27b",fontWeight:700,textDecoration:"none"}}>Native React Watchlist →</a></span></div>
+      <div style={{position:"relative",zIndex:20,padding:"7px 16px",background:"#172119",borderBottom:"1px solid #40513a",textAlign:"right",font:"11px system-ui"}}><span style={{display:"flex",gap:18,justifyContent:"flex-end"}}><a href="/overview" style={{color:"#c5f27b",fontWeight:700,textDecoration:"none"}}>Native React Overview →</a><a href="/portfolio" style={{color:"#c5f27b",fontWeight:700,textDecoration:"none"}}>Native React Portfolio →</a><a href="/watchlist" style={{color:"#c5f27b",fontWeight:700,textDecoration:"none"}}>Native React Watchlist →</a></span></div>
       <div id="root" suppressHydrationWarning />
       <div className="modal" id="walletmodal" aria-label="Wallet connection">
         <div className="dialog">
