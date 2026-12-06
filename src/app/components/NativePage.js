@@ -23,7 +23,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     window.addEventListener("storage", syncSaved);
     window.addEventListener("ppc:watchlist-updated", syncSaved);
     if(mode==="signals" || mode==="research"){
-      fetch("/api/news").then(r=>r.ok?r.json():Promise.reject(new Error("Feed unavailable")))
+      const tracked = (() => { try { return JSON.parse(localStorage.getItem(KEY)||"[]"); } catch { return []; } })();
+      const symbols = tracked.map(x=>x.symbol).filter(Boolean).slice(0,8).join(",");
+      fetch(symbols ? "/api/news?symbols="+encodeURIComponent(symbols) : "/api/news").then(r=>r.ok?r.json():Promise.reject(new Error("Feed unavailable")))
         .then(p=>setItems(Array.isArray(p.items)?p.items.slice(0,8):[]))
         .catch(()=>setStatus("Live publisher feed is currently unavailable."));
     }
