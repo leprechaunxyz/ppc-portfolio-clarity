@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../workers/ppc-clarity-data.js", import.meta.url), "utf8");
+
+test("scheduled company monitoring calls the canonical production API", () => {
+  assert.match(worker, /const base="https:\/\/ppc-portfolio-clarity\.vercel\.app"/);
+  assert.doesNotMatch(worker, /ppc-portfolio-clarity-[a-z0-9]+-leprechaunxyz-3113\.vercel\.app/);
+});
+
+test("scheduled push notifications target the native Watchlist route", () => {
+  assert.match(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/watchlist"/);
+  assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/#\/watchlist"/);
+});
