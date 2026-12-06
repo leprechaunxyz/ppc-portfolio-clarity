@@ -45,6 +45,8 @@ try {
     const html = await response.text();
     assert.match(html, /<html[^>]*data-theme="dark"/i, path + " should use the native dark theme");
     assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
+    assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
+    assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
     assert.ok(html.includes(expected), path + " should render its expected page content");
     process.stdout.write("PASS " + path + "\n");
   }
