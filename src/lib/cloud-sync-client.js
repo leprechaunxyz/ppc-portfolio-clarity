@@ -47,7 +47,7 @@ export function createCloudSyncClient({
       headers: { Accept: "application/json", ...(options.headers || {}) },
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || payload.message || "Cloud Sync request failed (HTTP " + response.status + ").");
+    if (!response.ok) { const error = new Error(payload.error || payload.message || "Cloud Sync request failed (HTTP " + response.status + ")."); error.status = response.status; throw error; }
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("Cloud Sync returned an invalid response.");
     return payload;
   }
@@ -134,7 +134,9 @@ export function createCloudSyncClient({
   }
 
   async function restoreSession(address, token) {
-    const session = await requestJSON("/api/reviews?action=session");
+    let session;
+    try { session = await requestJSON("/api/reviews?action=session"); }
+    catch (error) { if (error.status === 401) return false; throw error; }
     if (!current(address, token)) return false;
     if (!session.authenticated || normalizeAddress(session.address) !== address) return false;
     return loadAuthenticatedData(address, token);
