@@ -47,7 +47,7 @@ export default function CloudSync() {
           if(active)setWatchlist(items);
           window.dispatchEvent(new CustomEvent("ppc:watchlist-updated",{detail:items}));
         },
-        onState:next=>{if(active)setSync(next);},
+        onState:next=>{if(active)setSync(current=>({...next,pushEnabled:next.account&&next.account===current.account?current.pushEnabled:false}));},
         onError:error=>{if(active)setMessage(error?.message||"Cloud Sync could not refresh account data.");}
       });
       clientRef.current=client;
