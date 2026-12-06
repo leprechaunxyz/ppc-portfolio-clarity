@@ -9,7 +9,15 @@ self.addEventListener("push",event=>{
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const target=new URL(event.notification.data?.url||"/watchlist",self.location.origin).href;
+ const requested=new URL(event.notification.data?.url||"/watchlist",self.location.origin);
+ const targetUrl=requested.origin===self.location.origin?requested:new URL("/watchlist",self.location.origin);
+ if(targetUrl.hash.startsWith("#/")){
+  const legacyRoute=new URL(targetUrl.hash.slice(1),self.location.origin);
+  targetUrl.pathname=legacyRoute.pathname;
+  targetUrl.search=legacyRoute.search;
+  targetUrl.hash="";
+ }
+ const target=targetUrl.href;
  event.waitUntil((async()=>{
   const clientsList=await self.clients.matchAll({type:"window",includeUncontrolled:true});
   for(const client of clientsList){if("focus" in client){await client.focus();if("navigate" in client)await client.navigate(target);return}}
