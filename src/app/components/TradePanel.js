@@ -43,6 +43,31 @@ export default function TradePanel({ asset, marketQuote }) {
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
+  const [activity, setActivity] = useState([]);
+  const [activityWallet, setActivityWallet] = useState("");
+
+  useEffect(() => {
+    const key = walletAddress ? "ppc:trade-activity:" + walletAddress.toLowerCase() : "";
+    setActivityWallet(walletAddress.toLowerCase());
+    if (!key) { setActivity([]); return; }
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || "[]");
+      setActivity(Array.isArray(stored) ? stored.slice(0, 25) : []);
+    } catch { setActivity([]); }
+  }, [walletAddress]);
+
+  function recordActivity(entry) {
+    if (!walletAddress) return;
+    const key = "ppc:trade-activity:" + walletAddress.toLowerCase();
+    let current = activity;
+    try {
+      const stored = JSON.parse(localStorage.getItem(key) || "[]");
+      if (Array.isArray(stored)) current = stored;
+    } catch {}
+    const next = [entry, ...current.filter(item => item.hash !== entry.hash || item.kind !== entry.kind)].slice(0, 25);
+    setActivity(next);
+    try { localStorage.setItem(key, JSON.stringify(next)); } catch {}
+  }
 
   useEffect(() => {
     const syncDemo = () => {
@@ -203,6 +228,7 @@ export default function TradePanel({ asset, marketQuote }) {
     setError("");
     setStatus("");
     setSubmitting(true);
+    let pendingHash = "";
     try {
       await assertQuoteStillEligible();
       const provider = new BrowserProvider(walletProvider);
@@ -215,12 +241,20 @@ export default function TradePanel({ asset, marketQuote }) {
       if (!spender) throw new Error("The quote did not return a valid approval target.");
       const token = new Contract(sellToken, ERC20_ABI, signer);
       const tx = await token.approve(spender, quote.quote.sellAmount);
+      pendingHash = tx.hash;
+      const entry = { hash: tx.hash, kind: "Token approval", status: "Pending confirmation", asset: asset.name, symbol: asset.symbol, side, amount: displayUnits(quote.quote.sellAmount, sellDecimals), createdAt: new Date().toISOString() };
+      recordActivity(entry);
       setStatus("Approval submitted: " + tx.hash);
       const receipt = await tx.wait();
-      if (receipt?.status !== 1) throw new Error("Token approval failed onchain.");
+      if (receipt?.status !== 1) {
+        recordActivity({ ...entry, status: "Reverted" });
+        throw new Error("Token approval failed onchain.");
+      }
+      recordActivity({ ...entry, status: "Confirmed", confirmedAt: new Date().toISOString() });
       setQuote(null);
       setStatus("Exact-amount approval confirmed. Request a fresh quote before swapping.");
     } catch (cause) {
+      if (pendingHash) setStatus("Approval submitted; confirmation could not be verified yet: " + pendingHash);
       setError(formatWalletConnectionError(cause) || "Token approval failed.");
     } finally { setSubmitting(false); }
   }
@@ -232,6 +266,8 @@ export default function TradePanel({ asset, marketQuote }) {
     const confirmed = window.confirm("Submit this " + side.toUpperCase() + " transaction to your wallet for review? The trade will only execute if you approve it in your wallet.");
     if (!confirmed) return;
     setSubmitting(true);
+    let pendingHash = "";
+    let entry = null;
     try {
       await assertQuoteStillEligible();
       const provider = new BrowserProvider(walletProvider);
@@ -241,12 +277,23 @@ export default function TradePanel({ asset, marketQuote }) {
       const signerAddress = await signer.getAddress();
       if (signerAddress.toLowerCase() !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a new quote.");
       const tx = await signer.sendTransaction(quote.transaction);
+      pendingHash = tx.hash;
+      entry = { hash: tx.hash, kind: "Swap", status: "Pending confirmation", asset: asset.name, symbol: asset.symbol, side, amount: displayUnits(quote.quote.sellAmount, sellDecimals) + " " + (side === "buy" ? "USDC" : asset.symbol), createdAt: new Date().toISOString() };
+      recordActivity(entry);
       setStatus("Transaction submitted: " + tx.hash);
       const receipt = await tx.wait();
-      if (receipt?.status !== 1) throw new Error("The swap transaction reverted.");
+      if (receipt?.status !== 1) {
+        recordActivity({ ...entry, status: "Reverted" });
+        throw new Error("The swap transaction reverted.");
+      }
+      recordActivity({ ...entry, status: "Confirmed", confirmedAt: new Date().toISOString() });
       setStatus("Trade confirmed on Base. Transaction: " + tx.hash);
       setQuote(null);
     } catch (cause) {
+      if (pendingHash && entry) {
+        recordActivity({ ...entry, status: "Pending verification" });
+        setStatus("Transaction submitted; confirmation could not be verified yet: " + pendingHash);
+      }
       setError(formatWalletConnectionError(cause) || "The trade was not completed.");
     } finally { setSubmitting(false); }
   }
@@ -303,6 +350,14 @@ export default function TradePanel({ asset, marketQuote }) {
         : <button type="button" className={styles.quoteButton} onClick={executeTrade} disabled={submitting}>{submitting ? "Waiting for confirmation…" : "Review & sign " + side}</button>}
     </div>}
 
+    {walletAddress && activityWallet === walletAddress.toLowerCase() && <section className={styles.quoteCard} aria-label="Recent wallet activity">
+      <div className={styles.quoteTitle}>Recent wallet activity · this browser</div>
+      {activity.length ? activity.slice(0,8).map(item => <div className={styles.quoteRow} key={item.kind + item.hash}>
+        <span><b>{item.kind}</b><small style={{display:"block",color:"#718096"}}>{item.asset} · {item.side?.toUpperCase() || "—"} · {item.amount}</small></span>
+        <span style={{textAlign:"right"}}><b>{item.status}</b><a href={"https://basescan.org/tx/" + item.hash} target="_blank" rel="noreferrer" style={{display:"block",fontSize:10,color:"#245bd6"}}>BaseScan ↗</a></span>
+      </div>) : <p className={styles.quoteDisclaimer}>No approvals or swaps have been recorded in this browser for this wallet yet.</p>}
+      <p className={styles.quoteDisclaimer}>Activity is stored locally on this device and is not a complete onchain transaction index. Verify every transaction on BaseScan.</p>
+    </section>}
     {status && <p className={styles.tradeStatus} role="status">{status}{status.includes("0x") && status.includes("submitted") ? "" : ""}</p>}
     {status.includes("0x") && <p className={styles.tradeStatus}><a href={"https://basescan.org/tx/" + status.match(/0x[a-fA-F0-9]{64}/)?.[0]} target="_blank" rel="noreferrer">View transaction on BaseScan ↗</a></p>}
     {error && <p className={styles.tradeError} role="alert">{error}</p>}
