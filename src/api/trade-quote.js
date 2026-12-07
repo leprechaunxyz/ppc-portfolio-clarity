@@ -138,6 +138,16 @@ export default async function handler(req, res) {
     if (!payload.sellAmount || !payload.buyAmount || !payload.minBuyAmount) {
       return res.status(502).json({ error: "The execution provider returned an incomplete quote." });
     }
+    const transaction = payload.transaction;
+    if (!ADDRESS.test(String(transaction.to || "")) || !/^0x[0-9a-f]+$/i.test(String(transaction.data || "")) || String(transaction.data).length < 10) {
+      return res.status(502).json({ error: "The execution provider returned malformed transaction data." });
+    }
+    if (transaction.from && String(transaction.from).toLowerCase() !== taker.toLowerCase()) {
+      return res.status(502).json({ error: "The execution provider returned a transaction for a different wallet." });
+    }
+    if (transaction.chainId && Number(transaction.chainId) !== 8453) {
+      return res.status(502).json({ error: "The execution provider returned a transaction for a different network." });
+    }
     return res.status(200).json({
       chainId: 8453,
       side,
