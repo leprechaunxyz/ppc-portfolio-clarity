@@ -37,7 +37,7 @@ export default function PortfolioPage() {
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
   const scanLabel=data ? (data.scanComplete ? "Complete scan" : "Partial scan — review warnings") : "Read-only result";
   return <>
-    <CloudSync />
+
     <section className={styles.heading}><div className={styles.kicker}>READ-ONLY WALLET INTELLIGENCE</div><h1>Portfolio</h1><p>Inspect supported tokenized-stock holdings on Base. This scan is read-only; it does not request a wallet connection or authorize transactions.</p></section>
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">Base wallet address</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off"/><button disabled={loading}>{loading?"Scanning…":"Scan wallet →"}</button></div><small>Paste a public wallet address. No private key or signature required.</small></form>
     {error&&<p className={styles.error} role="alert">{error}</p>}
