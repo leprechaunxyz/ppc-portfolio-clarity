@@ -15,3 +15,12 @@ test("workspace shell remains shared while route content remounts for a subtle e
 test("workspace route transitions respect reduced-motion preferences", () => {
   assert.match(styles, /@media\(prefers-reduced-motion:reduce\)\{\.content\{animation:none\}\}/);
 });
+
+test("landing hero remains centered and shares the workspace blue accent", () => {
+  const landing = readFileSync(new URL("../app/landing.module.css", import.meta.url), "utf8");
+  const globalStyles = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(landing, /--accent:#245bd6/);
+  assert.match(landing, /\.hero\{[^}]*justify-items:center[^}]*text-align:center/);
+  assert.match(landing, /\.copy\{[^}]*align-items:center/);
+  assert.match(globalStyles, /--brand:#245bd6/);
+});
