@@ -273,8 +273,16 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11}}>Base Mainnet · Read-only</div></article>
         </div>
-        <p style={{color:"#64748b",fontSize:11}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
-        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"#b93845",borderColor:"#efc5ca"}}>Clear browser workspace data</button>
+        <p style={{color:"#64748b",fontSize:11,lineHeight:1.7}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
+        <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",margin:"22px 0 10px"}}>Workspace configuration</h3>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Light interface · fixed workspace theme</p></article>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Base Mainnet · read-only contract and balance reads</p></article>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Research sources</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>SEC EDGAR filings and external publisher discovery feeds</p></article>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>{saved.length} saved companies and {notes.length} investigation notes in this browser</p></article>
+        </div>
+        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"#b93845",borderColor:"#efc5ca",marginTop:16}}>Clear browser workspace data</button>
         {settingsMessage&&<p role="status" style={{color:"#245bd6",fontSize:11}}>{settingsMessage}</p>}
       </section>}
 
