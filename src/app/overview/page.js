@@ -105,7 +105,7 @@ useEffect(() => {
 
           <section className="overviewgrid">
             <article className="panel chartpanel">
-              <div className="panelhead"><div><div className="sectiontitle">Portfolio context</div><div className="sectionmeta">Supported holdings overview</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
+              <div className="panelhead"><div><div className="sectiontitle">Tracked market coverage</div><div className="sectionmeta">Saved companies with observed DEX quotes</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
               <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
                 <div style={{display:"grid",justifyItems:"center",gap:10}}>
                   <div role="img" aria-label={marketCoverage+" of "+saved.length+" saved companies have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(#245bd6 "+marketCoveragePct+"%,#e8edf5 0)",display:"grid",placeItems:"center",position:"relative"}}>
@@ -118,7 +118,7 @@ useEffect(() => {
                   <p style={{fontSize:9,color:"#718096",margin:"10px 0 0"}}>{marketStatus}</p>
                 </div>
               </div>
-              <div className="intelfoot">Market observations for saved companies · No wallet balance is inferred</div>
+              <div className="intelfoot">Tracked-company market observations · No wallet balance is inferred</div>
             </article>
             <article className="panel">
               <div className="panelhead"><div><div className="sectiontitle">Issuer intelligence</div><div className="sectionmeta">Latest discovery feed</div></div><a href="/research" className="btn ghost">Research ↗</a></div>
