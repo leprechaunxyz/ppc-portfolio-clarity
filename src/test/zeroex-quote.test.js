@@ -45,8 +45,17 @@ test("normalizes an indicative multi-source route without calldata", () => {
 });
 
 test("marks insufficient balance without hiding the indicative quote", () => {
-  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000" } } }, { sellToken, buyToken });
+  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000" } } }, { sellToken, buyToken, sellAmount:"1000000" });
   assert.equal(quote.balanceCheck.sufficient, false);
+});
+
+test("rejects balance checks for a different token or sell amount", () => {
+  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:buyToken,actual:"1000000",expected:"1000000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different token/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:sellToken,actual:"1000000",expected:"500000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different sell amount/);
+});
+
+test("rejects a minimum output greater than the quoted output", () => {
+  assert.throws(() => normalizeZeroExPrice({ ...payload, minBuyAmount:"260000000000000000" }, {sellToken,buyToken,sellAmount:"1000000"}), /minimum output above/);
 });
 
 test("rejects an allowance target that does not match the provider spender", () => {
