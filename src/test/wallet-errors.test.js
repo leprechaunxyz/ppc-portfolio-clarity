@@ -17,3 +17,12 @@ test("preserves useful wallet provider errors", () => {
 test("uses a safe fallback for empty wallet errors", () => {
   assert.match(formatWalletConnectionError(null), /Wallet connection failed/);
 });
+
+test("detects relay failures nested under a generic provider short message", () => {
+  const message = formatWalletConnectionError({
+    shortMessage: "Wallet request failed",
+    cause: { message: "Failed to publish custom payload. id:opaque" },
+  });
+  assert.match(message, /Reown's relay/);
+  assert.doesNotMatch(message, /opaque/);
+});
