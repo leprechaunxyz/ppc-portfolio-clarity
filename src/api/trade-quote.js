@@ -2,6 +2,8 @@ import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
+import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage } from "../lib/route-aggregator.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -11,7 +13,8 @@ const INTEGER = /^[0-9]+$/;
 function policyStatus() {
   const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
-  return { routingConfigured, eligibilityPolicyConfigured, tradingEnabled: routingConfigured && eligibilityPolicyConfigured };
+  const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, tradingEnabled:routingConfigured && eligibilityPolicyConfigured, executableProviders:routingConfigured ? ["0x"] : [] };
 }
 
 export default async function handler(req, res) {
@@ -19,19 +22,17 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       chainId: BASE_CHAIN_ID,
-      provider: "0x Swap API",
+      providers:[{id:"0x",name:"0x Swap API",configured:Boolean(process.env.ZERO_EX_API_KEY),role:"broad DEX aggregation and execution adapter"},{id:"uniswap",name:"Uniswap Trading API",configured:Boolean(process.env.UNISWAP_API_KEY),role:"independent Uniswap liquidity comparison; indicative only"}],
       ...policyStatus(),
       supportedSpendTokens: [{ address: BASE_USDC, symbol: "USDC", decimals: 6 }],
     });
   }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!process.env.ZERO_EX_API_KEY) {
-    return res.status(503).json({ error: "DEX routing is not configured. Add ZERO_EX_API_KEY as a server-side Worker secret." });
-  }
-
   const body = req.body || {};
   const mode = String(body.mode || "price");
   if (!["price", "firm"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
+  if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The current wallet-execution adapter is not configured. No provider-specific firm quote can be prepared." });
+  if (mode === "price" && !process.env.ZERO_EX_API_KEY && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"No quote providers are configured. Add provider API keys as server-side Worker secrets." });
   const chainId = Number(body.chainId || BASE_CHAIN_ID);
   const sellToken = String(body.sellToken || "").toLowerCase();
   const buyToken = String(body.buyToken || "").toLowerCase();
@@ -74,8 +75,31 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: eligibility.reason, code: eligibility.code });
     }
 
+    if (mode === "price") {
+      const configuredProviders = [...(process.env.ZERO_EX_API_KEY ? ["0x"] : []), ...(process.env.UNISWAP_API_KEY ? ["uniswap"] : [])];
+      const jobs = [];
+      if (process.env.ZERO_EX_API_KEY) jobs.push((async () => {
+        const params = new URLSearchParams({chainId:String(BASE_CHAIN_ID),sellToken,buyToken,sellAmount,taker,slippagePpm:"10000"});
+        const providerUrl = "https://api.0x.org/swap/allowance-holder/price?" + params.toString();
+        const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store"});
+        const raw = new Uint8Array(await response.arrayBuffer());
+        let payload = {};
+        if (raw.length) { try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch {} }
+        if (!response.ok) throw new Error("0x quote failed (" + response.status + "): " + String(payload.reason || payload.message || "Provider request failed").slice(0,160));
+        await verifyZeroExSignedResponse({requestUrl:providerUrl,method:"GET",status:response.status,headers:response.headers,body:raw});
+        return {id:"0x",name:"0x Swap API",quote:{...normalizeZeroExPrice(payload,{sellToken,buyToken,sellAmount}),providerId:"0x",executionSupported:true}};
+      })());
+      if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,sellAmount,taker},apiKey:process.env.UNISWAP_API_KEY})}))());
+      const settled = await Promise.allSettled(jobs);
+      const providerResults = settled.map((result,index) => result.status === "fulfilled" ? {id:result.value.id,name:result.value.name,status:"fulfilled",value:result.value.quote} : {id:configuredProviders[index],name:configuredProviders[index],status:"rejected",reason:result.reason});
+      const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => item.value));
+      const sourceCoverage = buildRouteSourceCoverage(configuredProviders,providerResults);
+      if (!quotes.length) return res.status(502).json({error:"No configured liquidity provider returned a valid Base quote.",sourceCoverage});
+      return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},executionProvider:"0x",bestExecutionClaim:false});
+    }
+
     const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker, slippagePpm: "10000" });
-    const endpoint = mode === "firm" ? "quote" : "price";
+    const endpoint = "quote";
     const providerUrl = "https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString();
     const providerResponse = await fetch(providerUrl, {
       headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json", "accept-signature": "sig=()" },
