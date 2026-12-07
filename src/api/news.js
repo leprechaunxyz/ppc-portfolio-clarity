@@ -12,8 +12,14 @@ async function loadSecFilings(companies) {
 }
 async function loadNewsDiscovery(companies, symbols, query) {
   const searches = companies.length
-    ? companies.map((company) => ({ symbol: company.ticker, query: '"' + company.title + '"' }))
-    : (symbols.length ? symbols : [query]).map((symbol) => ({ symbol, query: String(symbol) }));
+    ? companies.flatMap((company) => [
+        { symbol: company.ticker, query: '"' + company.title + '"' },
+        { symbol: company.ticker, query: String(company.ticker) },
+      ])
+    : (symbols.length ? symbols : [query]).flatMap((symbol) => [
+        { symbol, query: String(symbol) },
+        { symbol, query: '"' + String(symbol) + '"' },
+      ]);
   const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
   const batches = await Promise.allSettled(unique.map(async (search) => {
     const params = new URLSearchParams({ q: search.query, hl: "en-US", gl: "US", ceid: "US:en" });
