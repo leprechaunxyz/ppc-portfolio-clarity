@@ -10,7 +10,7 @@ The reported error:
 
 `Failed to publish custom payload, please try again. id:<request-id> tag:undefined`
 
-matches WalletConnect Core's relay publisher timeout/error path for a custom relay payload. It indicates that the pairing payload could not be successfully published through the WalletConnect relay. It does not by itself prove a bad wallet, bad Base RPC, or a PPC transaction failure.
+is consistent with a failure while publishing a WalletConnect relay payload. The message alone does not identify the exact cause: project-origin authorization, browser/network WebSocket reachability, relay availability, or project-level limits can all require separate investigation. It does not by itself prove a bad wallet, bad Base RPC, or a PPC transaction failure.
 
 PPC now converts this low-level error into a safer diagnostic message. The message directs the user to check relay/WebSocket reachability and the Reown project's allowed domains without exposing the internal request ID.
 
