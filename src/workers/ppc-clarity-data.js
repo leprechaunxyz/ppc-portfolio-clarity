@@ -94,6 +94,7 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
  const response=await fetch(base+"/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
  if(!response.ok)throw new Error("Token registry returned HTTP "+response.status);
  const payload=await response.json();
+ if(payload.paginationComplete!==true)throw new Error("Token registry pagination is incomplete; transfer monitoring is paused");
  const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
  const tokensBySymbol=new Map();
  for(const token of tokens){
