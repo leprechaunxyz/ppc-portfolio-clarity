@@ -128,7 +128,7 @@ export default function CloudSync({ compact = false }) {
   async function toggleAlert(symbol,enabled) {
     setPreferenceBusy(true);
     try{
-      const payload=await cloudRequest("/api/reviews?action=alerts",{method:enabled?"POST":"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,tokenAddress:sync?.watchlist?.find(item=>String(item.symbol||"").toUpperCase()===String(symbol||"").toUpperCase())?.token_address||sync?.watchlist?.find(item=>String(item.symbol||"").toUpperCase()===String(symbol||"").toUpperCase())?.tokenAddress||undefined,enabled,minPriority:"all"})});
+      const payload=await cloudRequest("/api/reviews?action=alerts",{method:enabled?"POST":"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,tokenAddress:sync?.watchlist?.find(item=>String(item.symbol||"").toUpperCase()===String(symbol||"").toUpperCase())?.token_address||sync?.watchlist?.find(item=>String(item.symbol||"").toUpperCase()===String(symbol||"").toUpperCase())?.tokenAddress||sync?.watchlist?.find(item=>String(item.symbol||"").toUpperCase()===String(symbol||"").toUpperCase())?.address||undefined,enabled,minPriority:"all"})});
       if(!payload)return;
       setSync(current=>{
         const next={...current.alertSubscriptions};
