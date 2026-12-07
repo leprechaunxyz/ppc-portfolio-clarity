@@ -67,3 +67,22 @@ test("Watchlist is independent from Intelligence and the local investigation not
   assert.match(shell, /title:"Research",items:NAV\.slice\(4,5\)/);
   assert.match(shell, /title:"Workspace",items:NAV\.slice\(5,6\)/);
 });
+
+
+test("Markets hands verified assets into Research and contextual route preparation", () => {
+  const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
+  const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
+  const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const tradePage = readFileSync(resolve(root, "app", "trade", "page.js"), "utf8");
+  assert.doesNotMatch(markets, /Open Trade workspace/);
+  assert.match(markets, /\/intelligence\?tab=research&q=/);
+  assert.match(intelligencePage, /params\?\.q/);
+  assert.match(workspace, /initialSearchQuery/);
+  assert.match(nativePage, /searchIndependently\(\{preventDefault\(\)\},query\)/);
+  assert.match(nativePage, /Prepare buy route/);
+  assert.match(nativePage, /Prepare sell route/);
+  assert.match(nativePage, /\/trade\?assetAddress=/);
+  assert.match(tradePage, /params\.get\("assetAddress"\)/);
+  assert.match(tradePage, /params\.get\("side"\)/);
+});
