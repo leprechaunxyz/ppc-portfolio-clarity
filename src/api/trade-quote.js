@@ -36,6 +36,23 @@ async function readBaseContract(to, data) {
   throw new Error("Base Mainnet contract verification failed: " + (lastError?.message || "RPC unavailable"));
 }
 
+export function validateFirmQuote(payload, expected) {
+  if (!payload || typeof payload !== "object") throw new Error("The execution provider returned an invalid quote.");
+  if (!ADDRESS.test(String(payload.sellToken || "")) || String(payload.sellToken).toLowerCase() !== expected.sellToken.toLowerCase()) {
+    throw new Error("The execution provider returned a quote for a different sell token.");
+  }
+  if (!ADDRESS.test(String(payload.buyToken || "")) || String(payload.buyToken).toLowerCase() !== expected.buyToken.toLowerCase()) {
+    throw new Error("The execution provider returned a quote for a different buy token.");
+  }
+  if (String(payload.sellAmount || "") !== String(expected.sellAmount)) {
+    throw new Error("The execution provider returned a quote for a different sell amount.");
+  }
+  if (payload.taker && String(payload.taker).toLowerCase() !== expected.taker.toLowerCase()) {
+    throw new Error("The execution provider returned a quote for a different wallet.");
+  }
+  return true;
+}
+
 function formatWad(value) {
   const scale = 10n ** 18n;
   const whole = value / scale;
@@ -139,6 +156,7 @@ export default async function handler(req, res) {
         detail: typeof detail === "string" ? detail.slice(0, 240) : "The execution provider rejected this request. Check RWA access, asset eligibility and liquidity.",
       });
     }
+    validateFirmQuote(payload, { sellToken, buyToken, sellAmount, taker });
     if (payload.liquidityAvailable !== true || !payload.transaction?.to || !payload.transaction?.data) {
       return res.status(409).json({ error: "No executable liquidity is currently available for this trade size." });
     }
