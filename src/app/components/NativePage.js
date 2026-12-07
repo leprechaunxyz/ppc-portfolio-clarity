@@ -1,16 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import WalletConnect from "./WalletConnect";
+import AppShell from "./AppShell";
 import CloudSync from "./CloudSync";
 
-const NAV = [
-  ["Overview","/overview"],["Portfolio","/portfolio"],["Signals","/signals"],["Research","/research"],
-  ["Investigations","/investigations"],["Dossiers","/dossiers"],["Connections","/connections"],
-  ["Evidence","/evidence"],["Watchlist","/watchlist"],["Saved Companies","/saved-companies"],
-  ["Money Train","/money-train"],["Settings","/settings"]
-];
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
 
@@ -20,7 +13,6 @@ function readJSON(key, fallback) {
 }
 
 export default function NativePage({ title, eyebrow, description, mode = "saved" }) {
-  const pathname = usePathname();
   const [saved,setSaved] = useState([]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
@@ -146,10 +138,6 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     } catch {setStatus("Issuer sources are temporarily unavailable.");}
   }
 
-  const shell={minHeight:"100vh",background:"#0b0e0d",color:"#eef2ec",font:"13px/1.55 Inter,ui-sans-serif,system-ui,sans-serif"};
-  const sidebar={position:"fixed",inset:"0 auto 0 0",width:220,background:"#0d110f",borderRight:"1px solid #27312b",padding:"22px 14px",overflowY:"auto"};
-  const link={display:"block",padding:"8px 10px",color:"#9ba79d",textDecoration:"none",fontSize:11,borderRadius:3};
-  const main={marginLeft:220,padding:"30px clamp(18px,4vw,52px)",maxWidth:1500};
   const panel={background:"#111614",border:"1px solid #27312b",padding:18,marginTop:14};
   const field={width:"100%",background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:11,borderRadius:3,font:"inherit"};
   const btn={background:"#c5f27b",border:"1px solid #536244",color:"#10160b",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
@@ -164,19 +152,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     </div>
   </div>);
 
-  return <div style={shell}>
-    <style>{`@media(max-width:720px){[data-native-sidebar]{position:fixed!important;inset:auto 0 0 0!important;width:100%!important;height:auto!important;max-height:78px!important;padding:7px 8px!important;display:flex!important;flex-direction:row!important;align-items:center!important;gap:4px!important;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;z-index:25!important;background:rgba(13,17,15,.98)!important;border-right:0!important;border-top:1px solid #27312b!important}[data-native-sidebar]>a:first-of-type,[data-native-sidebar]>div:first-of-type,[data-native-sidebar]>div:last-of-type{display:none!important}[data-native-sidebar]>a[aria-current="page"]{background:#1a241b!important;color:#c5f27b!important}[data-native-sidebar]>a:not(:first-child){flex:0 0 auto!important;padding:8px 9px!important;font-size:9px!important;min-width:max-content!important}[data-native-main]{margin-left:0!important;padding:18px 13px 96px!important}}@media(max-width:380px){[data-native-sidebar]{max-height:72px!important;padding-inline:5px!important}[data-native-sidebar]>a:not(:first-child){padding:7px 7px!important;font-size:8px!important}}`}</style>
-    <aside data-native-sidebar style={sidebar}>
-      <a href="/overview" style={{display:"block",color:"#c5f27b",textDecoration:"none",fontWeight:850,letterSpacing:".1em",padding:"0 10px 18px"}}>PPC <small style={{display:"block",color:"#87948a",fontSize:8,letterSpacing:".16em"}}>PORTFOLIO CLARITY</small></a>
-      <div style={{color:"#657168",fontSize:9,letterSpacing:".16em",padding:"8px 10px"}}>WORKSPACE</div>
-      {NAV.map(([label,href])=><a key={href} href={href} aria-current={href===pathname?"page":undefined} style={{...link,color:href===pathname?"#c5f27b":link.color,background:href===pathname?"#1a241b":"transparent"}}>{label}</a>)}
-      <div style={{borderTop:"1px solid #27312b",marginTop:20,padding:"16px 10px",fontSize:10,color:"#87948a"}}>BASE MAINNET · READ-ONLY</div>
-    </aside>
-    <main data-native-main style={main}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",borderBottom:"1px solid #27312b",paddingBottom:15,color:"#87948a",fontSize:10}}><span>PPC / {title.toUpperCase()}</span><WalletConnect /></div>
-      <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#c5f27b",fontWeight:750}}>{eyebrow}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#929d94",margin:0}}>{description}</p></header>
+  return <AppShell title={title}>
       <CloudSync />
-
+      <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#c5f27b",fontWeight:750}}>{eyebrow}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#929d94",margin:0}}>{description}</p></header>
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#c5f27b",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#657168",fontSize:10}}>{status}</p>
@@ -260,6 +238,5 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       </section>}
 
       <footer style={{borderTop:"1px solid #27312b",marginTop:34,paddingTop:16,color:"#657168",fontSize:10}}>Independent research context. Read-only. Informational only; not investment advice.</footer>
-    </main>
-  </div>;
+  </AppShell>;
 }
