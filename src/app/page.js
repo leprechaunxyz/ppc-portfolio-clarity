@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import styles from "./landing.module.css";
+import BaseMark from "./components/BaseMark";
 
 const tabs = {
   overview: { label:"PORTFOLIO VALUE", value:"$24,680", note:"Illustrative · not connected", secondLabel:"ASSETS MAPPED", second:"04", thirdLabel:"PRIORITY SIGNALS", third:"02", chart:"Portfolio movement", feed:[["Company filing detected","Issuer record · Sample","Review","amber"],["Liquidity has shifted","Market observation · Sample","Monitor","blue"],["Exposure mapped","Verified asset · Sample","Clear","green"]] },
@@ -22,11 +23,11 @@ export default function HomePage() {
  return <main className={styles.home}>
   <header className={styles.nav}>
    <Link className={styles.brand} href="/" aria-label="PPC home"><span className={styles.mark}>PPC</span><span><b>PORTFOLIO CLARITY</b><small>BUILT ON BASE</small></span></Link>
-   <nav aria-label="Main navigation"><a href="#platform">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><i/> Built on Base</span></nav>
+   <nav aria-label="Main navigation"><a href="#platform">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><BaseMark /> Built on Base</span></nav>
    <Link className={styles.launch} href="/overview">Open workspace <span>↗</span></Link>
   </header>
   <section className={styles.hero}>
-   <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview">Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span>◉ Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
+   <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview">Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span className={styles.baseWithMark}><BaseMark /> Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
    <div className={styles.demoWrap}><div className={styles.demo}>
     <div className={styles.windowbar}><div><span className={styles.miniMark}>◈</span><b>SAMPLE WORKSPACE</b></div><span className={styles.live}><i/> INTERACTIVE PREVIEW</span></div>
     <div className={styles.demoTop}><div><small>PORTFOLIO / OVERVIEW</small><b>Your portfolio at a glance</b></div><span className={styles.sampleChip}>SAMPLE DATA <i>●</i></span></div>
@@ -37,7 +38,7 @@ export default function HomePage() {
     <div className={styles.demoFoot}><span><i/> READ-ONLY BY DESIGN</span><span>Sample portfolio · no wallet connected</span></div>
    </div><div className={styles.demoCaption}><span>01 / PRODUCT PREVIEW</span><span>Explore the tabs and time ranges</span></div></div>
   </section>
-  <section className={styles.proof}><div><b>BASE MAINNET</b><span>Purpose-built for tokenized-stock holdings</span></div><div><b>READ-ONLY</b><span>No asset-moving transactions or token approvals</span></div><div><b>VERIFIED CONTRACTS</b><span>Asset identity checked onchain</span></div><div><b>TRACEABLE EVIDENCE</b><span>Sources and uncertainty stay visible</span></div></section>
+  <section className={styles.proof}><div><b className={styles.baseWithMark}><BaseMark /> BASE MAINNET</b><span>Purpose-built for tokenized-stock holdings</span></div><div><b>READ-ONLY</b><span>No asset-moving transactions or token approvals</span></div><div><b>VERIFIED CONTRACTS</b><span>Asset identity checked onchain</span></div><div><b>TRACEABLE EVIDENCE</b><span>Sources and uncertainty stay visible</span></div></section>
   <section className={styles.section} id="platform"><div className={styles.sectionIntro}><div className={styles.eyebrow}>THE PLATFORM</div><h2>More than a balance.<br/><em>A clearer view of every position.</em></h2><p>Price is only one part of the picture. The platform brings your holdings, company developments and onchain market conditions into one coherent view.</p></div>
    <div className={styles.features}><article><div className={styles.featureTop}><span>01 / EXPOSURE</span><b>01</b></div><h3>Know what<br/>you actually hold.</h3><p>Map supported token balances to verified underlying companies. Unresolved assets stay unresolved—never silently classified.</p><div className={styles.featureBottom}>VERIFIED CONTRACTS <span>Company mapping</span></div></article>
    <article><div className={styles.featureTop}><span>02 / INTELLIGENCE</span><b>02</b></div><h3>Company events,<br/>put into context.</h3><p>Bring filings and relevant developments closer to the assets they may affect. Start with the source, not the headline.</p><div className={styles.featureBottom}>PRIMARY FILINGS <span>Source traceability</span></div></article>
