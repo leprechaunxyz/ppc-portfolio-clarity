@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";\nimport { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "./landing.module.css";
 import BaseMark from "./components/BaseMark";
@@ -18,7 +19,9 @@ const ranges = {
 };
 
 export default function HomePage() {
- const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");\n const router=useRouter();\n function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
+ const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
+ const router=useRouter();
+ function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
  useEffect(() => {
   const targets = document.querySelectorAll("main > header, main > section, main > section > div, main > section article, main > footer");
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
