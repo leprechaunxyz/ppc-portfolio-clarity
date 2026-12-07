@@ -18,6 +18,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [items,setItems] = useState([]);
+  const [researchMeta,setResearchMeta] = useState(null);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
@@ -191,7 +192,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     if(overrideQuery !== undefined) setSearchQuery(query);
     if(!query)return;
     setStatus("Searching issuer, filing and asset sources…");
-    setItems([]);setFilings([]);setSearchedAsset(null);setReviewSource(null);
+    setItems([]);setFilings([]);setResearchMeta(null);setSearchedAsset(null);setReviewSource(null);
     setIssuerPage(1);setFilingsPage(1);
     try {
       const [newsResult,assetResult]=await Promise.allSettled([
@@ -212,23 +213,28 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       setSelectedAddress(asset?.address||"");
       setItems(Array.isArray(newsPayload.items)?newsPayload.items.slice(0,60):[]);
       setFilings(Array.isArray(newsPayload.filings)?newsPayload.filings.slice(0,60):[]);
+      const diagnostics=newsPayload.diagnostics||{};
       const failures=[];
       if(!newsResponse?.ok)failures.push("publisher/SEC search");
       if(!assetResponse?.ok)failures.push("Base asset registry");
-      setStatus(failures.length?"Partial results: "+failures.join(" and ")+" unavailable.":"Search completed independently of Watchlist.");
+      if(newsPayload.partial&&diagnostics.secError)failures.push("SEC submissions");
+      if(Number(diagnostics.newsSearchFailures||0)>0)failures.push("some news searches");
+      const partial=failures.length>0||Boolean(newsPayload.partial);
+      setResearchMeta({partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics});
+      setStatus(partial?"Partial results: "+(failures.join(", ")||"some research sources")+" unavailable or incomplete.":"Search completed independently of Watchlist.");
     } catch(error) {
       setStatus(error.message||"Search is temporarily unavailable.");
     }
   }
 
   async function selectCompany(company) {
-    setSelectedAddress(company.address);setSelectedSymbol(company.symbol);setItems([]);setFilings([]);setStatus("Loading issuer sources…");
+    setSelectedAddress(company.address);setSelectedSymbol(company.symbol);setItems([]);setFilings([]);setResearchMeta(null);setStatus("Loading issuer sources…");
     try {
       const r=await fetch("/api/news?symbols="+encodeURIComponent(company.symbol),{cache:"no-store"});
       if(!r.ok)throw new Error("Issuer sources unavailable");
-      const p=await r.json();setItems(Array.isArray(p.items)?p.items.slice(0,20):[]);setFilings(Array.isArray(p.filings)?p.filings.slice(0,30):[]);
-      setStatus(p.partial?"Some sources returned partial results.":"Issuer sources checked successfully.");
-    } catch {setStatus("Issuer sources are temporarily unavailable.");}
+      const p=await r.json();setItems(Array.isArray(p.items)?p.items.slice(0,20):[]);setFilings(Array.isArray(p.filings)?p.filings.slice(0,30):[]);setResearchMeta({partial:Boolean(p.partial),fetchedAt:p.fetchedAt||null,note:p.note||"",diagnostics:p.diagnostics||{}});
+      setStatus(p.partial?"Some issuer/news sources returned partial results.":"Issuer sources checked successfully.");
+    } catch(error) {setResearchMeta({partial:true,error:error?.message||"Source request failed",diagnostics:{}});setStatus("Issuer sources are temporarily unavailable.");}
   }
 
 
@@ -307,6 +313,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"#526174",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"#9a6514":"#64748b",margin:"5px 0 12px"}}>
+          Source retrieval: {researchMeta.partial?"Partial":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
+          {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
+          {Number(researchMeta.diagnostics?.newsSearchFailures||0)>0?" · "+researchMeta.diagnostics.newsSearchFailures+" news search failure(s)":""}
+          {researchMeta.error?" · "+researchMeta.error:""}
+        </div>}
+
         <div style={{display:"grid",gap:10}}>
           {researchBrief.findings.map((finding,index)=><article key={(finding.url||finding.title)+index} style={{borderTop:"1px solid #e3e8ef",paddingTop:10}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:12}}>{finding.title}</b><span style={{fontSize:10,color:"#245bd6"}}>{finding.review}</span></div>
