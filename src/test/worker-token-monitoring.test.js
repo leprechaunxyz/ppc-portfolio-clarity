@@ -8,6 +8,7 @@ test("scheduled Stock Intelligence Agent monitors token registry and DEX changes
   assert.match(worker, /normalizeTokenRegistrySnapshot/);
   assert.match(worker, /compareTokenRegistrySnapshots/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS token_monitoring_state/);
+  assert.match(worker, /paginationComplete!==true/);
   assert.match(worker, /decimals INTEGER/);
   assert.match(worker, /\/api\/assets/);
   assert.match(worker, /\/api\/market\?addresses=/);
