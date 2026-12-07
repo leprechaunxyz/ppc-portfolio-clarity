@@ -9,9 +9,9 @@ test("scheduled company monitoring calls the canonical production API", () => {
   assert.doesNotMatch(worker, /ppc-portfolio-clarity-[a-z0-9]+-leprechaunxyz-3113\.vercel\.app/);
 });
 
-test("scheduled push notifications target the native Watchlist route", () => {
-  assert.match(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/watchlist"/);
-  assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/#\/watchlist"/);
+test("scheduled push notifications target the native Research route with the asset preselected", () => {
+  assert.match(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/intelligence\?tab=research&q="/);
+  assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/#\/intelligence/);
 });
 
 test("Cloud Sync email delivery accepts normal addresses and formats message bodies", () => {
