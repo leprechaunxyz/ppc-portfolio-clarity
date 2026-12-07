@@ -103,10 +103,10 @@ export default function MarketsPage() {
   const sortedAssets = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     const filtered = assets.filter(asset => !term || [asset.name, asset.symbol, asset.address].some(value => String(value || "").toLowerCase().includes(term)));
-    const numericKeys = new Set(["priceUsd", "priceChange24h", "liquidityUsd", "volume24h"]);
+    const numericKeys = new Set(["priceUsd", "priceChange24h", "liquidityUsd", "volume24h", "freshness"]);
     return [...filtered].sort((a, b) => {
-      const av = sort.key === "name" ? a.name : sort.key === "symbol" ? a.symbol : sort.key === "dexId" ? market[a.address]?.dexId : market[a.address]?.[sort.key];
-      const bv = sort.key === "name" ? b.name : sort.key === "symbol" ? b.symbol : sort.key === "dexId" ? market[b.address]?.dexId : market[b.address]?.[sort.key];
+      const av = sort.key === "name" ? a.name : sort.key === "symbol" ? a.symbol : sort.key === "dexId" ? market[a.address]?.dexId : sort.key === "freshness" ? Date.parse(market[a.address]?.retrievedAt || market[a.address]?.observedAt || "") : market[a.address]?.[sort.key];
+      const bv = sort.key === "name" ? b.name : sort.key === "symbol" ? b.symbol : sort.key === "dexId" ? market[b.address]?.dexId : sort.key === "freshness" ? Date.parse(market[b.address]?.retrievedAt || market[b.address]?.observedAt || "") : market[b.address]?.[sort.key];
       const aMissing = av == null || av === "" || (numericKeys.has(sort.key) && !Number.isFinite(Number(av)));
       const bMissing = bv == null || bv === "" || (numericKeys.has(sort.key) && !Number.isFinite(Number(bv)));
       if (aMissing !== bMissing) return aMissing ? 1 : -1;
@@ -223,6 +223,7 @@ export default function MarketsPage() {
             const price = Number(quote?.priceUsd);
             const change = Number(quote?.priceChange24h);
             const hasChange = Number.isFinite(change);
+            const freshness = marketFreshness(quote);
             return <tr key={asset.address}>
               <td><Link href={"/intelligence?tab=research&q="+encodeURIComponent(asset.symbol)} aria-label={"Research "+asset.name+" ("+asset.symbol+")"} style={{display:"inline-flex",color:"inherit",textDecoration:"none"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></Link></td>
               <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
@@ -230,7 +231,7 @@ export default function MarketsPage() {
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
               <td>{quote?.volume24h != null ? money(quote.volume24h, 0) : "—"}</td>
               <td>{quote?.dexId || "—"}</td>
-              <td><span className={styles[marketFreshness(quote).tone]} title={marketFreshness(quote).title}>{marketFreshness(quote).label}</span></td>
+              <td><span className={styles[freshness.tone]} title={freshness.title}>{freshness.label}</span></td>
             </tr>;
           })}</tbody>
         </table>
