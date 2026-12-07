@@ -12,6 +12,8 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   assert.match(component, /sync\.monitoringStatus/);
   assert.match(component, /Stock Intelligence Agent/);
   assert.match(component, /AssetIdentity/);
+  assert.match(component, /Base wallet transfers/);
+  assert.match(component, /transfer_status/);
   assert.match(worker, /async scheduled\(controller,env,ctx\)/);
   assert.match(worker, /\/api\/news\?symbols=/);
 });
