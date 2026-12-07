@@ -1,4 +1,5 @@
 import "./globals.css";
+import AppShell from "./components/AppShell";
 
 export const metadata = {
   title: "PPC — Portfolio Intelligence · Built on Base",
@@ -21,5 +22,5 @@ export const metadata = {
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#f7f9fc" };
 
 export default function RootLayout({ children }) {
-  return <html lang="en" data-theme="light"><body>{children}</body></html>;
+  return <html lang="en" data-theme="light"><body><AppShell>{children}</AppShell></body></html>;
 }
