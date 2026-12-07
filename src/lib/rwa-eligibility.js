@@ -30,6 +30,19 @@ function readAssetRules(raw) {
   }
 }
 
+export function isEligibilityPolicyConfigured(env = process.env) {
+  const platformCountries = parseCountryCodes(env.RWA_ALLOWED_COUNTRIES);
+  const operatorBlockedCountries = parseCountryCodes(env.RWA_BLOCKED_COUNTRIES);
+  const rules = readAssetRules(env.RWA_ASSET_RULES);
+  if (!platformCountries?.length || operatorBlockedCountries === null || !rules) return false;
+  return Object.entries(rules).some(([address, rule]) =>
+    /^0x[a-f0-9]{40}$/i.test(address) &&
+    rule && typeof rule === "object" && !Array.isArray(rule) &&
+    isCountryArray(rule.allowedCountries, false) &&
+    isCountryArray(rule.excludedCountries, true)
+  );
+}
+
 export function evaluateRwaEligibility({ countryHeader, assetAddress, env = process.env }) {
   const country = String(countryHeader || "").trim().toUpperCase();
   if (INVALID_COUNTRY_CODES.has(country)) {
