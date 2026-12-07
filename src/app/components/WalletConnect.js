@@ -41,7 +41,7 @@ export default function WalletConnect() {
   }
   const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
   return <div style={{display:"flex",alignItems:"center",gap:8}}>
-    <button type="button" onClick={address?disconnect:connect} disabled={busy} style={button}>{busy?"Opening…":address?address.slice(0,6)+"…"+address.slice(-4) :"Connect Wallet"}</button>
+    <button type="button" className="walletbtn" onClick={address?disconnect:connect} disabled={busy} style={button}>{busy?"Opening…":address?<span className="wallet-address">{address.slice(0,6)+"…"+address.slice(-4)}</span>:<><span className="wallet-connect-full">Connect Wallet</span><span className="wallet-connect-short">Connect</span></>}</button>
     {error&&<span role="status" style={{color:"#c94b55",fontSize:10,maxWidth:240}}>{error}</span>}
   </div>;
 }
