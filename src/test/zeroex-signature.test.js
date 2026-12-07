@@ -35,7 +35,7 @@ function createSignedResponse({ now = 1_800_000_000, body = '{"buyAmount":"100"}
     '"@query";req: ?chainId=8453&sellAmount=100',
     '"@signature-params": ' + serializedParams,
   ];
-  const signature = sign(null, Buffer.from(lines.join("\\n")), privateKey).toString("base64");
+  const signature = sign(null, Buffer.from(lines.join("\n")), privateKey).toString("base64");
   headers.set("signature", "sig=:" + signature + ":");
   return {
     requestUrl: url,
