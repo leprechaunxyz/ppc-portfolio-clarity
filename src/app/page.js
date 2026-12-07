@@ -39,7 +39,7 @@ export default function HomePage() {
   </header>
   <section className={styles.hero}>
    <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview" onClick={returnToWorkspace}>Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span className={styles.baseWithMark}><BaseMark /> Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
-   <div className={styles.demoWrap}><div className={styles.demo}>
+   <div className={styles.demoWrap} id="demo"><div className={styles.demo}>
     <div className={styles.windowbar}><div><span className={styles.miniMark}>◈</span><b>SAMPLE WORKSPACE</b></div><span className={styles.live}><i/> INTERACTIVE PREVIEW</span></div>
     <div className={styles.demoTop}><div><small>PORTFOLIO / OVERVIEW</small><b>Your portfolio at a glance</b></div><span className={styles.sampleChip}>SAMPLE DATA <i>●</i></span></div>
     <div className={styles.tabs} role="tablist" aria-label="Preview dashboard sections">{Object.keys(tabs).map(key=><button key={key} type="button" role="tab" aria-selected={tab===key} className={tab===key?styles.selected:""} onClick={()=>setTab(key)}>{key[0].toUpperCase()+key.slice(1)}{key==="signals"&&<i>2</i>}</button>)}</div>
