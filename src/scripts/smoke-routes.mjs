@@ -58,9 +58,12 @@ try {
     }
     process.stdout.write("PASS " + path + "\n");
   }
-  for (const endpoint of ["trade-quote", "rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
+
+  const tradeQuoteMethod = await fetch(origin + "/api/trade-quote");
+  assert.equal(tradeQuoteMethod.status, 405, "trade quote endpoint must reject GET and require a validated POST payload");
+  for (const endpoint of ["rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
     const response = await fetch(origin + "/api/" + endpoint);
-    assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable in aggregator mode");
+    assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable");
   }
 
   process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
