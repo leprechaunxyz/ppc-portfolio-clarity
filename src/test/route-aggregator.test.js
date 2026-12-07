@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { normalizeUniswapIndicativeQuote, fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
 import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 
@@ -122,4 +123,11 @@ test("ranks routes by estimated net output only when every provider has comparab
   assert.deepEqual(compareIndicativeRoutes([a,b]).map(x=>x.provider),["B","A"]);
   b.routeEconomics.netOutputComparable=false;
   assert.deepEqual(compareIndicativeRoutes([a,b]).map(x=>x.provider),["A","B"]);
+});
+
+test("trade quote API uses normalized Coinbase registry NAV fields for valuation",()=>{
+  const source=readFileSync(new URL("../api/trade-quote.js",import.meta.url),"utf8");
+  assert.match(source,/asset\.navUpdatedAt/);
+  assert.match(source,/asset\.navPrice/);
+  assert.doesNotMatch(source,/asset\.nav_price/);
 });
