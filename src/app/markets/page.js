@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./markets.module.css";
 import TradePanel from "../components/TradePanel";
+import Pagination from "../components/Pagination";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -37,6 +38,7 @@ export default function MarketsPage() {
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("all");
   const [selectedAsset, setSelectedAsset] = useState(null);
+  const [marketPage, setMarketPage] = useState(1);
 
   useEffect(() => {
     let active = true;
@@ -51,9 +53,9 @@ export default function MarketsPage() {
       })
       .then(payload => {
         if (!active) return;
-        const tokens = Array.isArray(payload.tokens) ? payload.tokens : [];
+        const tokens = Array.isArray(payload.tokens) ? payload.tokens : Array.isArray(payload.assets) ? payload.assets : [];
         setRegistry(tokens.filter(token => ADDRESS.test(token.address || token.contract_address || "")).map(token => ({
-          address: (token.address || token.contract_address).toLowerCase(),
+          address: (token.address || token.contract_address || token.contractAddress).toLowerCase(),
           symbol: token.symbol || "—",
           name: token.name || token.symbol || "Unknown asset",
           decimals: Number(token.decimals),
@@ -78,7 +80,7 @@ export default function MarketsPage() {
 
   const assets = useMemo(() => {
     const source = scope === "watchlist" ? saved : registry;
-    return source.slice(0, 30).map(item => ({
+    return source.map(item => ({
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
       name: item.name || item.symbol || "Unknown asset",
@@ -162,7 +164,7 @@ export default function MarketsPage() {
       {!loading && assets.length > 0 && <div className={styles.tableWrap}>
         <table>
           <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Venue</th><th>Action</th></tr></thead>
-          <tbody>{assets.map(asset => {
+          <tbody>{assets.slice((marketPage-1)*10,marketPage*10).map(asset => {
             const quote = market[asset.address];
             const price = Number(quote?.priceUsd);
             const change = Number(quote?.priceChange24h);
@@ -179,6 +181,7 @@ export default function MarketsPage() {
           })}</tbody>
         </table>
       </div>}
+      {!loading && assets.length > 0 && <Pagination total={assets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
       {selectedAsset && <TradePanel asset={selectedAsset} marketQuote={market[selectedAsset.address] || null}/>}
       <div className={styles.footnote}>A DEX pool observation is not a guaranteed execution quote. Displayed prices may reflect thin or fragmented liquidity; execution price, slippage and fees must be quoted separately before any trade.</div>
     </section>
