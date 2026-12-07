@@ -35,7 +35,7 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   if (BigInt(minBuyAmount) > BigInt(buyAmount)) {
     throw new Error("Uniswap returned a minimum output above its quoted output.");
   }
-  const chainId = Number(quote.chainId || input.chainId || output.chainId || BASE_CHAIN_ID);
+  const chainId = Number(quote.chainId ?? input.chainId ?? output.chainId ?? BASE_CHAIN_ID);
   if (chainId !== BASE_CHAIN_ID) throw new Error("Uniswap returned a quote for a chain other than Base.");
 
   const shortfall = BigInt(buyAmount) - BigInt(minBuyAmount);
