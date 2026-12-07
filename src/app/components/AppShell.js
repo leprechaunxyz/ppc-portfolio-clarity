@@ -125,7 +125,7 @@ export default function AppShell({ title, children }) {
   return <div className="app">
     <aside ref={sidebarRef} className="sidebar desktop-sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
       <Link className="brand home-link" href="/" aria-label="PPC home" onClick={rememberNavPosition}>
-        <span className="mark">PPC</span><span><span className="brandname">PORTFOLIO CLARITY</span><span className="brandtag">BUILT ON BASE</span></span>
+        <span className="mark">PPC</span><span className="brandname">PORTFOLIO CLARITY</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
@@ -135,7 +135,6 @@ export default function AppShell({ title, children }) {
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
       <div className="topbar">
-        <Link className="topbrand" href="/" aria-label="Return to PPC landing page" onClick={rememberNavPosition}><span className="topbrandmark">PPC</span></Link>
         <div className="topactions"><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content">{children}</div>
