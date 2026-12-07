@@ -22,6 +22,10 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.match(styles, /@media\(max-width:720px\)\{[\s\S]*?position:sticky;position:-webkit-sticky;top:0;z-index:40/);
   assert.ok(styles.includes('html[data-theme="light"] .theme-toggle'));
   assert.ok(styles.includes('html[data-theme="dark"] .theme-toggle'));
+  assert.ok(styles.includes("--accent:#245bd6!important"));
+  assert.ok(styles.includes("--accent:#8fb0ff!important"));
+  assert.ok(styles.includes('.content section[style*="background"]'));
+  assert.ok(styles.includes('.content input[style*="background"]'));
   assert.ok(landing.includes("function toggleTheme()"));
   assert.ok(landing.includes("className={styles.themeToggle}"));
   assert.ok(landing.includes("ppc:theme-changed"));
