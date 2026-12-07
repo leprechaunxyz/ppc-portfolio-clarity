@@ -50,12 +50,12 @@ export function decodeB20TransferRevert(error) {
 }
 
 /**
- * Resolve the exact policy role from the token's own canonical B20 getters.
- * If RPC reads fail or the scope is unknown, retain the generic fail-closed message.
+ * Resolve the exact policy role from Base's canonical B20 policy-scope hashes.
+ * Unknown scopes retain the generic fail-closed message.
  */
-export async function decodeB20TransferRevertWithContext(error, { provider, tokenAddress } = {}) {
+export function decodeB20TransferRevertWithContext(error) {
   const failure = decodeB20TransferRevert(error);
-  if (!failure || failure.code !== "B20_TRANSFER_POLICY_DENIED" || !provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || ""))) return failure;
+  if (!failure || failure.code !== "B20_TRANSFER_POLICY_DENIED") return failure;
 
   const matched = POLICY_ROLES.find(item => item.id.toLowerCase() === failure.policyScope);
   if (matched) {
@@ -71,8 +71,9 @@ export async function decodeB20TransferRevertWithContext(error, { provider, toke
 
 
 /**
- * Read live B20 transfer pause, sender and executor policy state.
- * Receiver authorization is route-specific and is checked by exact transaction eth_call.
+ * Read live B20 transfer pause, the connected wallet's sender/receiver role, and the
+ * execution adapter role. Exact transaction eth_call validates the remaining
+ * route-dependent counterparty before the wallet is asked to sign.
  * Any unavailable read fails closed.
  */
 export async function checkB20TransferPreflight({ provider, tokenAddress, account, accountRole, executor } = {}) {
