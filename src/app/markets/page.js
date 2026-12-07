@@ -80,7 +80,7 @@ export default function MarketsPage() {
 
   const assets = useMemo(() => {
     const source = scope === "watchlist" ? saved : registry;
-    return source.slice(0, 30).map(item => ({
+    return source.map(item => ({
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
       name: item.name || item.symbol || "Unknown asset",
@@ -96,20 +96,27 @@ export default function MarketsPage() {
     if (isRefresh) setRefreshing(true); else setLoading(true);
     setError("");
     try {
-      const addresses = assets.map(asset => asset.address).join(",");
-      const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Market data is temporarily unavailable.");
+      const batches = [];
+      for (let index = 0; index < assets.length; index += 30) batches.push(assets.slice(index, index + 30));
+      const responses = await Promise.all(batches.map(async batch => {
+        const addresses = batch.map(asset => asset.address).join(",");
+        const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Market data is temporarily unavailable.");
+        return payload;
+      }));
       const next = {};
-      for (const pair of Array.isArray(payload.pairs) ? payload.pairs : []) {
-        const key = String(pair.address || "").toLowerCase();
-        if (!key) continue;
-        const current = next[key];
-        const liquidity = Number(pair.liquidityUsd || 0);
-        if (!current || liquidity > Number(current.liquidityUsd || 0)) next[key] = pair;
+      for (const payload of responses) {
+        for (const pair of Array.isArray(payload.pairs) ? payload.pairs : []) {
+          const key = String(pair.address || "").toLowerCase();
+          if (!key) continue;
+          const current = next[key];
+          const liquidity = Number(pair.liquidityUsd || 0);
+          if (!current || liquidity > Number(current.liquidityUsd || 0)) next[key] = pair;
+        }
       }
       setMarket(next);
-      setUpdatedAt(payload.fetchedAt || new Date().toISOString());
+      setUpdatedAt(responses.map(payload => payload.fetchedAt).filter(Boolean).sort().at(-1) || new Date().toISOString());
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
     } finally {
