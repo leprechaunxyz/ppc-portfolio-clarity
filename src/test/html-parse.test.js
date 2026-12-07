@@ -13,11 +13,11 @@ test("root route preserves the public product landing page in native React", () 
   const page = readFileSync(new URL("../app/page.js", import.meta.url), "utf8");
   assert.match(page, /landing\.module\.css/);
   assert.match(page, /Know what you hold/);
-  assert.match(page, /See the full picture/);
+  assert.match(page, /Understand what changes/);
   assert.match(page, /href="\/overview"/);
   assert.match(page, /HOW IT WORKS/);
   assert.match(page, /THE EVIDENCE STANDARD/);
-  assert.match(page, /assuranceTrack/);
+  assert.match(page, /assuranceTrack/);\n  assert.match(page, /USER-CONTROLLED ACTIONS/);
   assert.doesNotMatch(page, /SAMPLE WORKSPACE/);
   assert.doesNotMatch(page, /data-demo-tab|role="tab"/);
 });
