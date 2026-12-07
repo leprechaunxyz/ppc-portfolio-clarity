@@ -155,3 +155,27 @@ test("firm quote exposes a local freshness cap without claiming provider-supplie
   assert.ok(Date.parse(firm.expiresAt)>Date.parse(firm.issuedAt));
   assert.ok(Date.parse(firm.expiresAt)-Date.parse(firm.issuedAt)<=30050);
 });
+
+
+test("execution adapter registry labels only configured 0x as executable", async () => {
+  const { listExecutionAdapters, bindFirmQuoteToExecutionAdapter } = await import("../lib/trade-execution-adapters.js");
+  assert.deepEqual(listExecutionAdapters({ZERO_EX_API_KEY:"configured"}).map(item=>[item.id,item.configured]),[["0x",true]]);
+  assert.deepEqual(listExecutionAdapters({}).map(item=>[item.id,item.configured]),[["0x",false]]);
+});
+
+test("firm quote binding pins provider, Base request, wallet, and verified AllowanceHolder target", async () => {
+  const { bindFirmQuoteToExecutionAdapter } = await import("../lib/trade-execution-adapters.js");
+  const spender="0x0000000000001ff3684f28c67538d4d072c22734";
+  const request={chainId:8453,sellToken,buyToken,sellAmount:"100",taker:"0x0000000000000000000000000000000000000003"};
+  const quote={quoteType:"firm",chainId:8453,sellToken,buyToken,sellAmount:"100",allowanceTarget:spender,transaction:{to:spender,data:"0x1234",value:"0"}};
+  const bound=bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request,env:{ZERO_EX_API_KEY:"configured"}});
+  assert.equal(bound.providerId,"0x");
+  assert.equal(bound.executionAdapterId,"0x-allowance-holder");
+  assert.equal(bound.executionBinding.taker,request.taker);
+  assert.equal(bound.adapterCapabilities.userSignatureRequired,true);
+  assert.equal(bound.adapterCapabilities.autonomousExecution,false);
+  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"uniswap",request,env:{ZERO_EX_API_KEY:"configured"}}),/No configured, verified execution adapter/);
+  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request:{...request,taker:"0x0000000000000000000000000000000000000004"},env:{ZERO_EX_API_KEY:"configured"}}),/does not match/);
+  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote:{...quote,transaction:{...quote.transaction,to:buyToken}},providerId:"0x",request,env:{ZERO_EX_API_KEY:"configured"}}),/verified execution adapter/);
+  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request,env:{}}),/No configured, verified execution adapter/);
+});
