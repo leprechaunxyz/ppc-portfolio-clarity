@@ -30,6 +30,7 @@ export function normalizeTokenRegistrySnapshot(token, market = null, checkedAt =
     address,
     symbol: String(token.symbol || "").toUpperCase(),
     totalSupply: value(token.totalSupply ?? token.total_supply),
+    decimals: Number.isInteger(Number(token.decimals)) && token.decimals !== null && token.decimals !== undefined && token.decimals !== "" && Number(token.decimals) >= 0 && Number(token.decimals) <= 36 ? Number(token.decimals) : null,
     pausedFeatures: list(token.pausedFeatures ?? token.paused_features),
     navPrice: value(token.navPrice ?? token.nav_price),
     navUpdatedAt: value(token.navUpdatedAt ?? token.nav_price_updated_at),
