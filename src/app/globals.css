@@ -2687,3 +2687,5 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
 @media(max-width:720px){.mobile-nav-panel{scrollbar-width:none}.mobile-nav-panel::-webkit-scrollbar{display:none}.mobile-nav-fade{box-shadow:0 -10px 16px #ffffffaa}}
 
 @media(max-width:720px){.cloudsync-trigger{padding:7px 8px;font-size:9px}.crumb{font-size:12px!important;white-space:nowrap}.topactions{gap:5px}}
+
+@media(max-width:720px){.mobile-nav-panel{scrollbar-width:none}.mobile-nav-panel::-webkit-scrollbar{display:none}}
