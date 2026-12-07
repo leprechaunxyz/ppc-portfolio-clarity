@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
+import { normalizeUniswapIndicativeQuote, fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
 import { compareIndicativeRoutes, buildRouteSourceCoverage } from "../lib/route-aggregator.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
@@ -56,4 +56,24 @@ test("route coverage exposes unavailable providers and does not imply full compa
   assert.equal(coverage.successfulProviderCount,1);
   assert.equal(coverage.complete,false);
   assert.equal(coverage.providers[1].status,"unavailable");
+});
+
+test("Uniswap adapter keeps its API key server-side and requests Base-only indicative AMM quotes",async()=>{
+  let captured;
+  const result=await fetchUniswapIndicativeQuote({
+    request,
+    apiKey:"server-secret-test",
+    fetchImpl:async(url,options)=>{
+      captured={url,options};
+      return {ok:true,json:async()=>payload};
+    }
+  });
+  assert.equal(captured.url,"https://trade-api.gateway.uniswap.org/v1/quote");
+  assert.equal(captured.options.headers["x-api-key"],"server-secret-test");
+  const body=JSON.parse(captured.options.body);
+  assert.equal(body.tokenInChainId,8453);
+  assert.equal(body.tokenOutChainId,8453);
+  assert.deepEqual(body.protocols,["V2","V3","V4"]);
+  assert.equal(body.permitAmount,"EXACT");
+  assert.equal(result.executionSupported,false);
 });
