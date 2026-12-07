@@ -162,7 +162,7 @@ export default function MarketsPage() {
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
-      <article><small>Assets covered</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Saved companies" : "Verified registry sample"}</span></article>
+      <article><small>Assets covered</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Watchlist assets" : "Verified registry sample"}</span></article>
       <article><small>With market price</small><b>{loading ? "—" : pricedCount}</b><span>At least one pool observed</span></article>
       <article><small>Observed liquidity</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>Across selected assets</span></article>
       <article><small>24h pool volume</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>Across selected assets</span></article>
