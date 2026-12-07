@@ -64,7 +64,7 @@ export default function MarketsPage() {
   }, []);
 
   const assets = useMemo(() => {
-    const source = scope === "watchlist" && saved.length ? saved : registry;
+    const source = scope === "watchlist" ? saved : registry;
     return source.slice(0, 30).map(item => ({
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
