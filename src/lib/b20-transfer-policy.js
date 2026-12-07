@@ -76,7 +76,7 @@ export function decodeB20TransferRevertWithContext(error) {
  * eth_call validates those actual transfer participants before the wallet is asked to sign.
  * Any unavailable read fails closed.
  */
-export async function checkB20TransferPreflight({ provider, tokenAddress, account, accountRole, executor } = {}) {
+export async function checkB20TransferPreflight({ provider, tokenAddress, account, accountRole } = {}) {
   if (!provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || "")) ||
       !/^0x[a-fA-F0-9]{40}$/.test(String(account || "")) ||
       !["sender","receiver"].includes(accountRole)) {
