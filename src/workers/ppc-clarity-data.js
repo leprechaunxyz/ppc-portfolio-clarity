@@ -396,6 +396,7 @@ export default {
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
     await ensureTokenMonitoringTable(env);
+    await ensureBaseTransferTables(env);
     const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at,x.last_checked_at AS transfer_last_checked_at,x.status AS transfer_status,x.error AS transfer_error FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol LEFT JOIN token_transfer_monitor_state x ON x.address=t.address WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
     return json({monitoring:results,intervalHours:1});
    }
