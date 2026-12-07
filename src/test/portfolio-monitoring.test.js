@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildPortfolioMonitoringPlan } from "../lib/portfolio-monitoring.js";
 
 const wallet="0x1111111111111111111111111111111111111111";
@@ -23,4 +24,13 @@ test("monitoring enrollment deduplicates verified contract holdings by symbol an
   const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,scanComplete:true,demoMode:false});
   assert.deepEqual(plan.symbols,["AAPLX","NVDAX"]);
   assert.equal(plan.wallet,wallet);
+});
+
+test("Portfolio page only enrolls complete scans through the matching signed Cloud Sync session",()=>{
+  const page=readFileSync(new URL("../app/portfolio/page.js",import.meta.url),"utf8");
+  assert.match(page,/data\.scanComplete!==true/);
+  assert.match(page,/\/api\/reviews\?action=session/);
+  assert.match(page,/buildPortfolioMonitoringPlan/);
+  assert.match(page,/\/api\/reviews\?action=alerts/);
+  assert.match(page,/credentials:"include"/);
 });
