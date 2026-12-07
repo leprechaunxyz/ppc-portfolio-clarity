@@ -112,7 +112,7 @@ export default async function handler(req, res) {
     timestamp: new Date().toISOString(),
   }));
   if (!eligibility.allowed) {
-    const status = ["PLATFORM_POLICY_NOT_CONFIGURED", "ASSET_RULES_NOT_CONFIGURED", "ASSET_RULES_MISSING", "ASSET_RULES_INVALID"].includes(eligibility.code) ? 503 : 403;
+    const status = ["PLATFORM_POLICY_NOT_CONFIGURED", "PLATFORM_POLICY_INVALID", "BLOCKLIST_POLICY_INVALID", "ASSET_RULES_NOT_CONFIGURED", "ASSET_RULES_MISSING", "ASSET_RULES_INVALID"].includes(eligibility.code) ? 503 : 403;
     return res.status(status).json({ error: eligibility.reason, code: eligibility.code });
   }
   if (!process.env.ZEROX_API_KEY) return res.status(503).json({ error: "Trading quotes are not configured yet. The 0x API key and RWA access must be configured by the app operator." });
