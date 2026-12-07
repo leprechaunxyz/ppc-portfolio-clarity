@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeUniswapIndicativeQuote, fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics } from "../lib/route-aggregator.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
 const buyToken = "0x0000000000000000000000000000000000000002";
@@ -77,4 +77,23 @@ test("Uniswap adapter keeps its API key server-side and requests Base-only indic
   assert.deepEqual(body.protocols,["V2","V3","V4"]);
   assert.equal(body.permitAmount,"EXACT");
   assert.equal(result.executionSupported,false);
+});
+
+test("route economics preserves native network fees, USD estimates and token-denominated provider fees without mixing units",()=>{
+  const economics=normalizeRouteEconomics({providerId:"0x",provider:"0x Swap API",buyToken,sellToken,buyAmount:"200",minBuyAmount:"198",totalNetworkFeeWei:"180000000",fees:{integratorFee:{amount:"25",token:buyToken}}});
+  assert.deepEqual(economics.networkFee,{amount:"180000000",unit:"wei",asset:"ETH",source:"0x"});
+  assert.deepEqual(economics.providerFees,[{type:"integratorFee",amount:"25",token:buyToken}]);
+  assert.equal(economics.netOutputComparable,false);
+  const uni=normalizeRouteEconomics({providerId:"uniswap",buyToken,buyAmount:"200",minBuyAmount:"198",estimatedGasUsd:"0.08"});
+  assert.equal(uni.estimatedGasUsd,"0.08");
+  assert.equal(uni.networkFee,null);
+});
+
+test("route comparison excludes mismatched request economics and ranks minimum output on equal quotes",()=>{
+  const routes=compareIndicativeRoutes([
+    {provider:"A",quoteType:"indicative",chainId:8453,sellToken,buyToken,sellAmount:"100",buyAmount:"120",minBuyAmount:"118"},
+    {provider:"B",quoteType:"indicative",chainId:8453,sellToken,buyToken,sellAmount:"100",buyAmount:"120",minBuyAmount:"119"},
+    {provider:"wrong pair",quoteType:"indicative",chainId:8453,sellToken,buyToken:sellToken,sellAmount:"100",buyAmount:"999",minBuyAmount:"990"}
+  ]);
+  assert.deepEqual(routes.map(x=>x.provider),["B","A"]);
 });
