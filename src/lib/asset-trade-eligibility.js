@@ -1,5 +1,5 @@
 const ADDRESS = /^0x[a-f0-9]{40}$/;
-const POSITIVE_DECIMAL = /^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)$/;
+const POSITIVE_DECIMAL = /^(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$/;
 const MAX_NAV_AGE_MS = 24 * 60 * 60 * 1000;
 
 function positiveDecimal(value) {
