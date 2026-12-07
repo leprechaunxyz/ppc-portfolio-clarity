@@ -53,7 +53,7 @@ export default function CloudSync({ compact = false }) {
           if(active)setWatchlist(items);
           window.dispatchEvent(new CustomEvent("ppc:watchlist-reconciled",{detail:items}));
         },
-        onState:next=>{if(active)setSync(current=>mergeCloudSyncViewState(next,current));},
+        onState:next=>{if(active){setSync(current=>mergeCloudSyncViewState(next,current));window.dispatchEvent(new CustomEvent("ppc:agent-monitoring-updated",{detail:next}));}},
         onError:error=>{if(active)setMessage(error?.message||"Cloud Sync could not refresh account data.");}
       });
       clientRef.current=client;
