@@ -70,7 +70,8 @@ export default function PortfolioPage() {
     const symbol = params.get("symbol") || "";
     if (/^0x[a-fA-F0-9]{40}$/.test(tokenAddress)) setInspectToken({address:tokenAddress.toLowerCase(),symbol});
     const wallet = params.get("address") || "";
-    let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}\n    if (ADDRESS.test(wallet) && !demoEnabled) { setAddress(wallet); runScan(wallet); }
+    let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
+    if (ADDRESS.test(wallet) && !demoEnabled) { setAddress(wallet); runScan(wallet); }
     return () => window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
   }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
