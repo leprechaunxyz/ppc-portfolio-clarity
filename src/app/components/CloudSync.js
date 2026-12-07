@@ -46,6 +46,7 @@ export default function CloudSync() {
         setLocalWatchlist:items=>{
           localStorage.setItem(WATCHLIST_KEY,JSON.stringify(items));
           if(active)setWatchlist(items);
+          window.dispatchEvent(new CustomEvent("ppc:watchlist-reconciled",{detail:items}));
         },
         onState:next=>{if(active)setSync(current=>mergeCloudSyncViewState(next,current));},
         onError:error=>{if(active)setMessage(error?.message||"Cloud Sync could not refresh account data.");}
