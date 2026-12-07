@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import tradeQuoteHandler from "../api/trade-quote.js";
+import tradeQuoteHandler, { validateFirmQuote } from "../api/trade-quote.js";
 import { invokeLegacyApi } from "../app/api/_legacy-adapter.js";
 import { applyTrustedCountryHeader } from "../lib/rwa-eligibility.js";
 
@@ -31,4 +31,48 @@ test("a client-forged allowed country cannot reach the 0x quote handler", async 
       else process.env[key] = value;
     }
   }
+});
+
+
+test("0x quote integrity accepts only the exact requested sell token, buy token and amount", () => {
+  const expected = {
+    sellToken: "0x1111111111111111111111111111111111111111",
+    buyToken: "0x2222222222222222222222222222222222222222",
+    sellAmount: "1000000",
+    taker: "0x3333333333333333333333333333333333333333",
+  };
+  const payload = {
+    sellToken: expected.sellToken.toUpperCase().replace("0X", "0x"),
+    buyToken: expected.buyToken,
+    sellAmount: expected.sellAmount,
+    taker: expected.taker,
+  };
+  assert.equal(validateFirmQuote(payload, expected), true);
+});
+
+test("0x quote integrity rejects a different sell token, buy token or amount", () => {
+  const expected = {
+    sellToken: "0x1111111111111111111111111111111111111111",
+    buyToken: "0x2222222222222222222222222222222222222222",
+    sellAmount: "1000000",
+    taker: "0x3333333333333333333333333333333333333333",
+  };
+  assert.throws(() => validateFirmQuote({ sellToken: "0x4444444444444444444444444444444444444444", buyToken: expected.buyToken, sellAmount: expected.sellAmount }, expected), /different sell token/);
+  assert.throws(() => validateFirmQuote({ sellToken: expected.sellToken, buyToken: "0x4444444444444444444444444444444444444444", sellAmount: expected.sellAmount }, expected), /different buy token/);
+  assert.throws(() => validateFirmQuote({ sellToken: expected.sellToken, buyToken: expected.buyToken, sellAmount: "2000000" }, expected), /different sell amount/);
+});
+
+test("0x quote integrity rejects a different taker when the provider supplies one", () => {
+  const expected = {
+    sellToken: "0x1111111111111111111111111111111111111111",
+    buyToken: "0x2222222222222222222222222222222222222222",
+    sellAmount: "1000000",
+    taker: "0x3333333333333333333333333333333333333333",
+  };
+  assert.throws(() => validateFirmQuote({
+    sellToken: expected.sellToken,
+    buyToken: expected.buyToken,
+    sellAmount: expected.sellAmount,
+    taker: "0x4444444444444444444444444444444444444444",
+  }, expected), /different wallet/);
 });
