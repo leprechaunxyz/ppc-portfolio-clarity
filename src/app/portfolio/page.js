@@ -28,6 +28,9 @@ export default function PortfolioPage() {
   const [holdingsPage,setHoldingsPage]=useState(1);
   const [inspectToken,setInspectToken]=useState(null);
   const [demoMode,setDemoMode]=useState(true);
+  const [marketQuotes,setMarketQuotes]=useState({});
+  const [marketLoading,setMarketLoading]=useState(false);
+  const [marketError,setMarketError]=useState("");
   async function runScan(wallet) {
     setError(""); setData(null);
     if(demoMode){
@@ -76,8 +79,52 @@ export default function PortfolioPage() {
     return () => window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
   }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
+  useEffect(() => {
+    let active = true;
+    if (!data || demoMode) {
+      setMarketQuotes({});
+      setMarketError("");
+      setMarketLoading(false);
+      return () => { active = false; };
+    }
+    const addresses = [...new Set(holdings.map(item => String(item.address || item.tokenAddress || "").toLowerCase()).filter(value => ADDRESS.test(value)))];
+    if (!addresses.length) {
+      setMarketQuotes({});
+      setMarketLoading(false);
+      return () => { active = false; };
+    }
+    setMarketLoading(true);
+    setMarketError("");
+    const batches = [];
+    for (let index = 0; index < addresses.length; index += 30) batches.push(addresses.slice(index, index + 30));
+    Promise.all(batches.map(async batch => {
+      const response = await fetch("/api/market?addresses=" + encodeURIComponent(batch.join(",")), { cache: "no-store" });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Live market quotes are unavailable.");
+      return Array.isArray(payload.pairs) ? payload.pairs : [];
+    })).then(groups => {
+      if (!active) return;
+      const next = {};
+      for (const pair of groups.flat()) {
+        const key = String(pair.address || "").toLowerCase();
+        if (!key) continue;
+        if (!next[key] || Number(pair.liquidityUsd || 0) > Number(next[key].liquidityUsd || 0)) next[key] = pair;
+      }
+      setMarketQuotes(next);
+    }).catch(cause => {
+      if (active) setMarketError(cause.message || "Live market quotes could not be loaded.");
+    }).finally(() => {
+      if (active) setMarketLoading(false);
+    });
+    return () => { active = false; };
+  }, [data, demoMode]);
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
+  const marketPricedHoldings=holdings.filter(h=>Number(marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()]?.priceUsd)>0);
+  const marketValueTotal=marketPricedHoldings.reduce((sum,h)=>sum+(Number(h.balance||0)*Number(marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()]?.priceUsd)),0);
+  const marketCoverage=holdings.length?marketPricedHoldings.length+"/"+holdings.length+" holdings with pool prices":"No holdings";
+  const portfolioValueLabel=marketPricedHoldings.length===holdings.length&&holdings.length?money(marketValueTotal):marketPricedHoldings.length?"Partial · "+money(marketValueTotal):hasPricedHolding?"NAV ref · "+money(pricedTotal):"Unavailable";
+  const portfolioValueNote=marketLoading?"Updating live DEX prices…":marketPricedHoldings.length===holdings.length&&holdings.length?"Live DEX valuation · all holdings":marketPricedHoldings.length?"Partial live DEX valuation · "+marketCoverage:hasPricedHolding?"Issuer NAV reference only":"No live pool prices";
   const scanLabel=data ? (data.scanComplete ? "Complete scan" : "Partial scan — review warnings") : "Read-only result";
   const inspectedHolding=inspectToken&&holdings.find(h=>String(h.address||h.tokenAddress||"").toLowerCase()===inspectToken.address);
   const inspectMessage=inspectToken&&!data?"Inspecting "+(inspectToken.symbol||"this saved token")+". Enter the Base wallet address you want to check, then run the scan.":inspectToken&&data?(inspectedHolding?"This wallet contains "+(inspectToken.symbol||"the selected token")+".":(!data.scanComplete||data.failures?.length>0)?"This scan was incomplete, so we cannot confirm whether this wallet holds "+(inspectToken.symbol||"the selected token")+". Review the scan warnings before drawing a conclusion.":"This token was not found among the supported holdings returned for this wallet. It may be held by a different address or may not be included in the supported holdings registry."):"";
@@ -89,9 +136,9 @@ export default function PortfolioPage() {
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">{demoMode?"Sample wallet address":"Base wallet address"}</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off" readOnly={demoMode}/><button disabled={loading}>{loading?"Scanning…":demoMode?"Reload sample →":"Scan wallet →"}</button></div><small>{demoMode?"A placeholder address is shown for demonstration only. Switch Demo Mode off in the top bar to scan a real public address.":"Paste a public wallet address. No private key or signature required."}</small></form>
     {error&&<p className={styles.error} role="alert">{error}</p>}
     {data&&<section className={styles.panel}><div className={styles.panelHead}><h2>Scan results</h2><span>{demoMode?"SIMULATED SAMPLE":scanLabel}</span></div>
-      <div className={styles.summary}><div><small>Supported holdings</small><b>{holdings.length}</b></div><div><small>Wallet</small><b className={styles.address}>{address.slice(0,8)}…{address.slice(-6)}</b></div><div><small>Portfolio value</small><b>{hasPricedHolding?money(pricedTotal):"Unavailable"}</b></div></div>
-      {holdings.length? <><div className={styles.tableWrap}><table><thead><tr><th>Asset</th><th>Balance</th><th>Price</th><th>Value</th></tr></thead><tbody>{holdings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=><tr key={h.address||h.symbol||i}><td><b>{h.name||h.symbol||"Unknown asset"}</b><small>{h.symbol||"—"}</small></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}</td><td>{h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"Unavailable"}</td></tr>)}</tbody></table></div><Pagination total={holdings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
-      {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{<p className={styles.empty}>Reference values use issuer NAV only when its timestamp is no older than 24 hours. They are not executable market quotes.</p>}
+      <div className={styles.summary}><div><small>Supported holdings</small><b>{holdings.length}</b></div><div><small>Wallet</small><b className={styles.address}>{address.slice(0,8)}…{address.slice(-6)}</b></div><div><small>Portfolio value</small><b>{portfolioValueLabel}</b><span className={styles.metricNote}>{portfolioValueNote}</span></div></div>
+      {holdings.length? <><div className={styles.tableWrap}><table><thead><tr><th>Asset</th><th>Balance</th><th>DEX price</th><th>24h</th><th>Market value</th><th>Issuer NAV</th></tr></thead><tbody>{holdings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=>{const quote=marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()];const price=Number(quote?.priceUsd);const value=price>0?Number(h.balance||0)*price:null;const change=Number(quote?.priceChange24h);return <tr key={h.address||h.symbol||i}><td><b>{h.name||h.symbol||"Unknown asset"}</b><small>{h.symbol||"—"}</small></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{price>0?money(price):"Unavailable"}</td><td>{Number.isFinite(change)?<span className={change>0?styles.positive:change<0?styles.negative:""}>{change>0?"+":""}{change.toFixed(2)}%</span>:"—"}</td><td>{value!==null?money(value):"Unavailable"}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}<small>Reference: {h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"—"}</small></td></tr>})}</tbody></table></div><Pagination total={holdings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
+      {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{marketError&&<p className={styles.warning}>Live DEX prices could not be loaded: {marketError}. Issuer NAV references remain separate and are not executable quotes.</p>}<p className={styles.empty}>{demoMode?"The demo portfolio uses fictional sample holdings without real token contract addresses.":"Market value is token balance × observed DEX pool price. Issuer NAV is shown separately as a reference value. DEX pool prices may be stale, thin or unavailable and are not guaranteed execution prices."}</p>
     </section>}
     <footer>Portfolio data is read-only and may be incomplete when RPC or registry sources are unavailable. Not investment advice.</footer>
   </>;
