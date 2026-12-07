@@ -39,9 +39,10 @@ test("Trade workspace requires a fresh manual eligibility attestation", () => {
   assert.match(trade, /nonUsPersonAttested:attested/);
 });
 
-test("Trade workspace carries an explicit AI attestation forward and invalidates quotes when it is unchecked", () => {
+test("Trade workspace requires manual eligibility attestation and invalidates quotes when it is unchecked", () => {
   const trade = read("../app/trade/page.js");
-  assert.match(trade, /params\.get\("attested"\) === "1"/);
+  assert.match(trade, /const \[attested, setAttested\] = useState\(false\)/);
+  assert.doesNotMatch(trade, /params\.get\("attested"\)/);
   assert.match(trade, /setAttested\(event\.target\.checked\);clearQuotes\(\)/);
   assert.match(trade, /!tradingEnabled \|\| !attested/);
 });
