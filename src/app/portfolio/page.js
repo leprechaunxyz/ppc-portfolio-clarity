@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import styles from "./portfolio.module.css";\nimport Pagination from "../components/Pagination";
+import styles from "./portfolio.module.css";
+import Pagination from "../components/Pagination";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 function money(value) {
   const n = Number(value);
@@ -11,7 +12,8 @@ export default function PortfolioPage() {
   const [address,setAddress]=useState("");
   const [data,setData]=useState(null);
   const [loading,setLoading]=useState(false);
-  const [error,setError]=useState("");\n  const [holdingsPage,setHoldingsPage]=useState(1);
+  const [error,setError]=useState("");
+  const [holdingsPage,setHoldingsPage]=useState(1);
   async function runScan(wallet) {
     setError(""); setData(null);
     if(!ADDRESS.test(wallet)){setError("Enter a valid 0x wallet address (42 characters).");return;}
