@@ -19,9 +19,30 @@ const ranges = {
 };
 
 export default function HomePage() {
- const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
+ const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D"),[theme,setTheme]=useState("light");
  const router=useRouter();
  function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
+ useEffect(() => {
+  const applyTheme=()=>{
+   let next="light";
+   try { next=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch {}
+   setTheme(next);
+   document.documentElement.dataset.theme=next;
+   import("./appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
+  };
+  applyTheme();
+  window.addEventListener("storage",applyTheme);
+  window.addEventListener("ppc:theme-changed",applyTheme);
+  return ()=>{window.removeEventListener("storage",applyTheme);window.removeEventListener("ppc:theme-changed",applyTheme);};
+ },[]);
+ function toggleTheme(){
+  const next=theme==="dark"?"light":"dark";
+  setTheme(next);
+  document.documentElement.dataset.theme=next;
+  try { localStorage.setItem("ppc:theme",next); } catch {}
+  import("./appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
+  window.dispatchEvent(new Event("ppc:theme-changed"));
+ }
  useEffect(() => {
   const targets = document.querySelectorAll("main > header, main > section, main > section > div, main > section article, main > footer");
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
@@ -35,7 +56,7 @@ export default function HomePage() {
   <header className={styles.nav}>
    <Link className={styles.brand} href="/" aria-label="PPC home"><span className={styles.mark}>PPC</span><span><b>PORTFOLIO CLARITY</b><small>BUILT ON BASE</small></span></Link>
    <nav aria-label="Main navigation"><a href="#platform">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><BaseMark /> Built on Base</span></nav>
-   <Link className={styles.launch} href="/overview" onClick={returnToWorkspace}>Open workspace <span>↗</span></Link>
+   <div className={styles.navActions}><button type="button" className={styles.themeToggle} onClick={toggleTheme} aria-label={`Switch to ${theme==="dark"?"light":"dark"} mode`} aria-pressed={theme==="dark"} title={`Switch to ${theme==="dark"?"light":"dark"} mode`}>{theme==="dark"?"☀":"☾"}</button><Link className={styles.launch} href="/overview" onClick={returnToWorkspace}>Open workspace <span>↗</span></Link></div>
   </header>
   <section className={styles.hero}>
    <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview" onClick={returnToWorkspace}>Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span className={styles.baseWithMark}><BaseMark /> Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
