@@ -26,6 +26,7 @@ function writeSidebarScroll(element) {
 const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
+  ["Markets","/markets","↗","Live prices, liquidity and trading activity for Base stocks"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Signals","/signals","⌁","Issuer events and priority developments"],
   ["Research","/research","⌕","Search company news and source material"],
