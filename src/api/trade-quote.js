@@ -1,3 +1,5 @@
+import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
+
 const USDC_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
@@ -96,11 +98,15 @@ export default async function handler(req, res) {
   if (!ADDRESS.test(asset) || !ADDRESS.test(taker)) return res.status(400).json({ error: "A valid Base token address and connected wallet address are required." });
   if (side !== "buy" && side !== "sell") return res.status(400).json({ error: "Trade side must be buy or sell." });
   if (!amount) return res.status(400).json({ error: "A trade amount is required." });
-  const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(Boolean);
-  const country = String(req.headers?.["cf-ipcountry"] || "").trim().toUpperCase();
-  if (!allowedCountries.length) return res.status(503).json({ error: "Trading is disabled until the operator configures an issuer-reviewed jurisdiction allowlist." });
-  if (!country || country === "XX" || country === "T1") return res.status(403).json({ error: "Your region could not be verified. Trading is unavailable." });
-  if (country === "US" || !allowedCountries.includes(country)) return res.status(403).json({ error: "This tokenized security is not enabled for trading in your detected jurisdiction." });
+  const eligibility = evaluateRwaEligibility({
+    countryHeader: getRwaCountryFromRequest(req.headers),
+    assetAddress: asset,
+    env: process.env,
+  });
+  if (!eligibility.allowed) {
+    const status = eligibility.code.endsWith("NOT_CONFIGURED") || eligibility.code === "PLATFORM_POLICY_NOT_CONFIGURED" ? 503 : 403;
+    return res.status(status).json({ error: eligibility.reason, code: eligibility.code });
+  }
   if (!process.env.ZEROX_API_KEY) return res.status(503).json({ error: "Trading quotes are not configured yet. The 0x API key and RWA access must be configured by the app operator." });
 
   try {
