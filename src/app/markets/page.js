@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./markets.module.css";
+import TradePanel from "../components/TradePanel";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -34,6 +35,7 @@ export default function MarketsPage() {
   const [registryError, setRegistryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("watchlist");
+  const [selectedAsset, setSelectedAsset] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -52,14 +54,18 @@ export default function MarketsPage() {
         setRegistry(tokens.filter(token => ADDRESS.test(token.address || token.contract_address || "")).map(token => ({
           address: (token.address || token.contract_address).toLowerCase(),
           symbol: token.symbol || "—",
-          name: token.name || token.symbol || "Unknown asset"
+          name: token.name || token.symbol || "Unknown asset",
+          decimals: Number(token.decimals)
         })));
       })
       .catch(cause => active && setRegistryError(cause.message || "Could not load verified assets."));
+    const closeTrade = () => setSelectedAsset(null);
+    window.addEventListener("ppc:close-trade-panel", closeTrade);
     return () => {
       active = false;
       window.removeEventListener("storage", syncSaved);
       window.removeEventListener("ppc:watchlist-updated", syncSaved);
+      window.removeEventListener("ppc:close-trade-panel", closeTrade);
     };
   }, []);
 
@@ -68,7 +74,8 @@ export default function MarketsPage() {
     return source.slice(0, 30).map(item => ({
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
-      name: item.name || item.symbol || "Unknown asset"
+      name: item.name || item.symbol || "Unknown asset",
+      decimals: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.decimals ?? item.decimals ?? 8)
     }));
   }, [scope, saved, registry]);
 
@@ -145,7 +152,7 @@ export default function MarketsPage() {
 
       {!loading && assets.length > 0 && <div className={styles.tableWrap}>
         <table>
-          <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Venue</th></tr></thead>
+          <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Venue</th><th>Action</th></tr></thead>
           <tbody>{assets.map(asset => {
             const quote = market[asset.address];
             const price = Number(quote?.priceUsd);
@@ -158,10 +165,12 @@ export default function MarketsPage() {
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
               <td>{quote?.volume24h != null ? money(quote.volume24h, 0) : "—"}</td>
               <td>{quote?.dexId || "—"}</td>
+              <td><button type="button" className={styles.tradeLink} onClick={() => setSelectedAsset(asset)}>Trade</button></td>
             </tr>;
           })}</tbody>
         </table>
       </div>}
+      <TradePanel asset={selectedAsset} marketQuote={selectedAsset ? market[selectedAsset.address] || null : null}/>
       <div className={styles.footnote}>A DEX pool observation is not a guaranteed execution quote. Displayed prices may reflect thin or fragmented liquidity; execution price, slippage and fees must be quoted separately before any trade.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
