@@ -141,12 +141,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     setStatus("Searching company and issuer sources…");
     setItems([]);setFilings([]);setSearchedAsset(null);
     try {
-      const [newsResponse,assetResponse]=await Promise.all([
+      const [newsResult,assetResult]=await Promise.allSettled([
         fetch("/api/news?q="+encodeURIComponent(query),{cache:"no-store"}),
         fetch("/api/assets",{cache:"no-store"})
       ]);
-      const newsPayload=newsResponse.ok?await newsResponse.json():{items:[]};
-      const assetPayload=assetResponse.ok?await assetResponse.json():{tokens:[]};
+      const newsResponse=newsResult.status==="fulfilled"?newsResult.value:null;
+      const assetResponse=assetResult.status==="fulfilled"?assetResult.value:null;
+      const newsPayload=newsResponse?.ok?await newsResponse.json():{items:[]};
+      const assetPayload=assetResponse?.ok?await assetResponse.json():{tokens:[]};
       const tokens=Array.isArray(assetPayload.tokens)?assetPayload.tokens:[];
       const normalized=query.toLowerCase();
       const asset=tokens.find(token=>{
@@ -248,7 +250,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         
         <label style={{display:"grid",gap:6,maxWidth:520,color:"#64748b",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:10,font:"inherit"}} /></label>
         <h3 style={{fontSize:11,marginTop:22}}>SEC filings</h3>
-        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#64748b",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC"})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
+        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#64748b",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC",symbol:filing.ticker||selectedSymbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
         <h3 style={{fontSize:11,marginTop:20}}>News discovery leads</h3>
         {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source,symbol:item.symbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No news discovery items returned.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         {reviewSource&&<form onSubmit={saveEvidenceReview} style={{display:"grid",gap:10,border:"1px solid #c9d8f5",padding:14,marginTop:18,background:"#f7f9fc"}}>
