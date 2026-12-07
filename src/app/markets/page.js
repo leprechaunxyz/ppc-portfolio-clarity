@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./markets.module.css";
-import TradePanel from "../components/TradePanel";
 import Pagination from "../components/Pagination";
 
 const WATCHLIST_KEY = "ppc-watchlist";
@@ -13,11 +12,6 @@ function money(value, digits = 2) {
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits }).format(number);
-}
-function compact(value) {
-  const number = Number(value);
-  if (!Number.isFinite(number)) return "—";
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 }).format(number);
 }
 function readWatchlist() {
   try {
@@ -37,7 +31,6 @@ export default function MarketsPage() {
   const [registryError, setRegistryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("all");
-  const [selectedAsset, setSelectedAsset] = useState(null);
   const [marketPage, setMarketPage] = useState(1);
 
   useEffect(() => {
@@ -68,13 +61,10 @@ export default function MarketsPage() {
         setRegistryError(cause.message || "Could not load verified assets.");
         setRegistryLoading(false);
       });
-    const closeTrade = () => setSelectedAsset(null);
-    window.addEventListener("ppc:close-trade-panel", closeTrade);
     return () => {
       active = false;
       window.removeEventListener("storage", syncSaved);
       window.removeEventListener("ppc:watchlist-updated", syncSaved);
-      window.removeEventListener("ppc:close-trade-panel", closeTrade);
     };
   }, []);
 
@@ -141,7 +131,7 @@ export default function MarketsPage() {
     <section className={styles.heading}>
       <div className={styles.eyebrow}>BASE MAINNET · LIVE DEX OBSERVATIONS</div>
       <h1>Markets</h1>
-      <p>Track observed market prices, 24-hour moves, liquidity and trading volume for verified tokenized stocks. Quotes are sourced from public Base DEX pools.</p>
+      <p>Explore and compare observed market prices, 24-hour moves, liquidity and trading volume for verified tokenized stocks. PPC aggregates public Base DEX pool data; it does not execute trades.</p>
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
@@ -172,7 +162,7 @@ export default function MarketsPage() {
 
       {!loading && assets.length > 0 && <div className={styles.tableWrap}>
         <table>
-          <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Venue</th><th>Action</th></tr></thead>
+          <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Observed venue</th></tr></thead>
           <tbody>{assets.slice((marketPage-1)*10,marketPage*10).map(asset => {
             const quote = market[asset.address];
             const price = Number(quote?.priceUsd);
@@ -180,19 +170,17 @@ export default function MarketsPage() {
             const hasChange = Number.isFinite(change);
             return <tr key={asset.address}>
               <td><b>{asset.name}</b><small>{asset.symbol}</small></td>
-              <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool quote</span>}</td>
+              <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
               <td>{hasChange ? <span className={change > 0 ? styles.positive : change < 0 ? styles.negative : ""}>{change > 0 ? "+" : ""}{change.toFixed(2)}%</span> : "—"}</td>
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
               <td>{quote?.volume24h != null ? money(quote.volume24h, 0) : "—"}</td>
               <td>{quote?.dexId || "—"}</td>
-              <td><button type="button" className={styles.tradeLink} onClick={() => setSelectedAsset(asset)}>Trade</button></td>
             </tr>;
           })}</tbody>
         </table>
       </div>}
       {!loading && assets.length > 0 && <Pagination total={assets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
-      {selectedAsset && <TradePanel asset={selectedAsset} marketQuote={market[selectedAsset.address] || null}/>}
-      <div className={styles.footnote}>A DEX pool observation is not a guaranteed execution quote. Displayed prices may reflect thin or fragmented liquidity; execution price, slippage and fees must be quoted separately before any trade.</div>
+      <div className={styles.footnote}>DEX pool observations are informational market data, not executable quotes. Liquidity and prices may be fragmented or thin. PPC does not route, sign, approve or submit transactions. Use an independent provider if you choose to trade.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
   </>;
