@@ -8,6 +8,7 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   const landing = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
   const landingStyles = await readFile(new URL("../app/landing.module.css", import.meta.url), "utf8");
+  const appkit = await readFile(new URL("../appkit.js", import.meta.url), "utf8");
 
   assert.match(layout, /<html lang="en" data-theme="light">/);
   assert.ok(shell.includes('localStorage.getItem("ppc:theme")'));
@@ -17,6 +18,8 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.ok(shell.includes('className="theme-toggle"'));
   assert.ok(shell.includes("function toggleTheme()"));
   assert.ok(shell.includes("ppc:theme-changed"));
+  assert.ok(appkit.includes('window.localStorage.getItem("ppc:theme") === "dark" ? "dark" : "light"'));
+  assert.ok(appkit.includes("themeMode: initialThemeMode"));
   assert.match(styles, /#root \.app \.topbar\{[\s\S]*?position:sticky!important[\s\S]*?top:0!important/);
   assert.match(styles, /html\[data-theme="dark"\]\{[\s\S]*?color-scheme:dark/);
   assert.match(styles, /@media\(max-width:720px\)\{[\s\S]*?position:sticky;position:-webkit-sticky;top:0;z-index:40/);
