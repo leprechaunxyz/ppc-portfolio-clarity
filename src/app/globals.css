@@ -2766,3 +2766,13 @@ html[data-theme="dark"] .theme-toggle{background:#151f2d;color:#e8eff9;border-co
   .top-demo-link{display:none}
   .walletbtn{white-space:nowrap}
 }
+.wallet-connect-short{display:none}
+@media(max-width:380px){
+  #root .app .topbar{gap:5px;padding-inline:8px!important}
+  #root .app .crumb{max-width:76px;font-size:9px!important}
+  #root .app .topactions{gap:4px}
+  #root .app .topactions .walletbtn{padding:0 8px!important;font-size:9px!important}
+  #root .app .topactions .wallet-connect-full{display:none}
+  #root .app .topactions .wallet-connect-short{display:inline}
+  #root .app .topactions .cloudsync-trigger{padding:6px!important}
+}
