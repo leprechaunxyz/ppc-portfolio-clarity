@@ -307,8 +307,7 @@ export default function TradePage() {
         provider,
         tokenAddress:assetAddress,
         account:signerAddress,
-        accountRole:side === "buy" ? "receiver" : "sender",
-        executor:BASE_ALLOWANCE_HOLDER
+        accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
@@ -408,8 +407,7 @@ export default function TradePage() {
         provider,
         tokenAddress:assetAddress,
         account:signerAddress,
-        accountRole:side === "buy" ? "receiver" : "sender",
-        executor:BASE_ALLOWANCE_HOLDER
+        accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const txData = firmQuote.transaction;
