@@ -84,8 +84,8 @@ export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl =
       "x-api-key": apiKey,
       "Content-Type": "application/json",
       "Accept": "application/json",
-      "x-universal-router-version": "2.1.2",
-      "x-permit2-disabled": "true",
+      "x-universal-router-version": "2.2.0",
+      "x-permit2-disabled": "false",
     },
     body: JSON.stringify({
       type: "EXACT_INPUT",
