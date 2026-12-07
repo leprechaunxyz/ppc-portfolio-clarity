@@ -114,8 +114,7 @@ export default function CloudSync() {
       .catch(()=>{});
   },[sync.authenticated,sync.emailPreferences?.email,sync.emailPreferences?.enabled,sync.emailPreferences?.cadence]);
 
-  async function cloudRequest(url,options={}) {
-    const requestedAccount=accountRef.current;
+  async function cloudRequest(url,options={},requestedAccount=accountRef.current) {
     const response=await fetch(url,{credentials:"include",...options,headers:{Accept:"application/json",...(options.headers||{})}});
     const payload=await response.json().catch(()=>({}));
     if(requestedAccount!==accountRef.current)return null;
@@ -177,14 +176,18 @@ export default function CloudSync() {
     finally{setPreferenceBusy(false);}
   }
   async function togglePush() {
+    const requestedAccount=accountRef.current;
+    if(!requestedAccount)return;
     setPreferenceBusy(true);
     try{
       if(!("serviceWorker" in navigator)||!("PushManager" in window)||!window.isSecureContext)throw new Error("Background push is not supported in this browser context.");
       const registration=await navigator.serviceWorker.register("/sw.js");
       await navigator.serviceWorker.ready;
+      if(accountRef.current!==requestedAccount)return;
       let subscription=await registration.pushManager.getSubscription();
+      if(accountRef.current!==requestedAccount)return;
       if(subscription&&sync.pushEnabled){
-        const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})});
+        const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})},requestedAccount);
         if(!payload)return;
         setSync(current=>({...current,pushEnabled:false}));
         await subscription.unsubscribe();
@@ -194,13 +197,13 @@ export default function CloudSync() {
         if(!subscription){
           if(!("Notification" in window))throw new Error("This browser does not support notifications.");
           if(await Notification.requestPermission()!=="granted")throw new Error("Allow browser notifications to enable background push.");
-          const key=await cloudRequest("/api/reviews?action=push-public-key");
+          const key=await cloudRequest("/api/reviews?action=push-public-key",{},requestedAccount);
           if(!key)return;
           subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(key.publicKey)});
           created=true;
         }
         try{
-          const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(subscription.toJSON())});
+          const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(subscription.toJSON())},requestedAccount);
           if(!payload){if(created)await subscription.unsubscribe();return;}
         }catch(error){if(created)await subscription.unsubscribe();throw error;}
         setSync(current=>({...current,pushEnabled:true}));
