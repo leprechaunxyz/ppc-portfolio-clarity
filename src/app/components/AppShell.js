@@ -190,7 +190,7 @@ export default function AppShell({ title, children }) {
         <Link className="topbrand" href="/" aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
-      <div className="content">{children}</div>
+      <div className="content" key={pathname}>{children}</div>
     </main>
     <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} onClick={toggleMenu}>
       <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
