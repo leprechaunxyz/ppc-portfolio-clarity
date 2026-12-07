@@ -101,7 +101,11 @@ export default function TradePage() {
     if (!quoteRequest) return;
     const quotedWallet = String(quoteRequest.taker || "").toLowerCase();
     const activeWallet = String(walletAddress || "").toLowerCase();
-    if (!activeWallet || quotedWallet !== activeWallet) clearQuotes();
+    if (!activeWallet || quotedWallet !== activeWallet) {
+      setQuote(null);
+      setQuoteRequest(null);
+      setFirmQuote(null);
+    }
   }, [walletAddress, quoteRequest]);
 
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
@@ -174,7 +178,7 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before approving.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
+      if (signerAddress !== walletAddress.toLowerCase() || signerAddress !== String(quoteRequest.taker || "").toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
       const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
       const transaction = await signer.sendTransaction({ to: quote.quote.sellToken, data, value: 0n });
@@ -225,7 +229,8 @@ export default function TradePage() {
     setSwapBusy(true);
     setSwapStatus("");
     try {
-      if (!firmQuote.expiresAt || Date.now() >= Date.parse(firmQuote.expiresAt)) {
+      const expiryTime = Date.parse(firmQuote.expiresAt || "");
+      if (!Number.isFinite(expiryTime) || Date.now() >= expiryTime) {
         setFirmQuote(null);
         throw new Error("The firm quote has expired. Request a fresh indicative route.");
       }
