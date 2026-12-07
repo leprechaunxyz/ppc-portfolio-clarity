@@ -7,7 +7,7 @@
     "node": ">=22 <25"
   },
   "scripts": {
-    "check": "node --check api/investigations.js && node --check api/assets.js && node --check api/market.js && node --check api/rwa-eligibility.js && node --check trade-quote.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check lib/rwa-eligibility.js && node --check app/api/_legacy-adapter.js && node --check lib/cloud-sync-api.js && node --check lib/cloud-sync-view-state.js && node --check workers/ppc-clarity-data.js && node --check scripts/smoke-routes.mjs && node --check appkit.js",
+    "check": "node --check api/investigations.js && node --check api/assets.js && node --check api/market.js && node --check api/rwa-eligibility.js && node --check api/trade-quote.js && node --check api/news.js && node --check api/portfolio.js && node --check api/reviews.js && node --check lib/rwa-eligibility.js && node --check app/api/_legacy-adapter.js && node --check lib/cloud-sync-api.js && node --check lib/cloud-sync-view-state.js && node --check workers/ppc-clarity-data.js && node --check scripts/smoke-routes.mjs && node --check appkit.js",
     "test": "node --test",
     "build": "next build",
     "smoke": "node scripts/smoke-routes.mjs",
