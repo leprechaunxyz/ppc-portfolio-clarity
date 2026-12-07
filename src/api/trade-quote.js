@@ -91,6 +91,15 @@ export default async function handler(req, res) {
     if (payload.liquidityAvailable !== true || !payload.transaction?.to || !payload.transaction?.data) {
       return res.status(409).json({ error: "No executable liquidity is currently available for this trade size." });
     }
+    if (payload.issues?.balance) {
+      return res.status(409).json({ error: "The connected wallet does not have enough of the sell token for this trade size." });
+    }
+    if (payload.issues?.simulationIncomplete === true) {
+      return res.status(409).json({ error: "The provider could not complete transaction simulation. Trading is disabled for this quote." });
+    }
+    if (!payload.sellAmount || !payload.buyAmount || !payload.minBuyAmount) {
+      return res.status(502).json({ error: "The execution provider returned an incomplete quote." });
+    }
     return res.status(200).json({
       chainId: 8453,
       side,
