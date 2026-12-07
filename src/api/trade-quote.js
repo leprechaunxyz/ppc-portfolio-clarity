@@ -1,4 +1,5 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
+import { evaluateRegistryAssetForTrade } from "../lib/asset-trade-eligibility.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
@@ -56,13 +57,14 @@ export default async function handler(req, res) {
 
   try {
     const registry = await fetchCoinbaseTokenRegistry();
+    if (registry.paginationComplete !== true) {
+      return res.status(503).json({ error:"The issuer token registry could not be read completely. Trading is disabled until a complete registry snapshot is available." });
+    }
     const asset = registry.tokens.find((token) => token.address === assetAddress);
     if (!asset) return res.status(403).json({ error: "This token is not present in the verified Coinbase Base tokenized-stock registry." });
-    if (!Number.isInteger(Number(asset.decimals)) || Number(asset.decimals) < 0 || Number(asset.decimals) > 36) {
-      return res.status(403).json({ error: "The token's decimal metadata is unavailable or invalid." });
-    }
-    if (!Array.isArray(asset.pausedFeatures) || asset.pausedFeatures.length > 0) {
-      return res.status(403).json({ error: "The issuer has paused one or more features for this asset. Trading is disabled until the issuer status is reviewed." });
+    const registryEligibility = evaluateRegistryAssetForTrade(asset);
+    if (!registryEligibility.allowed) {
+      return res.status(403).json({ error:registryEligibility.reason, code:registryEligibility.code });
     }
 
     const paymentToken = sellToken === assetAddress ? buyToken : sellToken;
