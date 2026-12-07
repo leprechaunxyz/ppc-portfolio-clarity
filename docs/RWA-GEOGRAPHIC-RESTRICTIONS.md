@@ -4,12 +4,12 @@ PPC's 0x quote endpoint uses a fail-closed eligibility check before it calls the
 
 ## Required Cloudflare Worker variables
 
-Configure these as Worker environment variables for the preview environment first. Do not put API keys or policy data in client-side code.
+Configure the three non-secret policy values as GitHub Actions repository variables for the preview workflow. The workflow injects them into the generated `cloudflare.config.ts` as server-side Worker text bindings. Empty values deliberately keep RWA routing disabled. Do not put policy data in client-side code.
 
-- `RWA_ALLOWED_COUNTRIES`: comma-separated ISO 3166-1 alpha-2 country codes approved for PPC's platform-level operating footprint. Leave empty until reviewed; an empty value disables RWA quotes.
-- `RWA_ASSET_RULES`: JSON object keyed by lowercase token contract address. Every token must have an explicit issuer-reviewed `allowedCountries` list and an `excludedCountries` list.
-- `RWA_BLOCKED_COUNTRIES`: optional comma-separated additional country blocks maintained by the operator as sanctions and provider requirements change.
-- `ZEROX_API_KEY`: server-side secret only. RWA routing also requires the separate 0x approval process.
+- GitHub Actions variable `RWA_ALLOWED_COUNTRIES`: comma-separated ISO 3166-1 alpha-2 country codes approved for PPC's platform-level operating footprint. Leave empty until reviewed; an empty value disables RWA quotes.
+- GitHub Actions variable `RWA_ASSET_RULES`: JSON object keyed by lowercase token contract address. Every token must have an explicit issuer-reviewed `allowedCountries` list and an `excludedCountries` list.
+- GitHub Actions variable `RWA_BLOCKED_COUNTRIES`: optional comma-separated additional country blocks maintained by the operator as sanctions and provider requirements change.
+- `ZEROX_API_KEY`: Cloudflare Worker secret only (set it in the Worker settings; never in GitHub variables, frontend code, or chat). RWA routing also requires the separate 0x approval process.
 
 Example policy shape (illustrative only; do not copy these countries as an approval decision):
 
