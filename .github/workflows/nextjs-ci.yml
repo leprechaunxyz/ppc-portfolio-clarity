@@ -1,16 +1,19 @@
 name: Next.js CI
+# Re-run the full App Router validation for each migration-head update.
 
 on:
   push:
     branches:
       - main
       - migration/react-nextjs-foundation
+      - migration/nextjs-preview-integration
     paths:
       - "src/**"
       - ".github/workflows/nextjs-ci.yml"
   pull_request:
     branches:
       - main
+      - preview/cloudflare-workers-ready
     paths:
       - "src/**"
       - ".github/workflows/nextjs-ci.yml"
