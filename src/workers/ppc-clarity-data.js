@@ -93,8 +93,19 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
  if(!response.ok)throw new Error("Token registry returned HTTP "+response.status);
  const payload=await response.json();
  const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
- const bySymbolToken=new Map(tokens.map(token=>[String(token.symbol||"").toUpperCase(),token]));
- const tracked=symbols.map(symbol=>bySymbolToken.get(symbol)).filter(token=>token&&/^0x[a-fA-F0-9]{40}$/.test(String(token.address||token.contract_address||"")));
+ const tokensBySymbol=new Map();
+ for(const token of tokens){
+  const symbol=String(token.symbol||"").toUpperCase();
+  if(!symbol)continue;
+  if(!tokensBySymbol.has(symbol))tokensBySymbol.set(symbol,[]);
+  tokensBySymbol.get(symbol).push(token);
+ }
+ const tracked=symbols.map(symbol=>{
+  const matches=tokensBySymbol.get(symbol)||[];
+  return matches.length===1?matches[0]:null;
+ }).filter(token=>token&&/^0x[a-fA-F0-9]{40}$/.test(String(token.address||token.contract_address||"")));
+ const ambiguous=symbols.filter(symbol=>(tokensBySymbol.get(symbol)||[]).length>1);
+ if(ambiguous.length)console.warn("PPC token monitoring skipped ambiguous registry tickers",ambiguous.join(","));
  const marketByAddress=new Map();
  for(let index=0;index<tracked.length;index+=30){
   const batch=tracked.slice(index,index+30),addresses=batch.map(token=>String(token.address||token.contract_address).toLowerCase());
