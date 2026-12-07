@@ -30,7 +30,6 @@ const NAV = [
   ["Trade","/trade","⇄","Compare DEX routes and prepare wallet-authorized trades"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Intelligence","/intelligence","⌕","Research, dossiers, connections, evidence and signals"],
-  ["AI Workspace","/investigations","✳","Ask questions, investigate assets and prepare trade proposals"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
 
@@ -151,7 +150,7 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span className="brandname">PORTFOLIO CLARITY</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · DEX AGGREGATION</div><div className="sidehint">Non-custodial trading. You review and authorize every transaction in your wallet.</div></div>
     </aside>
@@ -171,8 +170,8 @@ export default function AppShell({ title, children }) {
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
         <div className="mobile-nav-sections">{[
           {title:"Portfolio",items:NAV.slice(0,5)},
-          {title:"Intelligence",items:NAV.slice(5,7)},
-          {title:"Workspace",items:NAV.slice(7)}
+          {title:"Intelligence",items:NAV.slice(5,6)},
+          {title:"Workspace",items:NAV.slice(6)}
         ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>

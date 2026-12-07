@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
-import InvestigationChat from "./InvestigationChat";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -120,8 +119,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     event.preventDefault();
     const company=saved.find(x=>x.address===selectedAddress);
     const body=noteDraft.trim();
-    if(!company || !body) return;
-    const next=[{id:Date.now(),address:company.address,symbol:company.symbol,name:company.name,body,createdAt:new Date().toISOString()},...notes];
+    if(!body) return;
+    const next=[{id:Date.now(),address:company?.address||"",symbol:company?.symbol||"",name:company?.name||"General investigation",body,createdAt:new Date().toISOString()},...notes];
     setNotes(next);localStorage.setItem(NOTES_KEY,JSON.stringify(next));setNoteDraft("");
   }
   function deleteNote(id) {
@@ -219,7 +218,34 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <a href="/watchlist" style={{display:"inline-block",marginTop:16,color:"#245bd6",fontSize:11}}>Add companies ↗</a>
       </section>}
 
-      {mode==="investigations"&&<InvestigationChat companies={saved} initialAddress={selectedAddress}/>}
+      {mode==="investigations"&&<section style={panel}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <div><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:"0 0 5px",color:"#245bd6"}}>Investigation notebook</h2><p style={{color:"#64748b",fontSize:11,margin:0}}>Capture hypotheses, questions and follow-up checks. Notes stay in this browser; no AI provider or API key is required.</p></div>
+          <span style={{color:"#245bd6",fontSize:10}}>{notes.length} saved notes</span>
+        </div>
+        <form onSubmit={saveNote} style={{display:"grid",gap:10,marginTop:18,padding:14,border:"1px solid #d2dbe6",background:"#f7f9fc"}}>
+          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10,fontWeight:700}}>RELATED WATCHLIST COMPANY · OPTIONAL
+            <select value={selectedAddress} onChange={event=>setSelectedAddress(event.target.value)} style={field}>
+              <option value="">General investigation</option>
+              {saved.map(company=><option key={company.address} value={company.address}>{company.name||company.symbol} ({company.symbol})</option>)}
+            </select>
+          </label>
+          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10,fontWeight:700}}>RESEARCH NOTES
+            <textarea value={noteDraft} onChange={event=>setNoteDraft(event.target.value)} rows={4} maxLength={5000} required placeholder="Record the question, evidence to verify, risks, and next steps…" style={{...field,resize:"vertical"}} />
+          </label>
+          <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation note</button>
+        </form>
+        <div style={{marginTop:18}}>
+          {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>
+            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
+              <div><b>{note.name||"General investigation"}{note.symbol&&<span style={{color:"#64748b",fontWeight:500}}> · {note.symbol}</span>}</b><p style={{color:"#8794a6",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
+              <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid #d2dbe6",color:"#64748b",padding:"5px 8px",fontSize:10}}>Delete</button>
+            </div>
+            <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"#34445c",fontSize:11,margin:0}}>{note.body}</p>
+          </article>):<p style={{color:"#64748b",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
+          <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
+        </div>
+      </section>}
       {mode==="dossiers"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Company dossier</h2>
         <p style={{color:"#64748b",fontSize:11}}>Search any issuer above. Watchlist entries are not required and are not used to populate this dossier.</p>

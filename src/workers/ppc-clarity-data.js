@@ -1,26 +1,4 @@
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
-let aiUsageSchemaReady=false;
-let aiUsageLastCleanup=0;
-
-async function checkAiUsageLimit(env,clientKey){
- if(!env.DB)throw new Error("AI usage database is unavailable");
- if(!aiUsageSchemaReady){
-  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ai_usage_limits (client_key TEXT PRIMARY KEY, hour_window INTEGER NOT NULL, hour_count INTEGER NOT NULL, day_window INTEGER NOT NULL, day_count INTEGER NOT NULL, updated_at TEXT NOT NULL)").run();
-  aiUsageSchemaReady=true;
- }
- const now=Date.now(),hourWindow=Math.floor(now/3600000),dayWindow=Math.floor(now/86400000),updatedAt=new Date(now).toISOString();
- await env.DB.prepare("INSERT INTO ai_usage_limits(client_key,hour_window,hour_count,day_window,day_count,updated_at) VALUES(?,?,1,?,1,?) ON CONFLICT(client_key) DO UPDATE SET hour_count=CASE WHEN ai_usage_limits.hour_window=excluded.hour_window THEN ai_usage_limits.hour_count+1 ELSE 1 END,hour_window=excluded.hour_window,day_count=CASE WHEN ai_usage_limits.day_window=excluded.day_window THEN ai_usage_limits.day_count+1 ELSE 1 END,day_window=excluded.day_window,updated_at=excluded.updated_at").bind(clientKey,hourWindow,dayWindow,updatedAt).run();
- if(now-aiUsageLastCleanup>3600000){
-  aiUsageLastCleanup=now;
-  await env.DB.prepare("DELETE FROM ai_usage_limits WHERE updated_at < ?").bind(new Date(now-3*86400000).toISOString()).run();
- }
- const row=await env.DB.prepare("SELECT hour_count,day_count FROM ai_usage_limits WHERE client_key=?").bind(clientKey).first();
- const hourlyLimit=Math.max(1,Math.min(1000,Number(env.PPC_AI_MAX_PER_HOUR)||30));
- const dailyLimit=Math.max(hourlyLimit,Math.min(10000,Number(env.PPC_AI_MAX_PER_DAY)||150));
- const hourlyRemaining=Math.max(0,hourlyLimit-Number(row?.hour_count||0));
- const dailyRemaining=Math.max(0,dailyLimit-Number(row?.day_count||0));
- return {allowed:hourlyRemaining>0&&dailyRemaining>0,hourlyRemaining,dailyRemaining,hourlyLimit,dailyLimit};
-}
 const enc=new TextEncoder();
 const bytes=(s)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
 const b64u=(data)=>{let s="";for(const b of new Uint8Array(data))s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")};
@@ -91,13 +69,6 @@ export default {
   if(request.headers.get("x-ppc-service")!==env.PPC_SERVICE_SECRET) return json({error:"Unauthorized"},401);
   const url=new URL(request.url), path=url.pathname;
   try {
-   if(path==="/ai-usage"&&request.method==="POST"){
-    let data;try{data=await request.json()}catch{return json({error:"Invalid AI usage request."},400)}
-    const clientKey=String(data?.clientKey||"").toLowerCase();
-    if(!/^[a-f0-9]{64}$/.test(clientKey))return json({error:"Invalid AI usage key."},400);
-    const usage=await checkAiUsageLimit(env,clientKey);
-    return json(usage,usage.allowed?200:429);
-   }
    if(path==="/challenge"&&request.method==="POST"){
     const {address,nonce,expiresAt}=await request.json();
     if(!/^0x[0-9a-f]{40}$/i.test(address||"")||!nonce||!Number.isInteger(expiresAt)||expiresAt<=Date.now()) return json({error:"Invalid challenge"},400);

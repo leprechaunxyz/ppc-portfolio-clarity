@@ -18,15 +18,3 @@ test("native Next.js workspace honors the saved light or dark theme", async () =
   assert.match(styles, /@media\(min-width:721px\)\{[\s\S]*?\.main>\.topbar\{[\s\S]*?position:sticky!important;top:0!important/);
   assert.match(styles, /html\[data-theme="dark"\] \.topbar \.topactions>button\[aria-pressed\]/);
 });
-
-
-test("AI chat follows the dark theme and keeps the newest message in view", async () => {
-  const chat = await readFile(new URL("../app/components/InvestigationChat.js", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
-  assert.match(chat, /className="ppc-ai-chat"/);
-  assert.match(chat, /New chat/);
-  assert.match(chat, /bottomRef\.current\?\.scrollIntoView/);
-  assert.match(chat, /event\.key==="Enter"&&!event\.shiftKey/);
-  assert.match(styles, /html\[data-theme="dark"\] \.content \.page \.ppc-ai-chat/);
-  assert.match(styles, /\.ppc-ai-chat textarea::placeholder/);
-});
