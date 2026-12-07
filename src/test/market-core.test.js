@@ -11,6 +11,7 @@ test("keeps only Base pools and matches both sides of a requested token", () => 
   ], ["0x" + "1".repeat(40), "0x" + "2".repeat(40)], "2026-12-05T00:00:00.000Z");
   assert.equal(pairs.length, 2);
   assert.equal(pairs[0].priceUsd, 10);
+  assert.equal(pairs[0].retrievedAt, "2026-12-05T00:00:00.000Z");
   assert.equal(pairs[0].priceChange24h, 4);
   assert.equal(pairs[1].priceUsd, 5);
   assert.equal(pairs[1].priceChange24h, null);
