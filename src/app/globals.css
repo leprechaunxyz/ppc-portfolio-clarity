@@ -3334,3 +3334,27 @@ html[data-theme="dark"] .theme-switch button.selected{
   .mobilemenu:focus-visible{outline:3px solid #8db3ff;outline-offset:4px}
   .mobileoverlay.show{z-index:9}
 }
+
+
+/* Mobile workspace launcher: centered, larger, and unmistakably PPC blue. */
+@media(max-width:720px){
+  .mobile-nav-fab{
+    left:50%!important;right:auto!important;top:auto!important;
+    bottom:calc(18px + env(safe-area-inset-bottom))!important;
+    transform:translateX(-50%)!important;
+    width:64px!important;height:64px!important;
+    border:1px solid #174bbd!important;border-radius:50%!important;
+    background:#245bd6!important;color:#fff!important;
+    box-shadow:0 12px 32px rgba(23,75,189,.34),0 0 0 5px rgba(36,91,214,.12)!important;
+    z-index:10030!important;
+  }
+  .mobile-nav-fab:active{transform:translateX(-50%) scale(.94)!important}
+  .mobile-nav-fab:focus-visible{outline:3px solid #8db3ff!important;outline-offset:4px!important}
+  .hamburger-lines{width:24px!important;height:20px!important}
+  .hamburger-lines i{width:24px!important;background:#fff!important}
+  .hamburger-lines i:nth-child(1){top:2px!important}
+  .hamburger-lines i:nth-child(2){top:9px!important}
+  .hamburger-lines i:nth-child(3){top:16px!important}
+  .mobile-nav-fab.is-open .hamburger-lines i:nth-child(1),
+  .mobile-nav-fab.is-open .hamburger-lines i:nth-child(3){top:9px!important}
+}
