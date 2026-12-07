@@ -11,6 +11,8 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.match(shell, /localStorage\.getItem\("ppc:theme"\)/);
   assert.match(shell, /localStorage\.setItem\("ppc:theme",next\)/);
   assert.match(shell, /document\.documentElement\.dataset\.theme=next/);
+  assert.match(shell, /appKit\.setThemeMode\?\.\(next\)/);
+  assert.match(shell, /appKit\.setThemeMode\?\.\(stored\)/);
   assert.match(shell, /className="theme-toggle top-theme-toggle"/);
   assert.match(shell, /className="top-demo-link" href="\/#demo"/);
   assert.match(styles, /#root \.app \.topbar\{[\s\S]*?position:sticky!important[\s\S]*?top:0!important/);
