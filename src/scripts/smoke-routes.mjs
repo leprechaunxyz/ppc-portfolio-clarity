@@ -58,8 +58,10 @@ try {
     }
     process.stdout.write("PASS " + path + "\n");
   }
-  const retiredTradeApi = await fetch(origin + "/api/trade-quote");
-  assert.equal(retiredTradeApi.status, 404, "trade execution API must remain unavailable in aggregator mode");
+  for (const endpoint of ["trade-quote", "rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
+    const response = await fetch(origin + "/api/" + endpoint);
+    assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable in aggregator mode");
+  }
 
   process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
 } finally {
