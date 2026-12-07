@@ -44,7 +44,7 @@ test("AI research uses supplied source records and bounds the model response", a
     await handler({
       method: "POST",
       url: "https://ppc.example/api/investigations",
-      headers: { host: "ppc.example", "x-forwarded-proto": "https" },
+      headers: { host: "ppc.example", "x-forwarded-host": "ppc.example", "x-forwarded-proto": "https", origin: "https://ppc.example", "cf-connecting-ip": "198.51.100.10" },
       body: { company: "Example issuer", question: "What changed and what should I verify?" },
     }, res);
 
@@ -70,7 +70,7 @@ test("AI research rejects an empty question before making upstream requests", as
     await handler({
       method: "POST",
       url: "https://ppc.example/api/investigations",
-      headers: { host: "ppc.example", "x-forwarded-proto": "https" },
+      headers: { host: "ppc.example", "x-forwarded-host": "ppc.example", "x-forwarded-proto": "https", origin: "https://ppc.example", "cf-connecting-ip": "198.51.100.11" },
       body: { company: "Example issuer", question: " " },
     }, res);
     assert.equal(res.statusCode, 400);
@@ -78,4 +78,28 @@ test("AI research rejects an empty question before making upstream requests", as
   } finally {
     globalThis.fetch = previousFetch;
   }
+});
+
+
+test("AI research rejects cross-origin POST requests", async () => {
+  const res = mockResponse();
+  await handler({
+    method: "POST",
+    url: "https://ppc.example/api/investigations",
+    headers: { host: "ppc.example", "x-forwarded-proto": "https", origin: "https://attacker.example", "cf-connecting-ip": "198.51.100.12" },
+    body: { company: "Example issuer", question: "Research this issuer." },
+  }, res);
+  assert.equal(res.statusCode, 403);
+  assert.match(res.payload.error, /same-origin/);
+});
+
+test("AI research rejects oversized request payloads", async () => {
+  const res = mockResponse();
+  await handler({
+    method: "POST",
+    url: "https://ppc.example/api/investigations",
+    headers: { host: "ppc.example", "x-forwarded-proto": "https", origin: "https://ppc.example", "cf-connecting-ip": "198.51.100.13" },
+    body: { question: "x".repeat(25000) },
+  }, res);
+  assert.equal(res.statusCode, 413);
 });
