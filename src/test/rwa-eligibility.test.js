@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
+import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const validEnv = {
