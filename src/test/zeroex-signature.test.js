@@ -18,6 +18,7 @@ function createSignedResponse({ now = 1_800_000_000, body = '{"buyAmount":"100"}
   });
   const covered = components || [
     '"@status"',
+    '"content-type"',
     '"content-digest"',
     '"@method";req',
     '"@authority";req',
@@ -28,6 +29,7 @@ function createSignedResponse({ now = 1_800_000_000, body = '{"buyAmount":"100"}
   headers.set("signature-input", "sig=" + serializedParams);
   const lines = [
     '"@status": 200',
+    '"content-type": application/json',
     '"content-digest": ' + digest,
     '"@method";req: GET',
     '"@authority";req: api.0x.org',
