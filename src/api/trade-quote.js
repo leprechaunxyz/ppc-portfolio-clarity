@@ -98,11 +98,19 @@ export default async function handler(req, res) {
   if (!ADDRESS.test(asset) || !ADDRESS.test(taker)) return res.status(400).json({ error: "A valid Base token address and connected wallet address are required." });
   if (side !== "buy" && side !== "sell") return res.status(400).json({ error: "Trade side must be buy or sell." });
   if (!amount) return res.status(400).json({ error: "A trade amount is required." });
+  const detectedCountry = getRwaCountryFromRequest(req.headers);
   const eligibility = evaluateRwaEligibility({
-    countryHeader: getRwaCountryFromRequest(req.headers),
+    countryHeader: detectedCountry,
     assetAddress: asset,
     env: process.env,
   });
+  console.info("rwa_eligibility_decision", JSON.stringify({
+    country: detectedCountry || "UNKNOWN",
+    asset: asset.toLowerCase(),
+    allowed: eligibility.allowed,
+    code: eligibility.code,
+    timestamp: new Date().toISOString(),
+  }));
   if (!eligibility.allowed) {
     const status = ["PLATFORM_POLICY_NOT_CONFIGURED", "ASSET_RULES_NOT_CONFIGURED", "ASSET_RULES_MISSING", "ASSET_RULES_INVALID"].includes(eligibility.code) ? 503 : 403;
     return res.status(status).json({ error: eligibility.reason, code: eligibility.code });
