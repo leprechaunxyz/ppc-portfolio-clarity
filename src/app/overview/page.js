@@ -83,8 +83,9 @@ useEffect(() => {
   function logoFor(asset) {
     const address=String(asset?.address||"").toLowerCase();
     const symbol=String(asset?.symbol||"").toUpperCase();
-    const match=assetRegistry.find(token=>address&&String(token.address||token.contract_address||"").toLowerCase()===address)
-      || assetRegistry.find(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol);
+    const byAddress=assetRegistry.find(token=>address&&String(token.address||token.contract_address||"").toLowerCase()===address);
+    const symbolMatches=assetRegistry.filter(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol);
+    const match=byAddress||(symbolMatches.length===1?symbolMatches[0]:null);
     return asset?.icon||asset?.icon_url||match?.icon||match?.icon_url||null;
   }
   const marketCoverage = saved.filter(item => Number(marketQuotes[String(item.address||"").toLowerCase()]?.priceUsd)>0).length;
