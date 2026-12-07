@@ -95,6 +95,15 @@ export default function PortfolioPage() {
     };
     syncDemoMode();
     window.addEventListener("ppc:demo-mode-changed", syncDemoMode);
+    const refreshAfterTrade = event => {
+      const wallet = String(event?.detail?.walletAddress || "").toLowerCase();
+      let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
+      if (!demoEnabled && ADDRESS.test(wallet)) {
+        setAddress(wallet);
+        runScan(wallet);
+      }
+    };
+    window.addEventListener("ppc:portfolio-refresh", refreshAfterTrade);
     const params = new URLSearchParams(window.location.search);
     const tokenAddress = params.get("tokenAddress") || "";
     const symbol = params.get("symbol") || "";
@@ -102,7 +111,10 @@ export default function PortfolioPage() {
     const wallet = params.get("address") || "";
     let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
     if (ADDRESS.test(wallet) && !demoEnabled) { setAddress(wallet); runScan(wallet); }
-    return () => window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
+    return () => {
+      window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
+      window.removeEventListener("ppc:portfolio-refresh", refreshAfterTrade);
+    };
   }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
   useEffect(()=>{
