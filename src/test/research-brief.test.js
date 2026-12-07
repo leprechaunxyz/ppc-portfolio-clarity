@@ -14,6 +14,8 @@ test("prioritizes primary SEC filings and keeps news classified as discovery lea
   assert.ok(brief.findings.some(item => item.kind === "filing" && item.label === "Current report"));
   assert.ok(brief.findings.some(item => item.kind === "news" && item.review === "Verify against primary source"));
   assert.match(brief.limitation, /does not establish causation/);
+  assert.equal(brief.scenarios.length, 3);
+  assert.match(brief.scenarioNote, /No probabilities/);
 });
 
 test("does not invent a positive or negative impact when no source material exists", () => {
