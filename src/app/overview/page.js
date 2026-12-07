@@ -125,7 +125,7 @@ useEffect(() => {
               <div className="panelhead"><div><div className="sectiontitle">Tracked market coverage</div><div className="sectionmeta">Watchlist assets with observed DEX quotes</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
               <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
                 <div style={{display:"grid",justifyItems:"center",gap:10}}>
-                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" saved companies have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(#245bd6 "+marketCoveragePct+"%,#e8edf5 0)",display:"grid",placeItems:"center",position:"relative"}}>
+                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Watchlist assets have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(#245bd6 "+marketCoveragePct+"%,#e8edf5 0)",display:"grid",placeItems:"center",position:"relative"}}>
                     <div style={{width:104,height:104,borderRadius:"50%",background:"#fff",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"#718096"}}>priced tracked</small></div>
                   </div>
                   <small style={{color:"#718096",fontSize:9,textAlign:"center"}}>DEX pool coverage · not wallet allocation</small>
