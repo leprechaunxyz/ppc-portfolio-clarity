@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import AppShell from "./AppShell";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
 
@@ -153,7 +152,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     </div>
   </div>);
 
-  return <AppShell title={title}>
+  return <>
       <CloudSync />
       <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#245bd6",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#64748b",margin:0}}>{description}</p></header>
       {(mode==="signals"||mode==="research")&&<section style={panel}>
@@ -239,5 +238,5 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       </section>}
 
       <footer style={{borderTop:"1px solid #e3e8ef",marginTop:34,paddingTop:16,color:"#8794a6",fontSize:10}}>Independent research context. Read-only. Informational only; not investment advice.</footer>
-  </AppShell>;
+  </>;
 }
