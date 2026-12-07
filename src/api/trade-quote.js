@@ -3,7 +3,8 @@ import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyCo
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
+import { fetchBaseUsdReferences } from "../lib/chainlink-prices.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -92,8 +93,23 @@ export default async function handler(req, res) {
       if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,sellAmount,taker},apiKey:process.env.UNISWAP_API_KEY})}))());
       const settled = await Promise.allSettled(jobs);
       const providerResults = settled.map((result,index) => result.status === "fulfilled" ? {id:result.value.id,name:result.value.name,status:"fulfilled",value:result.value.quote} : {id:configuredProviders[index],name:configuredProviders[index],status:"rejected",reason:result.reason});
-      const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => ({...item.value,routeEconomics:normalizeRouteEconomics(item.value)})));
+      let usdReferences=null;
+      try { usdReferences=await fetchBaseUsdReferences({env:process.env}); } catch {}
+      const assetNavDate=asset.nav_price_updated_at?Date.parse(asset.nav_price_updated_at):NaN;
+      const assetNavFresh=Number.isFinite(assetNavDate)&&Date.now()-assetNavDate>=0&&Date.now()-assetNavDate<=86400000;
+      const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => {
+        const quote={...item.value,routeEconomics:normalizeRouteEconomics(item.value)};
+        return {...quote,routeEconomics:applyNetOutputEconomics(quote,{
+          ethUsd:usdReferences?.ethUsd,usdcUsd:usdReferences?.usdcUsd,
+          assetAddress,assetNavPrice:assetNavFresh?asset.nav_price:null,
+          assetNavUpdatedAt:asset.nav_price_updated_at,assetMultiplier:asset.multiplier??1,
+          assetDecimals:Number(asset.decimals),outputDecimals:quote.buyToken===assetAddress?Number(asset.decimals):6,
+          usdcAddress:BASE_USDC
+        })};
+      }));
       const sourceCoverage = buildRouteSourceCoverage(configuredProviders,providerResults);
+      const netComparable=quotes.length>0&&quotes.every(item=>item.routeEconomics?.netOutputComparable===true);
+      sourceCoverage.comparisonBasis=netComparable?"Routes are ranked by estimated output after network gas, valued using fresh reference prices. Provider fees are excluded where their inclusion semantics are not independently verified. This is not a guarantee of execution price.":"Routes are ranked by quoted output because one or more provider costs or output-token references could not be safely normalized. This is not a best-execution guarantee.";
       if (!quotes.length) return res.status(502).json({error:"No configured liquidity provider returned a valid Base quote.",sourceCoverage});
       return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},executionProvider:"0x",bestExecutionClaim:false});
     }
