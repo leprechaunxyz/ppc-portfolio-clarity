@@ -52,3 +52,10 @@ test("Trade workspace carries an explicit AI attestation forward and invalidates
   assert.match(trade, /setAttested\(event\.target\.checked\);clearQuotes\(\)/);
   assert.match(trade, /!tradingEnabled \|\| !attested/);
 });
+
+test("trade inputs and eligibility attestation cannot change while wallet transactions are pending", () => {
+  const trade = read("../app/trade/page.js");
+  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\}/);
+  assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\}/);
+  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\} style=\{\{marginTop:2\}\}/);
+});
