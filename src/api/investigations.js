@@ -2,12 +2,50 @@ import { classifyAgentIntentWithHistory, validateResolvedTradeIntent } from "../
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { resolveVerifiedTradeAsset } from "../lib/trade-asset-resolution.js";
 
+const requestWindows = new Map();
+const RATE_WINDOW_MS = 5 * 60 * 1000;
+const RATE_LIMIT = 12;
+
+function trustedSameOrigin(req) {
+  const origin = String(req.headers?.origin || "");
+  const host = String(req.headers?.["x-forwarded-host"] || req.headers?.host || "").split(",")[0].trim().toLowerCase();
+  const protocol = String(req.headers?.["x-forwarded-proto"] || "https").split(",")[0].trim().toLowerCase();
+  if (!origin || !host || !["https", "http"].includes(protocol)) return false;
+  try {
+    const parsed = new URL(origin);
+    return parsed.host.toLowerCase() === host && parsed.protocol === protocol + ":";
+  } catch {
+    return false;
+  }
+}
+
+function allowRequest(req, now = Date.now()) {
+  const ip = String(req.headers?.["cf-connecting-ip"] || req.headers?.["x-forwarded-for"] || "unknown").split(",")[0].trim().slice(0, 80);
+  const key = ip || "unknown";
+  const current = requestWindows.get(key);
+  if (!current || now - current.startedAt >= RATE_WINDOW_MS) {
+    requestWindows.set(key, { startedAt: now, count: 1 });
+    if (requestWindows.size > 5000) {
+      for (const [entry, window] of requestWindows) if (now - window.startedAt >= RATE_WINDOW_MS) requestWindows.delete(entry);
+    }
+    return true;
+  }
+  if (current.count >= RATE_LIMIT) return false;
+  current.count += 1;
+  return true;
+}
+
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL, intentParserAvailable: true, routingConfigured: Boolean(process.env.ZERO_EX_API_KEY) });
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
+
+  if (!trustedSameOrigin(req)) return res.status(403).json({ error: "AI research requires a verified same-origin request." });
+  if (!allowRequest(req)) return res.status(429).json({ error: "AI research is rate-limited. Please wait a few minutes before trying again." });
+  const bodySize = Buffer.byteLength(JSON.stringify(req.body || {}), "utf8");
+  if (bodySize > 24000) return res.status(413).json({ error: "The research request is too large. Shorten the conversation history and try again." });
 
   const symbol = String(req.body?.symbol || "").trim().toUpperCase().slice(0, 12);
   const company = String(req.body?.company || symbol).trim().slice(0, 120);
