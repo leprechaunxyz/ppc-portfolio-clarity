@@ -11,8 +11,33 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
   const [messages,setMessages] = useState([]);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
+  const [agentConfigured,setAgentConfigured] = useState(null);
+  const [agentModel,setAgentModel] = useState("");
+  const [loadedAddress,setLoadedAddress] = useState("");
   useEffect(()=>{ if(!companies.some(company=>company.address===address)) setAddress(companies[0]?.address||""); },[companies,address]);
-  function changeCompany(value){setAddress(value);setMessages([]);setError("");}
+  useEffect(()=>{
+    let active=true;
+    fetch("/api/investigations",{cache:"no-store"}).then(response=>response.json()).then(payload=>{
+      if(!active)return;
+      setAgentConfigured(payload.configured===true);
+      setAgentModel(payload.model||"");
+    }).catch(()=>{if(active)setAgentConfigured(false);});
+    return ()=>{active=false;};
+  },[]);
+  useEffect(()=>{
+    if(!address){setMessages([]);setLoadedAddress("");return;}
+    setLoadedAddress("");
+    try{
+      const stored=JSON.parse(localStorage.getItem("ppc:investigation-chat:"+address.toLowerCase())||"[]");
+      setMessages(Array.isArray(stored)?stored.slice(-50):[]);
+    }catch{setMessages([]);}
+    setLoadedAddress(address);
+  },[address]);
+  useEffect(()=>{
+    if(!address||loadedAddress!==address)return;
+    try{localStorage.setItem("ppc:investigation-chat:"+address.toLowerCase(),JSON.stringify(messages.slice(-50)));}catch{}
+  },[address,messages,loadedAddress]);
+  function changeCompany(value){setAddress(value);setLoadedAddress("");setMessages([]);setError("");}
   async function send(event){
     event.preventDefault();
     const company=companies.find(item=>item.address===address);
