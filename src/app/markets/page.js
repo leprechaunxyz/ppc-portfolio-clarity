@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./markets.module.css";
 import Pagination from "../components/Pagination";
+import AssetIdentity from "../components/AssetIdentity";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -53,6 +54,7 @@ export default function MarketsPage() {
           address: (token.address || token.contract_address || token.contractAddress).toLowerCase(),
           symbol: token.symbol || "—",
           name: token.name || token.symbol || "Unknown asset",
+          icon: token.icon || token.icon_url || null,
           decimals: Number(token.decimals),
           multiplier: Number(token.multiplier ?? 1)
         })));
@@ -76,6 +78,7 @@ export default function MarketsPage() {
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
       name: item.name || item.symbol || "Unknown asset",
+      icon: item.icon || registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.icon || null,
       decimals: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.decimals ?? item.decimals ?? 8),
       multiplier: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.multiplier ?? item.multiplier ?? 1)
     }));
@@ -209,7 +212,7 @@ export default function MarketsPage() {
             const change = Number(quote?.priceChange24h);
             const hasChange = Number.isFinite(change);
             return <tr key={asset.address}>
-              <td><b>{asset.name}</b><small>{asset.symbol}</small></td>
+              <td><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></td>
               <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
               <td>{hasChange ? <span className={change > 0 ? styles.positive : change < 0 ? styles.negative : ""}>{change > 0 ? "+" : ""}{change.toFixed(2)}%</span> : "—"}</td>
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
