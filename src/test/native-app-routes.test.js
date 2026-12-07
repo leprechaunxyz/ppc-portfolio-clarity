@@ -39,8 +39,8 @@ test("Watchlist is independent from Intelligence and AI Workspace", () => {
   assert.match(nativePage, /searchIndependently/);
   assert.match(nativePage, /No Watchlist entry required/);
   const chat = readFileSync(resolve(root, "app", "components", "InvestigationChat.js"), "utf8");
-  assert.match(chat, /fetch\\("\/api\/assets"/);
-  assert.match(chat, /No Watchlist entry required/);
+  assert.match(chat, /fetch\("\/api\/assets"/);
+  assert.match(chat, /No Watchlist entry required/);\n  const investigationApi = readFileSync(resolve(root, "api", "investigations.js"), "utf8");\n  assert.doesNotMatch(investigationApi, /Select a tracked company/);\n  assert.match(investigationApi, /encodeURIComponent\(company \|\| question\)/);
   const intelligence = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
   for (const tab of ["Research", "Dossiers", "Connections", "Evidence", "Signals"]) assert.ok(intelligence.includes(tab));
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
