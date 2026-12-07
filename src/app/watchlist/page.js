@@ -36,11 +36,12 @@ export default function WatchlistPage() {
       .then((payload) => {
         if (!active) return;
         const tokens = Array.isArray(payload.tokens) ? payload.tokens : Array.isArray(payload.assets) ? payload.assets : [];
-        const normalized = tokens.map((token) => ({
-          address: token.address || token.contract_address || token.contractAddress,
-          name: token.name || token.issuerName || token.company_name || token.symbol || token.ticker,
-          symbol: token.symbol || token.ticker,
-        })).filter((token) => /^0x[a-fA-F0-9]{40}$/.test(String(token.address || "")) && token.name && token.symbol);
+        const normalized = [...new Map(tokens.map((token) => {
+          const address = String(token?.address || token?.contract_address || token?.contractAddress || "").toLowerCase();
+          const symbol = String(token?.symbol || token?.ticker || "").trim();
+          const name = String(token?.name || token?.issuerName || token?.company_name || symbol).trim();
+          return [address, { address, name, symbol }];
+        }))].map(([, token]) => token).filter((token) => /^0x[a-f0-9]{40}$/.test(token.address) && token.name && token.symbol);
         setRegistry(normalized);
       })
       .catch((cause) => active && setError(cause.message || "Could not load supported companies."))
