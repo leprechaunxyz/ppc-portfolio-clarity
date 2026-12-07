@@ -74,3 +74,20 @@
 .home .launch,.home .primary{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
 .home .mockcell,.home .chartBox,.home .signalBox{background:#fff!important;color:#172235}
 .home .tabs button.selected,.home .ranges button.selected{background:#eaf0fc!important;color:#174bbd!important}
+
+.navActions{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.themeToggle{width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line2);border-radius:11px;background:var(--surface);color:var(--text);font-size:18px;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.themeToggle:hover{border-color:var(--lime);transform:translateY(-1px)}
+:global(html[data-theme="dark"]) .home{--bg:#0b1220;--surface:#121d2e;--line:#293a54;--line2:#3a4d6a;--text:#edf3fc;--muted:#b4c1d4;--dim:#91a1b8;--lime:#8fb0ff;background:var(--bg);color:var(--text)}
+:global(html[data-theme="dark"]) .home .demo{background:linear-gradient(145deg,#142137,#101a2b);border-color:#30435f;box-shadow:0 28px 80px #0006,0 0 80px #8fb0ff12}
+:global(html[data-theme="dark"]) .home .stats article{background:#121d2e}
+:global(html[data-theme="dark"]) .home .stats .primaryStat{background:linear-gradient(130deg,#17263d,#121d2e)}
+:global(html[data-theme="dark"]) .home .chartBox,:global(html[data-theme="dark"]) .home .signalBox{background:#101a2b;border-color:#293a54}
+:global(html[data-theme="dark"]) .home .tabs button.selected,:global(html[data-theme="dark"]) .home .ranges button.selected{background:#1c2b43;border-color:#3a4d6a;color:#a9c1ff}
+:global(html[data-theme="dark"]) .home .miniMark{border-color:#3a4d6a}
+:global(html[data-theme="dark"]) .home .sampleChip{border-color:#3a4d6a}
+:global(html[data-theme="dark"]) .home .featureTop b{color:#50627c}
+:global(html[data-theme="dark"]) .home .final{background:radial-gradient(ellipse at 50% 45%,#8fb0ff18,transparent 60%)}
+:global(html[data-theme="dark"]) .home .themeToggle{background:#142137;color:#edf3fc;border-color:#3a4d6a}
+@media(max-width:720px){.navActions{gap:7px}.themeToggle{width:38px;height:38px}.nav{gap:10px}.launch{padding:12px 13px;gap:7px}}
+
