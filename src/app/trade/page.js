@@ -86,7 +86,6 @@ export default function TradePage() {
       const requestedAmount = params.get("amount") || "";
       const denomination = params.get("denomination") || "";
       if (requestedAmount && denomination !== "PERCENT") setAmount(requestedAmount);
-      if (params.get("attested") === "1") setAttested(true);
     }).catch(cause => { if (active) setError(cause.message || "Could not load the trade workspace."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
