@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
+import AssetIdentity from "./AssetIdentity";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -14,6 +15,7 @@ function readJSON(key, fallback) {
 
 export default function NativePage({ title, eyebrow, description, mode = "saved", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
+  const [assetRegistry,setAssetRegistry] = useState([]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
@@ -40,6 +42,31 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     try { localStorage.setItem("ppc:theme",theme); } catch {}
     window.dispatchEvent(new Event("ppc:theme-changed"));
   },[theme]);
+
+  useEffect(() => {
+    let active=true;
+    fetch("/api/assets",{cache:"no-store"})
+      .then(response=>response.ok?response.json():Promise.reject(new Error("Asset registry unavailable")))
+      .then(payload=>{if(active)setAssetRegistry(Array.isArray(payload.tokens)?payload.tokens:[]);})
+      .catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+
+  function assetRecord(asset) {
+    const address=String(asset?.address||"").toLowerCase();
+    const symbol=String(asset?.symbol||"").toUpperCase();
+    return assetRegistry.find(token=>address&&String(token.address||"").toLowerCase()===address)
+      || assetRegistry.find(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol)
+      || null;
+  }
+  function logoFor(asset) {
+    const record=assetRecord(asset);
+    return asset?.icon||asset?.icon_url||record?.icon||record?.icon_url||null;
+  }
+  function assetNameFor(asset) {
+    const record=assetRecord(asset);
+    return asset?.name||record?.name||asset?.symbol||"Unknown asset";
+  }
 
   useEffect(() => {
     const syncSaved = () => {
@@ -183,7 +210,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const dossierSubject=searchedAsset||selected||(searchQuery.trim()?{name:searchQuery.trim(),symbol:"",address:""}:null);
 
   const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid #e3e8ef"}}>
-    <div><b>{company.name||company.symbol}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol} · {company.address}</div></div>
+    <div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"#64748b",fontSize:10}}>{company.symbol} · {company.address}</div></div>
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
       <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"#245bd6",border:"1px solid #245bd6",borderRadius:6,color:"#fff",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
       {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"#fff",border:"1px solid #d2dbe6",borderRadius:6,color:"#526174",padding:"7px 10px",fontSize:10}}>Remove</button>}
@@ -202,7 +229,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
-        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={28}/>}<b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
@@ -238,7 +265,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{marginTop:18}}>
           {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
-              <div><b>{note.name||"General investigation"}{note.symbol&&<span style={{color:"#64748b",fontWeight:500}}> · {note.symbol}</span>}</b><p style={{color:"#8794a6",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
+              <div>{note.symbol?<AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/>:<b>{note.name||"General investigation"}</b>}<p style={{color:"#8794a6",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
               <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid #d2dbe6",color:"#64748b",padding:"5px 8px",fontSize:10}}>Delete</button>
             </div>
             <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"#34445c",fontSize:11,margin:0}}>{note.body}</p>
@@ -250,7 +277,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Company dossier</h2>
         <p style={{color:"#64748b",fontSize:11}}>Search any issuer above. Watchlist entries are not required and are not used to populate this dossier.</p>
         {dossierSubject&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
-          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><h3 style={{fontSize:20,margin:"7px 0"}}>{dossierSubject.name} <span style={{color:"#64748b",fontSize:12}}>{dossierSubject.symbol}</span></h3><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
+          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><div style={{margin:"7px 0"}}><AssetIdentity name={assetNameFor(dossierSubject)} symbol={dossierSubject.symbol} logoUrl={logoFor(dossierSubject)} size={38}/></div><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
           <h4 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",marginTop:20}}>Issuer developments</h4>
           {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"10px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#64748b",fontSize:11}}>No issuer news returned for this company.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         </div>}
@@ -280,8 +307,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="connections"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6"}}>Token contract registry</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} nodes</span></div>
         <p style={{color:"#64748b",fontSize:11}}>This section currently lists verified Base token contracts saved to your workspace. It does not yet map wallet-holder addresses or on-chain ownership relationships. A holder graph requires indexed transfer and balance data; none is being inferred here.</p>
-        {searchedAsset&&<article style={{border:"1px solid #d2dbe6",padding:14,marginTop:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><b style={{display:"block",marginTop:8}}>{searchedAsset.name}</b><div style={{color:"#64748b",fontSize:10}}>{searchedAsset.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
-        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><b style={{display:"block",marginTop:8}}>{company.name}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        {searchedAsset&&<article style={{border:"1px solid #d2dbe6",padding:14,marginTop:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={36}/><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
+        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
       </section>}
 
       {mode==="settings"&&<section style={panel}>
