@@ -43,7 +43,7 @@ export default function PortfolioPage() {
         if(!active)return;
         const next={};
         for(const token of Array.isArray(payload.tokens)?payload.tokens:[]){
-          if(token?.address&&token?.icon)next[String(token.address).toLowerCase()]=token.icon;
+          if(token?.address&&(token?.icon||token?.icon_url))next[String(token.address).toLowerCase()]=token.icon||token.icon_url;
         }
         setAssetIcons(next);
       }).catch(()=>{});
