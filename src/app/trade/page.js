@@ -52,6 +52,8 @@ export default function TradePage() {
   const [swapStatus, setSwapStatus] = useState("");
   const [activity, setActivity] = useState([]);
   const [activityOwner, setActivityOwner] = useState("");
+  const [activityRefreshing, setActivityRefreshing] = useState(false);
+  const [activityError, setActivityError] = useState("");
   const walletAddressRef = useRef("");
   walletAddressRef.current = walletAddress;
   const [loading, setLoading] = useState(true);
@@ -184,6 +186,27 @@ export default function TradePage() {
       const updated = updateTradeActivity(saved, hash, status, blockNumber, owner);
       localStorage.setItem("ppc:trade-activity:" + owner, JSON.stringify(updated));
     } catch {}
+  }
+
+  async function refreshActivity() {
+    const owner = String(walletAddressRef.current || "").toLowerCase();
+    const pending = sanitizeTradeActivity(activity, owner).filter(item => item.status === "submitted");
+    if (!owner || !pending.length || activityRefreshing) return;
+    setActivityRefreshing(true);
+    try {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect the wallet to check transaction receipts.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch to Base to check transaction receipts.");
+      for (const item of pending) {
+        const receipt = await provider.getTransactionReceipt(item.hash);
+        if (receipt) updateActivity(item.hash, receipt.status === 1 ? "confirmed" : "failed", receipt.blockNumber, owner);
+      }
+    } catch (cause) {
+      setActivityError(cause.message || "Could not refresh transaction receipts.");
+    } finally { setActivityRefreshing(false); }
   }
 
   function clearQuotes() {
@@ -454,9 +477,13 @@ export default function TradePage() {
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
         <div><b style={{fontSize:13}}>Recent wallet activity</b><p style={{fontSize:10,color:"#718096",margin:"5px 0 0"}}>Locally saved for this wallet · verified against Base receipts when available</p></div>
-        <span style={{fontSize:9,color:"#64748b"}}>{activity.length} records</span>
+        <div style={{display:"flex",alignItems:"center",gap:10}}>
+          <span style={{fontSize:9,color:"#64748b"}}>{activity.length} records</span>
+          {walletAddress&&activity.some(item=>item.status==="submitted")&&<button type="button" onClick={refreshActivity} disabled={activityRefreshing} style={{border:"1px solid #d2dbe6",background:"#fff",borderRadius:7,padding:"7px 10px",fontSize:9,color:"#245bd6",fontWeight:800}}>{activityRefreshing?"Checking…":"Refresh receipts"}</button>}
+        </div>
       </div>
       {!walletAddress&&<p style={{fontSize:10,color:"#718096",marginBottom:0}}>Connect the wallet to view its saved trade activity.</p>}
+      {activityError&&<p role="status" style={{fontSize:10,color:"#98651f"}}>{activityError}</p>}
       {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"#718096",marginBottom:0}}>No approval or swap transactions recorded for this wallet in this browser yet.</p>}
       {walletAddress&&activity.length>0&&<div style={{display:"grid",gap:9,marginTop:12}}>
         {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid #e8edf3",paddingTop:10}}>
