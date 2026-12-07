@@ -1,7 +1,7 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 const HEX_DATA = /^0x(?:[a-fA-F0-9]{2})+$/;
-const BASE_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
+export const BASE_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 
 function positiveInteger(value) {
   return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
