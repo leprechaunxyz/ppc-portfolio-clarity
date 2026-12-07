@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ResearchPage from "../research/page";
+import ResearchPanel from "./ResearchPanel";
 import NativePage from "./NativePage";
 
 const TABS = [
@@ -57,7 +57,7 @@ export default function IntelligenceWorkspace({ initialTab = "research" }) {
         ))}
       </nav>
       <div role="tabpanel" aria-label={TABS.find(tab => tab.id === activeTab)?.label}>
-        {activeTab === "research" ? <ResearchPage /> : <NativePage {...config} />}
+        {activeTab === "research" ? <ResearchPanel /> : <NativePage {...config} />}
       </div>
     </section>
   );
