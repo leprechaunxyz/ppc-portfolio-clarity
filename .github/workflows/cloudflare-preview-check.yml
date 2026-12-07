@@ -1,0 +1,30 @@
+name: Cloudflare preview compatibility
+
+on:
+  push:
+    branches:
+      - preview/cloudflare-workers
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vinext-compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out isolated preview branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: src/package.json
+      - name: Initialize vinext for Cloudflare and run compatibility scan
+        working-directory: src
+        run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
+      - name: Build Cloudflare preview
+        working-directory: src
+        run: npm run build:vinext
