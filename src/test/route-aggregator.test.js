@@ -143,7 +143,7 @@ test("firm quote exposes a local freshness cap without claiming provider-supplie
     buyAmount:"200",
     minBuyAmount:"199",
     route:{fills:[{from:sellToken,to:buyToken,source:"Uniswap",proportionBps:"10000"}]},
-    balance:{actual:"100",expected:"100",token:sellToken},
+    issues:{balance:{actual:"100",expected:"100",token:sellToken}},
     tokenMetadata:{buyToken:{buyTaxBps:"0"},sellToken:{sellTaxBps:"0"}},
     allowanceTarget:BASE_ALLOWANCE_HOLDER,
     transaction:{to:BASE_ALLOWANCE_HOLDER,data:"0x1234",value:"0",gas:"250000",gasPrice:"1000000"},
