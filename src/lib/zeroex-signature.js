@@ -108,7 +108,7 @@ export async function verifyZeroExSignedResponse({
     getComponentValue(component, requestUrl, method, status, headers)
   );
   lines.push('"@signature-params": ' + parsed.serializedParams);
-  const signatureBase = new TextEncoder().encode(lines.join("\\n"));
+  const signatureBase = new TextEncoder().encode(lines.join("\n"));
   const publicKey = await crypto.subtle.importKey("jwk", trustedKeys[keyId], { name: "Ed25519" }, false, ["verify"]);
   const valid = await crypto.subtle.verify({ name: "Ed25519" }, publicKey, decodeSignature(signature), signatureBase);
   if (!valid) throw new Error("The 0x response signature is invalid or does not match this request.");
