@@ -32,6 +32,7 @@ function parseAmount(text, side) {
 }
 
 function parseSpendToken(text, amount, context) {
+  if (context.spendTokenOverride) return String(context.spendTokenOverride).trim().toUpperCase();
   const explicit = text.match(/\b(?:using|use|with|from|pay(?:ing)?\s+with)\s+(USDC|USDT|USDbC|WETH|ETH|DAI)\b/i);
   if (explicit) return explicit[1].toUpperCase();
   if (["USDC", "USDT", "USDBC"].includes(String(amount?.denomination || "").toUpperCase())) return String(amount.denomination).toUpperCase();
@@ -108,8 +109,8 @@ export function classifyAgentIntentWithHistory(userText, history = [], context =
         resolved = true;
       }
       const replyToken = reply.match(/^\s*(USDC|USDT|USDbC|WETH|ETH|DAI)\s*$/i)?.[1];
-      if (previous.missingFields.includes("spendToken") && replyToken) {
-        nextContext.spendTokenSymbol = replyToken.toUpperCase();
+      if (previous.missingFields.some(field => ["spendToken", "supportedSpendToken"].includes(field)) && replyToken) {
+        nextContext.spendTokenOverride = replyToken.toUpperCase();
         resolved = true;
       }
       if (previous.missingFields.includes("asset") && /^[A-Za-z0-9][A-Za-z0-9 .-]{1,80}$/.test(reply)) {
