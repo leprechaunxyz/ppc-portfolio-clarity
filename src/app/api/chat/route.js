@@ -48,14 +48,6 @@ export async function POST(request) {
     return json({ error: "Send a JSON request." }, 415);
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) {
-    return json({
-      error: "AI chat is not configured on this deployment yet. Add OPENAI_API_KEY to the server environment to enable it.",
-      code: "AI_NOT_CONFIGURED",
-    }, 503);
-  }
-
   let raw;
   try {
     raw = await request.text();
@@ -89,6 +81,14 @@ export async function POST(request) {
 
   if (messages[messages.length - 1].role !== "user") {
     return json({ error: "The latest conversation message must be from you." }, 400);
+  }
+
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) {
+    return json({
+      error: "AI chat is not configured on this deployment yet. Add OPENAI_API_KEY to the server environment to enable it.",
+      code: "AI_NOT_CONFIGURED",
+    }, 503);
   }
 
   const instructions = [
