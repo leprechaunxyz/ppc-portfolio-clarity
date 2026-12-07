@@ -462,12 +462,7 @@ export default function TradePage() {
         setPortfolioSync({ status:"unavailable", message:"Swap confirmed, but the portfolio refresh could not complete: " + (syncError.message || "scan unavailable") });
       }
     } catch (cause) {
-      let b20Failure = null;
-      try {
-        const walletProvider = (await import("../../appkit.js")).appKit.getWalletProvider();
-        const provider = walletProvider ? new BrowserProvider(walletProvider) : null;
-        b20Failure = await decodeB20TransferRevertWithContext(cause, { provider, tokenAddress:assetAddress });
-      } catch { /* Keep the generic B20 denial if contextual reads are unavailable. */ }
+      const b20Failure = decodeB20TransferRevertWithContext(cause);
       setError(b20Failure?.message || cause.message || "The swap was not submitted or confirmed.");
     } finally { setSwapBusy(false); }
   }
