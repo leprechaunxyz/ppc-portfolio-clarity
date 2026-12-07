@@ -33,8 +33,16 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "s-maxage=300, stale-while-revalidate=600");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
-  const symbols = String(req.query?.symbols || "").split(",").map((v) => v.trim()).filter(Boolean).slice(0, 8);
-  const query = String(req.query?.q || "").trim().slice(0, 120);
+  // Normalize query access across Node/Vercel and edge-compatible request adapters.
+  const requestUrl = new URL(req.url || "/", "https://ppc.local");
+  const queryValue = (key) => {
+    const supplied = req.query && typeof req.query === "object" ? req.query[key] : undefined;
+    if (Array.isArray(supplied)) return supplied[0] ?? "";
+    if (supplied !== undefined && supplied !== null) return String(supplied);
+    return requestUrl.searchParams.get(key) || "";
+  };
+  const symbols = String(queryValue("symbols")).split(",").map((v) => v.trim()).filter(Boolean).slice(0, 8);
+  const query = String(queryValue("q")).trim().slice(0, 120);
   if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
   try {
     const registryResponse = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: SEC_HEADERS });
