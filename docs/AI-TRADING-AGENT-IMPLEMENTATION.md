@@ -101,3 +101,24 @@ Compare net output and execution risk, not headline spot price alone. Never labe
 ## Provider selection gate
 
 Do not hard-code a provider before verifying current Base support, tokenized-equity route coverage, API/SDK terms, quote and transaction schemas, fees, rate limits, allowlist/geo behavior, simulation support, security audits and operational status.
+
+
+## Current implementation status — 7 December 2026
+
+Implemented on `preview/cloudflare-workers-ready`:
+- Deterministic trade-intent classification with follow-up clarification, verified Base asset resolution and rejection of unsupported payment tokens/chains.
+- AI chat can request an indicative 0x route for a resolved buy funded with native USDC after wallet connection and explicit issuer eligibility attestation.
+- A shared Trade workspace supports manual buy/sell route requests, firm quote preparation, exact-amount approval and wallet-confirmed swap submission.
+- 0x signed response verification (RFC 9421 / Ed25519), request/query binding, content digest and freshness checks.
+- The initial Base flow is capped at 1% slippage, requires sufficient balance and complete simulation, rejects unsupported transfer-tax metadata, pins the official Base AllowanceHolder, and never requests unlimited approval.
+- Wallet identity, Base chain, quote expiry and exact preview are checked before signing.
+- U.S. users are hard-blocked for the Base Stocks Maxxing competition; jurisdiction and asset policy remain fail-closed.
+
+Not yet enabled in the preview environment:
+- Live quote requests and swaps, pending a server-side `ZERO_EX_API_KEY` and validated issuer/jurisdiction policy.
+- AI research, pending the server-side `OPENAI_API_KEY`.
+- In-chat sell-by-percentage and other payment assets.
+- Independent second route-provider comparison and additional issuer adapters.
+- Delegated/session-key execution. The initial release remains confirm-first.
+
+The current in-chat route preview is indicative only. The user must review a fresh firm quote and separately authorize any token approval and swap in their wallet. AI output never contains or signs transaction calldata.

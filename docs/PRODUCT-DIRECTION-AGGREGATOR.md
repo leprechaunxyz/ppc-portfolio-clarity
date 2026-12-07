@@ -103,3 +103,13 @@ PPC is a Base-first tokenized-equity discovery, DEX aggregation, non-custodial t
 
 ## Important external constraints
 Tokenized-equity availability and transferability vary by issuer, jurisdiction and venue. A token being discoverable does not mean it can be purchased or sold by every user. Recheck current Base hackathon rules and issuer/provider terms before enabling any user geography or asset class. Do not enable trading for U.S. users where competition rules exclude it. Obtain qualified legal/compliance review before public launch.
+
+
+## Competition eligibility and initial geography
+
+Base's official Stocks Maxxing Season rules state that projects enabling trading for U.S. users are not eligible. PPC therefore hard-blocks U.S. users server-side for the competition; the U.S. exclusion must not be overridden by a configurable country allowlist. The current eligibility engine also fails closed when the operator allowlist or asset-specific issuer rules are missing or malformed.
+
+Official rules: https://www.base.org/stocksmaxxing/rules
+Competition page and submission requirements: https://www.base.org/stocksmaxxing
+
+The competition runs November 5–December 12, 2026 (UTC). PPC must not imply endorsement by Base, Coinbase, any issuer or any referenced public company.

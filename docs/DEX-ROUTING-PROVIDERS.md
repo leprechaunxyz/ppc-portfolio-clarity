@@ -47,3 +47,10 @@ Documented fit:
 3. Verify allowance target and quote schemas against live provider responses.
 4. Confirm token transfer restrictions, issuer allowlists/pauses and the ability to sell.
 5. Add route simulation and transaction-data validation before wallet signing.
+
+
+## Signed response verification
+
+The current 0x adapter requests RFC 9421 signed responses and verifies the active Ed25519 key, signature freshness, required request/response component coverage, response Content-Digest and exact request URL before using a price or firm quote. Unknown signing keys or malformed/stale signatures fail closed.
+
+Official 0x documentation: https://docs.0x.org/docs/developer-resources/response-signatures
