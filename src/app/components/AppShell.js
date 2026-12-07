@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
 
@@ -14,17 +15,28 @@ const NAV = [
 export default function AppShell({ title, children }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const sidebarRef = useRef(null);
+  useEffect(() => {
+    const sidebar = sidebarRef.current;
+    if (!sidebar) return;
+    const saved = Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0);
+    sidebar.scrollTop = saved;
+  }, [pathname]);
+  function rememberNavPosition() {
+    if (sidebarRef.current) sessionStorage.setItem("ppc:sidebar-scroll", String(sidebarRef.current.scrollTop));
+    setMenuOpen(false);
+  }
   return (
     <div className="app">
-      <aside className={`sidebar${menuOpen ? " open" : ""}`}>
-        <a className="brand home-link" href="/overview">
+      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => sessionStorage.setItem("ppc:sidebar-scroll", String(event.currentTarget.scrollTop))}>
+        <Link className="brand home-link" href="/overview" onClick={rememberNavPosition}>
           <span className="mark">P</span>
           <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
         </a>
         <div className="navgroup">
           <div className="navlabel">Workspace</div>
           {NAV.map(([label, href, glyph]) => (
-            <a key={href} className={`navitem${(href === pathname || (pathname === "/" && href === "/overview")) ? " active" : ""}`} href={href} onClick={() => setMenuOpen(false)}>
+            <Link key={href} className={`navitem${(href === pathname || (pathname === "/" && href === "/overview")) ? " active" : ""}`} href={href} onClick={rememberNavPosition}>
               <span className="navicon">{glyph}</span>{label}
             </a>
           ))}
