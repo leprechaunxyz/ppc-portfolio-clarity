@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createCloudSyncClient } from "../../lib/cloud-sync-client";
 import { mergeCloudSyncViewState } from "../../lib/cloud-sync-view-state";
 import Pagination from "./Pagination";
+import AssetIdentity from "./AssetIdentity";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 
@@ -240,7 +241,7 @@ export default function CloudSync({ compact = false }) {
           </div>
           {sync.alertEvents?.length?sync.alertEvents.slice((alertsPage-1)*5,alertsPage*5).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef",opacity:item.is_read?0.65:1}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}>
-              <b style={{fontSize:11}}>{item.symbol} · {item.title}</b>
+              <div style={{display:"flex",alignItems:"center",gap:8}}><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><b style={{fontSize:11}}>· {item.title}</b></div>
               {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
             </div>
             <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
@@ -263,7 +264,7 @@ export default function CloudSync({ compact = false }) {
             <small style={muted}>Checks every {sync.monitoringIntervalHours||6} hours</small>
           </div>
           {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid #e3e8ef"}}>
-            <div><b style={{fontSize:11}}>{item.symbol}</b><small style={{display:"block",...muted}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first check"} · {Number(item.items_seen||0)} source items</small></div>
+            <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first check"} · {Number(item.items_seen||0)} source items</small></div>
             <span style={{fontSize:10,fontWeight:700,color:item.status==="success"?"#16805d":"#b45309"}}>{item.status==="success"?"Checked":"Needs review"}</span>
           </article>):<p style={muted}>The agent has not completed its first scheduled check for these assets yet.</p>}
         </section>
