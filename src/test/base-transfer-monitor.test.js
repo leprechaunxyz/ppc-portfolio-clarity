@@ -66,3 +66,15 @@ test("splits scan windows into bounded inclusive block ranges", () => {
   ]);
   assert.throws(() => splitBlockRange(0, 10, 5000));
 });
+
+test("rejects Transfer event data that is not a 32-byte uint256", () => {
+  const log = {
+    address: token,
+    topics: [ERC20_TRANSFER_TOPIC, normalizeWalletTopic(wallet), normalizeWalletTopic(external)],
+    data: "0x01",
+    transactionHash: "0x" + "b".repeat(64),
+    logIndex: "0x0",
+    blockNumber: "0x100",
+  };
+  assert.throws(() => decodeTransferLog(log), /Malformed ERC-20 Transfer log/);
+});
