@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeUniswapIndicativeQuote, fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
 const buyToken = "0x0000000000000000000000000000000000000002";
@@ -96,4 +96,22 @@ test("route comparison excludes mismatched request economics and ranks minimum o
     {provider:"wrong pair",quoteType:"indicative",chainId:8453,sellToken,buyToken:sellToken,sellAmount:"100",buyAmount:"999",minBuyAmount:"990"}
   ]);
   assert.deepEqual(routes.map(x=>x.provider),["B","A"]);
+});
+
+test("net output subtracts gas only with fresh reference pricing and verified fee semantics",()=>{
+  const quote={providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08",routeEconomics:normalizeRouteEconomics({providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08"})};
+  const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"0.01",assetNavUpdatedAt:new Date().toISOString(),assetDecimals:18,outputDecimals:18});
+  assert.equal(result.netOutputComparable,true);
+  assert.equal(BigInt(result.netOutputAmount)<BigInt(quote.buyAmount),true);
+  assert.equal(result.priceReference,"Coinbase issuer NAV × token multiplier");
+  const stale=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"0.01",assetNavUpdatedAt:"2020-01-01T00:00:00.000Z",assetDecimals:18,outputDecimals:18});
+  assert.equal(stale.netOutputComparable,false);
+  assert.match(stale.netOutputReason,/older than 24 hours/);
+});
+
+test("does not double-count provider fees when fee inclusion semantics are unknown",()=>{
+  const quote={...payload,providerId:"0x",routeEconomics:normalizeRouteEconomics({...payload,providerId:"0x",fees:{integratorFee:{amount:"1",token:buyToken}}})};
+  const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"1",assetNavUpdatedAt:new Date().toISOString(),assetDecimals:18,outputDecimals:18,ethUsd:{answer:"300000000000",decimals:8}});
+  assert.equal(result.netOutputComparable,false);
+  assert.match(result.netOutputReason,/not independently verified/);
 });
