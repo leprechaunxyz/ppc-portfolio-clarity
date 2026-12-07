@@ -63,6 +63,9 @@ export default function AppShell({ title, children }) {
   const pageTitle = title || PAGE_TITLES[pathname] || "Workspace";
   const [menuOpen,setMenuOpen] = useState(false);
   const sidebarRef = useRef(null);
+  const mobilePanelRef = useRef(null);
+  const mobileMenuScroll = useRef(0);
+  const previousPath = useRef(pathname);
   useLayoutEffect(() => {
     if (!isWorkspace || !sidebarRef.current) return;
     const sidebar=sidebarRef.current;
@@ -71,13 +74,21 @@ export default function AppShell({ title, children }) {
     sidebar.scrollTop=top; sidebar.scrollLeft=left;
     rememberedSidebarScroll=top; rememberedSidebarScrollLeft=left;
   },[isWorkspace]);
-  useEffect(()=>{setMenuOpen(false);},[pathname]);
+  useEffect(()=>{
+    if (previousPath.current !== pathname) {
+      previousPath.current = pathname;
+      setMenuOpen(false);
+      window.scrollTo({top:0,left:0,behavior:"instant"});
+    }
+  },[pathname]);
+  useLayoutEffect(()=>{
+    if(menuOpen && mobilePanelRef.current) mobilePanelRef.current.scrollTop=mobileMenuScroll.current;
+  },[menuOpen]);
   useEffect(()=>{
     if(!menuOpen)return;
     const previous=document.body.style.overflow;
     const previousTouch=document.body.style.touchAction;
     document.body.style.overflow="hidden";
-    document.body.style.touchAction="none";
     return ()=>{document.body.style.overflow=previous;document.body.style.touchAction=previousTouch;};
   },[menuOpen]);
   useEffect(()=>{
@@ -97,7 +108,12 @@ export default function AppShell({ title, children }) {
   function rememberNavPosition(){
     if(sidebarRef.current)writeSidebarScroll(sidebarRef.current);
     try{sessionStorage.setItem("ppc:return-path",pathname+window.location.search+window.location.hash);}catch{}
+    if (mobilePanelRef.current) mobileMenuScroll.current = mobilePanelRef.current.scrollTop;
     setMenuOpen(false);
+  }
+  function toggleMenu(){
+    if(menuOpen && mobilePanelRef.current) mobileMenuScroll.current=mobilePanelRef.current.scrollTop;
+    setMenuOpen(value=>!value);
   }
   if(!isWorkspace)return children;
   return <div className="app">
@@ -118,13 +134,14 @@ export default function AppShell({ title, children }) {
       </div>
       <div className="content">{children}</div>
     </main>
-    <button type="button" className="mobile-nav-fab" aria-label="Open workspace navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><span>{menuOpen?"×":"☰"}</span></button>
-    {menuOpen&&<div className="mobile-nav-backdrop" onClick={()=>setMenuOpen(false)}>
-      <section className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()} onTouchMove={event=>event.stopPropagation()}>
-        <div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
-        <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b><small>{description}</small></Link>)}</div>
-        <div className="mobile-nav-fade" aria-hidden="true"/>
+    <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} onClick={toggleMenu}>
+      <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
+    </button>
+    <div className={`mobile-nav-backdrop${menuOpen?" show":""}`} aria-hidden={!menuOpen} onClick={()=>setMenuOpen(false)}>
+      <section ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
+        <div className="mobile-nav-cardframe"><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
+        <div className="mobile-nav-grid">{NAV.map(([label,href])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b></Link>)}</div></div>
       </section>
-    </div>}
+    </div>
   </div>;
 }
