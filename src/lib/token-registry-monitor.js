@@ -3,11 +3,17 @@ function value(value) {
 }
 
 function list(value) {
+  if (value === null || value === undefined || value === "") return null;
   if (Array.isArray(value)) return [...new Set(value.map(item => String(item).trim()).filter(Boolean))].sort();
   if (typeof value === "string") {
-    try { return list(JSON.parse(value)); } catch { return value.split(",").map(item => item.trim()).filter(Boolean).sort(); }
+    try {
+      const parsed = JSON.parse(value);
+      return parsed === null ? null : list(parsed);
+    } catch {
+      return value.split(",").map(item => item.trim()).filter(Boolean).sort();
+    }
   }
-  return [];
+  return null;
 }
 
 function percentChange(previous, current) {
@@ -27,7 +33,7 @@ export function normalizeTokenRegistrySnapshot(token, market = null, checkedAt =
     pausedFeatures: list(token.pausedFeatures ?? token.paused_features),
     navPrice: value(token.navPrice ?? token.nav_price),
     navUpdatedAt: value(token.navUpdatedAt ?? token.nav_price_updated_at),
-    multiplier: value(token.multiplier ?? 1),
+    multiplier: value(token.multiplier),
     marketPriceUsd: value(market?.priceUsd),
     liquidityUsd: value(market?.liquidityUsd),
     marketObservedAt: value(market?.fetchedAt),
@@ -52,8 +58,13 @@ export function compareTokenRegistrySnapshots(previous, current) {
 
   const beforePaused = list(previous.pausedFeatures ?? previous.paused_features);
   const afterPaused = list(current.pausedFeatures);
-  const addedPaused = afterPaused.filter(item => !beforePaused.includes(item));
-  const removedPaused = beforePaused.filter(item => !afterPaused.includes(item));
+  // Unknown issuer metadata is not evidence that a pause was cleared or enabled.
+  const addedPaused = beforePaused !== null && afterPaused !== null
+    ? afterPaused.filter(item => !beforePaused.includes(item))
+    : [];
+  const removedPaused = beforePaused !== null && afterPaused !== null
+    ? beforePaused.filter(item => !afterPaused.includes(item))
+    : [];
   if (addedPaused.length) {
     changes.push({
       type: "Issuer control change",
