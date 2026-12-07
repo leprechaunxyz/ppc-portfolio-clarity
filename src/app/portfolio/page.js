@@ -35,7 +35,21 @@ export default function PortfolioPage() {
   const [marketLoading,setMarketLoading]=useState(false);
   const [marketError,setMarketError]=useState("");
   const [assetIcons,setAssetIcons]=useState({});
-  useEffect(()=>{\n    let active=true;\n    fetch("/api/assets",{cache:"no-store"}).then(response=>response.ok?response.json():Promise.reject(new Error("Asset logos unavailable"))).then(payload=>{if(!active)return;const next={};for(const token of Array.isArray(payload.tokens)?payload.tokens:[]){if(token?.symbol&&token?.icon)next[String(token.symbol).toUpperCase()]=token.icon;}setAssetIcons(next);}).catch(()=>{});\n    return ()=>{active=false;};\n  },[]);\n  async function runScan(wallet) {
+  useEffect(()=>{
+    let active=true;
+    fetch("/api/assets",{cache:"no-store"})
+      .then(response=>response.ok?response.json():Promise.reject(new Error("Asset logos unavailable")))
+      .then(payload=>{
+        if(!active)return;
+        const next={};
+        for(const token of Array.isArray(payload.tokens)?payload.tokens:[]){
+          if(token?.symbol&&token?.icon)next[String(token.symbol).toUpperCase()]=token.icon;
+        }
+        setAssetIcons(next);
+      }).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
+  async function runScan(wallet) {
     setError(""); setData(null);
     if(demoMode){
       setAddress(wallet || DEMO_WALLET);
