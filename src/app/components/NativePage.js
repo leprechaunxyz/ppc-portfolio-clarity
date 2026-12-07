@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
 
 const KEY = "ppc-watchlist";
