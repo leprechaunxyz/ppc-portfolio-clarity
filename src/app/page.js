@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";\nimport { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "./landing.module.css";
 import BaseMark from "./components/BaseMark";
@@ -18,7 +18,7 @@ const ranges = {
 };
 
 export default function HomePage() {
- const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
+ const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");\n const router=useRouter();\n function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
  useEffect(() => {
   const targets = document.querySelectorAll("main > header, main > section, main > section > div, main > section article, main > footer");
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
@@ -32,10 +32,10 @@ export default function HomePage() {
   <header className={styles.nav}>
    <Link className={styles.brand} href="/" aria-label="PPC home"><span className={styles.mark}>PPC</span><span><b>PORTFOLIO CLARITY</b><small>BUILT ON BASE</small></span></Link>
    <nav aria-label="Main navigation"><a href="#platform">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><BaseMark /> Built on Base</span></nav>
-   <Link className={styles.launch} href="/overview">Open workspace <span>↗</span></Link>
+   <Link className={styles.launch} href="/overview" onClick={returnToWorkspace}>Open workspace <span>↗</span></Link>
   </header>
   <section className={styles.hero}>
-   <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview">Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span className={styles.baseWithMark}><BaseMark /> Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
+   <div className={styles.copy}><div className={styles.eyebrow}>PORTFOLIO INTELLIGENCE / BUILT ON BASE</div><h1>Know what you hold.<br/><em>See the full picture.</em></h1><p className={styles.lede}>Connect a wallet to map supported tokenized-stock holdings, follow company developments and assess the market context around every position.</p><div className={styles.actions}><Link className={styles.primary} href="/overview" onClick={returnToWorkspace}>Explore your portfolio <span>↗</span></Link><a className={styles.secondary} href="#platform">Discover the platform <span>↓</span></a></div><div className={styles.assurance}><span>READ-ONLY BY DESIGN</span><span>·</span><span className={styles.baseWithMark}><BaseMark /> Base Mainnet</span><span>·</span><span>Evidence-led research</span></div></div>
    <div className={styles.demoWrap}><div className={styles.demo}>
     <div className={styles.windowbar}><div><span className={styles.miniMark}>◈</span><b>SAMPLE WORKSPACE</b></div><span className={styles.live}><i/> INTERACTIVE PREVIEW</span></div>
     <div className={styles.demoTop}><div><small>PORTFOLIO / OVERVIEW</small><b>Your portfolio at a glance</b></div><span className={styles.sampleChip}>SAMPLE DATA <i>●</i></span></div>
@@ -57,7 +57,7 @@ export default function HomePage() {
   <section className={styles.method} id="method"><div className={styles.methodCopy}><div className={styles.eyebrow}>THE EVIDENCE STANDARD</div><h2>Know what the data<br/><em>can—and cannot—tell you.</em></h2><p>Financial data can look more certain than it is. The platform makes the distinction visible, so you can judge the evidence rather than rely on a confident-looking score.</p><Link className={styles.textLink} href="/investigations">Explore the intelligence workspace <span>↗</span></Link></div><div className={styles.methodList}>
    <article><b>01</b><section><strong>Observed market price ≠ guaranteed exit price</strong><p>DEX spot prices and pool liquidity are market observations, not executable quotes or guaranteed depth.</p></section></article><article><b>02</b><section><strong>News discovery ≠ verified impact</strong><p>Company filings are primary records. News results are leads to review, not automatic confirmation.</p></section></article><article><b>03</b><section><strong>Scenario ≠ prediction</strong><p>Conditional outcomes describe what could happen under stated assumptions—not price targets or probabilities.</p></section></article><article><b>04</b><section><strong>Token exposure ≠ share ownership</strong><p>Token rights depend on the issuer and instrument. The platform does not imply that a token is a direct share.</p></section></article>
   </div></section>
-  <section className={styles.final}><div className={styles.eyebrow}>PORTFOLIO CLARITY STARTS HERE</div><h2>See your holdings<br/><em>in context.</em></h2><p>Connect your wallet on Base Mainnet and explore your portfolio with context—not noise.</p><Link className={styles.primary} href="/overview">Open the workspace <span>↗</span></Link><small>Read-only access · No wallet funding required to explore</small></section>
+  <section className={styles.final}><div className={styles.eyebrow}>PORTFOLIO CLARITY STARTS HERE</div><h2>See your holdings<br/><em>in context.</em></h2><p>Connect your wallet on Base Mainnet and explore your portfolio with context—not noise.</p><Link className={styles.primary} href="/overview" onClick={returnToWorkspace}>Open the workspace <span>↗</span></Link><small>Read-only access · No wallet funding required to explore</small></section>
   <footer className={styles.footer}><Link className={styles.brand} href="/"><span className={styles.mark}>PPC</span><span><b>PORTFOLIO CLARITY</b><small>BUILT ON BASE</small></span></Link><span>Independent portfolio intelligence for tokenized stocks.</span><span>Informational research. Not investment advice.</span><Link className={styles.footerLink} href="/settings">Workspace settings ↗</Link></footer>
  </main>;
 }
