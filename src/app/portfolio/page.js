@@ -174,7 +174,7 @@ export default function PortfolioPage() {
       }
     })();
     return ()=>{active=false;};
-  },[data,demoMode,address,holdings,registryAssets,monitoringRetry]);
+  },[data,demoMode,address,holdings,registryAssets,registryComplete,monitoringRetry]);
   useEffect(() => {
     let active = true;
     let firstLoad = true;
