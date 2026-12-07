@@ -18,4 +18,5 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.match(styles, /#root \.app \.topbar\{[\s\S]*?position:sticky!important[\s\S]*?top:0!important/);
   assert.match(styles, /html\[data-theme="dark"\]\{[\s\S]*?color-scheme:dark/);
   assert.match(styles, /html\[data-theme="dark"\] \.topbar/);
+  assert.match(styles, /html\[data-theme="dark"\] \.content section\[style\*="background"\]/);
 });
