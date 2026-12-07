@@ -83,12 +83,15 @@ useEffect(() => {
     }).catch(error => { if(active) setMarketStatus(error.message || "Market observations unavailable"); });
     return () => { active = false; };
   }, [saved]);
+  function assetForSymbol(symbol) {
+    const matches=assetRegistry.filter(token=>String(token.symbol||"").toUpperCase()===String(symbol||"").toUpperCase());
+    return matches.length===1?matches[0]:null;
+  }
   function logoFor(asset) {
     const address=String(asset?.address||"").toLowerCase();
     const symbol=String(asset?.symbol||"").toUpperCase();
     const byAddress=assetRegistry.find(token=>address&&String(token.address||token.contract_address||"").toLowerCase()===address);
-    const symbolMatches=assetRegistry.filter(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol);
-    const match=byAddress||(symbolMatches.length===1?symbolMatches[0]:null);
+    const match=byAddress||(symbol?assetForSymbol(symbol):null);
     return asset?.icon||asset?.icon_url||match?.icon||match?.icon_url||null;
   }
   const marketCoverage = saved.filter(item => Number(marketQuotes[String(item.address||"").toLowerCase()]?.priceUsd)>0).length;
@@ -139,7 +142,7 @@ useEffect(() => {
               {news.length ? news.slice((newsPage-1)*5,newsPage*5).map((item,index) => (
                 <div className="intelitem" key={item.url || index}>
                   <i className="priority" />
-                  <div>{item.symbol&&<AssetIdentity name={assetRegistry.find(token=>String(token.symbol||"").toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--text)",textDecoration:"none"}}><b>{item.title}</b></a><p>{item.source || item.publisher || "External source"} · {item.publishedAt || "Date unavailable"}</p></div>
+                  <div>{item.symbol&&<AssetIdentity name={assetForSymbol(item.symbol)?.name||item.symbol} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--text)",textDecoration:"none"}}><b>{item.title}</b></a><p>{item.source || item.publisher || "External source"} · {item.publishedAt || "Date unavailable"}</p></div>
                 </div>
               )) : <div className="emptybox"><b>No issuer headlines returned.</b>Publisher availability varies. Add companies to Watchlist to focus research on tracked issuers.</div>}
               <Pagination total={news.length} page={newsPage} pageSize={5} onChange={setNewsPage}/>
