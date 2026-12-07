@@ -38,7 +38,7 @@ test("decodes ERC-20 transfer logs without converting token amounts to floating 
       normalizeWalletTopic(wallet),
       normalizeWalletTopic(external),
     ],
-    data: "0x" + (1250000n).toString(16),
+    data: "0x" + (1250000n).toString(16).padStart(64, "0"),
     transactionHash: "0x" + "a".repeat(64),
     logIndex: "0x2",
     blockNumber: "0x100",
