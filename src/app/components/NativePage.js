@@ -19,6 +19,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
   const [noteDraft,setNoteDraft] = useState("");
+  const [noteSubject,setNoteSubject] = useState("");
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
@@ -121,9 +122,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     event.preventDefault();
     const company=saved.find(x=>x.address===selectedAddress);
     const body=noteDraft.trim();
-    if(!company || !body) return;
-    const next=[{id:Date.now(),address:company.address,symbol:company.symbol,name:company.name,body,createdAt:new Date().toISOString()},...notes];
-    setNotes(next);localStorage.setItem(NOTES_KEY,JSON.stringify(next));setNoteDraft("");
+    if(!body) return;
+    const subject=noteSubject.trim()||company?.name||"General investigation";
+    const next=[{id:Date.now(),address:company?.address||"",symbol:company?.symbol||"",name:subject,body,createdAt:new Date().toISOString()},...notes];
+    setNotes(next);localStorage.setItem(NOTES_KEY,JSON.stringify(next));setNoteDraft("");setNoteSubject("");
   }
   function deleteNote(id) {
     const next=notes.filter(x=>x.id!==id);setNotes(next);localStorage.setItem(NOTES_KEY,JSON.stringify(next));
@@ -215,16 +217,17 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       </section>}
 
       {mode==="investigations"&&<section style={panel}>
-        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Investigation notebook</h2>
-        {saved.length?<form onSubmit={saveNote} style={{display:"grid",gap:10,margin:"14px 0 20px"}}>
-          <label style={{color:"#64748b",fontSize:10}}>Company</label>
-          <select value={selectedAddress||saved[0].address} onChange={e=>setSelectedAddress(e.target.value)} style={field}>{saved.map(x=><option key={x.address} value={x.address}>{x.name} ({x.symbol})</option>)}</select>
-          <label style={{color:"#64748b",fontSize:10}}>Research note / open question</label>
-          <textarea value={noteDraft} onChange={e=>setNoteDraft(e.target.value)} required rows={4} maxLength={2000} placeholder="Record a thesis question, risk to verify, or follow-up task…" style={{...field,resize:"vertical"}}/>
-          <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation note</button>
-        </form>:<p style={{color:"#64748b",fontSize:11}}>Add a company in Watchlist before opening an investigation.</p>}
-        {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"14px 0",borderTop:"1px solid #e3e8ef"}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b>{note.name} · {note.symbol}</b><button onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:0,color:"#ed8d86",fontSize:10}}>Delete</button></div><p style={{whiteSpace:"pre-wrap",color:"#34445c",fontSize:12}}>{note.body}</p><small style={{color:"#8794a6"}}>{new Date(note.createdAt).toLocaleString()}</small></article>):<p style={{color:"#64748b",fontSize:11}}>No investigation notes yet.</p>}<Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
-        <p style={{color:"#8794a6",fontSize:10}}>Notes are stored locally in this browser. They are not uploaded to Cloud Sync.</p>
+        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Investigation workspace</h2>
+        <p style={{color:"#64748b",fontSize:11}}>Start with any question, company or asset. Watchlist membership is optional; this workspace keeps your working thesis and follow-up context.</p>
+        <form onSubmit={saveNote} style={{display:"grid",gap:10,margin:"14px 0 20px"}}>
+          <label style={{color:"#64748b",fontSize:10}}>Subject (optional)</label>
+          <input value={noteSubject} onChange={e=>setNoteSubject(e.target.value)} placeholder="Company, asset, market theme or question…" style={field}/>
+          <label style={{color:"#64748b",fontSize:10}}>Investigation brief / question</label>
+          <textarea value={noteDraft} onChange={e=>setNoteDraft(e.target.value)} required rows={4} maxLength={4000} placeholder="What do you want to understand, verify or challenge?" style={{...field,resize:"vertical"}}/>
+          <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation brief</button>
+        </form>
+        {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"14px 0",borderTop:"1px solid #e3e8ef"}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b>{note.name}{note.symbol?" · "+note.symbol:""}</b><button onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:0,color:"#ed8d86",fontSize:10}}>Delete</button></div><p style={{whiteSpace:"pre-wrap",color:"#34445c",fontSize:12}}>{note.body}</p><small style={{color:"#8794a6"}}>{new Date(note.createdAt).toLocaleString()}</small></article>):<p style={{color:"#64748b",fontSize:11}}>No investigation briefs yet.</p>}<Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
+        <p style={{color:"#8794a6",fontSize:10}}>Working notes are stored locally in this browser. AI chat integration and Cloud Sync for investigation briefs remain separate follow-up work.</p>
       </section>}
 
       {mode==="dossiers"&&<section style={panel}>
@@ -275,7 +278,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11}}>Base Mainnet · Read-only</div></article>
         </div>
-        <p style={{color:"#64748b",fontSize:11}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
+        <p style={{color:"#64748b",fontSize:11}}>Watchlist items and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
         <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"#b93845",borderColor:"#efc5ca"}}>Clear browser workspace data</button>
         {settingsMessage&&<p role="status" style={{color:"#245bd6",fontSize:11}}>{settingsMessage}</p>}
       </section>}
