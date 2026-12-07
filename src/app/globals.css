@@ -2992,3 +2992,19 @@ html[data-theme="dark"] .toast{background:var(--surface2)!important;color:var(--
 html[data-theme="dark"] .topbar .walletbtn{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important}
 html[data-theme="dark"] .topbar .walletbtn.connected{background:var(--brand-soft)!important;color:#c7dcff!important}
 @media(max-width:720px){html[data-theme="dark"] .topbar{background:rgba(11,18,32,.94)!important}}
+
+/* Explicitly lift inline accent/status text onto dark surfaces. */
+html[data-theme="dark"] .content [style*="color: #245bd6"],
+html[data-theme="dark"] .content [style*="color:#245bd6"],
+html[data-theme="dark"] .content [style*="color: #174bbd"],
+html[data-theme="dark"] .content [style*="color:#174bbd"],
+html[data-theme="dark"] .content [style*="color: #3869b8"],
+html[data-theme="dark"] .content [style*="color:#3869b8"]{color:#a9c8ff!important}
+html[data-theme="dark"] .content [style*="color: #526174"],
+html[data-theme="dark"] .content [style*="color:#526174"]{color:#b0bfd2!important}
+html[data-theme="dark"] .content [style*="color: #b93845"],
+html[data-theme="dark"] .content [style*="color:#b93845"]{color:#ff9299!important}
+html[data-theme="dark"] .content [style*="color: #a66a13"],
+html[data-theme="dark"] .content [style*="color:#a66a13"],
+html[data-theme="dark"] .content [style*="color: #a86b16"],
+html[data-theme="dark"] .content [style*="color:#a86b16"]{color:#f0c276!important}
