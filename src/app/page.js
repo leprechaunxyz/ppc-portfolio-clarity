@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "./landing.module.css";
@@ -21,6 +21,24 @@ const ranges = {
 export default function HomePage() {
  const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
  const router=useRouter();
+ useEffect(()=>{
+  const sections=document.querySelectorAll("."+styles.proof+",."+styles.process+",."+styles.method+",."+styles.final);
+  sections.forEach((section,index)=>{
+   section.classList.add(styles.reveal);
+   section.style.setProperty("--reveal-delay",Math.min(index,2)*80+"ms");
+  });
+  if(!("IntersectionObserver" in window)){
+   sections.forEach(section=>section.classList.add(styles.revealed));
+   return;
+  }
+  const observer=new IntersectionObserver(entries=>{
+   entries.forEach(entry=>{
+    if(entry.isIntersecting){entry.target.classList.add(styles.revealed);observer.unobserve(entry.target);}
+   });
+  },{threshold:0.08,rootMargin:"0px 0px -5% 0px"});
+  sections.forEach(section=>observer.observe(section));
+  return ()=>observer.disconnect();
+ },[]);
  function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
  const sample=tabs[tab],movement=ranges[range];
  return <main className={styles.home}>
