@@ -22,6 +22,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [settingsMessage,setSettingsMessage] = useState("");
+  const [investigationPrompt,setInvestigationPrompt] = useState("Collate recent news and filings. Explain the likely business and equity implications, possible transmission to the token, counter-evidence, and what I should verify next.");
+  const [investigationReport,setInvestigationReport] = useState(null);
+  const [investigationBusy,setInvestigationBusy] = useState(false);
+  const [investigationError,setInvestigationError] = useState("");
   const [targetWallet,setTargetWallet] = useState("");
   const [cloudReviews,setCloudReviews] = useState([]);
   const [reviewSource,setReviewSource] = useState(null);
@@ -139,6 +143,20 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     } catch {setStatus("Issuer sources are temporarily unavailable.");}
   }
 
+  async function runInvestigation(event) {
+    event.preventDefault();
+    const company=saved.find(item=>item.address===selectedAddress)||saved[0];
+    if(!company){setInvestigationError("Add a company to Watchlist before starting an investigation.");return;}
+    setInvestigationBusy(true);setInvestigationError("");setInvestigationReport(null);
+    try{
+      const response=await fetch("/api/investigations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company:company.name||company.symbol,symbol:company.symbol,tokenAddress:company.address,question:investigationPrompt})});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.error||"The investigation agent could not complete this run.");
+      setInvestigationReport(payload);
+    }catch(error){setInvestigationError(error.message||"The investigation agent is unavailable.");}
+    finally{setInvestigationBusy(false);}
+  }
+
   const panel={background:"#ffffff",border:"1px solid #e3e8ef",padding:18,marginTop:14};
   const field={width:"100%",background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:11,borderRadius:3,font:"inherit"};
   const btn={background:"#245bd6",border:"1px solid #c9d8f5",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
@@ -188,6 +206,28 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <p style={{color:"#8794a6",fontSize:10}}>Notes are stored locally in this browser. They are not uploaded to Cloud Sync.</p>
       </section>}
 
+      {mode==="investigations"&&<section style={panel}>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",margin:0}}>AI research agent</h2><span style={{color:"#64748b",fontSize:10}}>Source-grounded · Human verification required</span></div>
+        <p style={{color:"#64748b",fontSize:11,lineHeight:1.7}}>Ask the agent to collate recent publisher coverage and SEC filings, assess potential issuer and token implications, surface counter-evidence, and prepare the next verification steps. It must distinguish evidence from interpretation.</p>
+        {saved.length?<form onSubmit={runInvestigation} style={{display:"grid",gap:10,marginTop:14}}>
+          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10}}>Tracked company
+            <select value={selectedAddress||saved[0].address} onChange={event=>{setSelectedAddress(event.target.value);setInvestigationReport(null);}} style={field}>{saved.map(company=><option key={company.address} value={company.address}>{company.name} ({company.symbol})</option>)}</select>
+          </label>
+          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10}}>Investigation prompt
+            <textarea value={investigationPrompt} onChange={event=>setInvestigationPrompt(event.target.value)} rows={4} maxLength={2000} style={{...field,resize:"vertical"}}/>
+          </label>
+          <button type="submit" disabled={investigationBusy||!investigationPrompt.trim()} style={{...btn,justifySelf:"start",opacity:investigationBusy?0.6:1}}>{investigationBusy?"Researching sources…":"Run AI investigation →"}</button>
+        </form>:<p style={{color:"#64748b",fontSize:11}}>Add a company in Watchlist to activate the research agent.</p>}
+        {investigationError&&<p role="alert" style={{background:"#fff5f5",border:"1px solid #f0c5c8",color:"#b93845",padding:10,fontSize:11}}>{investigationError}</p>}
+        {investigationReport&&<article style={{marginTop:18,border:"1px solid #d2dbe6",borderRadius:8,padding:15,background:"#fbfcff"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",color:"#64748b",fontSize:10}}><b style={{color:"#245bd6"}}>INVESTIGATION BRIEF</b><span>{investigationReport.generatedAt?new Date(investigationReport.generatedAt).toLocaleString():"Just generated"} · {investigationReport.model||"AI analyst"}</span></div>
+          <div style={{whiteSpace:"pre-wrap",fontSize:12,lineHeight:1.8,color:"#26364c",marginTop:12}}>{investigationReport.analysis}</div>
+          <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",marginTop:18}}>Publisher sources</h3>
+          {investigationReport.sources?.length?investigationReport.sources.map((source,index)=><div key={source.url||index} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef"}}><a href={source.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:11,fontWeight:650}}>{source.title} ↗</a><div style={{fontSize:10,color:"#64748b",marginTop:3}}>{source.publisher} · {source.publishedAt||"Date unavailable"}</div></div>):<p style={{fontSize:11,color:"#64748b"}}>No publisher articles were included in this run.</p>}
+          {investigationReport.filings?.length>0&&<><h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",marginTop:16}}>SEC filings</h3>{investigationReport.filings.map((filing,index)=><div key={filing.url||index} style={{padding:"8px 0",borderTop:"1px solid #e3e8ef"}}><a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:11}}>{filing.title} ↗</a><div style={{fontSize:10,color:"#64748b"}}>{filing.form} · {filing.filedAt||"Date unavailable"}</div></div>)}</>}
+          <p style={{fontSize:10,color:"#8794a6",marginTop:14}}>Research is a starting point, not a verified conclusion. Review the linked originals. No historical event-study data is currently supplied, so historical stock/token impact must not be inferred.</p>
+        </article>}
+      </section>}
       {mode==="dossiers"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Tracked company dossiers</h2>
         {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Add a company to Watchlist to create its dossier.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
