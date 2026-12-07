@@ -1,7 +1,6 @@
 "use client";
 import {useState} from "react";
 import styles from "./research.module.css";
-import CloudSync from "../components/CloudSync";
 
 export default function ResearchPage(){
  const [query,setQuery]=useState(""),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[searched,setSearched]=useState(false);
