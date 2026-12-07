@@ -39,7 +39,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
-    try { localStorage.setItem("ppc:theme",theme); } catch {}\n    window.dispatchEvent(new Event("ppc:theme-changed"));
+    try { localStorage.setItem("ppc:theme",theme); } catch {}
+    window.dispatchEvent(new Event("ppc:theme-changed"));
   },[theme]);
 
   useEffect(() => {
