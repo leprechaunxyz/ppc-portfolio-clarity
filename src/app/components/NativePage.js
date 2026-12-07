@@ -13,7 +13,7 @@ function readJSON(key, fallback) {
   catch { return fallback; }
 }
 
-export default function NativePage({ title, eyebrow, description, mode = "saved" }) {
+export default function NativePage({ title, eyebrow, description, mode = "saved", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
@@ -22,6 +22,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [noteDraft,setNoteDraft] = useState("");
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
+  const [searchQuery,setSearchQuery] = useState("");
+  const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [investigationPrompt,setInvestigationPrompt] = useState("Collate recent news and filings. Explain the likely business and equity implications, possible transmission to the token, counter-evidence, and what I should verify next.");
@@ -61,16 +63,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     window.addEventListener("ppc:watchlist-updated", syncSaved);
     window.addEventListener("ppc:watchlist-reconciled", syncSaved);
     window.addEventListener("storage", syncNotes);
-    if(["signals","research","dossiers","evidence"].includes(mode)) {
-      const tracked=readJSON(KEY,[]);
-      const symbols=(mode==="dossiers" && selectedSymbol ? [selectedSymbol] : tracked.map(x=>x.symbol).filter(Boolean).slice(0,8)).join(",");
-      if(symbols) {
-        fetch("/api/news?symbols="+encodeURIComponent(symbols),{cache:"no-store"})
-          .then(r=>r.ok?r.json():Promise.reject(new Error("Research feed unavailable")))
-          .then(p=>{setItems(Array.isArray(p.items)?p.items.slice(0,20):[]);setFilings(Array.isArray(p.filings)?p.filings.slice(0,30):[]);setStatus(p.partial?"Some sources returned partial results.":"Sources checked successfully.");})
-          .catch(()=>setStatus("Live issuer sources are temporarily unavailable."));
-      } else setStatus("Add a company to Watchlist to load issuer-specific intelligence.");
-    }
+    if(["signals","research","dossiers","connections","evidence"].includes(mode)) setStatus("Search any company, ticker or question to load intelligence. Watchlist is optional.");
     return () => {
       window.removeEventListener("storage",syncSaved);
       window.removeEventListener("ppc:watchlist-updated",syncSaved);
@@ -92,8 +85,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   },[mode]);
 
   function openEvidenceReview(source) {
-    const existing=cloudReviews.find(item=>item.source_url===source.url&&item.symbol===selectedSymbol&&(!!targetWallet&&String(item.wallet_address||"").toLowerCase()===targetWallet.trim().toLowerCase()));
-    setReviewSource(source);
+    const sourceSymbol=source.symbol||selectedSymbol;
+    const existing=cloudReviews.find(item=>item.source_url===source.url&&item.symbol===sourceSymbol&&(!!targetWallet&&String(item.wallet_address||"").toLowerCase()===targetWallet.trim().toLowerCase()));
+    setReviewSource({...source,symbol:sourceSymbol});
     setReviewStatus(existing?.status||"unresolved");
     setReviewRationale(existing?.rationale||"");
     setReviewMessage("");
@@ -102,13 +96,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   async function saveEvidenceReview(event) {
     event.preventDefault();
     const company=saved.find(item=>item.address===selectedAddress);
-    const symbol=selectedSymbol||company?.symbol;
+    const symbol=reviewSource?.symbol||selectedSymbol||company?.symbol;
     const wallet=targetWallet.trim();
     if(!/^0x[a-fA-F0-9]{40}$/.test(wallet)){setReviewMessage("Enter the Base wallet address this evidence relates to.");return;}
-    if(!symbol||!reviewSource?.url){setReviewMessage("Select a tracked company and a source before saving.");return;}
+    if(!symbol||!reviewSource?.url){setReviewMessage("Search for a supported issuer and select a source before saving this wallet-scoped review.");return;}
     setReviewBusy(true);setReviewMessage("Saving private evidence review…");
     const reviewKey="source-"+String(reviewSource.url).toLowerCase().replace(/[^a-z0-9_-]/g,"-").slice(0,150);
-    const body={walletAddress:wallet,symbol,issuerName:company?.name||symbol,reviewKey,sourceUrl:reviewSource.url,sourceTitle:reviewSource.title||"Issuer source",claimText:reviewSource.description||"",status:reviewStatus,rationale:reviewRationale.trim()};
+    const body={walletAddress:wallet,symbol,issuerName:searchedAsset?.name||company?.name||symbol,reviewKey,sourceUrl:reviewSource.url,sourceTitle:reviewSource.title||"Issuer source",claimText:reviewSource.description||"",status:reviewStatus,rationale:reviewRationale.trim()};
     try{
       const response=await fetch("/api/reviews",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
       const payload=await response.json().catch(()=>({}));
@@ -141,6 +135,41 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     if(!window.confirm("Clear this browser's saved companies and investigation notes? This cannot be undone.")) return;
     persistSaved([]);setNotes([]);localStorage.removeItem(NOTES_KEY);setSettingsMessage("Browser workspace data cleared.");
   }
+  async function searchIndependently(event) {
+    event.preventDefault();
+    const query=searchQuery.trim();
+    if(!query)return;
+    setStatus("Searching issuer, filing and asset sources…");
+    setItems([]);setFilings([]);setSearchedAsset(null);setReviewSource(null);
+    setIssuerPage(1);setFilingsPage(1);
+    try {
+      const [newsResult,assetResult]=await Promise.allSettled([
+        fetch("/api/news?q="+encodeURIComponent(query),{cache:"no-store"}),
+        fetch("/api/assets",{cache:"no-store"})
+      ]);
+      const newsResponse=newsResult.status==="fulfilled"?newsResult.value:null;
+      const assetResponse=assetResult.status==="fulfilled"?assetResult.value:null;
+      const newsPayload=newsResponse?.ok?await newsResponse.json():{items:[],filings:[]};
+      const assetPayload=assetResponse?.ok?await assetResponse.json():{tokens:[]};
+      const tokens=Array.isArray(assetPayload.tokens)?assetPayload.tokens:[];
+      const normalized=query.toLowerCase();
+      const exact=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase()===normalized));
+      const partial=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase().includes(normalized)));
+      const asset=exact.length===1?exact[0]:exact.length===0&&partial.length===1?partial[0]:null;
+      setSearchedAsset(asset);
+      setSelectedSymbol(asset?.symbol||"");
+      setSelectedAddress(asset?.address||"");
+      setItems(Array.isArray(newsPayload.items)?newsPayload.items.slice(0,60):[]);
+      setFilings(Array.isArray(newsPayload.filings)?newsPayload.filings.slice(0,60):[]);
+      const failures=[];
+      if(!newsResponse?.ok)failures.push("publisher/SEC search");
+      if(!assetResponse?.ok)failures.push("Base asset registry");
+      setStatus(failures.length?"Partial results: "+failures.join(" and ")+" unavailable.":"Search completed independently of Watchlist.");
+    } catch(error) {
+      setStatus(error.message||"Search is temporarily unavailable.");
+    }
+  }
+
   async function selectCompany(company) {
     setSelectedAddress(company.address);setSelectedSymbol(company.symbol);setItems([]);setFilings([]);setStatus("Loading issuer sources…");
     try {
@@ -181,11 +210,16 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
   return <>
 
-      <header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#245bd6",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#64748b",margin:0}}>{description}</p></header>
+      {!hideHeader&&<header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#245bd6",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#64748b",margin:0}}>{description}</p></header>}
+      {["signals","research","dossiers","connections","evidence"].includes(mode)&&<form onSubmit={searchIndependently} style={{...panel,display:"flex",gap:10,alignItems:"end",flexWrap:"wrap"}}>
+        <label style={{display:"grid",gap:6,flex:"1 1 280px",color:"#64748b",fontSize:10,fontWeight:700}}>SEARCH INDEPENDENTLY<input value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Any company, ticker or research question…" maxLength={120} style={field}/></label>
+        <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
+        <span style={{color:"#8794a6",fontSize:10}}>No Watchlist entry required</span>
+      </form>}
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
-        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>{saved.length?"No publisher items were returned for the tracked companies.":"Add companies in Watchlist to activate issuer-specific signals."}</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>{saved.length?"No publisher items were returned for the tracked companies.":"Search for any issuer or question above to load signals."}</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
@@ -204,9 +238,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="investigations"&&<InvestigationChat companies={saved} initialAddress={selectedAddress}/>}
       {mode==="dossiers"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Tracked company dossiers</h2>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Add a company to Watchlist to create its dossier.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        {selected&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
-          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><h3 style={{fontSize:20,margin:"7px 0"}}>{selected.name} <span style={{color:"#64748b",fontSize:12}}>{selected.symbol}</span></h3><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{selected.address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
+        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Search above to create a dossier without adding the company to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        {(searchedAsset||selected)&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
+          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><h3 style={{fontSize:20,margin:"7px 0"}}>{(searchedAsset||selected).name} <span style={{color:"#64748b",fontSize:12}}>{(searchedAsset||selected).symbol}</span></h3><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{(searchedAsset||selected).address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
           <h4 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",marginTop:20}}>Issuer developments</h4>
           {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"10px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#64748b",fontSize:11}}>No issuer news returned for this company.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         </div>}
@@ -215,12 +249,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="evidence"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Primary-source evidence register</h2><p style={{color:"#64748b",fontSize:10}}>{status}</p>
         <p style={{color:"#64748b",fontSize:11}}>Review an SEC filing or publisher source and save your assessment privately to the connected Cloud Sync account.</p>
-        <label style={{display:"grid",gap:6,maxWidth:520,color:"#64748b",fontSize:10,marginTop:14}}>Tracked company<select value={selectedAddress} onChange={event=>{const company=saved.find(item=>item.address===event.target.value);if(company)selectCompany(company);}} style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:10}}>{saved.map(company=><option key={company.address} value={company.address}>{company.name} ({company.symbol})</option>)}</select></label>
         <label style={{display:"grid",gap:6,maxWidth:520,color:"#64748b",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:10,font:"inherit"}} /></label>
         <h3 style={{fontSize:11,marginTop:22}}>SEC filings</h3>
-        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#64748b",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC"})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No SEC filings returned. Add tracked companies to load issuer filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
+        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b><p style={{color:"#64748b",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC",symbol:filing.ticker||selectedSymbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No SEC filings returned. Search for an issuer above to load its filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
         <h3 style={{fontSize:11,marginTop:20}}>News discovery leads</h3>
-        {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No news discovery items returned.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source,symbol:item.symbol||selectedSymbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No news discovery items returned. Search above to load source material.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         {reviewSource&&<form onSubmit={saveEvidenceReview} style={{display:"grid",gap:10,border:"1px solid #c9d8f5",padding:14,marginTop:18,background:"#f7f9fc"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><b style={{fontSize:11}}>Evidence assessment</b><button type="button" onClick={()=>setReviewSource(null)} style={{background:"transparent",border:0,color:"#64748b"}}>Close</button></div>
           <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
@@ -237,7 +270,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="connections"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6"}}>Token contract registry</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} nodes</span></div>
         <p style={{color:"#64748b",fontSize:11}}>This section currently lists verified Base token contracts saved to your workspace. It does not yet map wallet-holder addresses or on-chain ownership relationships. A holder graph requires indexed transfer and balance data; none is being inferred here.</p>
-        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><b style={{display:"block",marginTop:8}}>{company.name}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Add companies in Watchlist to populate this token registry.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        {searchedAsset&&<article style={{border:"1px solid #d2dbe6",padding:14,marginTop:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><b style={{display:"block",marginTop:8}}>{searchedAsset.name}</b><div style={{color:"#64748b",fontSize:10}}>{searchedAsset.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
+        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><b style={{display:"block",marginTop:8}}>{company.name}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
       </section>}
 
       {mode==="settings"&&<section style={panel}>
