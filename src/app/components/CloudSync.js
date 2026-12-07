@@ -16,6 +16,7 @@ export default function CloudSync() {
   const kitRef=useRef(null);
   const providerRef=useRef(null);
   const clientRef=useRef(null);
+  const accountRef=useRef(null);
   const [account,setAccount]=useState(null);
   const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[]});
   const [message,setMessage]=useState("Checking wallet connection…");
@@ -56,6 +57,7 @@ export default function CloudSync() {
       unsubAccount=appKit.subscribeAccount(state=>{
         const next=state?.isConnected&&state?.address?state.address:null;
         if(!active)return;
+        accountRef.current=next;
         setAccount(next);
         setConsent(false);
         setMessage(next?"Checking this wallet's Cloud Sync session…":"Connect a wallet to enable Cloud Sync.");
@@ -106,21 +108,25 @@ export default function CloudSync() {
     setEmailDraft(sync.emailPreferences?.email||"");
     setEmailEnabled(!!sync.emailPreferences?.enabled);
     setEmailCadence(sync.emailPreferences?.cadence||"immediate");
+    const requestedAccount=accountRef.current;
     cloudRequest("/api/reviews?action=push-subscription")
-      .then(payload=>setSync(current=>({...current,pushEnabled:!!payload.enabled})))
+      .then(payload=>{if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,pushEnabled:!!payload.enabled}));})
       .catch(()=>{});
   },[sync.authenticated,sync.emailPreferences?.email,sync.emailPreferences?.enabled,sync.emailPreferences?.cadence]);
 
   async function cloudRequest(url,options={}) {
+    const requestedAccount=accountRef.current;
     const response=await fetch(url,{credentials:"include",...options,headers:{Accept:"application/json",...(options.headers||{})}});
     const payload=await response.json().catch(()=>({}));
+    if(requestedAccount!==accountRef.current)return null;
     if(!response.ok)throw new Error(payload.error||payload.message||"Cloud Sync request failed.");
     return payload;
   }
   async function toggleAlert(symbol,enabled) {
     setPreferenceBusy(true);
     try{
-      await cloudRequest("/api/reviews?action=alerts",{method:enabled?"POST":"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,enabled,minPriority:"all"})});
+      const payload=await cloudRequest("/api/reviews?action=alerts",{method:enabled?"POST":"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,enabled,minPriority:"all"})});
+      if(!payload)return;
       setSync(current=>{
         const next={...current.alertSubscriptions};
         if(enabled)next[symbol]="all";else delete next[symbol];
@@ -133,7 +139,8 @@ export default function CloudSync() {
   async function markAlertRead(eventKey) {
     setPreferenceBusy(true);
     try{
-      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventKey})});
+      const payload=await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({eventKey})});
+      if(!payload)return;
       setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>item.event_key===eventKey?{...item,is_read:1}:item)}));
     }catch(error){setMessage(error?.message||"Could not update alert status.");}
     finally{setPreferenceBusy(false);}
@@ -141,7 +148,8 @@ export default function CloudSync() {
   async function markAllAlertsRead() {
     setPreferenceBusy(true);
     try{
-      await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({all:true})});
+      const payload=await cloudRequest("/api/reviews?action=alert-events/read",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({all:true})});
+      if(!payload)return;
       setSync(current=>({...current,alertEvents:current.alertEvents.map(item=>({...item,is_read:1}))}));
     }catch(error){setMessage(error?.message||"Could not update alert status.");}
     finally{setPreferenceBusy(false);}
@@ -151,6 +159,7 @@ export default function CloudSync() {
     const next={...sync.notificationPreferences,...patch};
     try{
       const payload=await cloudRequest("/api/reviews?action=notification-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(next)});
+      if(!payload)return;
       setSync(current=>({...current,notificationPreferences:payload.preferences||next}));
       setMessage("Browser notification preferences saved.");
     }catch(error){setMessage(error?.message||"Could not save notification preferences.");}
@@ -161,6 +170,7 @@ export default function CloudSync() {
     setPreferenceBusy(true);
     try{
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
+      if(!payload)return;
       setSync(current=>({...current,emailPreferences:{...current.emailPreferences,...(payload.preferences||{}),providerConfigured:!!payload.providerConfigured}}));
       setMessage(emailEnabled?"Email delivery settings saved.":"Email alerts disabled.");
     }catch(error){setMessage(error?.message||"Could not save email settings.");}
@@ -174,7 +184,8 @@ export default function CloudSync() {
       await navigator.serviceWorker.ready;
       let subscription=await registration.pushManager.getSubscription();
       if(subscription&&sync.pushEnabled){
-        await cloudRequest("/api/reviews?action=push-subscription",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})});
+        const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({endpoint:subscription.endpoint})});
+        if(!payload)return;
         setSync(current=>({...current,pushEnabled:false}));
         await subscription.unsubscribe();
         setMessage("Background push disabled.");
@@ -184,11 +195,13 @@ export default function CloudSync() {
           if(!("Notification" in window))throw new Error("This browser does not support notifications.");
           if(await Notification.requestPermission()!=="granted")throw new Error("Allow browser notifications to enable background push.");
           const key=await cloudRequest("/api/reviews?action=push-public-key");
+          if(!key)return;
           subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(key.publicKey)});
           created=true;
         }
         try{
-          await cloudRequest("/api/reviews?action=push-subscription",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(subscription.toJSON())});
+          const payload=await cloudRequest("/api/reviews?action=push-subscription",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(subscription.toJSON())});
+          if(!payload){if(created)await subscription.unsubscribe();return;}
         }catch(error){if(created)await subscription.unsubscribe();throw error;}
         setSync(current=>({...current,pushEnabled:true}));
         setMessage("Background push enabled for this wallet.");
