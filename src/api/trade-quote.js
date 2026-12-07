@@ -1,6 +1,7 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
+import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -75,14 +76,26 @@ export default async function handler(req, res) {
 
     const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker, slippagePpm: "10000" });
     const endpoint = mode === "firm" ? "quote" : "price";
-    const providerResponse = await fetch("https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString(), {
-      headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json" },
+    const providerUrl = "https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString();
+    const providerResponse = await fetch(providerUrl, {
+      headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json", "accept-signature": "sig=()" },
       cache: "no-store",
     });
-    const providerPayload = await providerResponse.json().catch(() => ({}));
+    const providerBody = new Uint8Array(await providerResponse.arrayBuffer());
+    let providerPayload = {};
+    if (providerBody.length) {
+      try { providerPayload = JSON.parse(new TextDecoder().decode(providerBody)); } catch {}
+    }
     if (!providerResponse.ok) {
       return res.status(502).json({ error: "The DEX routing provider could not return a " + (mode === "firm" ? "firm quote" : "price") + ".", providerStatus: providerResponse.status, providerMessage: String(providerPayload.reason || providerPayload.message || "Provider request failed").slice(0, 240) });
     }
+    await verifyZeroExSignedResponse({
+      requestUrl: providerUrl,
+      method: "GET",
+      status: providerResponse.status,
+      headers: providerResponse.headers,
+      body: providerBody,
+    });
 
     if (mode === "firm" && providerPayload.issues?.allowance) {
       const target = String(providerPayload.allowanceTarget || "").toLowerCase();
