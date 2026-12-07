@@ -28,6 +28,12 @@ test("missing amount, asset or spend token requires clarification", () => {
   assert.ok(classifyAgentIntent("Buy $200 of NVIDIA for me").missingFields.includes("spendToken"));
 });
 
+test("unsupported payment tokens are clarified instead of being misrouted as USDC", () => {
+  const intent = classifyAgentIntent("Buy $200 of NVIDIA using USDT");
+  assert.equal(intent.kind, "clarify");
+  assert.ok(intent.missingFields.includes("supportedSpendToken"));
+});
+
 test("follow-up replies resolve a pending payment-token clarification", () => {
   const history = [
     { role: "user", content: "Buy $200 of NVIDIA for me" },
@@ -52,13 +58,15 @@ test("follow-up replies resolve a missing amount and a percentage sale", () => {
     { role: "assistant", content: "Specify token units or percentage", intentKind: "clarify" }
   ];
   const sell = classifyAgentIntentWithHistory("25%", sellHistory);
-  assert.equal(sell.kind, "prepare_trade");
+  assert.equal(sell.kind, "clarify");
+  assert.ok(sell.missingFields.includes("tokenAmountOrPercentage"));
   assert.deepEqual(sell.amount, { value: "25", denomination: "PERCENT" });
 });
 
 test("sell-by-percentage resolves selected asset context", () => {
   const intent = classifyAgentIntent("Sell 25% of my position", { selectedAsset: { name: "NVIDIA", symbol: "NVDA" } });
-  assert.equal(intent.kind, "prepare_trade");
+  assert.equal(intent.kind, "clarify");
+  assert.ok(intent.missingFields.includes("tokenAmountOrPercentage"));
   assert.deepEqual(intent.amount, { value: "25", denomination: "PERCENT" });
   assert.equal(intent.assetQuery, "NVIDIA");
 });
@@ -69,12 +77,11 @@ test("dollar-denominated sells require token units or a position percentage", ()
   assert.ok(intent.missingFields.includes("tokenAmountOrPercentage"));
 });
 
-test("swap requires an explicit input token and amount", () => {
+test("arbitrary token swaps are clarified because the initial route supports stock buys and sells only", () => {
   const intent = classifyAgentIntent("Swap 100 USDC into NVIDIA");
-  assert.equal(intent.kind, "prepare_trade");
+  assert.equal(intent.kind, "clarify");
   assert.equal(intent.side, "swap");
-  assert.equal(intent.spendTokenSymbol, "USDC");
-  assert.equal(intent.assetQuery, "NVIDIA");
+  assert.ok(intent.missingFields.includes("supportedAction"));
 });
 
 test("unsupported chains are clarified rather than silently routed", () => {
