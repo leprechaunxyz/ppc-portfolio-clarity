@@ -3427,3 +3427,8 @@ html[data-theme="dark"] .content .page .ppc-ai-chat [style*="background:#245bd6"
   background:#245bd6!important;
   color:#fff!important;
 }
+
+html[data-theme="dark"] .content .page .ppc-ai-chat a[style*="background"]{
+  background:#245bd6!important;
+  color:#fff!important;
+}
