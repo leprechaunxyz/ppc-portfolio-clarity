@@ -46,10 +46,13 @@ export default function WatchlistPage() {
     const onStorage = (event) => {
       if (event.key === STORAGE_KEY) setSaved(readSaved());
     };
+    const onReconciled = () => setSaved(readSaved());
     window.addEventListener("storage", onStorage);
+    window.addEventListener("ppc:watchlist-reconciled", onReconciled);
     return () => {
       active = false;
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("ppc:watchlist-reconciled", onReconciled);
     };
   }, []);
 
