@@ -181,7 +181,7 @@ test("Cloud Sync rejects cross-origin and origin-less mutation requests before c
     fetchImpl: async () => { workerCalls++; return jsonResponse({ ok: true }); },
   });
   const cookie = "ppc_session=" + createSessionToken(Wallet.createRandom().address, ENV.PPC_AUTH_SECRET);
-  for (const origin of ["https://attacker.example", null]) {
+  for (const origin of ["https://attacker.example", "http://ppc.example", null]) {
     const res = mockResponse();
     await handler(request("POST", "/api/reviews?action=watchlist", { tokenAddress: "0x1111111111111111111111111111111111111111" }, cookie, origin), res);
     assert.equal(res.statusCode, 403);
