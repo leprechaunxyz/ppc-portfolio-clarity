@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";\nimport Pagination from "../components/Pagination";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
@@ -16,7 +16,7 @@ export default function OverviewPage() {
   const [saved, setSaved] = useState([]);
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
-  const [status, setStatus] = useState("Loading live data…");
+  const [status, setStatus] = useState("Loading live data…");\n  const [trackingPage,setTrackingPage] = useState(1);
 
   useEffect(() => {
     const sync = () => setSaved(readSaved());
@@ -96,7 +96,7 @@ export default function OverviewPage() {
               <table>
                 <thead><tr><th>Company</th><th>Ticker</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {saved.length ? saved.map(company => <tr key={company.address}><td>{company.name || company.symbol}</td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio"} style={{color:"var(--lime)"}}>Inspect ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in Money Train automatically.</td></tr>}
+                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td>{company.name || company.symbol}</td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio"} style={{color:"var(--lime)"}}>Inspect ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in Money Train automatically.</td></tr>}
                 </tbody>
               </table>
             </div>
