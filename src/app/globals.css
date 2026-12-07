@@ -1323,45 +1323,45 @@ input,select,textarea{border:1px solid var(--line2);border-radius:10px}
 }
 
 
-/* PPC identity and contrast system — one green brand across landing + workspace */
+/* PPC identity and contrast system — consistent blue brand across landing + workspace */
 :root{
- --ppc-green:#b9e77b;
- --ppc-green-deep:#28643a;
- --ppc-ink:#17251c;
- --ppc-copy:#405247;
- --ppc-muted:#52645a;
- --ppc-border:#d6e0d7;
+ --ppc-green:#245bd6;
+ --ppc-green-deep:#174bbd;
+ --ppc-ink:#172235;
+ --ppc-copy:#40516a;
+ --ppc-muted:#65758b;
+ --ppc-border:#d6e0ed;
  --radius-control:11px;
  --radius-card:16px;
  --radius-panel:19px;
  --radius-modal:24px;
 }
 html[data-theme="light"]{
- --accent:#28643a!important;
- --lime:#28643a!important;
- --bg:#f5f7f3!important;
+ --accent:#245bd6!important;
+ --lime:#245bd6!important;
+ --bg:#f5f8fc!important;
  --surface:#ffffff!important;
- --surface2:#edf2eb!important;
- --line:#d8e1d6!important;
- --line2:#c3d0c1!important;
- --text:#17251c!important;
- --muted:#405247!important;
- --dim:#52645a!important;
- --blue:#28643a!important;
+ --surface2:#edf3fa!important;
+ --line:#dce5f0!important;
+ --line2:#c8d6e7!important;
+ --text:#172235!important;
+ --muted:#40516a!important;
+ --dim:#65758b!important;
+ --blue:#245bd6!important;
  color-scheme:light;
 }
 html[data-theme="dark"]{
- --accent:#b9e77b!important;
- --lime:#b9e77b!important;
- --bg:#0b110d!important;
- --surface:#121a14!important;
- --surface2:#19231b!important;
- --line:#2b392e!important;
- --line2:#3a4b3d!important;
- --text:#f0f6ef!important;
- --muted:#c0cec1!important;
- --dim:#a4b3a5!important;
- --blue:#b9e77b!important;
+ --accent:#8fb0ff!important;
+ --lime:#8fb0ff!important;
+ --bg:#0b1220!important;
+ --surface:#121d2e!important;
+ --surface2:#19263a!important;
+ --line:#293a54!important;
+ --line2:#3a4d6a!important;
+ --text:#edf3fc!important;
+ --muted:#b4c1d4!important;
+ --dim:#91a1b8!important;
+ --blue:#8fb0ff!important;
  color-scheme:dark;
 }
 /* Remove the blue-tinted marketing theme and bring all landing surfaces into the brand */
