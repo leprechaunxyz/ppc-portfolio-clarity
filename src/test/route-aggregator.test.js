@@ -43,8 +43,8 @@ test("rejects wrong chain, pair, amount, route type and invalid min output",()=>
 
 test("orders indicative routes by quoted output without calling the winner best execution",()=>{
   const routes=compareIndicativeRoutes([
-    {provider:"A",quoteType:"indicative",buyAmount:"100",minBuyAmount:"99"},
-    {provider:"B",quoteType:"indicative",buyAmount:"120",minBuyAmount:"118"}
+    {provider:"A",quoteType:"indicative",chainId:8453,sellToken,sellAmount:"100",buyToken,buyAmount:"100",minBuyAmount:"99"},
+    {provider:"B",quoteType:"indicative",chainId:8453,sellToken,sellAmount:"100",buyToken,buyAmount:"120",minBuyAmount:"118"}
   ]);
   assert.deepEqual(routes.map(x=>x.provider),["B","A"]);
 });
