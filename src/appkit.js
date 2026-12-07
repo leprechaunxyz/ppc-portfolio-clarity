@@ -28,6 +28,7 @@ const appKit = createAppKit({
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
+  // Keep the wallet modal visually consistent with the app’s light-only workspace.
   themeMode: "light",
   themeVariables: {
     "--w3m-accent": "#245bd6",
