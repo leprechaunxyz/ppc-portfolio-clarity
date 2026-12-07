@@ -17,7 +17,8 @@ export default function OverviewPage() {
   const [saved, setSaved] = useState([]);
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
-  const [status, setStatus] = useState("Loading live data…");\n  const [newsPage,setNewsPage] = useState(1);
+  const [status, setStatus] = useState("Loading live data…");
+  const [newsPage,setNewsPage] = useState(1);
   const [trackingPage,setTrackingPage] = useState(1);
 
   useEffect(() => {
@@ -88,7 +89,8 @@ export default function OverviewPage() {
                   <div><a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--text)",textDecoration:"none"}}><b>{item.title}</b></a><p>{item.source || item.publisher || "External source"} · {item.publishedAt || "Date unavailable"}</p></div>
                 </div>
               )) : <div className="emptybox"><b>No issuer headlines returned.</b>Publisher availability varies. Add companies to Watchlist to focus research on tracked issuers.</div>}
-              <Pagination total={news.length} page={newsPage} pageSize={5} onChange={setNewsPage}/>\n              <div className="intelfoot">{status}</div>
+              <Pagination total={news.length} page={newsPage} pageSize={5} onChange={setNewsPage}/>
+              <div className="intelfoot">{status}</div>
             </article>
           </section>
 
