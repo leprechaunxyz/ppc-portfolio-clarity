@@ -1,29 +1,31 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
-import { normalizeZeroExPrice } from "../lib/zeroex-quote.js";
+import { normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 
+function policyStatus() {
+  const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(value => /^[A-Z]{2}$/.test(value));
+  let assetRules = {};
+  try {
+    const parsed = JSON.parse(process.env.RWA_ASSET_RULES || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) assetRules = parsed;
+  } catch {}
+  const eligibilityPolicyConfigured = allowedCountries.length > 0 && Object.keys(assetRules).length > 0;
+  const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
+  return { routingConfigured, eligibilityPolicyConfigured, tradingEnabled: routingConfigured && eligibilityPolicyConfigured };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "GET") {
-    const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(value => /^[A-Z]{2}$/.test(value));
-    let assetRules = {};
-    try {
-      const parsed = JSON.parse(process.env.RWA_ASSET_RULES || "{}");
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) assetRules = parsed;
-    } catch {}
-    const eligibilityPolicyConfigured = allowedCountries.length > 0 && Object.keys(assetRules).length > 0;
-    const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
     return res.status(200).json({
       chainId: BASE_CHAIN_ID,
       provider: "0x Swap API",
-      routingConfigured,
-      eligibilityPolicyConfigured,
-      tradingEnabled: routingConfigured && eligibilityPolicyConfigured,
+      ...policyStatus(),
       supportedSpendTokens: [{ address: BASE_USDC, symbol: "USDC", decimals: 6 }],
     });
   }
@@ -33,6 +35,8 @@ export default async function handler(req, res) {
   }
 
   const body = req.body || {};
+  const mode = String(body.mode || "price");
+  if (!["price", "firm"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
   const chainId = Number(body.chainId || BASE_CHAIN_ID);
   const sellToken = String(body.sellToken || "").toLowerCase();
   const buyToken = String(body.buyToken || "").toLowerCase();
@@ -40,7 +44,7 @@ export default async function handler(req, res) {
   const taker = String(body.taker || "").toLowerCase();
   const assetAddress = String(body.assetAddress || "").toLowerCase();
 
-  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || BigInt(sellAmount) <= 0n || !ADDRESS.test(taker)) {
+  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || !ADDRESS.test(taker)) {
     return res.status(400).json({ error: "A valid Base token pair, positive base-unit sell amount and connected wallet address are required." });
   }
   if (![sellToken, buyToken].includes(assetAddress)) {
@@ -75,23 +79,44 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: eligibility.reason, code: eligibility.code });
     }
 
-    const params = new URLSearchParams({
-      chainId: String(BASE_CHAIN_ID),
-      sellToken,
-      buyToken,
-      sellAmount,
-      taker,
-    });
-    const providerResponse = await fetch("https://api.0x.org/swap/allowance-holder/price?" + params.toString(), {
+    const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker });
+    const endpoint = mode === "firm" ? "quote" : "price";
+    const providerResponse = await fetch("https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString(), {
       headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json" },
       cache: "no-store",
     });
     const providerPayload = await providerResponse.json().catch(() => ({}));
     if (!providerResponse.ok) {
-      return res.status(502).json({ error: "The DEX routing provider could not return a price.", providerStatus: providerResponse.status, providerMessage: String(providerPayload.reason || providerPayload.message || "Provider request failed").slice(0, 240) });
+      return res.status(502).json({ error: "The DEX routing provider could not return a " + (mode === "firm" ? "firm quote" : "price") + ".", providerStatus: providerResponse.status, providerMessage: String(providerPayload.reason || providerPayload.message || "Provider request failed").slice(0, 240) });
     }
 
-    const quote = normalizeZeroExPrice(providerPayload, { sellToken, buyToken });
+    if (mode === "firm" && providerPayload.issues?.allowance) {
+      const target = String(providerPayload.allowanceTarget || "").toLowerCase();
+      const spender = String(providerPayload.issues.allowance.spender || "").toLowerCase();
+      if (!ADDRESS.test(target) || spender !== target) {
+        return res.status(502).json({ error: "The provider allowance spender did not match its AllowanceHolder target." });
+      }
+      return res.status(409).json({
+        error: "The exact token allowance is still required before a firm quote can be prepared.",
+        approvalRequired: true,
+        approvalSpender: target,
+        approvalAmount: sellAmount,
+        sellToken,
+      });
+    }
+
+    if (mode === "firm") {
+      const firmQuote = normalizeZeroExFirmQuote(providerPayload, { sellToken, buyToken, sellAmount });
+      return res.status(200).json({
+        firmQuote,
+        asset: { address: asset.address, symbol: asset.symbol, name: asset.name, decimals: asset.decimals },
+        paymentToken: { address: BASE_USDC, symbol: "USDC", decimals: 6 },
+        eligibility: { allowed: true, country: eligibility.country },
+        sourceCoverage: { providerCount: 1, providers: ["0x Swap API"], routeSources: firmQuote.route.sources },
+      });
+    }
+
+    const quote = normalizeZeroExPrice(providerPayload, { sellToken, buyToken, sellAmount });
     return res.status(200).json({
       quote,
       asset: { address: asset.address, symbol: asset.symbol, name: asset.name, decimals: asset.decimals },
@@ -100,6 +125,6 @@ export default async function handler(req, res) {
       sourceCoverage: { providerCount: 1, providers: ["0x Swap API"], routeSources: quote.route.sources },
     });
   } catch (error) {
-    return res.status(502).json({ error: error?.message || "Could not prepare an indicative DEX price." });
+    return res.status(502).json({ error: error?.message || "Could not prepare the DEX quote." });
   }
 }

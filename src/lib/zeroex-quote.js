@@ -1,5 +1,6 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
+const HEX_DATA = /^0x(?:[a-fA-F0-9]{2})+$/;
 
 function positiveInteger(value) {
   return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
@@ -17,7 +18,7 @@ function normalizeBalanceIssue(issue) {
   };
 }
 
-export function normalizeZeroExPrice(payload, requested) {
+function normalizeRoute(payload, requested) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error("The routing provider returned an invalid quote response.");
   if (payload.liquidityAvailable !== true) throw new Error("No executable liquidity was reported for this token pair and amount.");
 
@@ -26,6 +27,7 @@ export function normalizeZeroExPrice(payload, requested) {
   const requestedSell = String(requested.sellToken || "").toLowerCase();
   const requestedBuy = String(requested.buyToken || "").toLowerCase();
   if (sellToken !== requestedSell || buyToken !== requestedBuy) throw new Error("The routing provider returned a quote for a different token pair.");
+  if (requested.sellAmount && String(payload.sellAmount) !== String(requested.sellAmount)) throw new Error("The routing provider changed the requested sell amount.");
   if (!positiveInteger(payload.sellAmount) || !positiveInteger(payload.buyAmount) || !positiveInteger(payload.minBuyAmount)) throw new Error("The routing provider returned invalid token amounts.");
   if (!Array.isArray(payload.route?.fills) || !payload.route.fills.length) throw new Error("The routing provider returned no route details.");
 
@@ -36,6 +38,15 @@ export function normalizeZeroExPrice(payload, requested) {
     proportionBps: String(fill.proportionBps || "0"),
   })).filter((fill) => ADDRESS.test(fill.from) && ADDRESS.test(fill.to));
   if (!fills.length) throw new Error("The routing provider returned malformed route details.");
+
+  const allowanceTarget = ADDRESS.test(String(payload.allowanceTarget || "")) ? String(payload.allowanceTarget).toLowerCase() : null;
+  const allowanceIssue = payload.issues?.allowance || null;
+  let approvalSpender = null;
+  if (allowanceIssue) {
+    const spender = String(allowanceIssue.spender || "").toLowerCase();
+    if (!allowanceTarget || spender !== allowanceTarget) throw new Error("The provider allowance spender does not match its AllowanceHolder target.");
+    approvalSpender = spender;
+  }
 
   const sources = [...new Set(fills.map((fill) => fill.source))];
   const balanceCheck = normalizeBalanceIssue(payload.issues?.balance);
@@ -64,11 +75,58 @@ export function normalizeZeroExPrice(payload, requested) {
     route: { sources, fills },
     liquidityAvailable: true,
     balanceCheck,
-    approvalRequired: Boolean(payload.issues?.allowance),
+    approvalRequired: Boolean(allowanceIssue),
+    approvalSpender,
+    allowanceTarget,
     simulationIncomplete: payload.issues?.simulationIncomplete === true,
     invalidSourcesPassed: Array.isArray(payload.issues?.invalidSourcesPassed) ? payload.issues.invalidSourcesPassed.map(String).slice(0, 20) : [],
     tokenMetadata,
     fetchedAt: new Date().toISOString(),
     notExecutable: true,
+  };
+}
+
+export function normalizeZeroExPrice(payload, requested) {
+  return normalizeRoute(payload, requested);
+}
+
+export function normalizeZeroExFirmQuote(payload, requested) {
+  const indicative = normalizeRoute(payload, requested);
+  if (indicative.approvalRequired) throw new Error("A token allowance is still required before a firm quote can be used.");
+  if (indicative.balanceCheck?.sufficient !== true) throw new Error("The wallet balance could not be verified as sufficient for this trade.");
+  if (indicative.simulationIncomplete) throw new Error("The provider could not complete transaction simulation.");
+  if (!indicative.tokenMetadata) throw new Error("Token transfer-tax metadata is unavailable.");
+  const buyTax = Number(indicative.tokenMetadata.buyTaxBps);
+  const sellTax = Number(indicative.tokenMetadata.sellTaxBps);
+  if (!Number.isInteger(buyTax) || !Number.isInteger(sellTax) || buyTax !== 0 || sellTax !== 0) {
+    throw new Error("Non-zero or invalid token transfer-tax metadata is not supported in the initial trading flow.");
+  }
+
+  const allowanceTarget = String(payload.allowanceTarget || "").toLowerCase();
+  const transaction = payload.transaction;
+  if (!ADDRESS.test(allowanceTarget) || !transaction || typeof transaction !== "object") {
+    throw new Error("The firm quote is missing a valid AllowanceHolder target or transaction.");
+  }
+  const to = String(transaction.to || "").toLowerCase();
+  const data = String(transaction.data || "");
+  const value = String(transaction.value ?? "0");
+  const gas = String(transaction.gas || "");
+  const gasPrice = String(transaction.gasPrice || "");
+  if (to !== allowanceTarget) throw new Error("The firm quote transaction target does not match the API-indicated AllowanceHolder.");
+  if (!HEX_DATA.test(data) || data.length > 120000) throw new Error("The firm quote contains invalid transaction data.");
+  if (!INTEGER.test(value) || BigInt(value) !== 0n) throw new Error("Native-token value transfers are not supported in the initial USDC trading flow.");
+  if (!positiveInteger(gas) || !positiveInteger(gasPrice)) throw new Error("The firm quote is missing valid gas parameters.");
+  if (!payload.zid || typeof payload.zid !== "string") throw new Error("The provider did not return a firm quote identifier.");
+
+  return {
+    ...indicative,
+    quoteType: "firm",
+    quoteId: String(payload.zid).slice(0, 100),
+    allowanceTarget,
+    transaction: { to, data, value, gas, gasPrice },
+    expiresAt: new Date(Date.now() + 30000).toISOString(),
+    requiresUserSignature: true,
+    notSubmitted: true,
+    notExecutableByAgent: true,
   };
 }

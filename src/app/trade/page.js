@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { BrowserProvider, Interface } from "ethers";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const shell = { background:"#fff", border:"1px solid #e3e8ef", borderRadius:12, padding:18 };
@@ -27,6 +28,10 @@ function formatUnits(raw, decimals, maxDigits = 6) {
   } catch { return "—"; }
 }
 
+function shortAddress(value) {
+  return value ? value.slice(0, 6) + "…" + value.slice(-4) : "—";
+}
+
 export default function TradePage() {
   const [side, setSide] = useState("buy");
   const [tokens, setTokens] = useState([]);
@@ -36,7 +41,14 @@ export default function TradePage() {
   const [config, setConfig] = useState(null);
   const [attested, setAttested] = useState(false);
   const [quote, setQuote] = useState(null);
+  const [quoteRequest, setQuoteRequest] = useState(null);
+  const [firmQuote, setFirmQuote] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [approvalBusy, setApprovalBusy] = useState(false);
+  const [swapBusy, setSwapBusy] = useState(false);
+  const [approvalHash, setApprovalHash] = useState("");
+  const [swapHash, setSwapHash] = useState("");
+  const [swapStatus, setSwapStatus] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -58,12 +70,13 @@ export default function TradePage() {
       const valid = assetList.filter(item => /^0x[a-fA-F0-9]{40}$/.test(item.address || "") && Number.isInteger(Number(item.decimals)) && Number(item.decimals) >= 0 && Number(item.decimals) <= 36);
       setTokens(valid);
       setConfig(tradeConfig);
-      const requested = new URLSearchParams(window.location.search).get("assetAddress") || "";
+      const params = new URLSearchParams(window.location.search);
+      const requested = params.get("assetAddress") || "";
       setAssetAddress(valid.find(item => item.address.toLowerCase() === requested.toLowerCase())?.address || valid[0]?.address || "");
-      const requestedSide = new URLSearchParams(window.location.search).get("side");
+      const requestedSide = params.get("side");
       if (requestedSide === "buy" || requestedSide === "sell") setSide(requestedSide);
-      const requestedAmount = new URLSearchParams(window.location.search).get("amount") || "";
-      const denomination = new URLSearchParams(window.location.search).get("denomination") || "";
+      const requestedAmount = params.get("amount") || "";
+      const denomination = params.get("denomination") || "";
       if (requestedAmount && denomination !== "PERCENT") setAmount(requestedAmount);
     }).catch(cause => { if (active) setError(cause.message || "Could not load the trade workspace."); })
       .finally(() => { if (active) setLoading(false); });
@@ -87,33 +100,53 @@ export default function TradePage() {
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
-  const canRequest = Boolean(tradingEnabled && walletAddress && asset && !paused && attested && amount.trim() && !busy);
+  const canRequest = Boolean(tradingEnabled && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy);
+  const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
+  const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
+  const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
+  const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
+
+  function clearQuotes() {
+    setQuote(null);
+    setQuoteRequest(null);
+    setFirmQuote(null);
+    setApprovalHash("");
+    setSwapHash("");
+    setSwapStatus("");
+  }
+
+  async function postQuote(body) {
+    const response = await fetch("/api/trade-quote", {
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(body)
+    });
+    const payload = await response.json().catch(() => ({}));
+    return { response, payload };
+  }
 
   async function requestRoute(event) {
     event.preventDefault();
     setError("");
-    setQuote(null);
+    clearQuotes();
     if (!walletAddress) { setError("Connect your wallet before requesting a route."); return; }
     if (!asset) { setError("Choose a verified tokenized stock."); return; }
     if (paused) { setError("The issuer has paused one or more features for this asset."); return; }
     if (!attested) { setError("Confirm the required non-U.S.-person and permitted-jurisdiction attestation."); return; }
     setBusy(true);
     try {
-      const sellAmount = parseUnits(amount, side === "buy" ? 6 : Number(asset.decimals));
-      const response = await fetch("/api/trade-quote", {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({
-          chainId:8453,
-          sellToken:side === "buy" ? USDC : asset.address,
-          buyToken:side === "buy" ? asset.address : USDC,
-          sellAmount,
-          taker:walletAddress,
-          assetAddress:asset.address,
-          nonUsPersonAttested:attested
-        })
-      });
-      const payload = await response.json().catch(() => ({}));
+      const sellAmount = parseUnits(amount, amountDecimals);
+      const requestBody = {
+        chainId:8453,
+        sellToken:side === "buy" ? USDC : asset.address,
+        buyToken:side === "buy" ? asset.address : USDC,
+        sellAmount,
+        taker:walletAddress,
+        assetAddress:asset.address,
+        nonUsPersonAttested:attested,
+      };
+      setQuoteRequest(requestBody);
+      const { response, payload } = await postQuote(requestBody);
       if (!response.ok) throw new Error(payload.error || "Could not retrieve an indicative route.");
       setQuote(payload);
     } catch (cause) {
@@ -121,8 +154,90 @@ export default function TradePage() {
     } finally { setBusy(false); }
   }
 
-  const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
-  const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
+  async function approveExactAmount() {
+    if (!quote?.quote?.approvalRequired || !quote.quote.approvalSpender || !quoteRequest) return;
+    setError("");
+    setApprovalBusy(true);
+    try {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect your wallet before approving the exact trade amount.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before approving.");
+      const signer = await provider.getSigner();
+      const signerAddress = (await signer.getAddress()).toLowerCase();
+      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
+      const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
+      const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
+      const transaction = await signer.sendTransaction({ to: quote.quote.sellToken, data, value: 0n });
+      setApprovalHash(transaction.hash);
+      const receipt = await transaction.wait();
+      if (!receipt || receipt.status !== 1) throw new Error("The allowance transaction did not confirm successfully.");
+      const refreshed = await postQuote(quoteRequest);
+      if (!refreshed.response.ok) throw new Error(refreshed.payload.error || "Approval confirmed, but the route could not be refreshed.");
+      setQuote(refreshed.payload);
+      setFirmQuote(null);
+    } catch (cause) {
+      setError(cause.message || "The exact token approval was not completed.");
+    } finally { setApprovalBusy(false); }
+  }
+
+  async function requestFirmQuote() {
+    if (!canGetFirmQuote || !quoteRequest) return;
+    setError("");
+    setBusy(true);
+    setFirmQuote(null);
+    try {
+      const { response, payload } = await postQuote({ ...quoteRequest, mode:"firm" });
+      if (response.status === 409 && payload.approvalRequired && payload.approvalSpender) {
+        setQuote(current => current ? { ...current, quote:{ ...current.quote, approvalRequired:true, approvalSpender:payload.approvalSpender } } : current);
+        throw new Error("The provider requires an exact token allowance before it can issue a firm quote.");
+      }
+      if (!response.ok) throw new Error(payload.error || "Could not retrieve a firm quote.");
+      setFirmQuote(payload.firmQuote || null);
+      if (!payload.firmQuote) throw new Error("The provider returned no firm quote.");
+    } catch (cause) {
+      setError(cause.message || "Could not retrieve a firm quote.");
+    } finally { setBusy(false); }
+  }
+
+  async function confirmSwap() {
+    if (!firmQuote?.transaction) return;
+    setError("");
+    setSwapBusy(true);
+    setSwapStatus("");
+    try {
+      if (!firmQuote.expiresAt || Date.now() >= Date.parse(firmQuote.expiresAt)) {
+        setFirmQuote(null);
+        throw new Error("The firm quote has expired. Request a fresh indicative route.");
+      }
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect your wallet before confirming the swap.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the swap.");
+      const signer = await provider.getSigner();
+      const signerAddress = (await signer.getAddress()).toLowerCase();
+      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh quote.");
+      const txData = firmQuote.transaction;
+      const transaction = await signer.sendTransaction({
+        to: txData.to,
+        data: txData.data,
+        value: BigInt(txData.value || "0"),
+        gasLimit: BigInt(txData.gas),
+        gasPrice: BigInt(txData.gasPrice),
+      });
+      setSwapHash(transaction.hash);
+      const receipt = await transaction.wait();
+      if (!receipt || receipt.status !== 1) throw new Error("The swap transaction reverted. Check the transaction on BaseScan.");
+      setSwapStatus("confirmed");
+      setFirmQuote(null);
+    } catch (cause) {
+      setError(cause.message || "The swap was not submitted or confirmed.");
+    } finally { setSwapBusy(false); }
+  }
 
   return <div style={{maxWidth:980,margin:"0 auto",display:"grid",gap:18}}>
     <section style={{display:"flex",justifyContent:"space-between",gap:18,alignItems:"end",flexWrap:"wrap"}}>
@@ -136,19 +251,19 @@ export default function TradePage() {
 
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
-        <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"#718096",margin:"5px 0 0"}}>Indicative price only · Base · USDC settlement</p></div>
+        <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"#718096",margin:"5px 0 0"}}>Indicative price → exact allowance → firm quote → wallet confirmation</p></div>
         <div style={{display:"flex",gap:5,background:"#f3f6fa",padding:4,borderRadius:9}}>
-          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);setQuote(null);setError("");}} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"#245bd6":"transparent",color:side===value?"#fff":"#526174",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
+          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"#245bd6":"transparent",color:side===value?"#fff":"#526174",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
         <label style={label}>TOKENIZED STOCK
-          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);setQuote(null);}} style={input} disabled={loading}>
+          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading}>
             {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
         </label>
         <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"SELL AMOUNT ("+(asset?.symbol||"TOKEN")+")"}
-          <input value={amount} onChange={event=>{setAmount(event.target.value);setQuote(null);}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input}/>
+          <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input}/>
         </label>
         <label style={label}>PAYMENT / SETTLEMENT
           <input value="Native USDC on Base" readOnly style={{...input,background:"#f5f7fa",color:"#64748b"}}/>
@@ -167,7 +282,7 @@ export default function TradePage() {
         <ul style={{fontSize:10,lineHeight:1.8,color:"#64748b",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x routing key: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Platform and asset-specific eligibility policy: {config.eligibilityPolicyConfigured?"configured":"not configured — fail-closed"}</li>
-          <li>Execution: not available in this first route-preview slice; no approval or swap is submitted.</li>
+          <li>Execution: user wallet confirmation required; PPC never takes custody.</li>
         </ul>
       </div>}
       {paused&&<p role="alert" style={{fontSize:10,color:"#a33c3c",marginTop:12}}>Issuer pause flags are present for this token. Route requests are disabled.</p>}
@@ -183,13 +298,36 @@ export default function TradePage() {
         <div style={{background:"#f7f9fc",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"#718096"}}>Minimum received</small><b style={{display:"block",marginTop:5,fontSize:12}}>{formatUnits(quote.quote.minBuyAmount,outputDecimals)} {outputSymbol}</b></div>
         <div style={{background:"#f7f9fc",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"#718096"}}>Route sources</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.route.sources.length}</b></div>
         <div style={{background:"#f7f9fc",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"#718096"}}>Gas estimate</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.gasEstimate||"—"}</b></div>
-        <div style={{background:"#f7f9fc",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"#718096"}}>Approval status</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.approvalRequired?"Approval needed":"No approval flagged"}</b></div>
+        <div style={{background:"#f7f9fc",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"#718096"}}>Network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.totalNetworkFeeWei?formatUnits(quote.quote.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
       </div>
-      <div style={{marginTop:13,fontSize:10,color:"#526174",lineHeight:1.7}}>Sources: {quote.quote.route.sources.join(" · ")||"Not provided"}</div>
-      {quote.quote.balanceCheck&&!quote.quote.balanceCheck.sufficient&&<p style={{fontSize:10,color:"#b93845"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
-      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"#98651f"}}>Provider simulation is incomplete. Treat this route as higher uncertainty.</p>}
-      {(Number(quote.quote.tokenMetadata?.buyTaxBps||0)>0||Number(quote.quote.tokenMetadata?.sellTaxBps||0)>0)&&<p style={{fontSize:10,color:"#98651f"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps.</p>}
-      <p style={{fontSize:10,color:"#718096",lineHeight:1.7,borderTop:"1px solid #e3e8ef",paddingTop:12,marginTop:12}}>This is a time-sensitive indicative price from 0x, not a firm quote. It does not create an order, approval, signature or transaction. Firm quote validation and wallet-confirmed execution are the next implementation stage.</p>
+      <div style={{marginTop:13,fontSize:10,color:"#526174",lineHeight:1.7}}>Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>
+      {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"#b93845"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
+      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"#98651f"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
+      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"#98651f"}}>Provider simulation is incomplete. Firm quote is disabled.</p>}
+      {(Number(quote.quote.tokenMetadata?.buyTaxBps||0)>0||Number(quote.quote.tokenMetadata?.sellTaxBps||0)>0)&&<p style={{fontSize:10,color:"#98651f"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
+      {quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"#fff8ed",border:"1px solid #f0dfbd",borderRadius:8}}>
+        <b style={{fontSize:10,color:"#98651f"}}>Token allowance required</b>
+        <p style={{fontSize:10,color:"#64748b",lineHeight:1.6}}>PPC will request an allowance for exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the 0x AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not request an unlimited approval.</p>
+        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"#98651f",color:"#fff",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
+      </div>}
+      {approvalHash&&<p style={{fontSize:10,color:"#287449"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>{shortAddress(approvalHash)} ↗</a></p>}
+      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"#245bd6",color:"#fff",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
+      <p style={{fontSize:10,color:"#718096",lineHeight:1.7,borderTop:"1px solid #e3e8ef",paddingTop:12,marginTop:12}}>Indicative price is time-sensitive and not executable. It is not a guarantee of fill or best execution across every provider.</p>
+    </section>}
+
+    {firmQuote&&<section style={{...shell,borderColor:"#b8d9c3"}}>
+      <div style={{fontSize:9,color:"#287449",fontWeight:850,letterSpacing:".14em"}}>FIRM QUOTE · USER SIGNATURE REQUIRED</div>
+      <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
+      <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol} · Route: {firmQuote.route.sources.join(" · ")}</p>
+      <p style={{fontSize:10,color:"#98651f"}}>Quote expires at {new Date(firmQuote.expiresAt).toLocaleTimeString()}. If it expires, request a fresh quote.</p>
+      <p style={{fontSize:10,color:"#64748b",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
+      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"#287449",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
+      <p style={{fontSize:9,color:"#718096",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
+    </section>}
+
+    {swapHash&&<section style={{...shell,borderColor:"#b8d9c3"}}>
+      <b style={{fontSize:11,color:swapStatus==="confirmed"?"#287449":"#98651f"}}>{swapStatus==="confirmed"?"Swap confirmed on Base":"Swap submitted; awaiting confirmation"}</b>
+      <p style={{fontSize:10,marginBottom:0}}><a href={"https://basescan.org/tx/"+swapHash} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>View transaction {shortAddress(swapHash)} ↗</a></p>
     </section>}
   </div>;
 }

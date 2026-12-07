@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeZeroExPrice } from "../lib/zeroex-quote.js";
+import { normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
 const buyToken = "0x0000000000000000000000000000000000000002";
+const spender = "0x0000000000000000000000000000000000000003";
 const payload = {
   liquidityAvailable: true,
+  allowanceTarget: spender,
   sellToken,
   buyToken,
   sellAmount: "1000000",
@@ -16,7 +18,7 @@ const payload = {
   totalNetworkFee: "180000000",
   issues: {
     simulationIncomplete: false,
-    allowance: { actual: "0", spender: "0x0000000000000000000000000000000000000003" },
+    allowance: { actual: "0", spender },
     balance: { token: sellToken, actual: "1000000", expected: "1000000" },
     invalidSourcesPassed: []
   },
@@ -27,8 +29,8 @@ const payload = {
   ] }
 };
 
-test("normalizes an indicative multi-source 0x route without executable calldata", () => {
-  const quote = normalizeZeroExPrice(payload, { sellToken, buyToken });
+test("normalizes an indicative multi-source route without calldata", () => {
+  const quote = normalizeZeroExPrice(payload, { sellToken, buyToken, sellAmount:"1000000" });
   assert.equal(quote.quoteType, "indicative");
   assert.equal(quote.notExecutable, true);
   assert.equal(quote.chainId, 8453);
@@ -36,25 +38,48 @@ test("normalizes an indicative multi-source 0x route without executable calldata
   assert.deepEqual(quote.route.sources, ["Aerodrome", "Uniswap_V3"]);
   assert.equal(quote.balanceCheck.sufficient, true);
   assert.equal(quote.approvalRequired, true);
+  assert.equal(quote.approvalSpender, spender);
   assert.equal(quote.minOutputShortfallBps, "100");
   assert.equal("transaction" in quote, false);
   assert.equal("calldata" in quote, false);
 });
 
 test("marks insufficient balance without hiding the indicative quote", () => {
-  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token: sellToken, actual: "10", expected: "1000" } } }, { sellToken, buyToken });
+  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000" } } }, { sellToken, buyToken });
   assert.equal(quote.balanceCheck.sufficient, false);
 });
 
-test("rejects a quote with no liquidity", () => {
-  assert.throws(() => normalizeZeroExPrice({ ...payload, liquidityAvailable: false }, { sellToken, buyToken }), /No executable liquidity/);
+test("rejects an allowance target that does not match the provider spender", () => {
+  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{ ...payload.issues, allowance:{ actual:"0", spender:buyToken } } }, { sellToken, buyToken }), /does not match/);
 });
 
-test("rejects provider token-pair substitution", () => {
-  assert.throws(() => normalizeZeroExPrice({ ...payload, sellToken: buyToken }, { sellToken, buyToken }), /different token pair/);
+test("normalizes a firm quote only when it is validated and ready for user signature", () => {
+  const firmPayload = {
+    ...payload,
+    issues: { ...payload.issues, allowance:null },
+    zid:"0xquoteid123",
+    transaction: { to:spender, data:"0x12345678", value:"0", gas:"180000", gasPrice:"1000000" }
+  };
+  const firm = normalizeZeroExFirmQuote(firmPayload, { sellToken, buyToken, sellAmount:"1000000" });
+  assert.equal(firm.quoteType, "firm");
+  assert.equal(firm.requiresUserSignature, true);
+  assert.equal(firm.notSubmitted, true);
+  assert.equal(firm.notExecutableByAgent, true);
+  assert.equal(firm.transaction.to, spender);
+  assert.equal(firm.transaction.value, "0");
 });
 
-test("rejects malformed amounts and malformed route fills", () => {
-  assert.throws(() => normalizeZeroExPrice({ ...payload, buyAmount: "0" }, { sellToken, buyToken }), /invalid token amounts/);
-  assert.throws(() => normalizeZeroExPrice({ ...payload, route: { fills: [{ from: "bad", to: buyToken }] } }, { sellToken, buyToken }), /malformed route details/);
+test("rejects firm quotes with wrong target, native value, tax or incomplete simulation", () => {
+  const firmPayload = { ...payload, issues:{ ...payload.issues, allowance:null }, zid:"z", transaction:{to:spender,data:"0x1234",value:"0",gas:"180000",gasPrice:"1000000"} };
+  assert.throws(() => normalizeZeroExFirmQuote({ ...firmPayload, transaction:{...firmPayload.transaction,to:buyToken} }, {sellToken,buyToken}), /does not match/);
+  assert.throws(() => normalizeZeroExFirmQuote({ ...firmPayload, transaction:{...firmPayload.transaction,value:"1"} }, {sellToken,buyToken}), /Native-token value/);
+  assert.throws(() => normalizeZeroExFirmQuote({ ...firmPayload, tokenMetadata:{buyToken:{buyTaxBps:"100"},sellToken:{sellTaxBps:"0"}} }, {sellToken,buyToken}), /transfer-tax/);
+  assert.throws(() => normalizeZeroExFirmQuote({ ...firmPayload, issues:{...firmPayload.issues,simulationIncomplete:true} }, {sellToken,buyToken}), /simulation/);
+});
+
+test("rejects no liquidity, pair substitution, malformed amounts and malformed fills", () => {
+  assert.throws(() => normalizeZeroExPrice({ ...payload, liquidityAvailable:false }, {sellToken,buyToken}), /No executable liquidity/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, sellToken:buyToken }, {sellToken,buyToken}), /different token pair/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, buyAmount:"0" }, {sellToken,buyToken}), /invalid token amounts/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, route:{fills:[{from:"bad",to:buyToken}]} }, {sellToken,buyToken}), /malformed route details/);
 });
