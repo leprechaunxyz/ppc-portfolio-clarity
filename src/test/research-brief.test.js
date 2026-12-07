@@ -23,4 +23,5 @@ test("does not invent a positive or negative impact when no source material exis
   assert.match(brief.summary, /No source material was returned/);
   assert.equal(brief.freshness, "Timestamp unavailable");
   assert.equal(brief.findings.length, 0);
+  assert.equal(brief.scenarios.length, 0);
 });
