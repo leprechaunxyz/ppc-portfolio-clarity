@@ -32,7 +32,7 @@ const NAV = [
   ["Dossiers","/dossiers","▤","Company profiles and issuer intelligence"],
   ["Connections","/connections","⌘","Inspect token and wallet relationships"],
   ["Evidence","/evidence","◇","Review sources and supporting evidence"],
-  ["Saved Companies","/saved-companies","▣","Manage your tracked companies"],
+  ["Saved","/saved-companies","▣","Manage your tracked companies"],
   ["Money Train","/money-train","↗","Monitor tracked companies and market context"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
@@ -40,12 +40,12 @@ const NAV = [
 const ICON_PATHS = {
   home:"M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7",
   portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
-  watchlist:"M12 5v14M5 12h14",
+  watchlist:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   signals:"M3 12h4l3-8 4 16 3-8h4",
   research:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
-  investigations:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4l3 2",
+  investigations:"M12 3v4M12 17v4M3 12h4M17 12h4M5.64 5.64l2.83 2.83M15.53 15.53l2.83 2.83M18.36 5.64l-2.83 2.83M8.47 15.53l-2.83 2.83M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z",
   dossiers:"M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
-  connections:"M6 6h.01M18 6h.01M12 18h.01M6 6l6 12 6-12M6 6h12",
+  connections:"M8 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM22 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM15 19a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM7.5 9.5l3 6.5m6-6.5-3 6.5M8 7h8",
   evidence:"M5 3h14v18H5zM8 12l2.5 2.5L16 9",
   saved:"M6 3h12v18l-6-4-6 4z",
   money:"M4 17 10 11l4 4 6-8M14 7h6v6",
@@ -139,8 +139,12 @@ export default function AppShell({ title, children }) {
     </button>
     <div className={`mobile-nav-backdrop${menuOpen?" show":""}`} aria-hidden={!menuOpen} onClick={()=>setMenuOpen(false)}>
       <section ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
-        <div className="mobile-nav-cardframe"><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
-        <div className="mobile-nav-grid">{NAV.map(([label,href])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b></Link>)}</div></div>
+        <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
+        <div className="mobile-nav-sections">{[
+          {title:"Portfolio",items:NAV.slice(0,4)},
+          {title:"Intelligence",items:NAV.slice(4,10)},
+          {title:"Workspace",items:NAV.slice(10)}
+        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>
   </div>;
