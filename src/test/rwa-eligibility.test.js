@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
+
+const TOKEN = "0x1111111111111111111111111111111111111111";
+const validEnv = {
+  RWA_ALLOWED_COUNTRIES: "GB,CA",
+  RWA_BLOCKED_COUNTRIES: "",
+  RWA_ASSET_RULES: JSON.stringify({
+    [TOKEN]: { allowedCountries: ["GB", "CA"], excludedCountries: ["CA"] },
+  }),
+};
+
+test("allows a country only when platform and issuer both explicitly allow it", () => {
+  const result = evaluateRwaEligibility({ countryHeader: "GB", assetAddress: TOKEN, env: validEnv });
+  assert.equal(result.allowed, true);
+  assert.equal(result.code, "ELIGIBLE");
+});
+
+test("blocks the United States and comprehensively restricted country blocks", () => {
+  for (const country of ["US", "CU", "IR", "KP", "UA"]) {
+    const result = evaluateRwaEligibility({ countryHeader: country, assetAddress: TOKEN, env: validEnv });
+    assert.equal(result.allowed, false, country);
+    assert.equal(result.code, "RESTRICTED_JURISDICTION", country);
+  }
+});
+
+test("blocks unknown or missing geolocation", () => {
+  for (const countryHeader of ["", "XX", "T1", "ZZ", undefined]) {
+    const result = evaluateRwaEligibility({ countryHeader, assetAddress: TOKEN, env: validEnv });
+    assert.equal(result.allowed, false);
+    assert.equal(result.code, "GEOLOCATION_UNAVAILABLE");
+  }
+});
+
+test("blocks countries outside the platform allowlist", () => {
+  const result = evaluateRwaEligibility({ countryHeader: "NG", assetAddress: TOKEN, env: validEnv });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "PLATFORM_COUNTRY_NOT_ALLOWED");
+});
+
+test("blocks issuer-excluded countries even when platform allows them", () => {
+  const result = evaluateRwaEligibility({ countryHeader: "CA", assetAddress: TOKEN, env: validEnv });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "ISSUER_COUNTRY_EXCLUDED");
+});
+
+test("fails closed when platform allowlist is absent or malformed", () => {
+  for (const value of ["", "GB,NOT_A_COUNTRY"]) {
+    const result = evaluateRwaEligibility({
+      countryHeader: "GB",
+      assetAddress: TOKEN,
+      env: { ...validEnv, RWA_ALLOWED_COUNTRIES: value },
+    });
+    assert.equal(result.allowed, false);
+    assert.ok(["PLATFORM_POLICY_NOT_CONFIGURED", "PLATFORM_POLICY_INVALID"].includes(result.code));
+  }
+});
+
+test("fails closed when issuer policy is missing or incomplete", () => {
+  for (const rules of ["{}", JSON.stringify({ [TOKEN]: { allowedCountries: ["GB"] } })]) {
+    const result = evaluateRwaEligibility({
+      countryHeader: "GB",
+      assetAddress: TOKEN,
+      env: { ...validEnv, RWA_ASSET_RULES: rules },
+    });
+    assert.equal(result.allowed, false);
+    assert.ok(["ASSET_RULES_MISSING", "ASSET_RULES_INVALID"].includes(result.code));
+  }
+});
+
+test("fails closed when the operator blocklist is malformed", () => {
+  const result = evaluateRwaEligibility({
+    countryHeader: "GB",
+    assetAddress: TOKEN,
+    env: { ...validEnv, RWA_BLOCKED_COUNTRIES: "GB,NOT_A_COUNTRY" },
+  });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "BLOCKLIST_POLICY_INVALID");
+});
+
+test("reads geolocation only from the server-provided header map", () => {
+  assert.equal(getRwaCountryFromRequest({ "cf-ipcountry": "GB" }), "GB");
+  assert.equal(getRwaCountryFromRequest({ "cf-ipcountry": "" }), "");
+  assert.equal(getRwaCountryFromRequest({ "x-country": "GB" }), "");
+});
