@@ -15,7 +15,7 @@ export default function ResearchPage(){
    <section className={styles.panel}><div className={styles.panelHead}><h2>{searched?"Search results":"Research feed"}</h2><span>{loading?"Searching…":searched?items.length+" results":"Awaiting search"}</span></div>
    {loading?<p className={styles.empty}>Checking available publisher feeds…</p>:items.length?items.map((item,i)=><article className={styles.item} key={item.url||i}><div className={styles.meta}>{item.source||item.publisher||"External publisher"} · {item.publishedAt||"Publication date unavailable"}</div><h3>{item.title}</h3>{item.description&&<p>{item.description}</p>}<a href={item.url} target="_blank" rel="noopener noreferrer">Review original source ↗</a></article>):<p className={styles.empty}>{searched?"No matching feed items were returned. Try the registered company name or a broader phrase.":"Enter a company name, ticker or phrase above to begin."}</p>}
    </section>
-   <footer style={{borderTop:"1px solid #27312b",marginTop:38,paddingTop:18,color:"#68756b",fontSize:10}}>Source material is external and may be incomplete, delayed or inaccurate. Informational research only; not investment advice.</footer>
+   <footer style={{borderTop:"1px solid #e3e8ef",marginTop:38,paddingTop:18,color:"#718096",fontSize:10}}>Source material is external and may be incomplete, delayed or inaccurate. Informational research only; not investment advice.</footer>
   </div>
  </>;
 }
