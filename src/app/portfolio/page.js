@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import styles from "./portfolio.module.css";
-import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 function money(value) {
@@ -38,7 +37,7 @@ export default function PortfolioPage() {
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
   const scanLabel=data ? (data.scanComplete ? "Complete scan" : "Partial scan — review warnings") : "Read-only result";
-  return <AppShell title="Portfolio">
+  return <>
     <CloudSync />
     <section className={styles.heading}><div className={styles.kicker}>READ-ONLY WALLET INTELLIGENCE</div><h1>Portfolio</h1><p>Inspect supported tokenized-stock holdings on Base. This scan is read-only; it does not request a wallet connection or authorize transactions.</p></section>
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">Base wallet address</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off"/><button disabled={loading}>{loading?"Scanning…":"Scan wallet →"}</button></div><small>Paste a public wallet address. No private key or signature required.</small></form>
@@ -49,5 +48,5 @@ export default function PortfolioPage() {
       {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{<p className={styles.empty}>Reference values use issuer NAV only when its timestamp is no older than 24 hours. They are not executable market quotes.</p>}
     </section>}
     <footer>Portfolio data is read-only and may be incomplete when RPC or registry sources are unavailable. Not investment advice.</footer>
-  </AppShell>;
+  </>;
 }
