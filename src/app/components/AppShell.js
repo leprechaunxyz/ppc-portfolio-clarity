@@ -73,6 +73,14 @@ export default function AppShell({ title, children }) {
   },[isWorkspace]);
   useEffect(()=>{setMenuOpen(false);},[pathname]);
   useEffect(()=>{
+    if(!menuOpen)return;
+    const previous=document.body.style.overflow;
+    const previousTouch=document.body.style.touchAction;
+    document.body.style.overflow="hidden";
+    document.body.style.touchAction="none";
+    return ()=>{document.body.style.overflow=previous;document.body.style.touchAction=previousTouch;};
+  },[menuOpen]);
+  useEffect(()=>{
     const content=document.querySelector(".content");
     if(!content)return;
     const targets=content.querySelectorAll(":scope > *, .metric, .panel, .status, .overviewgrid > *, .intelitem");
@@ -93,7 +101,7 @@ export default function AppShell({ title, children }) {
   }
   if(!isWorkspace)return children;
   return <div className="app">
-    <aside ref={sidebarRef} className="sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
+    <aside ref={sidebarRef} className="sidebar desktop-sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
       <Link className="brand home-link" href="/" aria-label="PPC home" onClick={rememberNavPosition}>
         <span className="mark">PPC</span><span><span className="brandname">PORTFOLIO CLARITY</span><span className="brandtag">BUILT ON BASE</span></span>
       </Link>
@@ -106,15 +114,14 @@ export default function AppShell({ title, children }) {
     <main className="main">
       <div className="topbar">
         <Link className="topbrand" href="/" aria-label="Return to PPC landing page" onClick={rememberNavPosition}><span className="topbrandmark">PPC</span></Link>
-        <div className="crumb"><strong>{pageTitle}</strong></div>
         <div className="topactions"><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content">{children}</div>
     </main>
     <button type="button" className="mobile-nav-fab" aria-label="Open workspace navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(value=>!value)}><span>{menuOpen?"×":"☰"}</span></button>
     {menuOpen&&<div className="mobile-nav-backdrop" onClick={()=>setMenuOpen(false)}>
-      <section className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Workspace navigation" onClick={event=>event.stopPropagation()}>
-        <div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Close menu">×</button></div>
+      <section className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onWheel={event=>event.stopPropagation()} onTouchMove={event=>event.stopPropagation()}>
+        <div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
         <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b><small>{description}</small></Link>)}</div>
         <div className="mobile-nav-fade" aria-hidden="true"/>
       </section>
