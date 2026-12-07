@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./watchlist.module.css";
 import Pagination from "../components/Pagination";
+import AssetIdentity from "../components/AssetIdentity";
 
 const STORAGE_KEY = "ppc-watchlist";
 
@@ -40,7 +41,7 @@ export default function WatchlistPage() {
           const address = String(token?.address || token?.contract_address || token?.contractAddress || "").toLowerCase();
           const symbol = String(token?.symbol || token?.ticker || "").trim();
           const name = String(token?.name || token?.issuerName || token?.company_name || symbol).trim();
-          return [address, { address, name, symbol }];
+          return [address, { address, name, symbol, icon: token?.icon || token?.icon_url || null }];
         }))].map(([, token]) => token).filter((token) => /^0x[a-f0-9]{40}$/.test(token.address) && token.name && token.symbol);
         setRegistry(normalized);
       })
@@ -75,7 +76,7 @@ export default function WatchlistPage() {
 
   function addCompany(company) {
     if (savedAddresses.has(company.address.toLowerCase())) return;
-    const next = [...saved, { address: company.address, name: company.name, symbol: company.symbol }];
+    const next = [...saved, { address: company.address, name: company.name, symbol: company.symbol, icon: company.icon || null }];
     persist(next);
     setNotice(company.name + " added to your Watchlist.");
   }
@@ -108,7 +109,7 @@ export default function WatchlistPage() {
         {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
-            <div><strong>{company.name}</strong><small>{company.symbol} · Verified Base Mainnet contract</small></div>
+            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified Base Mainnet contract</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
         }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
@@ -118,7 +119,7 @@ export default function WatchlistPage() {
       <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Your Watchlist</h2><span>{saved.length} saved on this device</span></div>
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
-          <div><strong>{company.name}</strong><small>{company.symbol} · Base Mainnet verified</small></div>
+          <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon || registry.find(token => token.address === company.address)?.icon} size={34}/><small>Base Mainnet verified</small></div>
           <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
         </div>) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
