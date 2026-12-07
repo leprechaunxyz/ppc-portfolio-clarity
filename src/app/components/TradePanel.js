@@ -140,7 +140,7 @@ export default function TradePanel({ asset, marketQuote }) {
   if (!asset) return null;
   const quoteData = quote?.quote;
   const approvalNeeded = Boolean(quoteData?.issues?.allowance);
-  const sellDecimals = side === "buy" ? 6 : Number(asset.decimals || 8);
+  const sellDecimals = side === "buy" ? 6 : Number(asset.decimals ?? 8);
   const buyDecimals = side === "buy" ? Number(asset.decimals || 8) : 6;
   const sellToken = side === "buy" ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" : asset.address;
   const quotedTokenRaw = quote ? (side === "buy" ? quoteData.buyAmount : quoteData.sellAmount) : null;
