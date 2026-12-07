@@ -25,13 +25,13 @@ function writeSidebarScroll(element) {
 const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
+  ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Signals","/signals","⌁","Issuer events and priority developments"],
   ["Research","/research","⌕","Search company news and source material"],
   ["Investigations","/investigations","◎","Record theses, risks and follow-up work"],
   ["Dossiers","/dossiers","▤","Company profiles and issuer intelligence"],
   ["Connections","/connections","⌘","Inspect token and wallet relationships"],
   ["Evidence","/evidence","◇","Review sources and supporting evidence"],
-  ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Saved Companies","/saved-companies","▣","Manage your tracked companies"],
   ["Money Train","/money-train","↗","Monitor tracked companies and market context"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
@@ -54,7 +54,8 @@ const ICON_PATHS = {
 function NavIcon({name}) {
   return <svg className="navicon-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={ICON_PATHS[name]||ICON_PATHS.home}/></svg>;
 }
-\nconst PAGE_TITLES = Object.fromEntries(NAV.map(([label,href])=>[href,label]));
+
+const PAGE_TITLES = Object.fromEntries(NAV.map(([label,href])=>[href,label]));
 
 export default function AppShell({ title, children }) {
   const pathname = usePathname();
