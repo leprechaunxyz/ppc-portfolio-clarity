@@ -17,7 +17,7 @@ test("indicative quote endpoint queries configured providers independently and r
 test("firm quote and wallet execution remain pinned to the 0x adapter until other providers are independently validated",()=>{
   assert.match(api,/mode === "firm" && !process\.env\.ZERO_EX_API_KEY/);
   assert.match(api,/normalizeZeroExFirmQuote/);
-  assert.match(ui,/quote\.quote\?\.providerId === "0x"/);
+  assert.match(ui,/quote\?\.quote\?\.providerId === "0x"/);
   assert.match(ui,/quote\.quote\.providerId==="0x"&&quote\.quote\.approvalRequired/);
   assert.match(ui,/Indicative comparison only/);
 });
