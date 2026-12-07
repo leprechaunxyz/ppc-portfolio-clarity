@@ -31,14 +31,25 @@ Documented fit:
 - User app still handles wallet signing and onchain submission.
 - It is an independent Uniswap-protocol route source, not a broad multi-DEX aggregator by itself.
 
-## Adapter strategy
+## PPC aggregation-engine implementation status
 
-- Implement provider adapters behind one normalized quote contract.
-- Start with 0x as the broad aggregation provider.
-- Evaluate Uniswap as a second quote source for independent route comparison.
-- Compare net output, fees, gas, price impact, slippage, minimum received, route hops, source coverage and quote expiry.
-- Do not claim best execution if only one provider responded or if the provider's source coverage is unknown.
-- Reject stale quotes and changed transaction targets/spenders; require a new user confirmation.
+- PPC owns a provider-independent aggregation layer; no provider is the product or the sole architecture boundary.
+- Implemented normalized indicative quote comparison across a 0x adapter and an independent Uniswap Trading API adapter.
+- 0x remains the broad multi-source DEX aggregation provider and the only currently wired firm-quote / wallet-execution adapter.
+- Uniswap is currently an independent Base AMM quote source (V2/V3/V4) for indicative comparison only. Its Permit2, approval, calldata, simulation and execution lifecycle are not yet integrated into PPC.
+- The API queries configured providers concurrently, retains successful quotes when another provider fails, and returns explicit source-coverage status.
+- The UI allows users to inspect and select a provider quote. A Uniswap quote cannot enter the current 0x-only approval/execution path.
+- Comparison currently orders by quoted output in the same output token, before cross-provider gas and fee normalization. It is explicitly not a best-execution ranking.
+- No API key or Worker secret was added as part of this source change. UNISWAP_API_KEY must be configured server-side before that adapter can return live quotes.
+
+## Adapter strategy and next gates
+
+- Add future providers behind the same normalized quote contract without coupling the UI to provider response formats.
+- Normalize effective output, minimum received, provider fees, gas denomination, price impact, slippage, route path, source coverage, simulation state and expiry before any best-route ranking.
+- Do not claim best execution if a provider is missing, quote semantics differ, gas/fees cannot be normalized or source coverage is incomplete.
+- Implement and threat-model Uniswap exact Permit2/approval and swap lifecycle before enabling it for execution. Keep its quotes indicative-only until then.
+- Add route simulation and transaction-data validation for every execution adapter; each provider must have its own spender/target allowlist and exact-approval policy.
+- Test live tokenized-stock buy and sell routes, transfer restrictions, and sellability independently for every provider.
 
 ## Next gates
 
