@@ -1,9 +1,10 @@
 export async function invokeLegacyApi(handler, request) {
   const url = new URL(request.url);
   const headers = Object.fromEntries(request.headers.entries());
-  // Use Cloudflare Workers request.cf metadata, not a client-provided header.
-  // An absent edge country remains empty and is rejected by the RWA policy.
-  headers["cf-ipcountry"] = String(request.cf?.country || "").trim().toUpperCase();
+  // The vinext proxy copies Cloudflare request.cf.country into this internal
+  // header before route dispatch. Never trust CF-IPCountry or client assertions here.
+  headers["cf-ipcountry"] = String(request.headers.get("x-ppc-edge-country") || "").trim().toUpperCase();
+  delete headers["x-ppc-edge-country"];
   const query = Object.fromEntries(url.searchParams.entries());
   let body;
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) {
