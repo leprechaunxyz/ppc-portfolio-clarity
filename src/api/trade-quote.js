@@ -1,6 +1,6 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
-import { normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
+import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -93,8 +93,8 @@ export default async function handler(req, res) {
     if (mode === "firm" && providerPayload.issues?.allowance) {
       const target = String(providerPayload.allowanceTarget || "").toLowerCase();
       const spender = String(providerPayload.issues.allowance.spender || "").toLowerCase();
-      if (!ADDRESS.test(target) || spender !== target) {
-        return res.status(502).json({ error: "The provider allowance spender did not match its AllowanceHolder target." });
+      if (!ADDRESS.test(target) || spender !== target || target !== BASE_ALLOWANCE_HOLDER) {
+        return res.status(502).json({ error: "The provider allowance spender did not match the official Base AllowanceHolder." });
       }
       return res.status(409).json({
         error: "The exact token allowance is still required before a firm quote can be prepared.",
