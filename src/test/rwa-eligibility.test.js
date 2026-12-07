@@ -18,11 +18,17 @@ test("allows a country only when platform and issuer both explicitly allow it", 
 });
 
 test("blocks the United States and comprehensively restricted country blocks", () => {
-  for (const country of ["US", "CU", "IR", "KP", "UA"]) {
+  for (const country of ["US", "CU", "IR", "KP"]) {
     const result = evaluateRwaEligibility({ countryHeader: country, assetAddress: TOKEN, env: validEnv });
     assert.equal(result.allowed, false, country);
     assert.equal(result.code, "RESTRICTED_JURISDICTION", country);
   }
+});
+
+test("blocks all Ukraine traffic because region-level geolocation is unavailable", () => {
+  const result = evaluateRwaEligibility({ countryHeader: "UA", assetAddress: TOKEN, env: validEnv });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "REGION_LEVEL_SCREENING_UNAVAILABLE");
 });
 
 test("blocks unknown or missing geolocation", () => {
