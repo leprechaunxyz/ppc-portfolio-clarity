@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import styles from "./portfolio.module.css";
-import CloudSync from "../components/CloudSync";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 function money(value) {
   const n = Number(value);
