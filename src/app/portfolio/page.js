@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildPortfolioMonitoringPlan } from "../../lib/portfolio-monitoring.js";
 import styles from "./portfolio.module.css";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
@@ -35,6 +36,9 @@ export default function PortfolioPage() {
   const [marketLoading,setMarketLoading]=useState(false);
   const [marketError,setMarketError]=useState("");
   const [assetIcons,setAssetIcons]=useState({});
+  const [monitoringEnrollment,setMonitoringEnrollment]=useState(null);
+  const [monitoringRetry,setMonitoringRetry]=useState(0);
+  const monitoringAttemptRef=useRef("");
   useEffect(()=>{
     let active=true;
     fetch("/api/assets",{cache:"no-store"})
@@ -101,6 +105,59 @@ export default function PortfolioPage() {
     return () => window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
   }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
+  useEffect(()=>{
+    if(!data||demoMode)return;
+    const wallet=String(address||"").trim().toLowerCase();
+    const fingerprint=wallet+"|"+holdings.map(item=>String(item.address||item.tokenAddress||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",");
+    if(monitoringAttemptRef.current===fingerprint+"|"+monitoringRetry)return;
+    monitoringAttemptRef.current=fingerprint+"|"+monitoringRetry;
+    let active=true;
+    if(data.scanComplete!==true){
+      setMonitoringEnrollment({status:"blocked",message:"Monitoring was not auto-enabled because this portfolio scan is incomplete. Complete the scan before enrolling holdings."});
+      return ()=>{active=false;};
+    }
+    if(!holdings.length){
+      setMonitoringEnrollment({status:"empty",message:"No supported holdings were found to enroll in background monitoring."});
+      return ()=>{active=false;};
+    }
+    setMonitoringEnrollment({status:"checking",message:"Checking the signed Cloud Sync wallet before enrolling portfolio holdings…"});
+    (async()=>{
+      try{
+        const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
+        const session=await sessionResponse.json().catch(()=>({}));
+        if(!sessionResponse.ok)throw new Error(session.error||"Cloud Sync session is unavailable.");
+        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,scanComplete:data.scanComplete,demoMode:false});
+        if(!plan.eligible){
+          const messages={
+            "cloud-sync-not-authenticated":"Connect Cloud Sync with this wallet to enable automatic monitoring for its portfolio holdings.",
+            "wallet-session-mismatch":"The scanned portfolio address does not match the wallet signed into Cloud Sync. No monitoring subscriptions were created.",
+            "no-supported-holdings":"No verified holdings are available for background monitoring."
+          };
+          if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
+          return;
+        }
+        const results=await Promise.allSettled(plan.symbols.map(async symbol=>{
+          const response=await fetch("/api/reviews?action=alerts",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,enabled:true,minPriority:"all"})});
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(payload.error||"Could not enroll "+symbol);
+          return symbol;
+        }));
+        const enrolled=results.filter(item=>item.status==="fulfilled").map(item=>item.value);
+        const failed=results.filter(item=>item.status==="rejected").length;
+        if(active)setMonitoringEnrollment({
+          status:failed?"partial":"success",
+          enrolled:enrolled.length,
+          total:plan.symbols.length,
+          message:failed
+            ? enrolled.length+" of "+plan.symbols.length+" portfolio assets enrolled. "+failed+" subscription(s) failed; retry after Cloud Sync is healthy."
+            : enrolled.length+" portfolio asset(s) are now enrolled in wallet-scoped background monitoring."
+        });
+      }catch(error){
+        if(active)setMonitoringEnrollment({status:"unavailable",message:error?.message||"Cloud Sync could not enroll these portfolio holdings."});
+      }
+    })();
+    return ()=>{active=false;};
+  },[data,demoMode,address,holdings,monitoringRetry]);
   useEffect(() => {
     let active = true;
     let firstLoad = true;
@@ -191,6 +248,11 @@ export default function PortfolioPage() {
   return <>
 
     <section className={styles.heading}><div className={styles.kicker}>WALLET PORTFOLIO MONITORING</div><h1>Portfolio</h1><p>Inspect supported tokenized-stock holdings on Base, then use your portfolio context to research assets and prepare trades. Balance scanning only reads onchain data; any transaction requires your wallet authorization.</p></section>
+    {monitoringEnrollment&&<div role="status" style={{border:"1px solid "+(monitoringEnrollment.status==="success"?"#b8d9c3":monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial"?"#ead5ae":"#dce4ee"),background:monitoringEnrollment.status==="success"?"#f0faf3":monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial"?"#fff9ef":"#f7f9fc",color:"#34445c",borderRadius:9,padding:"10px 12px",margin:"0 0 14px",fontSize:11,lineHeight:1.55}}>
+      <b>Stock Intelligence Agent · Portfolio enrollment</b>
+      <div>{monitoringEnrollment.message}</div>
+      {(monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial")&&<button type="button" onClick={()=>setMonitoringRetry(value=>value+1)} style={{marginTop:7,border:"1px solid #cbd5e1",borderRadius:6,padding:"6px 9px",background:"#fff",color:"#34445c",fontSize:10,fontWeight:700}}>Retry enrollment</button>}
+    </div>}
     {demoMode && <div role="status" style={{border:"1px solid #b9cff7",background:"#edf4ff",color:"#174bbd",borderRadius:10,padding:"12px 14px",margin:"0 0 16px",fontSize:12,lineHeight:1.55}}><b>DEMO MODE · SIMULATED DATA</b><br/>These sample holdings and values are fictional examples for interface testing. No wallet is connected, no funds are used and no blockchain transaction is performed.</div>}
     {inspectMessage&&<p className={styles.notice||styles.empty} role="status">{inspectMessage}</p>}
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">{demoMode?"Sample wallet address":"Base wallet address"}</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off" readOnly={demoMode}/><button disabled={loading}>{loading?"Scanning…":demoMode?"Reload sample →":"Scan wallet →"}</button></div><small>{demoMode?"A placeholder address is shown for demonstration only. Switch Demo Mode off in the top bar to scan a real public address.":"Paste a public wallet address. No private key or signature required."}</small></form>
