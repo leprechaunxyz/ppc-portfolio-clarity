@@ -24,3 +24,7 @@
 :global(html[data-theme="dark"]) .metricNote{color:#91a3bb}
 :global(html[data-theme="dark"]) .positive{color:#58c88a}
 :global(html[data-theme="dark"]) .negative{color:#f28b96}
+
+
+.allocation{border:1px solid #e3e8ef;background:#fff;padding:16px;margin:14px 0 18px}.allocationHead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.allocationHead b,.allocationHead small{display:block}.allocationHead b{font-size:12px}.allocationHead small,.allocationHead>span{color:#718096;font-size:10px;margin-top:4px}.allocationBody{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,.7fr);gap:20px;margin-top:18px}.allocationRow{margin:0 0 13px}.allocationLabel{display:flex;justify-content:space-between;gap:10px;font-size:10px}.allocationLabel span{color:#526174;font-variant-numeric:tabular-nums}.allocationTrack{height:8px;background:#edf1f7;margin-top:6px;overflow:hidden;border-radius:8px}.allocationTrack i{display:block;height:100%;background:#245bd6;border-radius:8px;min-width:2px}.allocationRow small{display:block;color:#718096;font-size:9px;margin-top:4px}.allocationTotal{border:1px solid #e3e8ef;background:#f7f9fc;padding:15px;display:flex;flex-direction:column;justify-content:center}.allocationTotal small,.allocationTotal span{color:#718096;font-size:10px;line-height:1.55}.allocationTotal b{font-size:22px;margin:7px 0}.allocationTotal span{font-size:9px}
+@media(max-width:620px){.allocation{padding:13px}.allocationBody{grid-template-columns:1fr}.allocationHead{flex-direction:column;gap:5px}}
