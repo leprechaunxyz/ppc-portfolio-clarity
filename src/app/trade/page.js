@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
 import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
-import { decodeB20TransferRevertWithContext } from "../../lib/b20-transfer-policy.js";
+import { checkB20TransferPreflight, decodeB20TransferRevertWithContext } from "../../lib/b20-transfer-policy.js";
 import AssetIdentity from "../components/AssetIdentity";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
@@ -253,6 +253,22 @@ export default function TradePage() {
     if (!attested) { setError("Confirm the required non-U.S.-person and permitted-jurisdiction attestation."); return; }
     setBusy(true);
     try {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect your wallet before checking issuer transfer restrictions.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before checking issuer transfer restrictions.");
+      const signer = await provider.getSigner();
+      const signerAddress = (await signer.getAddress()).toLowerCase();
+      if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Reconnect before requesting a route.");
+      const transferPreflight = await checkB20TransferPreflight({
+        provider,
+        tokenAddress:asset.address,
+        sender:signerAddress,
+        executor:BASE_ALLOWANCE_HOLDER
+      });
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy could not be verified.");
       const sellAmount = parseUnits(amount, amountDecimals);
       const requestBody = {
         chainId:8453,
@@ -371,6 +387,13 @@ export default function TradePage() {
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
       if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh quote.");
+      const transferPreflight = await checkB20TransferPreflight({
+        provider,
+        tokenAddress:assetAddress,
+        sender:signerAddress,
+        executor:BASE_ALLOWANCE_HOLDER
+      });
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const txData = firmQuote.transaction;
       const txValue = BigInt(txData.value || "0");
       const txGas = BigInt(txData.gas);
