@@ -2673,3 +2673,9 @@ html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier
 .pagination button.active{background:#245bd6;border-color:#245bd6;color:#fff}
 .pagination button:disabled{opacity:.38;cursor:not-allowed}
 @media(max-width:420px){.pagination{padding:11px 10px}.pagination button{min-width:28px;padding:0 7px}}
+
+
+.navicon{display:grid;place-items:center;width:18px;height:18px;flex:0 0 18px}
+.navicon-svg{display:block;width:17px;height:17px}
+.mobile-nav-icon .navicon-svg{width:18px;height:18px}
+.mobile-nav-card.active .mobile-nav-icon{background:#245bd6;color:#fff}
