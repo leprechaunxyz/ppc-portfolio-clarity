@@ -35,5 +35,16 @@ test("Watchlist is independent from Intelligence and AI Workspace", () => {
   assert.match(cloudSync, /if\(requestedAccount!==accountRef\.current\)return null/);
   assert.match(cloudSync, /if\(!payload\)return/);
   assert.match(nativePage, /ppc:watchlist-updated/);
-  assert.match(nativePage, /storage/);\n  assert.match(nativePage, /searchIndependently/);\n  assert.match(nativePage, /No Watchlist entry required/);\n  const chat = readFileSync(resolve(root, "app", "components", "InvestigationChat.js"), "utf8");\n  assert.match(chat, /fetch\\("\/api\/assets"/);\n  assert.match(chat, /No Watchlist entry required/);\n  const intelligence = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");\n  for (const tab of ["Research", "Dossiers", "Connections", "Evidence", "Signals"]) assert.ok(intelligence.includes(tab));\n  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");\n  assert.ok(shell.includes('["Intelligence","/intelligence"'));\n  assert.ok(shell.includes('["AI Workspace","/investigations"'));\n  assert.doesNotMatch(shell, /Money Train|Saved Companies/);
+  assert.match(nativePage, /storage/);
+  assert.match(nativePage, /searchIndependently/);
+  assert.match(nativePage, /No Watchlist entry required/);
+  const chat = readFileSync(resolve(root, "app", "components", "InvestigationChat.js"), "utf8");
+  assert.match(chat, /fetch\\("\/api\/assets"/);
+  assert.match(chat, /No Watchlist entry required/);
+  const intelligence = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
+  for (const tab of ["Research", "Dossiers", "Connections", "Evidence", "Signals"]) assert.ok(intelligence.includes(tab));
+  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
+  assert.ok(shell.includes('["Intelligence","/intelligence"'));
+  assert.ok(shell.includes('["AI Workspace","/investigations"'));
+  assert.doesNotMatch(shell, /Money Train|Saved Companies/);
 });
