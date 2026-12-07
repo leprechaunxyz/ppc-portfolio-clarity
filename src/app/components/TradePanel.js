@@ -29,6 +29,7 @@ export default function TradePanel({ asset, marketQuote }) {
   const [side, setSide] = useState("buy");
   const [amount, setAmount] = useState("");
   const [quote, setQuote] = useState(null);
+  const [demoPreview, setDemoPreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [status, setStatus] = useState("");
@@ -68,6 +69,7 @@ export default function TradePanel({ asset, marketQuote }) {
 
   useEffect(() => {
     setQuote(null);
+    setDemoPreview(null);
     setAmount("");
     setStatus("");
     setError("");
@@ -75,6 +77,7 @@ export default function TradePanel({ asset, marketQuote }) {
 
   useEffect(() => {
     setQuote(null);
+    setDemoPreview(null);
     setStatus("");
   }, [walletAddress]);
 
@@ -104,10 +107,21 @@ export default function TradePanel({ asset, marketQuote }) {
     setError("");
     setStatus("");
     setQuote(null);
-    if (demoMode) { setError("Switch Demo Mode off before requesting a live quote."); return; }
+    setDemoPreview(null);
+    if (!amount.trim()) { setError("Enter an amount first."); return; }
+    if (demoMode) {
+      const entered = Number(amount);
+      const observedPrice = Number(marketQuote?.priceUsd);
+      if (!Number.isFinite(entered) || entered <= 0) { setError("Enter a valid positive amount."); return; }
+      if (!Number.isFinite(observedPrice) || observedPrice <= 0) { setError("A live DEX pool price is unavailable, so this asset cannot be simulated yet."); return; }
+      setDemoPreview(side === "buy"
+        ? { side, price: observedPrice, spend: entered, receive: entered / observedPrice }
+        : { side, price: observedPrice, sell: entered, receive: entered * observedPrice });
+      setStatus("SIMULATION ONLY — no wallet, balance, approval or blockchain transaction was used.");
+      return;
+    }
     if (!walletAddress || !walletProvider) { setError("Connect a wallet before requesting a trade quote."); return; }
     if (chainId !== 8453) { setError("Your wallet must be connected to Base Mainnet (chain ID 8453)."); return; }
-    if (!amount.trim()) { setError("Enter an amount first."); return; }
     setLoading(true);
     try {
       const params = new URLSearchParams({ asset: asset.address, side, amount: amount.trim(), taker: walletAddress });
@@ -177,23 +191,35 @@ export default function TradePanel({ asset, marketQuote }) {
       <div><div className={styles.tradeEyebrow}>TRADE · BASE MAINNET</div><h3>{asset.name} <span>{asset.symbol}</span></h3></div>
       <button type="button" className={styles.closeTrade} onClick={() => window.dispatchEvent(new CustomEvent("ppc:close-trade-panel"))}>Close</button>
     </div>
-    {demoMode && <p className={styles.demoWarning}>Demo Mode is ON. Market observations remain live, but quote requests, approvals and transactions are disabled.</p>}
+    {demoMode && <p className={styles.demoWarning}>Demo Mode is ON. Simulations use the latest observed DEX pool price. They do not change balances, request approvals, connect a wallet or submit transactions.</p>}
     <div className={styles.tradeModes}>
       <button type="button" className={side === "buy" ? styles.modeActive : ""} onClick={() => setSide("buy")}>Buy</button>
       <button type="button" className={side === "sell" ? styles.modeActive : ""} onClick={() => setSide("sell")}>Sell</button>
     </div>
     <div className={styles.tradeForm}>
       <label htmlFor="trade-amount">{side === "buy" ? "Spend amount (USDC)" : "Stock amount (" + asset.symbol + ")"}</label>
-      <input id="trade-amount" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder={side === "buy" ? "e.g. 25.00" : "e.g. 0.1"} disabled={demoMode || loading || submitting}/>
+      <input id="trade-amount" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder={side === "buy" ? "e.g. 25.00" : "e.g. 0.1"} disabled={loading || submitting}/>
       <div className={styles.tradeMeta}>
         <span>Observed pool price: {marketQuote?.priceUsd ? money(marketQuote.priceUsd) : "Unavailable"}</span>
         <span>Wallet: {walletAddress ? walletAddress.slice(0, 6) + "…" + walletAddress.slice(-4) : "Not connected"}</span>
       </div>
       {walletAddress && <div className={styles.tradeMeta}><span>Network: {chainId === 8453 ? "Base Mainnet" : chainId ? "Wrong network" : "Checking…"}</span><span>Execution: user-signed only</span></div>}
-      <button type="button" className={styles.quoteButton} onClick={requestQuote} disabled={demoMode || loading || submitting || !walletAddress || chainId !== 8453}>{loading ? "Requesting firm quote…" : "Get firm quote"}</button>
+      <button type="button" className={styles.quoteButton} onClick={requestQuote} disabled={loading || submitting || (demoMode ? !marketQuote?.priceUsd : !walletAddress || chainId !== 8453)}>{demoMode ? "Simulate " + side : loading ? "Requesting firm quote…" : "Get firm quote"}</button>
       {!walletAddress && !demoMode && <button type="button" className={styles.walletButton} onClick={openWallet}>Connect wallet</button>}
     </div>
 
+    {demoPreview && <div className={styles.quoteCard}>
+      <div className={styles.quoteTitle}>SIMULATION ONLY · NO TRANSACTION</div>
+      <div className={styles.quoteRow}><span>Observed pool price</span><b>{money(demoPreview.price)} / token</b></div>
+      {demoPreview.side === "buy" ? <>
+        <div className={styles.quoteRow}><span>Simulated spend</span><b>{money(demoPreview.spend)} USDC</b></div>
+        <div className={styles.quoteRow}><span>Estimated tokens received</span><b>{demoPreview.receive.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+      </> : <>
+        <div className={styles.quoteRow}><span>Simulated amount sold</span><b>{demoPreview.sell.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+        <div className={styles.quoteRow}><span>Estimated proceeds</span><b>{money(demoPreview.receive)} USDC</b></div>
+      </>}
+      <p className={styles.quoteDisclaimer}>Illustrative gross estimate using the latest observed pool price. It excludes slippage, trading fees, gas and price movement; it is not an executable quote and does not update your demo portfolio.</p>
+    </div>}
     {quote && <div className={styles.quoteCard}>
       <div className={styles.quoteTitle}>Firm quote · 0x Swap API</div>
       <div className={styles.quoteRow}><span>You {side === "buy" ? "spend" : "sell"}</span><b>{displayUnits(quoteData.sellAmount, sellDecimals)} {side === "buy" ? "USDC" : asset.symbol}</b></div>
