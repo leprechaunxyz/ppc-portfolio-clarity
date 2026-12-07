@@ -49,5 +49,5 @@ export default function PortfolioPage() {
       {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{<p className={styles.empty}>Reference values use issuer NAV only when its timestamp is no older than 24 hours. They are not executable market quotes.</p>}
     </section>}
     <footer>Portfolio data is read-only and may be incomplete when RPC or registry sources are unavailable. Not investment advice.</footer>
-  </main>;
+  </AppShell>;
 }
