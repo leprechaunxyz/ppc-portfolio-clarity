@@ -307,6 +307,15 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             {finding.url&&<a href={finding.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"#245bd6"}}>Open original source ↗</a>}
           </article>)}
         </div>
+        <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>Conditional scenario framework</h3>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:9}}>
+          {researchBrief.scenarios.map(scenario=><article key={scenario.label} style={{border:"1px solid #e3e8ef",borderRadius:7,padding:11,background:"#f8fafc"}}>
+            <b style={{fontSize:11}}>{scenario.label}</b>
+            <p style={{fontSize:11,color:"#526174",lineHeight:1.6,margin:"7px 0"}}>{scenario.condition}</p>
+            <p style={{fontSize:10,color:"#64748b",lineHeight:1.55,margin:0}}>{scenario.verify}</p>
+          </article>)}
+        </div>
+        <p style={{fontSize:10,color:"#8794a6",margin:"8px 0 0"}}>{researchBrief.scenarioNote}</p>
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>What to verify next</h3>
         <ul style={{margin:0,paddingLeft:18,color:"#526174",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
         <p style={{fontSize:10,color:"#8794a6",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
