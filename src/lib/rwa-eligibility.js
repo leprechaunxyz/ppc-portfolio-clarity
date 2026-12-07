@@ -1,4 +1,6 @@
-const COMPREHENSIVELY_RESTRICTED_COUNTRIES = new Set(["CU", "IR", "KP", "SY"]);
+const COMPREHENSIVELY_RESTRICTED_COUNTRIES = new Set(["CU", "IR", "KP", "UA"]);
+// Cloudflare country geolocation cannot distinguish Crimea, Donetsk or Luhansk from
+// the rest of Ukraine. Block UA at country level rather than risk admitting those regions.
 const INVALID_COUNTRY_CODES = new Set(["", "XX", "T1", "ZZ"]);
 
 function parseCountryList(value) {
@@ -23,7 +25,8 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
     return { allowed: false, code: "GEOLOCATION_UNAVAILABLE", reason: "Your jurisdiction could not be verified. RWA access is unavailable." };
   }
 
-  if (country === "US" || COMPREHENSIVELY_RESTRICTED_COUNTRIES.has(country)) {
+  const operatorBlockedCountries = parseCountryList(String(env.RWA_BLOCKED_COUNTRIES || "").split(","));
+  if (country === "US" || COMPREHENSIVELY_RESTRICTED_COUNTRIES.has(country) || operatorBlockedCountries.includes(country)) {
     return { allowed: false, code: "RESTRICTED_JURISDICTION", reason: "RWA access is unavailable in this jurisdiction." };
   }
 
