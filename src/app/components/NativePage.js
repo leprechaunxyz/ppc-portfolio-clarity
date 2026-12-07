@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 
@@ -19,6 +20,7 @@ function readJSON(key, fallback) {
 }
 
 export default function NativePage({ title, eyebrow, description, mode = "saved" }) {
+  const pathname = usePathname();
   const [saved,setSaved] = useState([]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
@@ -167,7 +169,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     <aside data-native-sidebar style={sidebar}>
       <a href="/overview" style={{display:"block",color:"#c5f27b",textDecoration:"none",fontWeight:850,letterSpacing:".1em",padding:"0 10px 18px"}}>PPC <small style={{display:"block",color:"#87948a",fontSize:8,letterSpacing:".16em"}}>PORTFOLIO CLARITY</small></a>
       <div style={{color:"#657168",fontSize:9,letterSpacing:".16em",padding:"8px 10px"}}>WORKSPACE</div>
-      {NAV.map(([label,href])=><a key={href} href={href} aria-current={href===({Signals:"/signals",Investigations:"/investigations",Dossiers:"/dossiers",Connections:"/connections",Evidence:"/evidence","Saved Companies":"/saved-companies","Money Train":"/money-train",Settings:"/settings",Research:"/research"}[title])?"page":undefined} style={{...link,color:href===({Signals:"/signals",Investigations:"/investigations",Dossiers:"/dossiers",Connections:"/connections",Evidence:"/evidence","Saved Companies":"/saved-companies","Money Train":"/money-train",Settings:"/settings",Research:"/research"}[title])?"#c5f27b":link.color,background:href===({Signals:"/signals",Investigations:"/investigations",Dossiers:"/dossiers",Connections:"/connections",Evidence:"/evidence","Saved Companies":"/saved-companies","Money Train":"/money-train",Settings:"/settings",Research:"/research"}[title])?"#1a241b":"transparent"}}>{label}</a>)}
+      {NAV.map(([label,href])=><a key={href} href={href} aria-current={href===pathname?"page":undefined} style={{...link,color:href===pathname?"#c5f27b":link.color,background:href===pathname?"#1a241b":"transparent"}}>{label}</a>)}
       <div style={{borderTop:"1px solid #27312b",marginTop:20,padding:"16px 10px",fontSize:10,color:"#87948a"}}>BASE MAINNET · READ-ONLY</div>
     </aside>
     <main data-native-main style={main}>
