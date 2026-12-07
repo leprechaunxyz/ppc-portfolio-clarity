@@ -32,6 +32,8 @@ export default function MarketsPage() {
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("all");
   const [marketPage, setMarketPage] = useState(1);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sort, setSort] = useState({ key: "name", direction: "asc" });
 
   useEffect(() => {
     let active = true;
@@ -79,7 +81,29 @@ export default function MarketsPage() {
     }));
   }, [scope, saved, registry]);
 
-  useEffect(() => { setMarketPage(1); }, [scope]);
+  useEffect(() => { setMarketPage(1); }, [scope, searchTerm]);
+
+  const sortedAssets = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const filtered = assets.filter(asset => !term || [asset.name, asset.symbol, asset.address].some(value => String(value || "").toLowerCase().includes(term)));
+    const numericKeys = new Set(["priceUsd", "priceChange24h", "liquidityUsd", "volume24h"]);
+    return [...filtered].sort((a, b) => {
+      const av = sort.key === "name" ? a.name : sort.key === "symbol" ? a.symbol : sort.key === "dexId" ? market[a.address]?.dexId : market[a.address]?.[sort.key];
+      const bv = sort.key === "name" ? b.name : sort.key === "symbol" ? b.symbol : sort.key === "dexId" ? market[b.address]?.dexId : market[b.address]?.[sort.key];
+      const aMissing = av == null || av === "" || (numericKeys.has(sort.key) && !Number.isFinite(Number(av)));
+      const bMissing = bv == null || bv === "" || (numericKeys.has(sort.key) && !Number.isFinite(Number(bv)));
+      if (aMissing !== bMissing) return aMissing ? 1 : -1;
+      if (aMissing && bMissing) return a.name.localeCompare(b.name);
+      const comparison = numericKeys.has(sort.key) ? Number(av) - Number(bv) : String(av).localeCompare(String(bv), undefined, { sensitivity: "base" });
+      return comparison * (sort.direction === "asc" ? 1 : -1);
+    });
+  }, [assets, market, searchTerm, sort]);
+
+  const changeSort = key => {
+    setSort(current => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
+    setMarketPage(1);
+  };
+  const sortLabel = key => sort.key === key ? (sort.direction === "asc" ? "Ascending" : "Descending") : "Sort by";
 
   const loadMarket = useCallback(async (isRefresh = false) => {
     if (!assets.length) { setLoading(false); return; }
@@ -153,6 +177,13 @@ export default function MarketsPage() {
         </div>
       </div>
 
+      <div className={styles.tableTools}>
+        <label className={styles.searchBox}>
+          <span aria-hidden="true">⌕</span>
+          <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search name, ticker or address…" aria-label="Search markets" />
+        </label>
+        <span className={styles.resultCount}>{sortedAssets.length.toLocaleString()} {sortedAssets.length === 1 ? "asset" : "assets"}</span>
+      </div>
       {registryError && <p className={styles.error}>{registryError}</p>}
       {error && <p className={styles.error}>{error}</p>}
       {registryLoading && scope === "all" && <div className={styles.empty}>Loading verified Base stock directory…</div>}
@@ -160,10 +191,19 @@ export default function MarketsPage() {
       {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
       {loading && <div className={styles.empty}>Loading live market observations…</div>}
 
-      {!loading && assets.length > 0 && <div className={styles.tableWrap}>
+      {!loading && sortedAssets.length > 0 && <div className={styles.tableWrap}>
         <table>
-          <thead><tr><th>Asset</th><th>Market price</th><th>24h change</th><th>Liquidity</th><th>24h volume</th><th>Observed venue</th></tr></thead>
-          <tbody>{assets.slice((marketPage-1)*10,marketPage*10).map(asset => {
+          <thead><tr>
+            {[
+              ["name", "Asset"], ["priceUsd", "Market price"], ["priceChange24h", "24h change"],
+              ["liquidityUsd", "Liquidity"], ["volume24h", "24h volume"], ["dexId", "Observed venue"]
+            ].map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
+              <button type="button" className={styles.sortButton} onClick={() => changeSort(key)} title={sortLabel(key)}>
+                {label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : " ↕"}</span>
+              </button>
+            </th>)}
+          </tr></thead>
+          <tbody>{sortedAssets.slice((marketPage-1)*10,marketPage*10).map(asset => {
             const quote = market[asset.address];
             const price = Number(quote?.priceUsd);
             const change = Number(quote?.priceChange24h);
@@ -179,7 +219,8 @@ export default function MarketsPage() {
           })}</tbody>
         </table>
       </div>}
-      {!loading && assets.length > 0 && <Pagination total={assets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
+      {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
+      {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
       <div className={styles.footnote}>DEX pool observations are informational market data, not executable quotes. Liquidity and prices may be fragmented or thin. PPC does not route, sign, approve or submit transactions. Use an independent provider if you choose to trade.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
