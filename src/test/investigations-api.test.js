@@ -24,7 +24,12 @@ test("AI research uses supplied source records and bounds the model response", a
   let modelRequest;
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
-    if (target === "https://worker.example/ai-usage") return Response.json({ allowed: true, hourlyRemaining: 29, dailyRemaining: 149 });
+    if (target === "https://worker.example/ai-usage") {
+      const usageRequest = JSON.parse(options.body);
+      assert.match(usageRequest.clientKey, /^[a-f0-9]{64}$/);
+      assert.equal(options.headers["x-ppc-service"], "test-only-worker-secret");
+      return Response.json({ allowed: true, hourlyRemaining: 29, dailyRemaining: 149 });
+    }
     if (target.startsWith("https://ppc.example/api/news?")) {
       return Response.json({
         items: [{
