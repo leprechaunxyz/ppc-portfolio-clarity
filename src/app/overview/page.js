@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 
 const KEY = "ppc-watchlist";
@@ -54,7 +53,7 @@ export default function OverviewPage() {
   }, []);
 
   return (
-    <AppShell title="Overview">
+    <>
 
           <div className="pagehead">
             <div>
@@ -106,6 +105,6 @@ export default function OverviewPage() {
             </div>
           </section>
           <footer style={{marginTop:30,color:"var(--dim)",fontSize:10}}>Independent research context. Informational only; not investment advice.</footer>
-    </AppShell>
+    </>
   );
 }
