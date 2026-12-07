@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import CloudSync from "../components/CloudSync";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
