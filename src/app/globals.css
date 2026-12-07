@@ -2658,7 +2658,7 @@ html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier
  .topbrand{margin-right:7px}
  .topactions{gap:6px}
  .cloudsync-trigger{padding:8px 9px}
- .cloudsync-trigger span{display:none}
+ .cloudsync-trigger span{display:inline}
  input,textarea,select,.searchhero input,.search input{font-size:16px!important}
  .pagehead h1,.heading h1{font-size:31px}
 }
@@ -2685,3 +2685,5 @@ html[data-theme="light"] .headmeta{text-align:left!important;align-self:flex-sta
 html[data-theme="light"] .pagehead{align-items:flex-start}
 
 @media(max-width:720px){.mobile-nav-panel{scrollbar-width:none}.mobile-nav-panel::-webkit-scrollbar{display:none}.mobile-nav-fade{box-shadow:0 -10px 16px #ffffffaa}}
+
+@media(max-width:720px){.cloudsync-trigger{padding:7px 8px;font-size:9px}.crumb{font-size:12px!important;white-space:nowrap}.topactions{gap:5px}}
