@@ -7,6 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 test("Cloud Sync exposes scheduled agent findings and monitoring health", () => {
   const component = read("../app/components/CloudSync.js");
   const worker = read("../workers/ppc-clarity-data.js");
+  const research = read("../app/components/NativePage.js");
   assert.match(component, /Recent agent findings/);
   assert.match(component, /Background monitoring health/);
   assert.match(component, /sync\.monitoringStatus/);
@@ -17,6 +18,9 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   assert.match(component, /const tokenAddress=asset\?\.address\|\|asset\?\.token_address\|\|asset\?\.tokenAddress/);
   assert.match(component, /JSON\.stringify\(\{symbol,tokenAddress,enabled,minPriority:"all"\}\)/);
   assert.match(component, /transfer_status/);
+  assert.match(research, /complete scan and a unique contract match in the complete Base registry/);
+  assert.match(research, /Base wallet transfers:/);
+  assert.match(research, /transfer_last_scanned_block/);
   assert.match(worker, /async scheduled\(controller,env,ctx\)/);
   assert.match(worker, /\/api\/news\?symbols=/);
 });
