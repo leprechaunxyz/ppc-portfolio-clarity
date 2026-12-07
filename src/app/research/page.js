@@ -1,13 +1,12 @@
 "use client";
 import {useState} from "react";
 import styles from "./research.module.css";
-import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 
 export default function ResearchPage(){
  const [query,setQuery]=useState(""),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[searched,setSearched]=useState(false);
  async function search(e){e.preventDefault();const q=query.trim();if(!q)return;if(q.length>120){setError("Search phrase is too long (120 characters maximum).");return;}setLoading(true);setError("");setSearched(true);try{const r=await fetch("/api/news?q="+encodeURIComponent(q),{cache:"no-store"});const p=await r.json();if(!r.ok)throw new Error(p.error||"Research search failed.");setItems(Array.isArray(p.items)?p.items:[]);}catch(c){setError(c.message||"Could not retrieve research.");setItems([]);}finally{setLoading(false);}}
- return <AppShell title="Research">
+ return <>
   <CloudSync />
   <div style={{maxWidth:1120,margin:"0 auto"}}>
    <section className={styles.heading}><div className={styles.kicker}>ISSUER & MARKET DISCOVERY</div><h1>Research</h1><p>Search company names, tickers or exact phrases across available publisher feeds. Headlines are discovery leads—not verified conclusions.</p></section>
@@ -18,5 +17,5 @@ export default function ResearchPage(){
    </section>
    <footer style={{borderTop:"1px solid #27312b",marginTop:38,paddingTop:18,color:"#68756b",fontSize:10}}>Source material is external and may be incomplete, delayed or inaccurate. Informational research only; not investment advice.</footer>
   </div>
- </AppShell>;
+ </>;
 }
