@@ -45,7 +45,7 @@ test("normalizes an indicative multi-source route without calldata", () => {
 });
 
 test("marks insufficient balance without hiding the indicative quote", () => {
-  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000" } } }, { sellToken, buyToken, sellAmount:"1000000" });
+  const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000000" } } }, { sellToken, buyToken, sellAmount:"1000000" });
   assert.equal(quote.balanceCheck.sufficient, false);
 });
 
