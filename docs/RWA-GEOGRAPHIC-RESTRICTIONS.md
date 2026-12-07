@@ -26,8 +26,9 @@ The zero address above is a placeholder, not a real supported asset. Replace it 
 
 ## Enforcement behavior
 
-- Country is taken from Cloudflare Workers `request.cf.country` metadata in the server adapter; client-supplied country headers, query parameters and browser assertions are ignored.
-- Unknown geolocation values are blocked.
+- The vinext `proxy.js` reads Cloudflare Workers `request.cf.country` before API route dispatch, deletes any client-supplied `x-ppc-edge-country`, and forwards a sanitized internal header. The legacy API adapter consumes only that internal header; it does not trust `CF-IPCountry`, query parameters, or browser assertions. This middleware handoff is required because vinext may reconstruct App Router route requests without preserving `request.cf`.
+- Missing or invalid edge geolocation is blocked.
+- Automated tests verify that a forged internal header is overwritten/removed and that the API adapter consumes only the sanitized value.
 - The United States is always blocked.
 - Cuba, Iran, and North Korea are blocked by the built-in broad-jurisdiction block. OFAC describes broad jurisdiction-based restrictions as applying to Cuba, Iran, North Korea and specified Ukrainian regions; it does not classify all of Ukraine as comprehensively sanctioned.
 - Ukraine is separately blocked at country level because country-only IP geolocation cannot distinguish restricted regions from other Ukrainian regions. This is a conservative technical over-block, not a claim that all of Ukraine is comprehensively sanctioned.
