@@ -1,5 +1,5 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
-import { evaluateRwaEligibility, getRwaCountryFromRequest } from "../lib/rwa-eligibility.js";
+import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 
 const BASE_CHAIN_ID = 8453;
@@ -8,13 +8,7 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 
 function policyStatus() {
-  const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(value => /^[A-Z]{2}$/.test(value));
-  let assetRules = {};
-  try {
-    const parsed = JSON.parse(process.env.RWA_ASSET_RULES || "{}");
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) assetRules = parsed;
-  } catch {}
-  const eligibilityPolicyConfigured = allowedCountries.length > 0 && Object.keys(assetRules).length > 0;
+  const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
   return { routingConfigured, eligibilityPolicyConfigured, tradingEnabled: routingConfigured && eligibilityPolicyConfigured };
 }
@@ -61,7 +55,7 @@ export default async function handler(req, res) {
     if (!Number.isInteger(Number(asset.decimals)) || Number(asset.decimals) < 0 || Number(asset.decimals) > 36) {
       return res.status(403).json({ error: "The token's decimal metadata is unavailable or invalid." });
     }
-    if (asset.pausedFeatures.length) {
+    if (!Array.isArray(asset.pausedFeatures) || asset.pausedFeatures.length > 0) {
       return res.status(403).json({ error: "The issuer has paused one or more features for this asset. Trading is disabled until the issuer status is reviewed." });
     }
 
