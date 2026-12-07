@@ -8,6 +8,11 @@ const projectId =
 
 if (!projectId) throw new Error("Missing Reown project ID");
 
+let initialThemeMode = "light";
+try {
+  initialThemeMode = window.localStorage.getItem("ppc:theme") === "dark" ? "dark" : "light";
+} catch {}
+
 const appKit = createAppKit({
   adapters: [new EthersAdapter()],
   networks: [base],
@@ -24,12 +29,12 @@ const appKit = createAppKit({
   projectId,
   metadata: {
     name: "PPC — Portfolio Clarity",
-    description: "Tokenized-equity DEX aggregation, non-custodial trading and AI portfolio intelligence on Base",
+    description: "Read-only Base tokenized-stock portfolio intelligence",
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
-  // Keep the wallet modal visually consistent with the app’s light-only workspace.
-  themeMode: "light",
+  // Initialize the wallet modal from the same persisted preference as the app.
+  themeMode: initialThemeMode,
   themeVariables: {
     "--w3m-accent": "#245bd6",
     "--w3m-color-mix": "#f5f7fa",
