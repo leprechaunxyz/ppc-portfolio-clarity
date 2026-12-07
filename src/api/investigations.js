@@ -17,6 +17,7 @@ export default async function handler(req, res) {
     role: item?.role === "assistant" ? "assistant" : "user",
     content: String(item?.content || "").trim().slice(0, 2000),
     intentKind: item?.role === "assistant" && ["clarify", "prepare_trade"].includes(item?.intent?.kind) ? item.intent.kind : null,
+    intentMissingFields: item?.role === "assistant" && Array.isArray(item?.intent?.missingFields) ? item.intent.missingFields.filter(field => typeof field === "string").slice(0, 10) : [],
   })).filter(item => item.content);
   if (!/^[A-Z0-9.]{1,12}$/.test(symbol) || !company || !/^0x[a-fA-F0-9]{40}$/.test(address)) {
     return res.status(400).json({ error: "Select a tracked company with a valid Base token contract before starting an investigation." });
