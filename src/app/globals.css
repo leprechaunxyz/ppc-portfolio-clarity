@@ -3245,3 +3245,84 @@ html[data-theme="dark"] .content .tableWrap td small{color:#b3c0d2!important}
   html[data-theme="dark"] .main>.topbar{background:rgba(11,18,32,.96)!important}
 }
 @media(min-width:721px){.main>.topbar>.topbrand{display:none!important}}
+
+
+/* Final mobile header, overview contrast and dark scanner surfaces. */
+@media(max-width:720px){
+  .main{overflow:visible!important;transform:none!important;filter:none!important}
+  .main>.topbar{
+    position:fixed!important;inset:0 0 auto 0!important;width:100%!important;
+    height:58px!important;min-height:58px!important;z-index:120!important;
+    display:flex!important;align-items:center!important;justify-content:space-between!important;
+    padding:0 12px!important;background:rgba(247,249,252,.97)!important;
+    backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;
+    box-shadow:0 1px 0 rgba(23,34,53,.08)!important;
+  }
+  .main>.topbar>.topbrand{display:flex!important;align-items:center!important;flex:0 0 auto!important;margin:0 8px 0 0!important;text-decoration:none!important}
+  .main>.topbar>.topbrand .mark{width:34px!important;height:34px!important;border-radius:8px!important;font-size:11px!important}
+  .main>.topbar>.topactions{margin-left:auto!important;flex:0 1 auto!important;min-width:0!important;flex-shrink:0!important}
+  .main>.content{padding-top:82px!important}
+  html[data-theme="dark"] .main>.topbar{background:rgba(11,18,32,.97)!important;border-color:#293b52!important}
+}
+@media(min-width:721px){.main>.topbar>.topbrand{display:none!important}}
+
+/* Overview alignment and readable summary tiles are identical in both themes. */
+.pagehead{align-items:flex-start!important}
+.headmeta{text-align:left!important;align-self:flex-start!important}
+html[data-theme="dark"] .overview-summary-metrics .metric{
+  background:#172235!important;border:1px solid #3a4a62!important;color:#edf3fc!important;
+}
+html[data-theme="dark"] .overview-summary-metrics .metriclabel,
+html[data-theme="dark"] .overview-summary-metrics .metricnote{color:#b3c0d2!important}
+html[data-theme="dark"] .overview-summary-metrics .metricvalue{color:#f3f7ff!important}
+html[data-theme="dark"] .overview-summary-metrics .metric:hover{background:#1d2d45!important}
+html[data-theme="dark"] .status,
+html[data-theme="dark"] .intelfoot{color:#b3c0d2!important}
+html[data-theme="dark"] .sectiontitle{color:#dce7f7!important}
+html[data-theme="dark"] .sectionmeta{color:#b3c0d2!important}
+html[data-theme="dark"] .intelitem b,
+html[data-theme="dark"] .emptytitle{color:#f3f7ff!important}
+html[data-theme="dark"] .intelitem p{color:#b3c0d2!important}
+html[data-theme="dark"] .emptybox{background:#202d42!important;border-color:#405675!important;color:#b3c0d2!important}
+html[data-theme="dark"] .emptybox b{color:#f3f7ff!important}
+
+/* Portfolio and Research use the same restrained navy search/panel treatment as Watchlist. */
+html[data-theme="dark"] .content .page{
+  background:transparent!important;color:#edf3fc!important;
+}
+html[data-theme="dark"] .content .page .form,
+html[data-theme="dark"] .content .page .search,
+html[data-theme="dark"] .content .page .panel{
+  background:#172235!important;color:#edf3fc!important;border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .page .summary>div{
+  background:#202d42!important;color:#edf3fc!important;border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .page input,
+html[data-theme="dark"] .content .page textarea,
+html[data-theme="dark"] .content .page select{
+  background:#0e1929!important;color:#edf3fc!important;border-color:#52627a!important;
+}
+html[data-theme="dark"] .content .page input::placeholder{color:#9aabc0!important;opacity:1}
+html[data-theme="dark"] .content .page label,
+html[data-theme="dark"] .content .page small,
+html[data-theme="dark"] .content .page .empty,
+html[data-theme="dark"] .content .page .meta,
+html[data-theme="dark"] .content .page .panelHead span,
+html[data-theme="dark"] .content .page footer{color:#b3c0d2!important}
+html[data-theme="dark"] .content .page h1,
+html[data-theme="dark"] .content .page h2,
+html[data-theme="dark"] .content .page h3,
+html[data-theme="dark"] .content .page b{color:#edf3fc!important}
+html[data-theme="dark"] .content .page .item,
+html[data-theme="dark"] .content .page .tableWrap th,
+html[data-theme="dark"] .content .page .tableWrap td{border-color:#3a4a62!important}
+html[data-theme="dark"] .content .page .item p,
+html[data-theme="dark"] .content .page .tableWrap th,
+html[data-theme="dark"] .content .page .tableWrap td small{color:#b3c0d2!important}
+
+/* Stronger blue selected state for the Dark theme toggle. */
+html[data-theme="dark"] .theme-switch button.selected{
+  background:#3978f6!important;color:#fff!important;border:1px solid #8fb5ff!important;
+  box-shadow:0 0 0 2px rgba(143,181,255,.24),0 2px 8px rgba(0,0,0,.28)!important;
+}
