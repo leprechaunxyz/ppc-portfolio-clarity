@@ -30,3 +30,12 @@ test("scheduled monitoring has bounded Base wallet transfer scans with an explic
   assert.match(worker, /tokenRegistryReady/);
   assert.match(worker, /transfer_status/);
 });
+
+test("Base transfer alerts use verified token decimals and fail closed when decimals are unknown", () => {
+  assert.match(worker, /SELECT address,decimals FROM token_monitoring_state WHERE symbol/);
+  assert.match(worker, /const decimals=token\.decimals!==null&&token\.decimals!==undefined&&token\.decimals!==""/);
+});
+
+test("Base transfer RPC logs must match the monitored contract and requested block window", () => {
+  assert.match(worker, /decoded\.address!==token\.address\|\|decoded\.blockNumber<range\.fromBlock\|\|decoded\.blockNumber>range\.toBlock/);
+});
