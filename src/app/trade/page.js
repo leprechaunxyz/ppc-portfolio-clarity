@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
+import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const shell = { background:"#fff", border:"1px solid #e3e8ef", borderRadius:12, padding:18 };
@@ -269,7 +270,7 @@ export default function TradePage() {
   }
 
   async function approveExactAmount() {
-    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || !quote.quote.approvalSpender || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || String(quote.quote.approvalSpender || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(quote.quote.sellToken || "").toLowerCase() !== String(quoteRequest?.sellToken || "").toLowerCase() || String(quote.quote.sellAmount || "") !== String(quoteRequest?.sellAmount || "") || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     setError("");
     setApprovalBusy(true);
@@ -338,7 +339,7 @@ export default function TradePage() {
       String(firmQuote.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
       String(firmQuote.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
       String(firmQuote.sellAmount || "") === String(quoteRequest.sellAmount || "");
-    if (!requestMatchesFirmQuote || String(quoteRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase()) {
+    if (!requestMatchesFirmQuote || String(quoteRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase() || String(firmQuote.allowanceTarget || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(firmQuote.transaction?.to || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(firmQuote.transaction?.data || "")) || String(firmQuote.transaction?.value ?? "0") !== "0") {
       setFirmQuote(null);
       setError("The wallet or trade details changed after this quote was prepared. Request a fresh route.");
       return;
