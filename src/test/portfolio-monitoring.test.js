@@ -28,7 +28,7 @@ test("only complete real scans for the same authenticated wallet can auto-enroll
 });
 
 test("monitoring enrollment requires a unique ticker-to-exact-contract registry match",()=>{
-  const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings:[...holdings,{address:"0xffffffffffffffffffffffffffffffffffffffff",symbol:"DUP"}],registryAssets,scanComplete:true,demoMode:false});
+  const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings:[...holdings,{address:"0xffffffffffffffffffffffffffffffffffffffff",symbol:"DUP"}],registryAssets,registryComplete:true,scanComplete:true,demoMode:false});
   assert.deepEqual(plan.symbols,["AAPLX","NVDAX"]);
   assert.deepEqual(plan.assets,[
     {address:"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",symbol:"AAPLX"},
