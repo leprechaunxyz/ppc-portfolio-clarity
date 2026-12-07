@@ -115,3 +115,11 @@ test("does not double-count provider fees when fee inclusion semantics are unkno
   assert.equal(result.netOutputComparable,false);
   assert.match(result.netOutputReason,/not independently verified/);
 });
+
+test("ranks routes by estimated net output only when every provider has comparable economics",()=>{
+  const a={provider:"A",quoteType:"indicative",chainId:8453,sellToken,buyToken,sellAmount:"100",buyAmount:"200",minBuyAmount:"190",routeEconomics:{netOutputComparable:true,netOutputAmount:"180"}};
+  const b={provider:"B",quoteType:"indicative",chainId:8453,sellToken,buyToken,sellAmount:"100",buyAmount:"195",minBuyAmount:"194",routeEconomics:{netOutputComparable:true,netOutputAmount:"188"}};
+  assert.deepEqual(compareIndicativeRoutes([a,b]).map(x=>x.provider),["B","A"]);
+  b.routeEconomics.netOutputComparable=false;
+  assert.deepEqual(compareIndicativeRoutes([a,b]).map(x=>x.provider),["A","B"]);
+});
