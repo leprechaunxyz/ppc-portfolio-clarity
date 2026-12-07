@@ -3008,3 +3008,32 @@ html[data-theme="dark"] .content [style*="color: #a66a13"],
 html[data-theme="dark"] .content [style*="color:#a66a13"],
 html[data-theme="dark"] .content [style*="color: #a86b16"],
 html[data-theme="dark"] .content [style*="color:#a86b16"]{color:#f0c276!important}
+
+/* Cloud Sync popover and wallet-signature dialog live outside .content. */
+html[data-theme="dark"] .topbar .topactions>section{
+  background:var(--surface)!important;color:var(--text)!important;
+  border-color:var(--line2)!important;box-shadow:0 18px 55px rgba(0,0,0,.48)!important;
+}
+html[data-theme="dark"] .topbar .topactions>section b,
+html[data-theme="dark"] .topbar .topactions>section h2,
+html[data-theme="dark"] .topbar .topactions>section strong{color:var(--text)!important}
+html[data-theme="dark"] .topbar .topactions>section p,
+html[data-theme="dark"] .topbar .topactions>section small,
+html[data-theme="dark"] .topbar .topactions>section label,
+html[data-theme="dark"] .topbar .topactions>section summary{color:var(--muted)!important}
+html[data-theme="dark"] .topbar .topactions>section a{color:#a9c8ff!important}
+html[data-theme="dark"] .topbar .topactions>section input,
+html[data-theme="dark"] .topbar .topactions>section select{background:#0e1929!important;color:var(--text)!important;border-color:var(--line2)!important}
+html[data-theme="dark"] .topbar .topactions>section button{
+  background:var(--surface2)!important;color:var(--text)!important;border-color:var(--line2)!important;
+}
+html[data-theme="dark"] .topbar .topactions>section button[style*="background: rgb(36, 91, 214)"],
+html[data-theme="dark"] .topbar .topactions>section button[style*="background: #245bd6"]{
+  background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important;
+}
+html[data-theme="dark"] .topbar .topactions>section button[style*="background: transparent"]{background:transparent!important;color:var(--muted)!important}
+html[data-theme="dark"] .topbar .topactions [role="dialog"]>div{
+  background:var(--surface)!important;color:var(--text)!important;border-color:var(--line2)!important;
+}
+html[data-theme="dark"] .topbar .topactions [role="dialog"] p{color:var(--muted)!important}
+html[data-theme="dark"] .topbar .topactions [role="dialog"] b{color:var(--text)!important}
