@@ -120,10 +120,20 @@ export default function TradePanel({ asset, marketQuote }) {
   useEffect(() => {
     if (!walletProvider) { setChainId(null); return; }
     let active = true;
-    new BrowserProvider(walletProvider).getNetwork()
-      .then(network => active && setChainId(Number(network.chainId)))
-      .catch(() => active && setChainId(null));
-    return () => { active = false; };
+    const refreshNetwork = () => {
+      new BrowserProvider(walletProvider).getNetwork()
+        .then(network => active && setChainId(Number(network.chainId)))
+        .catch(() => active && setChainId(null));
+    };
+    refreshNetwork();
+    // EIP-1193 providers can change chains without changing provider identity.
+    // Keep the UI's network gate synchronized with the wallet's actual chain.
+    walletProvider.on?.("chainChanged", refreshNetwork);
+    return () => {
+      active = false;
+      if (typeof walletProvider.removeListener === "function") walletProvider.removeListener("chainChanged", refreshNetwork);
+      else walletProvider.off?.("chainChanged", refreshNetwork);
+    };
   }, [walletProvider]);
 
   if (!asset) return null;
