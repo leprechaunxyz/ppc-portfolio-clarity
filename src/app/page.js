@@ -20,7 +20,7 @@ const ranges = {
 export default function HomePage() {
  const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
  useEffect(() => {
-  const targets = document.querySelectorAll("main > .hero .copy, main > .hero .demoWrap, main > .proof > div, main > .sectionIntro, main > .features > article, main > .processHeading, main > .steps > article, main > .methodCopy, main > .methodList > article, main > .final");
+  const targets = document.querySelectorAll("main > header, main > section, main > section > div, main > section article, main > footer");
   const observer = new IntersectionObserver(entries => entries.forEach(entry => {
    if (entry.isIntersecting) { entry.target.classList.add(styles.revealed); observer.unobserve(entry.target); }
   }), { threshold: 0.14, rootMargin: "0px 0px -44px 0px" });
