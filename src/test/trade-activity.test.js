@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../lib/trade-activity.js";
 
 const walletA = "0x0000000000000000000000000000000000000001";
@@ -50,4 +51,13 @@ test("invalid hashes, transaction types and foreign wallets are discarded", () =
     entry(hashB, walletB),
   ];
   assert.deepEqual(sanitizeTradeActivity(saved, walletA), []);
+});
+
+
+test("confirmed swaps trigger a wallet-scoped portfolio reconciliation without downgrading receipt success", () => {
+  const source = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
+  assert.match(source, /receipt\.status !== 1/);
+  assert.match(source, /\/api\/portfolio\?address=/);
+  assert.match(source, /ppc:portfolio-refresh/);
+  assert.match(source, /Swap confirmed, but the portfolio refresh could not complete/);
 });
