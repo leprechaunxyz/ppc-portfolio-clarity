@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
 
@@ -52,6 +52,8 @@ export default function TradePage() {
   const [swapStatus, setSwapStatus] = useState("");
   const [activity, setActivity] = useState([]);
   const [activityOwner, setActivityOwner] = useState("");
+  const walletAddressRef = useRef("");
+  walletAddressRef.current = walletAddress;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -170,10 +172,18 @@ export default function TradePage() {
     setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
   }
 
-  function updateActivity(hash, status, blockNumber) {
-    const owner = String(walletAddress || "").toLowerCase();
+  function updateActivity(hash, status, blockNumber, ownerOverride) {
+    const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
     if (!owner) return;
-    setActivity(current => updateTradeActivity(current, hash, status, blockNumber, owner));
+    if (String(walletAddressRef.current || "").toLowerCase() === owner) {
+      setActivity(current => updateTradeActivity(current, hash, status, blockNumber, owner));
+      return;
+    }
+    try {
+      const saved = sanitizeTradeActivity(JSON.parse(localStorage.getItem("ppc:trade-activity:" + owner) || "[]"), owner);
+      const updated = updateTradeActivity(saved, hash, status, blockNumber, owner);
+      localStorage.setItem("ppc:trade-activity:" + owner, JSON.stringify(updated));
+    } catch {}
   }
 
   function clearQuotes() {
@@ -226,6 +236,7 @@ export default function TradePage() {
 
   async function approveExactAmount() {
     if (!quote?.quote?.approvalRequired || !quote.quote.approvalSpender || !quoteRequest) return;
+    const transactionWallet = String(walletAddress || "").toLowerCase();
     setError("");
     setApprovalBusy(true);
     try {
@@ -253,10 +264,10 @@ export default function TradePage() {
       });
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
-        updateActivity(transaction.hash, "failed");
+        updateActivity(transaction.hash, "failed", null, transactionWallet);
         throw new Error("The allowance transaction did not confirm successfully.");
       }
-      updateActivity(transaction.hash, "confirmed", receipt.blockNumber);
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
       const refreshed = await postQuote(quoteRequest);
       if (!refreshed.response.ok) throw new Error(refreshed.payload.error || "Approval confirmed, but the route could not be refreshed.");
       setQuote(refreshed.payload);
@@ -287,6 +298,7 @@ export default function TradePage() {
 
   async function confirmSwap() {
     if (!firmQuote?.transaction || !quoteRequest) return;
+    const transactionWallet = String(walletAddress || "").toLowerCase();
     const requestMatchesFirmQuote =
       firmQuote.chainId === 8453 &&
       String(firmQuote.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
