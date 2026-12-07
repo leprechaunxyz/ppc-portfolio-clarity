@@ -76,3 +76,16 @@ test("rejects signatures that omit required request binding", async () => {
   const input = createSignedResponse({ components: ['"@status"', '"content-digest"'] });
   await assert.rejects(() => verifyZeroExSignedResponse(input), /does not cover/);
 });
+
+test("rejects a signed response replayed against different trade parameters", async () => {
+  const input = createSignedResponse();
+  input.requestUrl = input.requestUrl.replace("sellAmount=100", "sellAmount=200");
+  await assert.rejects(() => verifyZeroExSignedResponse(input), /invalid or does not match this request/);
+});
+
+test("rejects a response carrying a non-Swap-API signature tag", async () => {
+  const input = createSignedResponse();
+  const signatureInput = input.headers.get("signature-input").replace('tag="0x-swap-api"', 'tag="other-api"');
+  input.headers.set("signature-input", signatureInput);
+  await assert.rejects(() => verifyZeroExSignedResponse(input), /not tagged as a 0x Swap API response/);
+});
