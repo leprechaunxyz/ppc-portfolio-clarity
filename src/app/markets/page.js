@@ -155,7 +155,7 @@ export default function MarketsPage() {
     <section className={styles.heading}>
       <div className={styles.eyebrow}>BASE MAINNET · AGGREGATED MARKET DATA</div>
       <h1>Markets</h1>
-      <p>Explore and compare observed market prices, 24-hour moves, liquidity and trading volume for verified tokenized stocks. PPC aggregates public Base DEX pool data; it does not execute trades.</p>
+      <p>Explore verified tokenized stocks, compare observed Base DEX prices and liquidity, then open the Trade workspace to request an indicative route for supported assets.</p><a href="/trade" style={{display:"inline-flex",marginTop:10,padding:"9px 13px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:10,fontWeight:750,textDecoration:"none"}}>Open Trade workspace ↗</a>
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
@@ -221,7 +221,7 @@ export default function MarketsPage() {
       </div>}
       {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
       {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
-      <div className={styles.footnote}>DEX pool observations are informational market data, not executable quotes. Liquidity and prices may be fragmented or thin. PPC does not route, sign, approve or submit transactions. Use an independent provider if you choose to trade.</div>
+      <div className={styles.footnote}>DEX pool observations are not executable quotes. The Trade workspace requests time-bound indicative routes for supported assets; firm quotes and wallet-confirmed execution are a separate stage. PPC never takes custody of user funds.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
   </>;

@@ -245,7 +245,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10,margin:"16px 0"}}>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Saved companies</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
-          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Read-only</div></article>
+          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Wallet controlled</div></article>
         </div>
         <p style={{color:"#64748b",fontSize:11,lineHeight:1.7}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",margin:"22px 0 10px"}}>Workspace configuration</h3>
@@ -260,6 +260,6 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         {settingsMessage&&<p role="status" style={{color:"#245bd6",fontSize:11}}>{settingsMessage}</p>}
       </section>}
 
-      <footer style={{borderTop:"1px solid #e3e8ef",marginTop:34,paddingTop:16,color:"#8794a6",fontSize:10}}>Independent research context. Read-only. Informational only; not investment advice.</footer>
+      <footer style={{borderTop:"1px solid #e3e8ef",marginTop:34,paddingTop:16,color:"#8794a6",fontSize:10}}>Independent research context. Market data is informational; any trade requires your explicit wallet authorization. Not investment advice.</footer>
   </>;
 }

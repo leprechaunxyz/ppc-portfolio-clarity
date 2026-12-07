@@ -91,12 +91,12 @@ useEffect(() => {
               <h1>Overview</h1>
               <p>A consolidated view of supported assets, tracked companies and issuer developments across your research workspace.</p>
             </div>
-            <div className="headmeta">BASE MAINNET<br/>READ-ONLY INTELLIGENCE</div>
+            <div className="headmeta">BASE MAINNET<br/>DEX AGGREGATION + AI</div>
           </div>
 
           <section className="metricgrid overview-summary-metrics" aria-label="Portfolio summary">
             <article className="metric"><div className="metriclabel">Saved companies</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
-            <article className="metric"><div className="metriclabel">Money Train</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Mirrors Saved Companies</div></article>
+            <article className="metric"><div className="metriclabel">DEX price coverage</div><div className="metricvalue">{marketCoverage}</div><div className="metricnote">{marketCoveragePct.toFixed(0)}% of tracked assets</div></article>
             <article className="metric"><div className="metriclabel">Supported assets</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Verified registry records</div></article>
             <article className="metric"><div className="metriclabel">Issuer updates</div><div className="metricvalue">{news.length}</div><div className="metricnote">Latest discovery feed items</div></article>
           </section>

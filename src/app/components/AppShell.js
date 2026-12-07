@@ -27,6 +27,7 @@ const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
   ["Markets","/markets","↗","Aggregated market prices, liquidity and venue observations"],
+  ["Trade","/trade","⇄","Compare routes and prepare wallet-authorized trades"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Signals","/signals","⌁","Issuer events and priority developments"],
   ["Research","/research","⌕","Search company news and source material"],
@@ -42,6 +43,7 @@ const NAV = [
 const ICON_PATHS = {
   home:"M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7",
   portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
+  trade:"M4 7h16M4 17h16M8 7l4 5 4-5M8 17l4-5 4 5",
   watchlist:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   signals:"M3 12h4l3-8 4 16 3-8h4",
   research:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
@@ -155,9 +157,9 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span className="brandname">PORTFOLIO CLARITY</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
       </div>
-      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · MARKET DATA</div><div className="sidehint">Independent market intelligence. Wallet access is read-only.</div></div>
+      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · DEX AGGREGATION</div><div className="sidehint">Non-custodial trading. You review and authorize every transaction in your wallet.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
@@ -174,10 +176,10 @@ export default function AppShell({ title, children }) {
       <section ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
         <div className="mobile-nav-sections">{[
-          {title:"Portfolio",items:NAV.slice(0,4)},
-          {title:"Intelligence",items:NAV.slice(4,10)},
-          {title:"Workspace",items:NAV.slice(10)}
-        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
+          {title:"Portfolio",items:NAV.slice(0,5)},
+          {title:"Intelligence",items:NAV.slice(5,11)},
+          {title:"Workspace",items:NAV.slice(11)}
+        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>
   </div>;

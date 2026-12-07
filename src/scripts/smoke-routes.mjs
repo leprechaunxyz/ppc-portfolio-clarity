@@ -10,6 +10,7 @@ const routes = [
   ["/watchlist", "Watchlist"],
   ["/portfolio", "Portfolio"],
   ["/markets", "Markets"],
+  ["/trade", "Trade tokenized equities"],
   ["/research", "Research"],
   ["/signals", "Signals"],
   ["/investigations", "Investigations"],
@@ -59,8 +60,10 @@ try {
     process.stdout.write("PASS " + path + "\n");
   }
 
-  const tradeQuoteMethod = await fetch(origin + "/api/trade-quote");
-  assert.equal(tradeQuoteMethod.status, 405, "trade quote endpoint must reject GET and require a validated POST payload");
+  const tradeStatus = await fetch(origin + "/api/trade-quote");
+  assert.equal(tradeStatus.status, 200, "trade quote endpoint should expose its safe configuration status");
+  const tradeStatusPayload = await tradeStatus.json();
+  assert.equal(tradeStatusPayload.chainId, 8453, "trade routing must remain Base-only");
   for (const endpoint of ["rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
     const response = await fetch(origin + "/api/" + endpoint);
     assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable");

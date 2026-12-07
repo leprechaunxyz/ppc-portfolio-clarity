@@ -9,6 +9,24 @@ const INTEGER = /^[0-9]+$/;
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET") {
+    const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(value => /^[A-Z]{2}$/.test(value));
+    let assetRules = {};
+    try {
+      const parsed = JSON.parse(process.env.RWA_ASSET_RULES || "{}");
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) assetRules = parsed;
+    } catch {}
+    const eligibilityPolicyConfigured = allowedCountries.length > 0 && Object.keys(assetRules).length > 0;
+    const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
+    return res.status(200).json({
+      chainId: BASE_CHAIN_ID,
+      provider: "0x Swap API",
+      routingConfigured,
+      eligibilityPolicyConfigured,
+      tradingEnabled: routingConfigured && eligibilityPolicyConfigured,
+      supportedSpendTokens: [{ address: BASE_USDC, symbol: "USDC", decimals: 6 }],
+    });
+  }
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.ZERO_EX_API_KEY) {
     return res.status(503).json({ error: "DEX routing is not configured. Add ZERO_EX_API_KEY as a server-side Worker secret." });

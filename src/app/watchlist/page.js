@@ -133,7 +133,7 @@ export default function WatchlistPage() {
         </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
-      <footer className={styles.footer}>PPC · Read-only portfolio intelligence on Base</footer>
+      <footer className={styles.footer}>PPC · Tokenized-equity discovery and trading watchlist on Base</footer>
     </>
   );
 }

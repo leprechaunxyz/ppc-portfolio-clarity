@@ -37,6 +37,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
     if(!address||loadedAddress!==address)return;
     try{localStorage.setItem("ppc:investigation-chat:"+address.toLowerCase(),JSON.stringify(messages.slice(-50)));}catch{}
   },[address,messages,loadedAddress]);
+  const selectedCompany=companies.find(item=>item.address===address);
   function changeCompany(value){setAddress(value);setLoadedAddress("");setMessages([]);setError("");}
   async function send(event){
     event.preventDefault();
@@ -73,6 +74,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
           <div style={{fontSize:9,fontWeight:800,letterSpacing:".1em",color:"#245bd6"}}>{message.intent.kind==="clarify"?"TRADE DETAILS NEEDED":"TRADE INTENT RECOGNIZED · NOT EXECUTABLE"}</div>
           <div style={{fontSize:10,lineHeight:1.7,color:"#34445c",marginTop:6}}>Action: {message.intent.side||"—"} · Asset: {message.intent.assetQuery||"not resolved"} · Amount: {message.intent.amount?message.intent.amount.value+" "+message.intent.amount.denomination:"not specified"}{message.intent.spendTokenSymbol?" · Pay with: "+message.intent.spendTokenSymbol:""}</div>
           <small style={{display:"block",fontSize:9,color:"#718096",marginTop:6}}>Stage: {message.intent.stage||"clarification"} · No quote, approval, signature or transaction has been created.</small>
+          {message.intent.kind==="prepare_trade"&&selectedCompany&&<a href={"/trade?assetAddress="+encodeURIComponent(selectedCompany.address)+"&side="+encodeURIComponent(message.intent.side==="sell"?"sell":"buy")+"&amount="+encodeURIComponent(message.intent.amount?.value||"")+"&denomination="+encodeURIComponent(message.intent.amount?.denomination||"")} style={{display:"inline-flex",marginTop:9,padding:"8px 11px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:9,fontWeight:800,textDecoration:"none"}}>Continue to Trade workspace ↗</a>}
         </div>}
         {message.sources?.length>0&&<div style={{borderTop:"1px solid #e3e8ef",marginTop:12,paddingTop:8}}><b style={{fontSize:9,color:"#245bd6",letterSpacing:".1em"}}>SOURCES</b>{message.sources.map((source,i)=><div key={source.url||i} style={{padding:"6px 0"}}><a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"#245bd6",fontWeight:650}}>{source.title} ↗</a><small style={{display:"block",fontSize:9,color:"#718096"}}>{source.publisher||"External source"} · {source.publishedAt||"Date unavailable"}</small></div>)}</div>}
         {message.filings?.length>0&&<div style={{borderTop:"1px solid #e3e8ef",marginTop:8,paddingTop:8}}><b style={{fontSize:9,color:"#245bd6",letterSpacing:".1em"}}>SEC FILINGS</b>{message.filings.map((filing,i)=><div key={filing.url||i} style={{padding:"5px 0"}}><a href={filing.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"#245bd6"}}>{filing.title} ↗</a></div>)}</div>}
