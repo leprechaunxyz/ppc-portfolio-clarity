@@ -63,8 +63,6 @@ export default function OverviewPage() {
             <div className="headmeta">BASE MAINNET<br/>READ-ONLY INTELLIGENCE</div>
           </div>
 
-          <CloudSync />
-
           <section className="metricgrid" aria-label="Portfolio summary">
             <article className="metric"><div className="metriclabel">Saved companies</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
             <article className="metric"><div className="metriclabel">Money Train</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Mirrors Saved Companies</div></article>
