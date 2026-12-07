@@ -230,3 +230,19 @@
   .hero{padding:54px 0 50px;gap:28px}
   .lede{font-size:15px}
 }
+
+/* Scroll-triggered landing-page reveals, with reduced-motion support */
+.home [data-landing-reveal]{opacity:0;transform:translateY(24px);transition:opacity .72s cubic-bezier(.2,.75,.25,1),transform .72s cubic-bezier(.2,.75,.25,1)}
+.home [data-landing-reveal].is-visible{opacity:1;transform:translateY(0)}
+.home [data-landing-reveal].is-visible .steps article{animation:landingStepIn .62s cubic-bezier(.2,.75,.25,1) both}
+.home [data-landing-reveal].is-visible .steps article:nth-child(2){animation-delay:90ms}
+.home [data-landing-reveal].is-visible .steps article:nth-child(3){animation-delay:180ms}
+.home [data-landing-reveal].is-visible .methodList article{animation:landingStepIn .55s cubic-bezier(.2,.75,.25,1) both}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(2){animation-delay:70ms}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(3){animation-delay:140ms}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(4){animation-delay:210ms}
+@keyframes landingStepIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  .home [data-landing-reveal],.home [data-landing-reveal].is-visible{opacity:1;transform:none;transition:none}
+  .home [data-landing-reveal].is-visible .steps article,.home [data-landing-reveal].is-visible .methodList article{animation:none}
+}
