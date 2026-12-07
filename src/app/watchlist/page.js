@@ -77,13 +77,13 @@ export default function WatchlistPage() {
     if (savedAddresses.has(company.address.toLowerCase())) return;
     const next = [...saved, { address: company.address, name: company.name, symbol: company.symbol }];
     persist(next);
-    setNotice(company.name + " added to Saved Companies and Money Train.");
+    setNotice(company.name + " added to your Watchlist.");
   }
 
   function removeCompany(address) {
     const next = saved.filter((item) => item.address.toLowerCase() !== address.toLowerCase());
     persist(next);
-    setNotice("Company removed from Saved Companies and Money Train.");
+    setNotice("Company removed from your Watchlist.");
   }
 
   return (
@@ -92,7 +92,7 @@ export default function WatchlistPage() {
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
         <h1>Watchlist</h1>
-        <p>Search verified tokenized stocks on Base. Add a company once and it appears in both Saved Companies and Money Train.</p>
+        <p>Search the supported Base asset registry and keep the companies you want to follow in one place.</p>
       </section>
 
       <section className={styles.searchPanel}>
@@ -116,7 +116,7 @@ export default function WatchlistPage() {
       </section>}
 
       <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Saved Companies</h2><span>{saved.length} saved on this device</span></div>
+        <div className={styles.panelHead}><h2>Your Watchlist</h2><span>{saved.length} saved on this device</span></div>
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
           <div><strong>{company.name}</strong><small>{company.symbol} · Base Mainnet verified</small></div>
           <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
@@ -124,15 +124,6 @@ export default function WatchlistPage() {
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
-      <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Money Train</h2><span>{saved.length} companies automatically tracked</span></div>
-        <div className={styles.syncBadge}>SYNCED TO SAVED COMPANIES</div>
-        {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
-          <div><strong>{company.name}</strong><small>{company.symbol} · Saved company</small></div>
-          <span className={styles.saved}>✓ On Money Train</span>
-        </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
-        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
-      </section>
       <footer className={styles.footer}>PPC · Tokenized-equity discovery and trading watchlist on Base</footer>
     </>
   );
