@@ -74,3 +74,45 @@
 .home .launch,.home .primary{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
 .home .mockcell,.home .chartBox,.home .signalBox{background:#fff!important;color:#172235}
 .home .tabs button.selected,.home .ranges button.selected{background:#eaf0fc!important;color:#174bbd!important}
+
+
+/* Landing-page readability and centered section rhythm. */
+.actions{width:min(100%,470px);margin-inline:auto;display:flex;gap:12px;align-items:stretch}
+.actions>*{flex:1 1 0;width:50%;min-width:0;min-height:48px;justify-content:center}
+.actions .secondary{display:inline-flex;align-items:center;justify-content:center;padding:14px 20px;border:1px solid var(--line2);border-radius:12px;background:#fff;font-weight:750}
+.lede{font-size:15px;line-height:1.8}
+.assurance{width:min(100%,650px);display:block;overflow:hidden;white-space:nowrap;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.assuranceTrack{display:flex;width:max-content;align-items:center;gap:14px;animation:assuranceTicker 24s linear infinite}
+.assuranceTrack>span{flex:0 0 auto;font-size:10px;line-height:1.4;letter-spacing:.09em;font-weight:700;color:#526174}
+.assuranceTrack .baseWithMark{color:#245bd6}
+@keyframes assuranceTicker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.process{grid-template-columns:1fr;gap:30px}
+.processHeading{text-align:center;margin:0 auto 8px}
+.processHeading p{margin-inline:auto}
+.steps article{text-align:center;border-left:0;border-top:1px solid var(--line);padding:18px 12px}
+.steps article>div{max-width:230px;margin:0 auto}
+.steps p{max-width:34ch;margin:0 auto;font-size:12px;line-height:1.75}
+.method{grid-template-columns:1fr;gap:35px}
+.methodCopy{text-align:center;max-width:780px;margin:0 auto}
+.methodCopy p{font-size:13px;line-height:1.8;margin-inline:auto}
+.methodCopy .textLink{display:flex;justify-content:center;align-items:center;margin-inline:auto}
+.methodList article{grid-template-columns:34px minmax(0,1fr);max-width:780px;width:100%;margin-inline:auto}
+.methodList article section{text-align:left}
+.methodList strong{font-size:12px}
+.methodList p{font-size:12px;line-height:1.75}
+.sectionIntro p,.processHeading p,.final p,.proof span,.features p{font-size:12px;line-height:1.8}
+.final p{font-size:13px}
+@media(max-width:720px){
+ .home{font-size:13px}
+ .lede{font-size:14px;line-height:1.8}
+ .actions{width:100%;gap:9px}
+ .actions>*{min-height:48px;padding:12px 10px;font-size:10px}
+ .assurance{margin-top:24px;width:100%}
+ .assuranceTrack>span{font-size:10px}
+ .proof span,.features p,.steps p,.methodCopy p,.methodList p,.sectionIntro p,.processHeading p,.final p{font-size:12px!important;line-height:1.75}
+ .processHeading,.methodCopy,.final{text-align:center!important}
+ .methodCopy .textLink{justify-content:center}
+ .methodList article{grid-template-columns:26px minmax(0,1fr);gap:10px}
+ .methodList strong{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){.assuranceTrack{animation:none;transform:none}.assurance{mask-image:none}}
