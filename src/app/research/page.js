@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
-import styles from "./research.module.css";\nimport Pagination from "../components/Pagination";
+import styles from "./research.module.css";
+import Pagination from "../components/Pagination";
 
 export default function ResearchPage(){
  const [query,setQuery]=useState(""),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[searched,setSearched]=useState(false),[page,setPage]=useState(1);
