@@ -74,6 +74,11 @@ export default function TradePanel({ asset, marketQuote }) {
   }, [asset?.address, side]);
 
   useEffect(() => {
+    setQuote(null);
+    setStatus("");
+  }, [walletAddress]);
+
+  useEffect(() => {
     if (!walletProvider) { setChainId(null); return; }
     let active = true;
     new BrowserProvider(walletProvider).getNetwork()
@@ -126,6 +131,8 @@ export default function TradePanel({ asset, marketQuote }) {
       const network = await provider.getNetwork();
       if (Number(network.chainId) !== 8453) throw new Error("Switch your wallet to Base Mainnet first.");
       const signer = await provider.getSigner();
+      const signerAddress = await signer.getAddress();
+      if (signerAddress.toLowerCase() !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a new quote.");
       const spender = quote.allowanceTarget;
       if (!spender) throw new Error("The quote did not return a valid approval target.");
       const token = new Contract(sellToken, ERC20_ABI, signer);
