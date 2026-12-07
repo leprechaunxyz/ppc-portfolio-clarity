@@ -1,35 +1,8 @@
 import { classifyAgentIntentWithHistory, validateResolvedTradeIntent } from "../lib/agent-intent.js";
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
+import { resolveVerifiedTradeAsset } from "../lib/trade-asset-resolution.js";
 
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
-
-function normalizeAssetLookup(value) {
-  return String(value || "")
-    .toLowerCase()
-    .replace(/\b(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|stock|equity|token)\b/g, "")
-    .replace(/[^a-z0-9]/g, "");
-}
-
-async function resolveTradeAsset(intent, selectedAddress) {
-  const registry = await fetchCoinbaseTokenRegistry();
-  const requested = normalizeAssetLookup(intent.assetQuery);
-  if (!requested) return { error: "Which verified tokenized stock do you want to trade?" };
-
-  const selected = registry.tokens.find(token => token.address === selectedAddress.toLowerCase());
-  if (selected && [selected.name, selected.symbol].some(value => normalizeAssetLookup(value) === requested)) {
-    return { asset: selected };
-  }
-
-  const matches = registry.tokens.filter(token =>
-    normalizeAssetLookup(token.symbol) === requested || normalizeAssetLookup(token.name) === requested
-  );
-  if (matches.length !== 1) {
-    return { error: matches.length > 1
-      ? "That asset name matches more than one verified token. Please specify its exact ticker."
-      : "I couldn't match that asset to the verified Base tokenized-stock registry. Please use its exact ticker or issuer name." };
-  }
-  return { asset: matches[0] };
-}
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -52,7 +25,8 @@ export default async function handler(req, res) {
   let intent = classifyAgentIntentWithHistory(question, history, { selectedAsset: { name: company, symbol }, chainId: 8453 });
   if (intent.kind === "prepare_trade") {
     try {
-      const resolution = await resolveTradeAsset(intent, address);
+      const registry = await fetchCoinbaseTokenRegistry();
+      const resolution = resolveVerifiedTradeAsset(intent, registry.tokens, address);
       if (resolution.error) {
         intent = { ...intent, kind: "clarify", missingFields: ["asset"], clarification: resolution.error };
       } else {
