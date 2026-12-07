@@ -58,10 +58,8 @@ try {
     }
     process.stdout.write("PASS " + path + "\n");
   }
-  const quoteApi = await fetch(origin + "/api/trade-quote");
-  assert.equal(quoteApi.status, 400, "trade quote API should be registered and validate missing parameters");
-  const quoteError = await quoteApi.json();
-  assert.match(quoteError.error || "", /valid Base token address/i, "trade quote API should reject missing token and wallet addresses");
+  const retiredTradeApi = await fetch(origin + "/api/trade-quote");
+  assert.equal(retiredTradeApi.status, 404, "trade execution API must remain unavailable in aggregator mode");
 
   process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
 } finally {
