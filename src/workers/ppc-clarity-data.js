@@ -214,8 +214,7 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
        const logs=await baseRpcRequest(env.BASE_RPC_URL,"eth_getLogs",[filter]);
        if(!Array.isArray(logs))throw new Error("Base RPC returned malformed eth_getLogs data");
        for(const log of logs){
-        const decoded=decodeTransferLog(log);
-        if(decoded.address!==token.address||decoded.blockNumber<range.fromBlock||decoded.blockNumber>range.toBlock)throw new Error("Base RPC returned a transfer log outside the requested token or block range");
+        const decoded=decodeTransferLog(log,{tokenAddress:token.address,fromBlock:range.fromBlock,toBlock:range.toBlock});
         seenLogs.set(decoded.transactionHash+":"+decoded.logIndex,decoded);
        }
       }
