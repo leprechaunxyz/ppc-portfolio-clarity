@@ -57,6 +57,7 @@ test("Portfolio page only enrolls complete scans through matching signed Cloud S
   assert.match(page,/registryComplete/);
   assert.match(page,/registryAssets,registryComplete,monitoringRetry/);
   assert.match(page,/\/api\/reviews\?action=alerts/);
+  assert.match(page,/tokenAddress:asset\.address/);
   assert.match(page,/credentials:"include"/);
 });
 
