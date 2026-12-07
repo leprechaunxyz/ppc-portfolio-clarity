@@ -131,3 +131,27 @@ test("trade quote API uses normalized Coinbase registry NAV fields for valuation
   assert.match(source,/asset\.navPrice/);
   assert.doesNotMatch(source,/asset\.nav_price/);
 });
+
+
+test("firm quote exposes a local freshness cap without claiming provider-supplied expiry", async () => {
+  const { normalizeZeroExFirmQuote, BASE_ALLOWANCE_HOLDER } = await import("../lib/zeroex-quote.js");
+  const response = {
+    liquidityAvailable:true,
+    sellToken,
+    buyToken,
+    sellAmount:"100",
+    buyAmount:"200",
+    minBuyAmount:"199",
+    route:{fills:[{from:sellToken,to:buyToken,source:"Uniswap",proportionBps:"10000"}]},
+    balance:{actual:"100",expected:"100",token:sellToken},
+    tokenMetadata:{buyToken:{buyTaxBps:"0"},sellToken:{sellTaxBps:"0"}},
+    allowanceTarget:BASE_ALLOWANCE_HOLDER,
+    transaction:{to:BASE_ALLOWANCE_HOLDER,data:"0x1234",value:"0",gas:"250000",gasPrice:"1000000"},
+    zid:"firm-quote-test"
+  };
+  const firm=normalizeZeroExFirmQuote(response,{sellToken,buyToken,sellAmount:"100"});
+  assert.equal(firm.validityBasis,"PPC local freshness cap; provider response does not expose a verified expiry timestamp.");
+  assert.ok(Date.parse(firm.issuedAt)>0);
+  assert.ok(Date.parse(firm.expiresAt)>Date.parse(firm.issuedAt));
+  assert.ok(Date.parse(firm.expiresAt)-Date.parse(firm.issuedAt)<=30050);
+});

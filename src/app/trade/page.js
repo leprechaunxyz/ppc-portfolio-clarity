@@ -363,12 +363,34 @@ export default function TradePage() {
       const signerAddress = (await signer.getAddress()).toLowerCase();
       if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh quote.");
       const txData = firmQuote.transaction;
+      const txValue = BigInt(txData.value || "0");
+      const txGas = BigInt(txData.gas);
+      const txGasPrice = BigInt(txData.gasPrice);
+      if (txGas <= 0n || txGas > 10000000n || txGasPrice <= 0n || txValue !== 0n) {
+        throw new Error("The firm quote contains unsafe transaction fee or value parameters.");
+      }
+      if (Date.now() >= expiryTime) {
+        setFirmQuote(null);
+        throw new Error("The firm quote expired before simulation. Request a fresh route.");
+      }
+      // Simulate the exact provider transaction from the connected wallet against current Base state.
+      await provider.call({ from: signerAddress, to: txData.to, data: txData.data, value: txValue });
+      const latestNetwork = await provider.getNetwork();
+      const latestSigner = (await provider.getSigner()).address.toLowerCase();
+      if (latestNetwork.chainId !== 8453n || latestSigner !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
+        setFirmQuote(null);
+        throw new Error("The wallet or network changed during transaction simulation. Request a fresh quote.");
+      }
+      if (Date.now() >= expiryTime) {
+        setFirmQuote(null);
+        throw new Error("The firm quote expired during simulation. Request a fresh route.");
+      }
       const transaction = await signer.sendTransaction({
         to: txData.to,
         data: txData.data,
-        value: BigInt(txData.value || "0"),
-        gasLimit: BigInt(txData.gas),
-        gasPrice: BigInt(txData.gasPrice),
+        value: txValue,
+        gasLimit: txGas,
+        gasPrice: txGasPrice,
       });
       setSwapHash(transaction.hash);
       recordActivity({
