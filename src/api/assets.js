@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     const normalized = [...new Map(tokens.map((token) => {
       const address = String(token.contract_address || "").toLowerCase();
       return [address, {
-      address: token.contract_address,
+      address,
       symbol: token.symbol,
       name: token.name,
       decimals: token.decimals,
