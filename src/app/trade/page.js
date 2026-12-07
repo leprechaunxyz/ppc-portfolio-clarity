@@ -347,10 +347,10 @@ export default function TradePage() {
       });
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
-        updateActivity(transaction.hash, "failed");
+        updateActivity(transaction.hash, "failed", null, transactionWallet);
         throw new Error("The swap transaction reverted. Check the transaction on BaseScan.");
       }
-      updateActivity(transaction.hash, "confirmed", receipt.blockNumber);
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
       setSwapStatus("confirmed");
       setFirmQuote(null);
     } catch (cause) {
