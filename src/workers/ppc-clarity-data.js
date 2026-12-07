@@ -453,8 +453,9 @@ export default {
     for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,checkedAt,message).run();
    }
   }
-  try{await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));try{await ensureTokenMonitoringTable(env);for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run()}catch{}}
-  try{await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200))}
+  let tokenRegistryReady=false;
+  try{await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString());tokenRegistryReady=true}catch(error){console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));try{await ensureTokenMonitoringTable(env);for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run()}catch{}}
+  if(tokenRegistryReady){try{await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200))}}
   }
   await deliverQueuedEmails(env);
  }
