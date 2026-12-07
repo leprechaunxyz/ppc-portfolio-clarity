@@ -1,5 +1,5 @@
-import NativePage from "../components/NativePage";
+import { redirect } from "next/navigation";
 
-export default function Page(){
-  return <NativePage title="Signals" eyebrow="MARKET & ISSUER SIGNALS" description="Review publisher developments and market context for tracked companies." mode="signals" />;
+export default function Page() {
+  redirect("/intelligence?tab=signals");
 }
