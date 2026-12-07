@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styles from "./portfolio.module.css";
 import Pagination from "../components/Pagination";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -26,6 +26,8 @@ export default function PortfolioPage() {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   const [holdingsPage,setHoldingsPage]=useState(1);
+  const [holdingSearch,setHoldingSearch]=useState("");
+  const [holdingSort,setHoldingSort]=useState({key:"name",direction:"asc"});
   const [inspectToken,setInspectToken]=useState(null);
   const [demoMode,setDemoMode]=useState(true);
   const [marketQuotes,setMarketQuotes]=useState({});
@@ -125,6 +127,34 @@ export default function PortfolioPage() {
     const timer = window.setInterval(loadQuotes, 60_000);
     return () => { active = false; window.clearInterval(timer); };
   }, [data, demoMode]);
+
+  const displayedHoldings = useMemo(() => {
+    const term = holdingSearch.trim().toLowerCase();
+    const filtered = holdings.filter(h => !term || [h.name,h.symbol,h.address,h.tokenAddress].some(v => String(v || "").toLowerCase().includes(term)));
+    const getValue = (h,key) => {
+      const quote = marketQuotes[String(h.address || h.tokenAddress || "").toLowerCase()];
+      if (key === "name") return h.name || h.symbol || "";
+      if (key === "balance") return Number(h.balance ?? 0);
+      if (key === "shares") return Number(h.shares ?? h.balance ?? 0);
+      if (key === "priceUsd") return Number(quote?.priceUsd);
+      if (key === "priceChange24h") return Number(quote?.priceChange24h);
+      if (key === "marketValue") { const price = Number(quote?.priceUsd); return price > 0 ? Number(h.balance || 0) * price : null; }
+      if (key === "navPrice") return h.navPrice;
+      return "";
+    };
+    const numeric = new Set(["balance","shares","priceUsd","priceChange24h","marketValue","navPrice"]);
+    return [...filtered].sort((a,b) => {
+      const av = getValue(a,holdingSort.key), bv = getValue(b,holdingSort.key);
+      const am = av == null || av === "" || (numeric.has(holdingSort.key) && !Number.isFinite(Number(av)));
+      const bm = bv == null || bv === "" || (numeric.has(holdingSort.key) && !Number.isFinite(Number(bv)));
+      if (am !== bm) return am ? 1 : -1;
+      if (am) return String(a.name || a.symbol || "").localeCompare(String(b.name || b.symbol || ""));
+      const cmp = numeric.has(holdingSort.key) ? Number(av)-Number(bv) : String(av).localeCompare(String(bv),undefined,{sensitivity:"base"});
+      return cmp * (holdingSort.direction === "asc" ? 1 : -1);
+    });
+  },[holdings,marketQuotes,holdingSearch,holdingSort]);
+  const changeHoldingSort = key => { setHoldingSort(current => ({key,direction:current.key === key && current.direction === "asc" ? "desc" : "asc"})); setHoldingsPage(1); };
+  useEffect(() => setHoldingsPage(1),[holdingSearch]);
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
   const navPricedHoldings=holdings.filter(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
@@ -148,7 +178,7 @@ export default function PortfolioPage() {
     {data&&<section className={styles.panel}><div className={styles.panelHead}><h2>Scan results</h2><span>{demoMode?"SIMULATED SAMPLE":scanLabel}</span></div>
       <div className={styles.summary}><div><small>Supported holdings</small><b>{holdings.length}</b></div><div><small>Wallet</small><b className={styles.address}>{address.slice(0,8)}…{address.slice(-6)}</b></div><div><small>Portfolio value</small><b>{portfolioValueLabel}</b><span className={styles.metricNote}>{portfolioValueNote}</span></div></div>
       {holdings.length>0&&<section className={styles.allocation} aria-label="Portfolio allocation visualization"><div className={styles.allocationHead}><div><b>Portfolio allocation</b><small>Largest supported positions by available reference value</small></div><span>{allocationRows.length} priced positions</span></div>{allocationRows.length?<div className={styles.allocationBody}><div className={styles.allocationBars}>{allocationRows.slice(0,8).map((h,i)=><div className={styles.allocationRow} key={h.address||h.symbol||i}><div className={styles.allocationLabel}><b>{h.name||h.symbol}</b><span>{allocationTotal>0?(h.chartValue/allocationTotal*100).toFixed(1):"0.0"}%</span></div><div className={styles.allocationTrack}><i style={{width:(h.chartValue/allocationTotal*100)+"%"}}/></div><small>{money(h.chartValue)} · {h.chartSource}</small></div>)}</div><div className={styles.allocationTotal}><small>Displayed allocation total</small><b>{money(allocationTotal)}</b><span>DEX value where available; otherwise issuer NAV reference. Mixed-source totals are not performance.</span></div></div>:<p className={styles.empty}>No positive reference values are available to chart yet.</p>}</section>}
-      {holdings.length? <><div className={styles.tableWrap}><table><thead><tr><th>Asset</th><th>B20 tokens</th><th>Share-equivalent</th><th>DEX price / token</th><th>24h</th><th>Market value</th><th>Issuer NAV / share</th></tr></thead><tbody>{holdings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=>{const quote=marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()];const price=Number(quote?.priceUsd);const value=price>0?Number(h.balance||0)*price:null;const change=Number(quote?.priceChange24h);return <tr key={h.address||h.symbol||i}><td><b>{h.name||h.symbol||"Unknown asset"}</b><small>{h.symbol||"—"}</small></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{Number(h.shares ?? h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{price>0?money(price):"Unavailable"}</td><td>{Number.isFinite(change)?<span className={change>0?styles.positive:change<0?styles.negative:""}>{change>0?"+":""}{change.toFixed(2)}%</span>:"—"}</td><td>{value!==null?money(value):"Unavailable"}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}<small>Reference: {h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"—"}</small></td></tr>})}</tbody></table></div><Pagination total={holdings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
+      {holdings.length? <><div className={styles.tableTools}><label className={styles.searchBox}><span aria-hidden="true">⌕</span><input type="search" value={holdingSearch} onChange={e=>setHoldingSearch(e.target.value)} placeholder="Search holdings…" aria-label="Search portfolio holdings"/></label><span className={styles.resultCount}>{displayedHoldings.length} of {holdings.length} holdings</span></div><div className={styles.tableWrap}><table><thead><tr>{[["name","Asset"],["balance","B20 tokens"],["shares","Share-equivalent"],["priceUsd","DEX price / token"],["priceChange24h","24h"],["marketValue","Market value"],["navPrice","Issuer NAV / share"]].map(([key,label])=><th key={key} aria-sort={holdingSort.key===key?(holdingSort.direction==="asc"?"ascending":"descending"):"none"}><button type="button" className={styles.sortButton} onClick={()=>changeHoldingSort(key)}>{label}<span aria-hidden="true">{holdingSort.key===key?(holdingSort.direction==="asc"?" ↑":" ↓"):" ↕"}</span></button></th>)}</tr></thead><tbody>{displayedHoldings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=>{const quote=marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()];const price=Number(quote?.priceUsd);const value=price>0?Number(h.balance||0)*price:null;const change=Number(quote?.priceChange24h);return <tr key={h.address||h.symbol||i}><td><b>{h.name||h.symbol||"Unknown asset"}</b><small>{h.symbol||"—"}</small></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{Number(h.shares ?? h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{price>0?money(price):"Unavailable"}</td><td>{Number.isFinite(change)?<span className={change>0?styles.positive:change<0?styles.negative:""}>{change>0?"+":""}{change.toFixed(2)}%</span>:"—"}</td><td>{value!==null?money(value):"Unavailable"}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}<small>Reference: {h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"—"}</small></td></tr>})}</tbody></table></div><Pagination total={displayedHoldings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
       {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{marketError&&<p className={styles.warning}>Live DEX prices could not be loaded: {marketError}. Issuer NAV references remain separate and are not executable quotes.</p>}<p className={styles.empty}>{demoMode?"The demo portfolio uses fictional sample holdings without real token contract addresses.":"Market value is B20 token balance × observed DEX price per token. Share-equivalent balance is shown separately because the B20 multiplier adjusts share entitlements after corporate actions. Issuer NAV is a separate per-share reference; DEX pool prices may be thin or unavailable and are not guaranteed execution prices."}</p>
     </section>}
     <footer>Portfolio data is read-only and may be incomplete when RPC or registry sources are unavailable. Not investment advice.</footer>
