@@ -36,7 +36,25 @@ const NAV = [
   ["Money Train","/money-train","↗","Monitor tracked companies and market context"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
-const PAGE_TITLES = Object.fromEntries(NAV.map(([label,href])=>[href,label]));
+
+const ICON_PATHS = {
+  home:"M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7",
+  portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
+  watchlist:"M12 5v14M5 12h14",
+  signals:"M3 12h4l3-8 4 16 3-8h4",
+  research:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
+  investigations:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4l3 2",
+  dossiers:"M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
+  connections:"M6 6h.01M18 6h.01M12 18h.01M6 6l6 12 6-12M6 6h12",
+  evidence:"M5 3h14v18H5zM8 12l2.5 2.5L16 9",
+  saved:"M6 3h12v18l-6-4-6 4z",
+  money:"M4 17 10 11l4 4 6-8M14 7h6v6",
+  settings:"M4 7h16M4 17h16M9 4v6m6 4v6"
+};
+function NavIcon({name}) {
+  return <svg className="navicon-svg" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={ICON_PATHS[name]||ICON_PATHS.home}/></svg>;
+}
+\nconst PAGE_TITLES = Object.fromEntries(NAV.map(([label,href])=>[href,label]));
 
 export default function AppShell({ title, children }) {
   const pathname = usePathname();
@@ -79,7 +97,7 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span><span className="brandname">PORTFOLIO CLARITY</span><span className="brandtag">BUILT ON BASE</span></span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon">{glyph}</span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · READ-ONLY</div><div className="sidehint">Independent portfolio intelligence. No transaction execution.</div></div>
     </aside>
@@ -96,7 +114,7 @@ export default function AppShell({ title, children }) {
     {menuOpen&&<div className="mobile-nav-backdrop" onClick={()=>setMenuOpen(false)}>
       <section className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Workspace navigation" onClick={event=>event.stopPropagation()}>
         <div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Close menu">×</button></div>
-        <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon">{glyph}</span><b>{label}</b><small>{description}</small></Link>)}</div>
+        <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b><small>{description}</small></Link>)}</div>
         <div className="mobile-nav-fade" aria-hidden="true"/>
       </section>
     </div>}
