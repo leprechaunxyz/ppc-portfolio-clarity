@@ -27,6 +27,10 @@ Before adding an address to `RWA_ASSET_RULES`, record all of the following:
 
 A token may remain visible for read-only research while its buy/sell actions remain disabled.
 
+## PPC operating-entity status
+
+As of 2026-12-07, PPC has not been incorporated. No registered operating entity or incorporation jurisdiction has been confirmed. This is a material open item for provider onboarding, the platform-level jurisdiction analysis, and legal review. Do not represent the project as an incorporated business or complete entity-level 0x attestations on its behalf.
+
 ## Current decision
 
 **No live RWA token is approved by this register yet.** Coinbase's general public disclosures do not supply a definitive country allowlist for the PPC integration, and PPC's own operating-entity / regulatory position has not been confirmed. The platform allowlist and token policies therefore remain empty and fail closed.
