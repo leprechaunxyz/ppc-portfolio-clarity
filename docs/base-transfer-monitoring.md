@@ -7,6 +7,8 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - The token contract is resolved from the current token-registry monitoring snapshot by symbol only when that symbol maps to exactly one verified contract address.
 - Ambiguous registry tickers are skipped. Transfer queries always use the resolved token contract address, never a ticker as an onchain identifier.
 - Wallet filters are the exact wallet addresses stored as authenticated alert-subscription owners.
+- New subscriptions persist the exact verified `token_address` after checking Base chain ID, complete registry pagination, unique ticker identity and exact contract equality. The scheduled scanner requires the stored token address to match the monitored contract.
+- Legacy symbol-only subscriptions continue to receive company-news alerts but are excluded from transfer scans until re-enrolled with an exact contract address.
 - Only transfers where a subscribed wallet is the sender or receiver are surfaced to that wallet. No other user's wallet activity is disclosed.
 
 ## RPC and chain guard
