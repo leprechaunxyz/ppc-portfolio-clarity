@@ -139,6 +139,7 @@ export default function AppShell({ title, children }) {
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
       <div className="topbar">
+        <Link className="topbrand" href="/" aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content">{children}</div>
