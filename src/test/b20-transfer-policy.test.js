@@ -116,3 +116,15 @@ test("live B20 preflight fails closed when a configured policy ID is unknown",as
   assert.equal(result.allowed,false);
   assert.equal(result.code,"B20_POLICY_STATE_UNAVAILABLE");
 });
+
+test("trade flow rechecks wallet B20 policy and simulates the exact route before signing",async()=>{
+  const { readFileSync } = await import("node:fs");
+  const source=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
+  const preflight=source.indexOf("checkB20TransferPreflight({",source.indexOf("async function confirmSwap"));
+  const simulation=source.indexOf("await provider.call({ from: signerAddress, to: txData.to, data: txData.data, value: txValue });");
+  const signing=source.indexOf("await signer.sendTransaction({",simulation);
+  assert.ok(preflight>=0,"B20 wallet-policy preflight must run during swap confirmation");
+  assert.ok(simulation>preflight,"exact route simulation must follow B20 preflight");
+  assert.ok(signing>simulation,"wallet signing must occur only after successful simulation");
+  assert.match(source,/decodeB20TransferRevertWithContext\(cause\)/);
+});
