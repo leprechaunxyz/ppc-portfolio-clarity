@@ -3,7 +3,7 @@ import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyCo
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics } from "../lib/route-aggregator.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -92,7 +92,7 @@ export default async function handler(req, res) {
       if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,sellAmount,taker},apiKey:process.env.UNISWAP_API_KEY})}))());
       const settled = await Promise.allSettled(jobs);
       const providerResults = settled.map((result,index) => result.status === "fulfilled" ? {id:result.value.id,name:result.value.name,status:"fulfilled",value:result.value.quote} : {id:configuredProviders[index],name:configuredProviders[index],status:"rejected",reason:result.reason});
-      const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => item.value));
+      const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => ({...item.value,routeEconomics:normalizeRouteEconomics(item.value)})));
       const sourceCoverage = buildRouteSourceCoverage(configuredProviders,providerResults);
       if (!quotes.length) return res.status(502).json({error:"No configured liquidity provider returned a valid Base quote.",sourceCoverage});
       return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},executionProvider:"0x",bestExecutionClaim:false});
