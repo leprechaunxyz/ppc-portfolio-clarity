@@ -158,7 +158,7 @@ export default function MarketsPage() {
     <section className={styles.heading}>
       <div className={styles.eyebrow}>BASE MAINNET · AGGREGATED MARKET DATA</div>
       <h1>Markets</h1>
-      <p>Explore verified tokenized stocks and compare observed Base DEX prices and liquidity. Select any asset to open its source-backed Research workspace.
+      <p>Explore verified tokenized stocks and compare observed Base DEX prices and liquidity. Select any asset to open its source-backed Research workspace.</p>
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
