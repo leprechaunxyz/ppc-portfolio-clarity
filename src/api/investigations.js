@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { classifyAgentIntentWithHistory, validateResolvedTradeIntent } from "../lib/agent-intent.js";
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { resolveVerifiedTradeAsset } from "../lib/trade-asset-resolution.js";
@@ -36,6 +37,39 @@ function allowRequest(req, now = Date.now()) {
 }
 
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+
+async function enforceAiUsageLimit(req,res) {
+  const workerUrl=String(process.env.PPC_DATA_WORKER_URL||"").replace(/\/$/,"");
+  const serviceSecret=String(process.env.PPC_DATA_WORKER_SECRET||"");
+  const clientIp=String(req.headers?.["cf-connecting-ip"]||"").trim();
+  if(process.env.NODE_ENV==="development")return true;
+  if(!workerUrl||!serviceSecret||!clientIp){
+    res.status(503).json({error:"AI usage protection is not configured for this deployment. Research is temporarily unavailable."});
+    return false;
+  }
+  try{
+    const clientKey=createHmac("sha256",serviceSecret).update(clientIp).digest("hex");
+    const response=await fetch(workerUrl+"/ai-usage",{
+      method:"POST",
+      headers:{"content-type":"application/json","x-ppc-service":serviceSecret},
+      body:JSON.stringify({clientKey}),
+      signal:AbortSignal.timeout(5000)
+    });
+    const usage=await response.json().catch(()=>({}));
+    if(response.status===429||usage.allowed===false){
+      res.status(429).json({error:"AI research usage limit reached for this network. Please try again later."});
+      return false;
+    }
+    if(!response.ok||usage.allowed!==true){
+      res.status(503).json({error:"AI usage protection is temporarily unavailable. Please try again later."});
+      return false;
+    }
+    return true;
+  }catch{
+    res.status(503).json({error:"AI usage protection is temporarily unavailable. Please try again later."});
+    return false;
+  }
+}
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
@@ -119,6 +153,7 @@ export default async function handler(req, res) {
   if (!process.env.OPENAI_API_KEY) {
     return res.status(503).json({ error: "The investigation agent is not configured yet. Add OPENAI_API_KEY to the preview runtime before running AI investigations." });
   }
+  if (!(await enforceAiUsageLimit(req,res))) return;
   try {
     const protocol = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
     const host = String(req.headers.host || "");
