@@ -31,6 +31,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [targetWallet,setTargetWallet] = useState("");
   const [cloudReviews,setCloudReviews] = useState([]);
+  const [agentState,setAgentState] = useState({authenticated:false,alertEvents:[],monitoringStatus:[],monitoringIntervalHours:1});
   const [reviewSource,setReviewSource] = useState(null);
   const [reviewStatus,setReviewStatus] = useState("unresolved");
   const [reviewRationale,setReviewRationale] = useState("");
@@ -53,6 +54,21 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       .then(payload=>{if(active)setAssetRegistry(Array.isArray(payload.tokens)?payload.tokens:[]);})
       .catch(()=>{});
     return ()=>{active=false;};
+  },[]);
+
+  useEffect(()=>{
+    const receiveAgentState=event=>{
+      const detail=event.detail||{};
+      setAgentState({
+        authenticated:detail.authenticated===true,
+        account:detail.account||null,
+        alertEvents:detail.authenticated===true&&Array.isArray(detail.alertEvents)?detail.alertEvents:[],
+        monitoringStatus:detail.authenticated===true&&Array.isArray(detail.monitoringStatus)?detail.monitoringStatus:[],
+        monitoringIntervalHours:Number(detail.monitoringIntervalHours)||1
+      });
+    };
+    window.addEventListener("ppc:agent-monitoring-updated",receiveAgentState);
+    return ()=>window.removeEventListener("ppc:agent-monitoring-updated",receiveAgentState);
   },[]);
 
   function assetRecord(asset) {
@@ -238,6 +254,33 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
         <span style={{color:"#8794a6",fontSize:10}}>No Watchlist entry required</span>
       </form>}
+      {mode==="research"&&<section style={panel} aria-label="Background stock intelligence agent">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Stock Intelligence Agent · background monitoring</h2>
+          <span style={{fontSize:10,color:agentState.authenticated?"#16805d":"#64748b"}}>{agentState.authenticated?"WALLET SYNC ACTIVE":"CLOUD SYNC REQUIRED"}</span>
+        </div>
+        {!agentState.authenticated?<p style={{fontSize:11,color:"#64748b",lineHeight:1.6,margin:"10px 0 0"}}>Enable Cloud Sync to view wallet-scoped scheduled findings and monitoring health. The current background monitor checks explicitly subscribed Watchlist companies hourly; automatic portfolio-holdings enrollment is still being built.</p>:<>
+          <p style={{fontSize:10,color:"#64748b",margin:"9px 0"}}>Scheduled checks every {agentState.monitoringIntervalHours} hour(s) · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
+          {agentState.monitoringStatus.length>0&&<div style={{display:"grid",gap:7}}>
+            {agentState.monitoringStatus.map(item=>{
+              const asset={symbol:item.symbol};
+              const registryAsset=assetRecord(asset);
+              return <div key={item.symbol} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,borderTop:"1px solid #e3e8ef",paddingTop:8}}>
+                <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"#64748b",marginTop:3}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first scheduled check"} · {Number(item.items_seen||0)} source items</small></div>
+                <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"#16805d":"#b45309",flex:"0 0 auto"}}>{item.status==="success"?"HEALTHY":"NEEDS REVIEW"}</span>
+              </div>;
+            })}
+          </div>}
+          {agentState.alertEvents.length>0?<div style={{display:"grid",gap:8,marginTop:12}}>
+            <b style={{fontSize:10}}>Recent source-backed findings</b>
+            {agentState.alertEvents.slice(0,5).map(item=><article key={item.event_key} style={{borderTop:"1px solid #e3e8ef",paddingTop:8}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:11}}>{item.symbol} · {item.title}</b><span style={{fontSize:9,color:"#245bd6"}}>{item.priority||"Company development"}</span></div>
+              <small style={{fontSize:9,color:"#64748b"}}>{item.published_at||item.created_at||"Publication date unavailable"}</small>
+              {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",fontSize:10,color:"#245bd6",marginTop:4}}>Open primary/source record ↗</a>}
+            </article>)}
+          </div>:<p style={{fontSize:10,color:"#64748b",margin:"10px 0 0"}}>No scheduled findings have been recorded for these subscriptions yet.</p>}
+        </>}
+      </section>}
       {mode==="research"&&searchedAsset&&<section style={panel} aria-label="Selected verified asset">
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
           <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
