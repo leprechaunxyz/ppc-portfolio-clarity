@@ -45,3 +45,12 @@ td{font-size:13px}
   th{font-size:10px}
   td{font-size:12px}
 }
+
+/* Keep legacy inline-sized dashboard copy above the microtype floor. */
+.content small{font-size:11px!important;line-height:1.4}
+.content label{font-size:11px!important}
+.content input,.content select,.content textarea{font-size:13px!important}
+.content button{font-size:12px}
+.content .overline,.content .sectiontitle{font-size:11px!important}
+.content .sectionmeta,.content .headmeta,.content .intelfoot,.content .footnote{font-size:11px!important}
+.content .badge{font-size:11px!important}
