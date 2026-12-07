@@ -171,15 +171,17 @@ export default function TradePage() {
   function recordActivity(entry, ownerOverride) {
     const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
     if (!owner) return;
-    if (String(walletAddressRef.current || "").toLowerCase() === owner) {
-      setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
-      return;
-    }
     try {
-      const saved = sanitizeTradeActivity(JSON.parse(localStorage.getItem("ppc:trade-activity:" + owner) || "[]"), owner);
+      const key = "ppc:trade-activity:" + owner;
+      const saved = sanitizeTradeActivity(JSON.parse(localStorage.getItem(key) || "[]"), owner);
       const updated = upsertTradeActivity(saved, { ...entry, wallet: owner }, owner);
-      localStorage.setItem("ppc:trade-activity:" + owner, JSON.stringify(updated));
-    } catch {}
+      localStorage.setItem(key, JSON.stringify(updated));
+      if (String(walletAddressRef.current || "").toLowerCase() === owner) setActivity(updated);
+    } catch {
+      if (String(walletAddressRef.current || "").toLowerCase() === owner) {
+        setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
+      }
+    }
   }
 
   function updateActivity(hash, status, blockNumber, ownerOverride) {
