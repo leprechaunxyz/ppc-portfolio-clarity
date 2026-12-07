@@ -153,11 +153,11 @@ export default function PortfolioPage() {
           if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
           return;
         }
-        const results=await Promise.allSettled(plan.symbols.map(async symbol=>{
-          const response=await fetch("/api/reviews?action=alerts",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol,enabled:true,minPriority:"all"})});
+        const results=await Promise.allSettled(plan.assets.map(async asset=>{
+          const response=await fetch("/api/reviews?action=alerts",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:asset.symbol,tokenAddress:asset.address,enabled:true,minPriority:"all"})});
           const payload=await response.json().catch(()=>({}));
-          if(!response.ok)throw new Error(payload.error||"Could not enroll "+symbol);
-          return symbol;
+          if(!response.ok)throw new Error(payload.error||"Could not enroll "+asset.symbol);
+          return asset.symbol;
         }));
         const enrolled=results.filter(item=>item.status==="fulfilled").map(item=>item.value);
         const failed=results.filter(item=>item.status==="rejected").length;
