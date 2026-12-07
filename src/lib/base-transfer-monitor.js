@@ -37,7 +37,7 @@ export function decodeTransferLog(log) {
   if (!ADDRESS.test(address) || !/^0x[0-9a-f]{64}$/.test(txHash) || !HEX.test(logIndex) ||
       topics.length < 3 || String(topics[0]).toLowerCase() !== ERC20_TRANSFER_TOPIC ||
       !/^0x[0-9a-f]{64}$/i.test(String(topics[1])) || !/^0x[0-9a-f]{64}$/i.test(String(topics[2])) ||
-      !HEX.test(String(log?.data || "")) || String(log.data).length < 3) {
+      !/^0x[0-9a-f]{64}$/i.test(String(log?.data || ""))) {
     throw new Error("Malformed ERC-20 Transfer log.");
   }
   const from = "0x" + String(topics[1]).slice(-40).toLowerCase();
