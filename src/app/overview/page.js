@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";\nimport Pagination from "../components/Pagination";
+import { useEffect, useState } from "react";
+import Pagination from "../components/Pagination";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
@@ -16,7 +17,8 @@ export default function OverviewPage() {
   const [saved, setSaved] = useState([]);
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
-  const [status, setStatus] = useState("Loading live data…");\n  const [trackingPage,setTrackingPage] = useState(1);
+  const [status, setStatus] = useState("Loading live data…");
+  const [trackingPage,setTrackingPage] = useState(1);
 
   useEffect(() => {
     const sync = () => setSaved(readSaved());
