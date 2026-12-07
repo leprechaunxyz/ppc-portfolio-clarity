@@ -44,7 +44,7 @@ function parseAssetQuery(text, selectedAsset) {
   const explicit = text.match(/\b(?:of|into)\s+(?:the\s+)?(.+)$/i);
   if (explicit) {
     const query = cleanAssetQuery(explicit[1].replace(/\bworth\s*$/i, ""));
-    if (query && !/^(?:it|this|that|these|those)$/i.test(query)) return query;
+    if (query && !/^(?:it|this|that|these|those|position|holding)$/i.test(query)) return query;
   }
   if (selectedAsset?.name || selectedAsset?.symbol) {
     return String(selectedAsset.name || selectedAsset.symbol).slice(0, 120);
