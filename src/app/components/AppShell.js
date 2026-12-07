@@ -7,16 +7,20 @@ import WalletConnect from "./WalletConnect";
 import BaseMark from "./BaseMark";
 
 let rememberedSidebarScroll = 0;
+let rememberedSidebarScrollLeft = 0;
 
-function readSidebarScroll() {
-  try { return Math.max(0, Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0) || 0); }
+function readSidebarAxis(key) {
+  try { return Math.max(0, Number(sessionStorage.getItem(key) || 0) || 0); }
   catch { return 0; }
 }
 
-function writeSidebarScroll(value) {
-  rememberedSidebarScroll = Math.max(0, Number(value) || 0);
-  try { sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll)); }
-  catch {}
+function writeSidebarScroll(element) {
+  rememberedSidebarScroll = Math.max(0, Number(element?.scrollTop) || 0);
+  rememberedSidebarScrollLeft = Math.max(0, Number(element?.scrollLeft) || 0);
+  try {
+    sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll));
+    sessionStorage.setItem("ppc:sidebar-scroll-left", String(rememberedSidebarScrollLeft));
+  } catch {}
 }
 
 const NAV = [
@@ -42,10 +46,14 @@ export default function AppShell({ title, children }) {
     if (!isWorkspace) return;
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
-    const stored = readSidebarScroll();
-    const restoreTo = Math.max(rememberedSidebarScroll, stored);
-    sidebar.scrollTop = restoreTo;
-    rememberedSidebarScroll = restoreTo;
+    const storedTop = readSidebarAxis("ppc:sidebar-scroll");
+    const storedLeft = readSidebarAxis("ppc:sidebar-scroll-left");
+    const restoreTop = Math.max(rememberedSidebarScroll, storedTop);
+    const restoreLeft = Math.max(rememberedSidebarScrollLeft, storedLeft);
+    sidebar.scrollTop = restoreTop;
+    sidebar.scrollLeft = restoreLeft;
+    rememberedSidebarScroll = restoreTop;
+    rememberedSidebarScrollLeft = restoreLeft;
   }, [isWorkspace]);
   useEffect(() => {
     setMenuOpen(false);
@@ -71,14 +79,14 @@ export default function AppShell({ title, children }) {
   }, [pathname]);
   function rememberNavPosition() {
     if (sidebarRef.current) {
-      writeSidebarScroll(sidebarRef.current.scrollTop);
+      writeSidebarScroll(sidebarRef.current);
     }
     setMenuOpen(false);
   }
   if (!isWorkspace) return children;
   return (
     <div className="app">
-      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => writeSidebarScroll(event.currentTarget.scrollTop)}>
+      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => writeSidebarScroll(event.currentTarget)}>
         <Link className="brand home-link" href="/overview" onClick={rememberNavPosition}>
           <span className="mark">P</span>
           <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
