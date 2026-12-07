@@ -55,7 +55,8 @@ function normalizeRoute(payload, requested) {
   const balanceCheck = normalizeBalanceIssue(payload.issues?.balance);
   if (balanceCheck && balanceCheck.token !== sellToken) throw new Error("The provider balance check refers to a different token than the requested sell asset.");
   if (balanceCheck && requested.sellAmount && balanceCheck.expected !== String(requested.sellAmount)) throw new Error("The provider balance check refers to a different sell amount than the requested trade.");
-  const minOutputShortfallBps = ((BigInt(payload.buyAmount) - BigInt(payload.minBuyAmount)) * 10000n / BigInt(payload.buyAmount)).toString();
+  const outputShortfall = BigInt(payload.buyAmount) - BigInt(payload.minBuyAmount);
+  const minOutputShortfallBps = ((outputShortfall * 10000n + BigInt(payload.buyAmount) - 1n) / BigInt(payload.buyAmount)).toString();
   const gas = positiveInteger(String(payload.gas || "")) ? String(payload.gas) : null;
   const totalNetworkFee = positiveInteger(String(payload.totalNetworkFee || "")) ? String(payload.totalNetworkFee) : null;
   const tokenMetadata = payload.tokenMetadata && typeof payload.tokenMetadata === "object" ? {
@@ -97,6 +98,7 @@ export function normalizeZeroExPrice(payload, requested) {
 
 export function normalizeZeroExFirmQuote(payload, requested) {
   const indicative = normalizeRoute(payload, requested);
+  if (BigInt(indicative.minOutputShortfallBps) > 100n) throw new Error("The provider's minimum output exceeds the initial 100 bps slippage limit.");
   if (indicative.approvalRequired) throw new Error("A token allowance is still required before a firm quote can be used.");
   if (indicative.balanceCheck?.sufficient !== true) throw new Error("The wallet balance could not be verified as sufficient for this trade.");
   if (indicative.simulationIncomplete) throw new Error("The provider could not complete transaction simulation.");
