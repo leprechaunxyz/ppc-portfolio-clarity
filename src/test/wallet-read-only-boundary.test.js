@@ -8,13 +8,16 @@ const forbiddenWalletOperations = /eth_sendTransaction|personal_sign|eth_signTyp
 test("connected wallet address opens account controls instead of disconnecting", () => {
   const source = read("../app/components/WalletConnect.js");
   assert.match(source, /kit\.open\(\{\s*view:\s*["']Connect["']\s*\}\)/);
-  assert.match(source, /kit\?\.disconnect\(\)/);
+  assert.match(source, /kit\.open\(\{view:"Account"\}\)/);
+  assert.match(source, /onClick=\{address\?openAccount:connect\}/);
+  assert.doesNotMatch(source, /onClick=\{address\?disconnect/);
   assert.doesNotMatch(source, forbiddenWalletOperations);
 });
 
 test("AppKit is configured for Base wallet discovery without transaction helpers", () => {
   const source = read("../appkit.js");
   assert.match(source, /networks:\s*\[base\]/);
+  assert.match(source, /defaultNetwork:\s*base/);
   assert.match(source, /enableWalletConnect:\s*true/);
   assert.doesNotMatch(source, forbiddenWalletOperations);
 });
