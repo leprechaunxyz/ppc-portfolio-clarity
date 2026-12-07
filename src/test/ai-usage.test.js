@@ -78,9 +78,14 @@ test("AI usage limiter isolates clients and rejects malformed or unauthenticated
   const unauthorized = await check(env, CLIENT_KEY, "wrong-secret");
   assert.equal(unauthorized.status, 401);
 
+  const firstClient = await check(env, CLIENT_KEY);
   const otherClient = await check(env, "b".repeat(64));
+  assert.equal(firstClient.status, 200);
   assert.equal(otherClient.status, 200);
-  const payload = await otherClient.json();
-  assert.equal(payload.hourlyRemaining, 29);
-  assert.equal(payload.dailyRemaining, 149);
+  const firstPayload = await firstClient.json();
+  const otherPayload = await otherClient.json();
+  assert.equal(firstPayload.hourlyRemaining, 29);
+  assert.equal(firstPayload.dailyRemaining, 149);
+  assert.equal(otherPayload.hourlyRemaining, 29);
+  assert.equal(otherPayload.dailyRemaining, 149);
 });
