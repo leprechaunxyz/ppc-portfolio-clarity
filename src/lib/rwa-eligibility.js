@@ -1,0 +1,66 @@
+const COMPREHENSIVELY_RESTRICTED_COUNTRIES = new Set(["CU", "IR", "KP", "SY"]);
+const INVALID_COUNTRY_CODES = new Set(["", "XX", "T1", "ZZ"]);
+
+function parseCountryList(value) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.map((entry) => String(entry || "").trim().toUpperCase()).filter((entry) => /^[A-Z]{2}$/.test(entry)))];
+}
+
+function readAssetRules(raw) {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function evaluateRwaEligibility({ countryHeader, assetAddress, env = process.env }) {
+  const country = String(countryHeader || "").trim().toUpperCase();
+  if (INVALID_COUNTRY_CODES.has(country)) {
+    return { allowed: false, code: "GEOLOCATION_UNAVAILABLE", reason: "Your jurisdiction could not be verified. RWA access is unavailable." };
+  }
+
+  if (country === "US" || COMPREHENSIVELY_RESTRICTED_COUNTRIES.has(country)) {
+    return { allowed: false, code: "RESTRICTED_JURISDICTION", reason: "RWA access is unavailable in this jurisdiction." };
+  }
+
+  const platformCountries = parseCountryList(String(env.RWA_ALLOWED_COUNTRIES || "").split(","));
+  if (!platformCountries.length) {
+    return { allowed: false, code: "PLATFORM_POLICY_NOT_CONFIGURED", reason: "RWA access is disabled until the platform jurisdiction policy is configured." };
+  }
+  if (!platformCountries.includes(country)) {
+    return { allowed: false, code: "PLATFORM_COUNTRY_NOT_ALLOWED", reason: "RWA access is not enabled in your detected jurisdiction." };
+  }
+
+  const rules = readAssetRules(env.RWA_ASSET_RULES);
+  if (!rules) {
+    return { allowed: false, code: "ASSET_RULES_NOT_CONFIGURED", reason: "RWA access is disabled until issuer and asset-specific geographic rules are configured." };
+  }
+
+  const key = String(assetAddress || "").toLowerCase();
+  const rule = rules[key];
+  if (!rule || typeof rule !== "object" || Array.isArray(rule)) {
+    return { allowed: false, code: "ASSET_RULES_MISSING", reason: "This asset is not enabled because its issuer geographic restrictions have not been configured." };
+  }
+
+  const issuerExcluded = parseCountryList(rule.excludedCountries);
+  if (issuerExcluded.includes(country)) {
+    return { allowed: false, code: "ISSUER_COUNTRY_EXCLUDED", reason: "The issuer does not permit this asset to be offered in your jurisdiction." };
+  }
+
+  const assetAllowed = parseCountryList(rule.allowedCountries);
+  if (!assetAllowed.length || !assetAllowed.includes(country)) {
+    return { allowed: false, code: "ASSET_COUNTRY_NOT_ALLOWED", reason: "This asset is not approved for offering in your jurisdiction." };
+  }
+
+  return { allowed: true, country, code: "ELIGIBLE" };
+}
+
+export function getRwaCountryFromRequest(requestHeaders) {
+  // Cloudflare overwrites CF-IPCountry at the edge. Do not trust a browser-supplied
+  // country query parameter or client-side country assertion.
+  return String(requestHeaders?.["cf-ipcountry"] || "").trim().toUpperCase();
+}
