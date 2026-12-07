@@ -17,7 +17,6 @@ function readJSON(key, fallback) {
 export default function NativePage({ title, eyebrow, description, mode = "saved", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
-  const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
@@ -38,6 +37,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewLoading,setReviewLoading] = useState(false);
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
+  const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
