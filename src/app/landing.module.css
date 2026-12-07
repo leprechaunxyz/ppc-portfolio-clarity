@@ -66,4 +66,11 @@
 .reveal{opacity:0;transform:translateY(26px);transition:opacity .72s cubic-bezier(.2,.75,.25,1),transform .72s cubic-bezier(.2,.75,.25,1);transition-delay:var(--reveal-delay,0ms);will-change:opacity,transform}
 .revealed{opacity:1;transform:translateY(0)}
 @media(prefers-reduced-motion:reduce){.reveal,.revealed{opacity:1;transform:none;transition:none;will-change:auto}}
-\n/* Landing page follows the same light-blue workspace design system. */\n.home{background:#f7f9fc!important;color:#172235!important;--bg:#f7f9fc;--surface:#fff;--line:#e3e8ef;--line2:#d2dbe6;--text:#172235;--muted:#526174;--dim:#718096;--lime:#245bd6}\n.home .demo{background:#fff!important;border-color:#dce4ee!important;box-shadow:0 22px 65px #24365312!important}\n.home .windowbar,.home .demoTop,.home .cardTitle,.home .demoFoot{border-color:#e3e8ef!important;color:#526174}\n.home .launch,.home .primary{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}\n.home .mockcell,.home .chartBox,.home .signalBox{background:#fff!important;color:#172235}\n.home .tabs button.selected,.home .ranges button.selected{background:#eaf0fc!important;color:#174bbd!important}\n
+
+/* Landing page follows the same light-blue workspace design system. */
+.home{background:#f7f9fc!important;color:#172235!important;--bg:#f7f9fc;--surface:#fff;--line:#e3e8ef;--line2:#d2dbe6;--text:#172235;--muted:#526174;--dim:#718096;--lime:#245bd6}
+.home .demo{background:#fff!important;border-color:#dce4ee!important;box-shadow:0 22px 65px #24365312!important}
+.home .windowbar,.home .demoTop,.home .cardTitle,.home .demoFoot{border-color:#e3e8ef!important;color:#526174}
+.home .launch,.home .primary{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
+.home .mockcell,.home .chartBox,.home .signalBox{background:#fff!important;color:#172235}
+.home .tabs button.selected,.home .ranges button.selected{background:#eaf0fc!important;color:#174bbd!important}
