@@ -2,6 +2,10 @@
 
 PPC's 0x quote endpoint uses a fail-closed eligibility check before it calls the 0x API. This is an implementation control, not a legal determination or a guarantee that an offering is permitted.
 
+## PPC operating status
+
+PPC has not been incorporated as of 2026-12-07. There is currently no registered PPC operating entity or confirmed entity-level jurisdiction to use for 0x onboarding or a platform country allowlist. Do not submit an entity name, incorporation jurisdiction, or affirmative geographic-compliance representation on PPC's behalf. Keep `RWA_ALLOWED_COUNTRIES` and `RWA_ASSET_RULES` empty until the operating structure, applicable legal review, issuer terms, and 0x requirements are resolved.
+
 ## Required Cloudflare Worker variables
 
 Configure the three non-secret policy values as GitHub Actions repository variables for the preview workflow. The workflow injects them into the generated `cloudflare.config.ts` as server-side Worker text bindings. Empty values deliberately keep RWA routing disabled. Do not put policy data in client-side code.
