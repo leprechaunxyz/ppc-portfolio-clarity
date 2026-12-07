@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./markets.module.css";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
+import { mergeMarketBatchResults } from "../../lib/market-batch-utils.js";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -29,6 +30,7 @@ export default function MarketsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [partialMessage, setPartialMessage] = useState("");
   const [registryError, setRegistryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("all");
@@ -112,28 +114,25 @@ export default function MarketsPage() {
     if (!assets.length) { setLoading(false); return; }
     if (isRefresh) setRefreshing(true); else setLoading(true);
     setError("");
+    setPartialMessage("");
     try {
       const batches = [];
       for (let index = 0; index < assets.length; index += 30) batches.push(assets.slice(index, index + 30));
-      const responses = await Promise.all(batches.map(async batch => {
+      const results = await Promise.allSettled(batches.map(async batch => {
         const addresses = batch.map(asset => asset.address).join(",");
         const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
-        const payload = await response.json();
+        const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.error || "Market data is temporarily unavailable.");
         return payload;
       }));
-      const next = {};
-      for (const payload of responses) {
-        for (const pair of Array.isArray(payload.pairs) ? payload.pairs : []) {
-          const key = String(pair.address || "").toLowerCase();
-          if (!key) continue;
-          const current = next[key];
-          const liquidity = Number(pair.liquidityUsd || 0);
-          if (!current || liquidity > Number(current.liquidityUsd || 0)) next[key] = pair;
-        }
+      const merged = mergeMarketBatchResults(results);
+      if (!merged.successfulCount) {
+        const firstFailure = results.find(result => result.status === "rejected");
+        throw new Error(firstFailure?.reason?.message || "Market data is temporarily unavailable.");
       }
-      setMarket(next);
-      setUpdatedAt(responses.map(payload => payload.fetchedAt).filter(Boolean).sort().at(-1) || new Date().toISOString());
+      setMarket(merged.market);
+      setUpdatedAt(merged.fetchedAt || new Date().toISOString());
+      if (merged.failedCount) setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing.");
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
     } finally {
@@ -189,6 +188,7 @@ export default function MarketsPage() {
       </div>
       {registryError && <p className={styles.error}>{registryError}</p>}
       {error && <p className={styles.error}>{error}</p>}
+      {partialMessage && <p style={{fontSize:12,color:"#775a16",background:"#fff8e6",border:"1px solid #f1dfb4",padding:"9px 12px",borderRadius:6}} role="status">{partialMessage}</p>}
       {registryLoading && scope === "all" && <div className={styles.empty}>Loading verified Base stock directory…</div>}
       {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No verified assets are available yet. Try again after the asset directory loads.</div>}
       {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
