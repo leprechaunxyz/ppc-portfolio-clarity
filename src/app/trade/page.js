@@ -375,7 +375,7 @@ export default function TradePage() {
         assetSymbol:asset?.symbol || "TOKEN",
         summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(firmQuote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(firmQuote.minBuyAmount, outputDecimals) + " " + outputSymbol,
         createdAt:new Date().toISOString(),
-      });
+      }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
