@@ -3137,3 +3137,111 @@ html[data-theme="dark"] .topbar .cloudsync-trigger:hover{background:#243b60!impo
   }
   .main>.content{position:relative}
 }
+
+
+/* Theme propagation and dark-mode contrast corrections requested in the mobile/desktop QA pass. */
+html[data-theme="dark"] .home{
+  --bg:#101725!important;
+  --surface:#172235!important;
+  --line:#2b3a50!important;
+  --line2:#3a4a62!important;
+  --text:#edf3fc!important;
+  --muted:#b3c0d2!important;
+  --dim:#8999af!important;
+  --accent:#8fb5ff!important;
+  background:var(--bg)!important;
+  color:var(--text)!important;
+}
+html[data-theme="dark"] .home .nav,
+html[data-theme="dark"] .home .proof,
+html[data-theme="dark"] .home .process,
+html[data-theme="dark"] .home .method,
+html[data-theme="dark"] .home .final,
+html[data-theme="dark"] .home .footer{border-color:var(--line)!important}
+html[data-theme="dark"] .home p,
+html[data-theme="dark"] .home span,
+html[data-theme="dark"] .home nav a,
+html[data-theme="dark"] .home .brand,
+html[data-theme="dark"] .home .methodList,
+html[data-theme="dark"] .home .methodList p{color:var(--muted)!important}
+html[data-theme="dark"] .home h1,
+html[data-theme="dark"] .home h2,
+html[data-theme="dark"] .home h3,
+html[data-theme="dark"] .home strong,
+html[data-theme="dark"] .home b{color:var(--text)!important}
+html[data-theme="dark"] .home em,
+html[data-theme="dark"] .home .eyebrow,
+html[data-theme="dark"] .home .textLink{color:#9fc1ff!important}
+html[data-theme="dark"] .home .mark,
+html[data-theme="dark"] .home .launch,
+html[data-theme="dark"] .home .primary{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
+html[data-theme="dark"] .home .secondary{color:#c7dcff!important;border-color:#526b91!important}
+html[data-theme="dark"] .home article,
+html[data-theme="dark"] .home .methodList article{background:transparent!important;border-color:var(--line)!important}
+html[data-theme="dark"] .home .baseLabel,
+html[data-theme="dark"] .home .baseWithMark{color:#a9c8ff!important}
+
+/* The theme selector needs a visible blue selected state on the dark surface. */
+html[data-theme="dark"] .theme-switch button.selected{
+  background:#3978f6!important;color:#fff!important;
+  border:1px solid #8fb5ff!important;
+  box-shadow:0 0 0 2px rgba(143,181,255,.22),0 2px 8px rgba(0,0,0,.25)!important;
+}
+
+/* Dark mode uses navy/blue surfaces, never bright white form or result panels. */
+html[data-theme="dark"] .content .form,
+html[data-theme="dark"] .content .panel,
+html[data-theme="dark"] .content .search,
+html[data-theme="dark"] .content [class*="form"],
+html[data-theme="dark"] .content [class*="panel"],
+html[data-theme="dark"] .content [class*="search"]{
+  background:#172235!important;color:#edf3fc!important;border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .summary>div,
+html[data-theme="dark"] .content [class*="summary"]>div,
+html[data-theme="dark"] .content .tableWrap,
+html[data-theme="dark"] .content [class*="tableWrap"]{
+  background:#202d42!important;color:#edf3fc!important;border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .form label,
+html[data-theme="dark"] .content .form small,
+html[data-theme="dark"] .content .panelHead span,
+html[data-theme="dark"] .content .search label,
+html[data-theme="dark"] .content .search small,
+html[data-theme="dark"] .content .meta,
+html[data-theme="dark"] .content .empty,
+html[data-theme="dark"] .content footer{color:#b3c0d2!important}
+html[data-theme="dark"] .content .form input,
+html[data-theme="dark"] .content .search input{
+  background:#0e1929!important;color:#edf3fc!important;border-color:#52627a!important;
+}
+html[data-theme="dark"] .content .form button,
+html[data-theme="dark"] .content .search button{
+  background:#245bd6!important;color:#fff!important;border-color:#6f9cff!important;
+}
+html[data-theme="dark"] .content .tableWrap th,
+html[data-theme="dark"] .content .tableWrap td{border-color:#3a4a62!important;color:#edf3fc!important}
+html[data-theme="dark"] .content .tableWrap th,
+html[data-theme="dark"] .content .tableWrap td small{color:#b3c0d2!important}
+
+/* Keep the mobile brand beside wallet and sync controls; desktop keeps its sidebar-only brand. */
+@media(max-width:720px){
+  .main{overflow:visible!important;transform:none!important}
+  .main>.topbar{
+    position:sticky!important;top:0!important;z-index:80!important;
+    display:flex!important;align-items:center!important;
+    min-height:58px!important;height:58px!important;
+    padding:0 12px!important;justify-content:space-between!important;
+    background:rgba(247,249,252,.96)!important;
+    backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;
+  }
+  .main>.topbar>.topbrand{
+    display:flex!important;align-items:center!important;flex:0 0 auto!important;
+    margin:0 8px 0 0!important;text-decoration:none!important;
+  }
+  .main>.topbar>.topbrand .mark{width:34px!important;height:34px!important;border-radius:9px!important;font-size:11px!important}
+  .main>.topbar>.topactions{margin-left:auto!important;flex:0 1 auto!important;min-width:0!important}
+  .main>.content{position:relative}
+  html[data-theme="dark"] .main>.topbar{background:rgba(11,18,32,.96)!important}
+}
+@media(min-width:721px){.main>.topbar>.topbrand{display:none!important}}
