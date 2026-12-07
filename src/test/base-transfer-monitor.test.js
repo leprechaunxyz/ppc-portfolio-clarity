@@ -1,0 +1,68 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  BASE_CHAIN_ID,
+  ERC20_TRANSFER_TOPIC,
+  buildTransferLogFilters,
+  decodeTransferLog,
+  formatTokenAmount,
+  normalizeWalletTopic,
+  splitBlockRange,
+} from "../lib/base-transfer-monitor.js";
+
+const token = "0x1111111111111111111111111111111111111111";
+const wallet = "0x2222222222222222222222222222222222222222";
+const external = "0x3333333333333333333333333333333333333333";
+
+test("targets Base and builds separate sender and receiver log filters", () => {
+  assert.equal(BASE_CHAIN_ID, 8453);
+  const filters = buildTransferLogFilters({ tokenAddress: token, wallets: [wallet, wallet], fromBlock: 10, toBlock: 20 });
+  assert.equal(filters.length, 2);
+  assert.deepEqual(filters[0].topics, [ERC20_TRANSFER_TOPIC, [normalizeWalletTopic(wallet)]]);
+  assert.deepEqual(filters[1].topics, [ERC20_TRANSFER_TOPIC, null, [normalizeWalletTopic(wallet)]]);
+  assert.equal(filters[0].fromBlock, "0xa");
+  assert.equal(filters[0].toBlock, "0x14");
+});
+
+test("rejects malformed token addresses, wallets and block ranges", () => {
+  assert.throws(() => buildTransferLogFilters({ tokenAddress: "AAPLX", wallets: [wallet], fromBlock: 1, toBlock: 2 }));
+  assert.throws(() => buildTransferLogFilters({ tokenAddress: token, wallets: ["0x123"], fromBlock: 1, toBlock: 2 }));
+  assert.throws(() => buildTransferLogFilters({ tokenAddress: token, wallets: [wallet], fromBlock: 3, toBlock: 2 }));
+});
+
+test("decodes ERC-20 transfer logs without converting token amounts to floating point", () => {
+  const log = {
+    address: token,
+    topics: [
+      ERC20_TRANSFER_TOPIC,
+      normalizeWalletTopic(wallet),
+      normalizeWalletTopic(external),
+    ],
+    data: "0x" + (1250000n).toString(16),
+    transactionHash: "0x" + "a".repeat(64),
+    logIndex: "0x2",
+    blockNumber: "0x100",
+  };
+  const decoded = decodeTransferLog(log);
+  assert.equal(decoded.address, token);
+  assert.equal(decoded.from, wallet);
+  assert.equal(decoded.to, external);
+  assert.equal(decoded.amountRaw, "1250000");
+  assert.equal(decoded.blockNumber, 256);
+  assert.equal(formatTokenAmount(decoded.amountRaw, 6), "1.25");
+});
+
+test("rejects malformed transfer logs and invalid token decimals", () => {
+  assert.throws(() => decodeTransferLog({}));
+  assert.equal(formatTokenAmount("12345", 99), "12345 base units");
+  assert.equal(formatTokenAmount("100", 0), "100");
+});
+
+test("splits scan windows into bounded inclusive block ranges", () => {
+  assert.deepEqual(splitBlockRange(100, 650, 250), [
+    { fromBlock: 100, toBlock: 349 },
+    { fromBlock: 350, toBlock: 599 },
+    { fromBlock: 600, toBlock: 650 },
+  ]);
+  assert.throws(() => splitBlockRange(0, 10, 5000));
+});
