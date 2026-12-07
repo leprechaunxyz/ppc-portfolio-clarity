@@ -38,3 +38,12 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - Configure `BASE_RPC_URL` on the preview Worker after the separate preview configuration approval.
 - Verify chain ID 8453, first-run baseline, cursor advancement, retry behavior, duplicate-log handling and wallet-scoped alert delivery on the live Worker/D1 environment.
 - Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
+
+## Exact contract-bound subscriptions
+
+- Portfolio auto-enrollment sends both the registry symbol and exact token contract address.
+- The Cloudflare Worker verifies that the address is the unique contract for that symbol in a complete Base (8453) registry response before storing it in the wallet's alert subscription.
+- The subscription's `token_address` is retained across later ticker-only preference updates.
+- Raw transfer monitoring only scans when the subscription's stored contract address exactly matches the registry contract being monitored.
+- Legacy/manual ticker-only subscriptions continue to receive supported company/registry alerts but do not receive raw token-transfer alerts until the Portfolio flow re-enrolls them with an exact contract address.
+- If a ticker is ambiguous, the registry is incomplete, or the contract address changes, raw transfer monitoring fails closed rather than silently following a different contract.
