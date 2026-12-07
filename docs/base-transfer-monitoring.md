@@ -1,0 +1,40 @@
+# Base token transfer monitoring
+
+PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs involving authenticated wallets subscribed to a supported tokenized-stock asset.
+
+## Scope and identity
+
+- The token contract is resolved from the current token-registry monitoring snapshot by symbol only when that symbol maps to exactly one verified contract address.
+- Ambiguous registry tickers are skipped. Transfer queries always use the resolved token contract address, never a ticker as an onchain identifier.
+- Wallet filters are the exact wallet addresses stored as authenticated alert-subscription owners.
+- Only transfers where a subscribed wallet is the sender or receiver are surfaced to that wallet. No other user's wallet activity is disclosed.
+
+## RPC and chain guard
+
+- Configure the Worker variable/secret `BASE_RPC_URL` with an HTTPS JSON-RPC endpoint for Base mainnet.
+- The Worker checks `eth_chainId` and refuses to scan unless it returns 8453.
+- The endpoint URL must not embed username/password credentials.
+- If `BASE_RPC_URL` is absent, Cloud Sync reports transfer monitoring as `not_configured`; the existing registry/news monitoring continues independently.
+- No RPC endpoint or Worker secret is configured by this source change.
+
+## Cursor and workload controls
+
+- The first configured run records the current Base block as a baseline and does not backfill historical transfers. This avoids sending an unexpected historical alert flood.
+- Subsequent runs scan from the last completed block plus one.
+- Each scheduled invocation scans at most 2,500 blocks per token, split into inclusive 250-block windows.
+- Wallet addresses are grouped in batches of at most 50 for indexed sender and receiver topic filters.
+- The per-token cursor advances only after all requested windows and alert writes complete. On RPC failure, the cursor is retained and the same range is retried; alert insertion is idempotent.
+- A `catching_up` state indicates that more blocks remain for a later scheduled run.
+
+## Alert semantics
+
+- Alerts identify an ERC-20 transfer event and link to its Base transaction on Basescan.
+- A transfer event is not labelled as a buy or sell. It may represent a transfer, mint, burn, bridge leg or DEX route leg.
+- Token amounts are formatted using verified registry decimals when available; otherwise the alert explicitly reports base units.
+- Transfer monitoring is separate from issuer NAV, DEX price/liquidity observations and executable quotes.
+
+## Acceptance still required
+
+- Configure `BASE_RPC_URL` on the preview Worker after the separate preview configuration approval.
+- Verify chain ID 8453, first-run baseline, cursor advancement, retry behavior, duplicate-log handling and wallet-scoped alert delivery on the live Worker/D1 environment.
+- Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
