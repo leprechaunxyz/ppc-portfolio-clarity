@@ -96,7 +96,7 @@ export default async function handler(req, res) {
   if (side !== "buy" && side !== "sell") return res.status(400).json({ error: "Trade side must be buy or sell." });
   if (!amount) return res.status(400).json({ error: "A trade amount is required." });
   const allowedCountries = String(process.env.RWA_ALLOWED_COUNTRIES || "").split(",").map(value => value.trim().toUpperCase()).filter(Boolean);
-  const country = String(req.headers?.["cf-ipcountry"] || req.headers?.["x-vercel-ip-country"] || "").trim().toUpperCase();
+  const country = String(req.headers?.["cf-ipcountry"] || "").trim().toUpperCase();
   if (!allowedCountries.length) return res.status(503).json({ error: "Trading is disabled until the operator configures an issuer-reviewed jurisdiction allowlist." });
   if (!country || country === "XX" || country === "T1") return res.status(403).json({ error: "Your region could not be verified. Trading is unavailable." });
   if (country === "US" || !allowedCountries.includes(country)) return res.status(403).json({ error: "This tokenized security is not enabled for trading in your detected jurisdiction." });
