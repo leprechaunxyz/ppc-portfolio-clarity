@@ -37,12 +37,16 @@ export default function WalletConnect() {
     catch(e){setError(formatWalletConnectionError(e));}
     finally{setBusy(false);}
   }
-  async function disconnect(){
-    try{await kit?.disconnect();setAddress("");}catch(e){setError(formatWalletConnectionError(e));}
+  async function openAccount(){
+    if(!kit){setError("Wallet service is still loading. Please try again.");return;}
+    setError("");
+    try { await kit.open({view:"Account"}); }
+    catch(e){setError(formatWalletConnectionError(e));}
   }
   const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
+  const label=address?address.slice(0,6)+"…"+address.slice(-4):"Connect Wallet";
   return <div style={{display:"flex",alignItems:"center",gap:8}}>
-    <button type="button" onClick={address?disconnect:connect} disabled={busy} style={button}>{busy?"Opening…":address?address.slice(0,6)+"…"+address.slice(-4) :"Connect Wallet"}</button>
+    <button type="button" onClick={address?openAccount:connect} disabled={busy} aria-label={address?"Open wallet account controls for "+label:"Connect wallet"} aria-haspopup="dialog" style={button}>{busy?"Opening…":label}</button>
     {error&&<span role="status" style={{color:"#c94b55",fontSize:10,maxWidth:240}}>{error}</span>}
   </div>;
 }
