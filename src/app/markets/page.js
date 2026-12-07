@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import styles from "./markets.module.css";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
@@ -157,7 +158,7 @@ export default function MarketsPage() {
     <section className={styles.heading}>
       <div className={styles.eyebrow}>BASE MAINNET · AGGREGATED MARKET DATA</div>
       <h1>Markets</h1>
-      <p>Explore verified tokenized stocks, compare observed Base DEX prices and liquidity, then open the Trade workspace to request an indicative route for supported assets.</p><a href="/trade" style={{display:"inline-flex",marginTop:10,padding:"9px 13px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:10,fontWeight:750,textDecoration:"none"}}>Open Trade workspace ↗</a>
+      <p>Explore verified tokenized stocks and compare observed Base DEX prices and liquidity. Select any asset to open its source-backed Research workspace.
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
@@ -212,7 +213,7 @@ export default function MarketsPage() {
             const change = Number(quote?.priceChange24h);
             const hasChange = Number.isFinite(change);
             return <tr key={asset.address}>
-              <td><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></td>
+              <td><Link href={"/intelligence?tab=research&q="+encodeURIComponent(asset.symbol)} aria-label={"Research "+asset.name+" ("+asset.symbol+")"} style={{display:"inline-flex",color:"inherit",textDecoration:"none"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></Link></td>
               <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
               <td>{hasChange ? <span className={change > 0 ? styles.positive : change < 0 ? styles.negative : ""}>{change > 0 ? "+" : ""}{change.toFixed(2)}%</span> : "—"}</td>
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
@@ -224,7 +225,7 @@ export default function MarketsPage() {
       </div>}
       {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
       {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
-      <div className={styles.footnote}>DEX pool observations are not executable quotes. The Trade workspace requests time-bound indicative routes for supported assets; firm quotes and wallet-confirmed execution are a separate stage. PPC never takes custody of user funds.</div>
+      <div className={styles.footnote}>DEX pool observations are not executable quotes. Research can hand off to a contextual route for a supported asset; firm quotes and wallet-confirmed execution remain separate stages. PPC never takes custody of user funds.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
   </>;
