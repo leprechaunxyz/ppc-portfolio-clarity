@@ -86,6 +86,15 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
   return { allowed: true, country, code: "ELIGIBLE" };
 }
 
+export function applyTrustedCountryHeader(requestHeaders, edgeCountry) {
+  const headers = new Headers(requestHeaders);
+  // Never accept a caller-supplied copy of this internal header.
+  headers.delete("x-ppc-edge-country");
+  const country = String(edgeCountry || "").trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(country)) headers.set("x-ppc-edge-country", country);
+  return headers;
+}
+
 export function getRwaCountryFromRequest(requestHeaders) {
   // The API adapter supplies this value only from Cloudflare Workers request.cf.country.
   // Do not trust browser-supplied headers, query parameters, or client-side assertions.
