@@ -36,6 +36,7 @@ export default function PortfolioPage() {
   const [marketLoading,setMarketLoading]=useState(false);
   const [marketError,setMarketError]=useState("");
   const [assetIcons,setAssetIcons]=useState({});
+  const [registryAssets,setRegistryAssets]=useState([]);
   const [monitoringEnrollment,setMonitoringEnrollment]=useState(null);
   const [monitoringRetry,setMonitoringRetry]=useState(0);
   const monitoringAttemptRef=useRef("");
@@ -47,6 +48,7 @@ export default function PortfolioPage() {
         if(!active)return;
         const next={};
         const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
+        setRegistryAssets(tokens);
         for(const token of tokens){
           const icon=token?.icon||token?.icon_url;
           if(!icon)continue;
@@ -138,12 +140,12 @@ export default function PortfolioPage() {
         const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
         const session=await sessionResponse.json().catch(()=>({}));
         if(!sessionResponse.ok)throw new Error(session.error||"Cloud Sync session is unavailable.");
-        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,scanComplete:data.scanComplete,demoMode:false});
+        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,scanComplete:data.scanComplete,demoMode:false});
         if(!plan.eligible){
           const messages={
             "cloud-sync-not-authenticated":"Connect Cloud Sync with this wallet to enable automatic monitoring for its portfolio holdings.",
             "wallet-session-mismatch":"The scanned portfolio address does not match the wallet signed into Cloud Sync. No monitoring subscriptions were created.",
-            "no-supported-holdings":"No verified holdings are available for background monitoring."
+            "no-verified-registry-holdings":"No holding could be matched to one unique verified registry contract. No ticker-only monitoring subscription was created."
           };
           if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
           return;
@@ -169,7 +171,7 @@ export default function PortfolioPage() {
       }
     })();
     return ()=>{active=false;};
-  },[data,demoMode,address,holdings,monitoringRetry]);
+  },[data,demoMode,address,holdings,registryAssets,monitoringRetry]);
   useEffect(() => {
     let active = true;
     let firstLoad = true;
