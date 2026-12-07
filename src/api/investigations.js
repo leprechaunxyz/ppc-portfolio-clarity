@@ -6,7 +6,7 @@ const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 function normalizeAssetLookup(value) {
   return String(value || "")
     .toLowerCase()
-    .replace(/\\b(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|stock|equity|token)\\b/g, "")
+    .replace(/\b(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|stock|equity|token)\b/g, "")
     .replace(/[^a-z0-9]/g, "");
 }
 
