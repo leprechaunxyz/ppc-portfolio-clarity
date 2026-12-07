@@ -2578,3 +2578,8 @@ th{color:#8794a6;border-color:#e3e8ef}td{color:#34445c;border-color:#edf1f6}
 @media(prefers-reduced-motion:reduce){.content{animation:none}}
 
 .networktag svg{width:14px;height:14px;flex:0 0 14px}.networktag{gap:7px}
+
+/* Scroll-triggered workspace motion. Each surface reveals once as it enters view. */
+.scroll-reveal{opacity:0;transform:translateY(18px);transition:opacity .58s cubic-bezier(.2,.75,.25,1),transform .58s cubic-bezier(.2,.75,.25,1);transition-delay:var(--reveal-delay,0ms);will-change:opacity,transform}
+.scroll-reveal.is-revealed{opacity:1;transform:translateY(0)}
+@media(prefers-reduced-motion:reduce){.scroll-reveal,.scroll-reveal.is-revealed{opacity:1;transform:none;transition:none;will-change:auto}}
