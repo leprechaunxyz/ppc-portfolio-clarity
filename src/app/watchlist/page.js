@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./watchlist.module.css";
-import CloudSync from "../components/CloudSync";
 
 const STORAGE_KEY = "ppc-watchlist";
 
