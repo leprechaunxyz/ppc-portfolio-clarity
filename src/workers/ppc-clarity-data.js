@@ -1,5 +1,6 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { buildTransferLogFilters, decodeTransferLog, formatTokenAmount, splitBlockRange } from "../lib/base-transfer-monitor.js";
+import { validateAssetSubscription } from "../lib/asset-subscription.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -65,6 +66,9 @@ async function deliverQueuedEmails(env){
  }
 }
 
+async function ensureAlertSubscriptionAddressColumn(env){
+ try{await env.DB.prepare("ALTER TABLE alert_subscriptions ADD COLUMN token_address TEXT").run()}catch{}
+}
 async function ensureTokenMonitoringTable(env){
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_monitoring_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,total_supply TEXT,paused_features TEXT NOT NULL DEFAULT '[]',nav_price TEXT,nav_updated_at TEXT,multiplier TEXT,decimals INTEGER,market_price_usd TEXT,liquidity_usd TEXT,market_observed_at TEXT,last_checked_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'success',error TEXT)").run();
  try{await env.DB.prepare("ALTER TABLE token_monitoring_state ADD COLUMN decimals INTEGER").run()}catch{}
@@ -144,6 +148,7 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
    const eventKey=await eventKeyFor("token",address+":"+change.type+":"+change.oldValue+":"+change.newValue+":"+checkedAt);
    const sourceUrl=change.type.startsWith("DEX")?"https://api.dexscreener.com/latest/dex/tokens/"+address:"https://api.coinbase.com/v1/tokenized-stocks";
    for(const subscription of bySymbol.get(symbol)||[]){
+    if(subscription.tokenAddress&&subscription.tokenAddress!==address)continue;
     await publishScheduledAlert(env,subscription,symbol,eventKey,change.type,change.title,sourceUrl,current.navUpdatedAt||current.marketObservedAt||checkedAt,change.priority,checkedAt);
    }
   }
@@ -191,7 +196,7 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
   if(!Number.isSafeInteger(head)||head<0)throw new Error("Base RPC returned an invalid block height");
   const maxBlocksPerRun=2500;
   for(const token of tracked){
-   const subscriptions=bySymbol.get(token.symbol)||[];
+   const subscriptions=(bySymbol.get(token.symbol)||[]).filter(item=>item.tokenAddress===token.address);
    const wallets=[...new Set(subscriptions.map(item=>String(item.userId||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
    if(!wallets.length)continue;
    const state=await env.DB.prepare("SELECT last_scanned_block,status FROM token_transfer_monitor_state WHERE address=?").bind(token.address).first();
@@ -298,16 +303,28 @@ export default {
    if(path==="/alerts"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address)) return json({error:"Invalid account"},400);
-    const {results=[]}=await env.DB.prepare("SELECT symbol,enabled,min_priority,created_at FROM alert_subscriptions WHERE user_id=? ORDER BY symbol").bind(address).all();
+    await ensureAlertSubscriptionAddressColumn(env);
+    const {results=[]}=await env.DB.prepare("SELECT symbol,enabled,min_priority,created_at,token_address AS tokenAddress FROM alert_subscriptions WHERE user_id=? ORDER BY symbol").bind(address).all();
     return json({subscriptions:results});
    }
    if(path==="/alerts"&&request.method==="POST"){
-    const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase(),enabled=d.enabled!==false;
-    if(!/^0x[0-9a-f]{40}$/.test(address)||!/^[A-Z0-9.]{1,12}$/.test(symbol))return json({error:"Invalid alert subscription"},400);
+    const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase(),enabled=d.enabled!==false,tokenAddress=String(d.tokenAddress||"").toLowerCase();
+    if(!/^0x[0-9a-f]{40}$/.test(address)||!/^[A-Z0-9.]{1,12}$/.test(symbol)||(tokenAddress&&!/^0x[0-9a-f]{40}$/.test(tokenAddress)))return json({error:"Invalid alert subscription"},400);
+    await ensureAlertSubscriptionAddressColumn(env);
+    if(tokenAddress){
+     const registryResponse=await fetch("https://ppc-portfolio-clarity.vercel.app/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+     if(!registryResponse.ok)return json({error:"Verified token registry is unavailable",code:"TOKEN_REGISTRY_UNAVAILABLE"},503);
+     const registryPayload=await registryResponse.json();
+     const verification=validateAssetSubscription({symbol,tokenAddress,registryPayload});
+     if(!verification.ok){
+      const status=verification.code==="TOKEN_REGISTRY_INCOMPLETE"?503:403;
+      return json({error:"Asset subscription does not match one unique verified Base contract",code:verification.code},status);
+     }
+    }
     const minPriority=d.minPriority==="elevated"?"elevated":"all";
     const now=new Date().toISOString();
-    await env.DB.prepare("INSERT INTO alert_subscriptions(id,user_id,symbol,enabled,created_at,min_priority) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,symbol) DO UPDATE SET enabled=excluded.enabled,min_priority=excluded.min_priority").bind(crypto.randomUUID(),address,symbol,enabled?1:0,now,minPriority).run();
-    return json({ok:true,symbol,enabled,minPriority});
+    await env.DB.prepare("INSERT INTO alert_subscriptions(id,user_id,symbol,enabled,created_at,min_priority,token_address) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,symbol) DO UPDATE SET enabled=excluded.enabled,min_priority=excluded.min_priority,token_address=COALESCE(excluded.token_address,alert_subscriptions.token_address)").bind(crypto.randomUUID(),address,symbol,enabled?1:0,now,minPriority,tokenAddress||null).run();
+    return json({ok:true,symbol,enabled,minPriority,tokenAddress:tokenAddress||null});
    }
    if(path==="/alerts"&&request.method==="DELETE"){
     const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase();
@@ -426,10 +443,11 @@ export default {
  },
  async scheduled(controller,env,ctx){
   const base="https://ppc-portfolio-clarity.vercel.app";
-  const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
+  await ensureAlertSubscriptionAddressColumn(env);
+  const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.token_address,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
   if(subs.length){
   const bySymbol=new Map();
-  for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
+  for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,tokenAddress:String(row.token_address||"").toLowerCase()||null,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
   const symbols=[...bySymbol.keys()];
   for(let i=0;i<symbols.length;i+=8){
    const batch=symbols.slice(i,i+8),checkedAt=new Date().toISOString();
