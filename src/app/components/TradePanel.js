@@ -229,6 +229,7 @@ export default function TradePanel({ asset, marketQuote }) {
     setStatus("");
     setSubmitting(true);
     let pendingHash = "";
+    let receiptChecked = false;
     try {
       await assertQuoteStillEligible();
       const provider = new BrowserProvider(walletProvider);
@@ -246,6 +247,7 @@ export default function TradePanel({ asset, marketQuote }) {
       recordActivity(entry);
       setStatus("Approval submitted: " + tx.hash);
       const receipt = await tx.wait();
+      receiptChecked = true;
       if (receipt?.status !== 1) {
         recordActivity({ ...entry, status: "Reverted" });
         throw new Error("Token approval failed onchain.");
@@ -254,7 +256,7 @@ export default function TradePanel({ asset, marketQuote }) {
       setQuote(null);
       setStatus("Exact-amount approval confirmed. Request a fresh quote before swapping.");
     } catch (cause) {
-      if (pendingHash) setStatus("Approval submitted; confirmation could not be verified yet: " + pendingHash);
+      if (pendingHash && !receiptChecked) setStatus("Approval submitted; confirmation could not be verified yet: " + pendingHash);
       setError(formatWalletConnectionError(cause) || "Token approval failed.");
     } finally { setSubmitting(false); }
   }
@@ -267,6 +269,7 @@ export default function TradePanel({ asset, marketQuote }) {
     if (!confirmed) return;
     setSubmitting(true);
     let pendingHash = "";
+    let receiptChecked = false;
     let entry = null;
     try {
       await assertQuoteStillEligible();
@@ -282,6 +285,7 @@ export default function TradePanel({ asset, marketQuote }) {
       recordActivity(entry);
       setStatus("Transaction submitted: " + tx.hash);
       const receipt = await tx.wait();
+      receiptChecked = true;
       if (receipt?.status !== 1) {
         recordActivity({ ...entry, status: "Reverted" });
         throw new Error("The swap transaction reverted.");
@@ -290,7 +294,7 @@ export default function TradePanel({ asset, marketQuote }) {
       setStatus("Trade confirmed on Base. Transaction: " + tx.hash);
       setQuote(null);
     } catch (cause) {
-      if (pendingHash && entry) {
+      if (pendingHash && entry && !receiptChecked) {
         recordActivity({ ...entry, status: "Pending verification" });
         setStatus("Transaction submitted; confirmation could not be verified yet: " + pendingHash);
       }
