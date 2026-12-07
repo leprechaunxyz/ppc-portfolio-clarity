@@ -18,18 +18,18 @@ test("decodes B20 policy denial without guessing the denied role",()=>{
   assert.match(result.message,/sending wallet, route recipient or execution adapter/);
 });
 
-test("resolves exact B20 policy role from canonical scope hashes",async()=>{
+test("resolves exact B20 policy role from canonical scope hashes",()=>{
   const scope=keccak256(toUtf8Bytes("TRANSFER_RECEIVER_POLICY"));
   const data=iface.encodeErrorResult("PolicyForbids",[scope,7n]);
-  const result=await decodeB20TransferRevertWithContext({data},{provider:{},tokenAddress:"0x"+"aa".repeat(20)});
+  const result=decodeB20TransferRevertWithContext({data});
   assert.equal(result.scope,"TRANSFER_RECEIVER_POLICY");
   assert.equal(result.role,"route recipient");
   assert.match(result.message,/route recipient policy rejected/);
 });
 
-test("falls back safely when contextual policy reads fail",async()=>{
+test("falls back safely for unknown B20 policy scope hashes",()=>{
   const data=iface.encodeErrorResult("PolicyForbids",["0x"+"33".repeat(32),9n]);
-  const result=await decodeB20TransferRevertWithContext({data},{provider:{call:async()=>{throw new Error("RPC unavailable");}},tokenAddress:"0x"+"aa".repeat(20)});
+  const result=decodeB20TransferRevertWithContext({data});
   assert.equal(result.code,"B20_TRANSFER_POLICY_DENIED");
   assert.equal(result.role,undefined);
 });
@@ -76,6 +76,18 @@ test("live B20 preflight confirms transfer pause and sender/executor authorizati
   assert.equal(result.senderChecked,true);
   assert.equal(result.executorChecked,true);
   assert.equal(result.receiverChecked,false);
+});
+
+test("live B20 preflight checks the connected receiver and executor for buys",async()=>{
+  const receiver="0x"+"dd".repeat(20);
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:receiver,accountRole:"receiver",executor});
+  assert.equal(result.allowed,true);
+  assert.equal(result.receiverChecked,true);
+  assert.equal(result.senderChecked,false);
+  assert.equal(result.executorChecked,true);
+  const denied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:receiver}),tokenAddress,account:receiver,accountRole:"receiver",executor});
+  assert.equal(denied.allowed,false);
+  assert.equal(denied.role,"receiving wallet");
 });
 
 test("live B20 preflight blocks a paused token and policy-denied sender or executor",async()=>{
