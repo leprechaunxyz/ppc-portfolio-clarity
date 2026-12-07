@@ -2576,3 +2576,5 @@ th{color:#8794a6;border-color:#e3e8ef}td{color:#34445c;border-color:#edf1f6}
 .sidebar{scroll-behavior:auto}
 @media(max-width:720px){.sidebar{background:#fff;box-shadow:12px 0 40px #17223514}.mobileoverlay.show{background:#17223538}}
 @media(prefers-reduced-motion:reduce){.content{animation:none}}
+
+.networktag svg{width:14px;height:14px;flex:0 0 14px}.networktag{gap:7px}
