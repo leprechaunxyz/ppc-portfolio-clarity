@@ -11,7 +11,8 @@ const routes = [
   ["/portfolio", "Portfolio"],
   ["/markets", "Markets"],
   ["/trade", "Trade tokenized equities"],
-  ["/intelligence", "Research & Intelligence"],\n  ["/research", "Research & Intelligence"],
+  ["/intelligence", "Research & Intelligence"],
+  ["/research", "Research & Intelligence"],
   ["/signals", "Signals"],
   ["/investigations", "AI Workspace"],
   ["/dossiers", "Dossiers"],
@@ -57,7 +58,8 @@ try {
       assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
       assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
     }
-    process.stdout.write("PASS " + path + "\n");
+    process.stdout.write("PASS " + path + "
+");
   }
 
   const tradeStatus = await fetch(origin + "/api/trade-quote");
@@ -69,7 +71,8 @@ try {
     assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable");
   }
 
-  process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
+  process.stdout.write("Verified " + routes.length + " native Next.js routes.
+");
 } finally {
   server.kill("SIGTERM");
 }
