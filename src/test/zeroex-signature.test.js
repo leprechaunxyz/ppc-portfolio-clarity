@@ -63,6 +63,7 @@ test("rejects a response body changed after signing", async () => {
 
 test("rejects a stale signature", async () => {
   const input = createSignedResponse({ now: 1_700_000_000 });
+  input.now = 1_800_000_000;
   await assert.rejects(() => verifyZeroExSignedResponse(input), /freshness window/);
 });
 
