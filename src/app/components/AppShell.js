@@ -39,7 +39,7 @@ export default function AppShell({ title, children }) {
           {NAV.map(([label, href, glyph]) => (
             <Link key={href} className={`navitem${(href === pathname || (pathname === "/" && href === "/overview")) ? " active" : ""}`} href={href} onClick={rememberNavPosition}>
               <span className="navicon">{glyph}</span>{label}
-            </a>
+            </Link>
           ))}
         </div>
         <div className="sidebarbottom">
