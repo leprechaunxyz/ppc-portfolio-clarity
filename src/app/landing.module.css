@@ -147,3 +147,52 @@
 :global(html[data-theme="dark"]) .home .primary{background:#245bd6;color:#fff;border-color:#245bd6}
 :global(html[data-theme="dark"]) .home .secondary{color:#c7dcff;border-color:#526b91}
 :global(html[data-theme="dark"]) .home article{background:transparent;border-color:var(--line)}
+
+
+/* Final theme tokens must win over the landing page's light-mode !important defaults. */
+:global(html[data-theme="dark"]) .home{
+  background:#101725!important;color:#edf3fc!important;
+  --bg:#101725!important;--surface:#172235!important;--line:#2b3a50!important;
+  --line2:#3a4a62!important;--text:#edf3fc!important;--muted:#b3c0d2!important;
+  --dim:#a3b2c6!important;--accent:#9fc1ff!important;
+}
+:global(html[data-theme="dark"]) .home .nav,
+:global(html[data-theme="dark"]) .home .proof,
+:global(html[data-theme="dark"]) .home .process,
+:global(html[data-theme="dark"]) .home .method,
+:global(html[data-theme="dark"]) .home .final,
+:global(html[data-theme="dark"]) .home .footer,
+:global(html[data-theme="dark"]) .home .methodList article,
+:global(html[data-theme="dark"]) .home .steps article{border-color:#2b3a50!important}
+:global(html[data-theme="dark"]) .home p,
+:global(html[data-theme="dark"]) .home span,
+:global(html[data-theme="dark"]) .home nav a,
+:global(html[data-theme="dark"]) .home .brand,
+:global(html[data-theme="dark"]) .home .secondary,
+:global(html[data-theme="dark"]) .home .methodList p,
+:global(html[data-theme="dark"]) .home .proof span{color:#b3c0d2!important}
+:global(html[data-theme="dark"]) .home h1,
+:global(html[data-theme="dark"]) .home h2,
+:global(html[data-theme="dark"]) .home h3,
+:global(html[data-theme="dark"]) .home strong,
+:global(html[data-theme="dark"]) .home b{color:#edf3fc!important}
+:global(html[data-theme="dark"]) .home em,
+:global(html[data-theme="dark"]) .home .eyebrow,
+:global(html[data-theme="dark"]) .home .textLink,
+:global(html[data-theme="dark"]) .home .baseWithMark{color:#9fc1ff!important}
+:global(html[data-theme="dark"]) .home .demo,
+:global(html[data-theme="dark"]) .home .stats article,
+:global(html[data-theme="dark"]) .home .features article,
+:global(html[data-theme="dark"]) .home .mockcell,
+:global(html[data-theme="dark"]) .home .chartBox,
+:global(html[data-theme="dark"]) .home .signalBox,
+:global(html[data-theme="dark"]) .home .actions .secondary{
+  background:#172235!important;color:#edf3fc!important;border-color:#3a4a62!important;
+}
+:global(html[data-theme="dark"]) .home .demo{background:linear-gradient(145deg,#172235,#1c2b41)!important}
+:global(html[data-theme="dark"]) .home .launch,
+:global(html[data-theme="dark"]) .home .primary,
+:global(html[data-theme="dark"]) .home .mark{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
+:global(html[data-theme="dark"]) .home .tabs button.selected,
+:global(html[data-theme="dark"]) .home .ranges button.selected{background:#243e67!important;color:#c7dcff!important;border-color:#6e94d2!important}
+:global(html[data-theme="dark"]) .home .final{background:radial-gradient(ellipse at 50% 45%,#245bd625,transparent 60%)!important}
