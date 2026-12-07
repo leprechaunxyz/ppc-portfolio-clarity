@@ -114,3 +114,18 @@ test("asset logo matching prefers verified contract addresses and avoids ambiguo
   assert.match(overview, /matches\.length===1\?matches\[0\]:null/);
   assert.match(portfolio, /assetIcons\[String\(h\.address\|\|""\)\.toLowerCase\(\)\]/);
 });
+
+
+test("Research surfaces scheduled token-registry and DEX monitoring separately from company news", () => {
+  const worker = readFileSync(resolve(root, "workers", "ppc-clarity-data.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  assert.match(worker, /async function monitorTokenRegistry/);
+  assert.match(worker, /compareTokenRegistrySnapshots/);
+  assert.match(worker, /token_monitoring_state/);
+  assert.match(worker, /token_last_checked_at/);
+  assert.match(worker, /market_price_usd/);
+  assert.match(nativePage, /Token registry:/);
+  assert.match(nativePage, /Issuer NAV:/);
+  assert.match(nativePage, /DEX liquidity:/);
+  assert.match(nativePage, /Paused features:/);
+});
