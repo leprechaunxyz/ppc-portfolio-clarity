@@ -45,7 +45,7 @@ A successful preflight is not a guarantee that a later transaction will succeed:
 
 - Base mainnet only (chain ID 8453).
 - Only the verified 0x AllowanceHolder adapter is currently executable. Uniswap is an independent indicative quote source, not an executable adapter.
-- Approval is exact-amount and bound to the verified spender.
+- Approval is exact-amount and bound to the verified spender. The exact approval call is simulated with the connected wallet, and wallet/chain state is rechecked before the signature request.
 - No standing approvals, custody, private-key handling, or autonomous execution.
 - Quote expiry, wallet/chain changes, token/pair/amount mismatch, unsupported provider, unsafe transaction value/gas, and failed simulation prevent signing.
 - Estimated route economics must not be described as guaranteed best execution.
