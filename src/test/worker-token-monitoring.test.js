@@ -18,3 +18,14 @@ test("keeps the last known issuer pause and multiplier values when a poll omits 
   assert.match(worker, /paused_features=CASE WHEN excluded\.paused_features='null' THEN token_monitoring_state\.paused_features ELSE excluded\.paused_features END/);
   assert.match(worker, /multiplier=COALESCE\(excluded\.multiplier,token_monitoring_state\.multiplier\)/);
 });
+
+test("scheduled monitoring has bounded Base wallet transfer scans with an explicit RPC prerequisite", () => {
+  assert.match(worker, /CREATE TABLE IF NOT EXISTS token_transfer_monitor_state/);
+  assert.match(worker, /BASE_RPC_URL/);
+  assert.match(worker, /eth_chainId/);
+  assert.match(worker, /eth_getLogs/);
+  assert.match(worker, /splitBlockRange\(fromBlock,toBlock,250\)/);
+  assert.match(worker, /maxBlocksPerRun=2500/);
+  assert.match(worker, /tokenRegistryReady/);
+  assert.match(worker, /transfer_status/);
+});
