@@ -2689,3 +2689,57 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
 @media(max-width:720px){.cloudsync-trigger{padding:7px 8px;font-size:9px}.crumb{font-size:12px!important;white-space:nowrap}.topactions{gap:5px}}
 
 @media(max-width:720px){.mobile-nav-panel{scrollbar-width:none}.mobile-nav-panel::-webkit-scrollbar{display:none}}
+
+
+/* Mobile navigation refinement: one launcher, one close control, isolated scrolling */
+@media(max-width:720px){
+  .desktop-sidebar,.sidebar,.mobileoverlay{display:none!important}
+  .main{margin-left:0!important}
+  .topbar{justify-content:flex-start}
+  .topbar .crumb{display:none!important}
+  .topbrand{margin-right:auto!important;width:40px;height:40px}
+  .topbrandmark{width:34px;height:34px;font-size:11px;border-radius:10px}
+  .mobile-nav-backdrop{overscroll-behavior:contain;touch-action:none}
+  .mobile-nav-panel{
+    width:min(620px,100%);
+    max-height:min(84dvh,780px);
+    overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-y;
+    padding:22px;
+    border:1px solid rgba(210,222,239,.9);
+    border-radius:24px;
+    box-shadow:0 32px 90px rgba(18,38,68,.24),0 5px 18px rgba(18,38,68,.08);
+  }
+  .mobile-nav-head{margin-bottom:19px}
+  .mobile-nav-head b{font-size:19px;letter-spacing:-.035em}
+  .mobile-nav-head small{font-size:12px}
+  .mobile-nav-grid{gap:11px}
+  .mobile-nav-card{
+    min-height:90px;padding:13px;
+    grid-template-columns:38px minmax(0,1fr);
+    column-gap:11px;
+    border:1px solid #e6ebf2;border-radius:15px;
+    box-shadow:0 1px 2px rgba(22,42,68,.025);
+  }
+  .mobile-nav-card b{font-size:12px;letter-spacing:-.015em}
+  .mobile-nav-card small{font-size:10px;line-height:1.45}
+  .mobile-nav-icon{width:38px;height:38px;border-radius:12px;background:#f0f4fb;color:#526987}
+  .mobile-nav-card.active{background:#f4f7ff;border-color:#b8cafa;box-shadow:inset 0 0 0 1px rgba(36,91,214,.08)}
+  .mobile-nav-card.active .mobile-nav-icon{background:#245bd6;color:#fff;box-shadow:0 4px 10px rgba(36,91,214,.2)}
+  .mobile-nav-fab{width:54px;height:54px;right:16px;border:1px solid rgba(255,255,255,.65);box-shadow:0 10px 28px rgba(23,55,112,.28),0 2px 7px rgba(23,55,112,.16);font-size:24px}
+  .mobile-nav-fab:active{transform:translateY(-50%) scale(.94)}
+  .mobile-nav-fade{height:24px;bottom:-22px;background:linear-gradient(transparent,#fff)}
+}
+@media(min-width:721px){.mobile-nav-fab,.mobile-nav-backdrop{display:none!important}}
+
+/* Overview summary metrics sit directly on the page canvas, not inside a tinted frame. */
+.overview-summary-metrics{background:transparent!important;border:0!important;gap:0!important}
+.overview-summary-metrics .metric{background:transparent!important;border:0!important;box-shadow:none!important}
+.overview-summary-metrics .metric:hover{background:transparent!important}
+.overview-summary-metrics .metric:hover .metricvalue{color:var(--text)!important}
+@media(max-width:720px){
+ .overview-summary-metrics{column-gap:8px!important;row-gap:12px!important}
+ .overview-summary-metrics .metric{padding:8px 2px!important}
+}
