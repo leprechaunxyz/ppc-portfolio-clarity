@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { BrowserProvider, Contract, formatUnits, parseUnits } from "ethers";
 import styles from "../markets/markets.module.css";
+import { formatWalletConnectionError } from "../../lib/wallet-errors.js";
 
 const ERC20_ABI = [
   "function approve(address spender, uint256 amount) returns (bool)"
@@ -148,7 +149,7 @@ export default function TradePanel({ asset, marketQuote }) {
   async function openWallet() {
     setError("");
     try { await kit?.open({ view: "Connect" }); }
-    catch (cause) { setError(cause?.message || "Could not open wallet connection."); }
+    catch (cause) { setError(formatWalletConnectionError(cause)); }
   }
 
   async function requestQuote() {
