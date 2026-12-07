@@ -7,7 +7,6 @@ export default function ResearchPage(){
  const [query,setQuery]=useState(""),[items,setItems]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[searched,setSearched]=useState(false),[page,setPage]=useState(1);
  async function search(e){e.preventDefault();const q=query.trim();if(!q)return;if(q.length>120){setError("Search phrase is too long (120 characters maximum).");return;}setLoading(true);setError("");setSearched(true);setPage(1);try{const r=await fetch("/api/news?q="+encodeURIComponent(q),{cache:"no-store"});const p=await r.json();if(!r.ok)throw new Error(p.error||"Research search failed.");setItems(Array.isArray(p.items)?p.items:[]);}catch(c){setError(c.message||"Could not retrieve research.");setItems([]);}finally{setLoading(false);}}
  return <>
-  <CloudSync />
   <div style={{maxWidth:1120,margin:"0 auto"}}>
    <section className={styles.heading}><div className={styles.kicker}>ISSUER & MARKET DISCOVERY</div><h1>Research</h1><p>Search company names, tickers or exact phrases across available publisher feeds. Headlines are discovery leads—not verified conclusions.</p></section>
    <form className={styles.search} onSubmit={search}><label htmlFor="research-query">Search research sources</label><div><input id="research-query" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Company name, ticker or phrase…" maxLength={120}/><button disabled={loading}>{loading?"Searching…":"Search →"}</button></div><small>Maximum 120 characters. Original sources should be reviewed before relying on a claim.</small></form>
