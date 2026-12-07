@@ -1,6 +1,6 @@
 export function compareIndicativeRoutes(quotes) {
   const valid = (Array.isArray(quotes) ? quotes : [])
-    .filter((quote) => quote && quote.quoteType === "indicative" && /^\\d+$/.test(String(quote.buyAmount || "")) && /^\\d+$/.test(String(quote.minBuyAmount || "")))
+    .filter((quote) => quote && quote.quoteType === "indicative" && /^\d+$/.test(String(quote.buyAmount || "")) && /^\d+$/.test(String(quote.minBuyAmount || "")))
     .slice(0, 10);
   return valid.sort((a, b) => {
     const left = BigInt(a.buyAmount);
