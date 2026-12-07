@@ -40,3 +40,8 @@ test("Base transfer alerts use verified token decimals and fail closed when deci
 test("Base transfer RPC logs must match the monitored contract and requested block window", () => {
   assert.match(worker, /decoded\.address!==token\.address\|\|decoded\.blockNumber<range\.fromBlock\|\|decoded\.blockNumber>range\.toBlock/);
 });
+
+test("exposes Base transfer cursor and error diagnostics in wallet-scoped monitoring status", () => {
+  assert.match(worker, /x\.last_scanned_block AS transfer_last_scanned_block/);
+  assert.match(worker, /x\.error AS transfer_error/);
+});
