@@ -19,3 +19,8 @@
 :global(html[data-theme="dark"]) .tableWrap td{border-color:#26364b}
 :global(html[data-theme="dark"]) .tableWrap th{color:#91a3bb}
 :global(html[data-theme="dark"]) .page footer{border-color:#26364b;color:#91a3bb}
+
+.metricNote{display:block;color:#718096;font-size:9px;line-height:1.45;margin-top:5px;font-weight:500}.positive{color:#16834a;font-weight:750}.negative{color:#c34b58;font-weight:750}.tableWrap td small{margin-top:3px}
+:global(html[data-theme="dark"]) .metricNote{color:#91a3bb}
+:global(html[data-theme="dark"]) .positive{color:#58c88a}
+:global(html[data-theme="dark"]) .negative{color:#f28b96}
