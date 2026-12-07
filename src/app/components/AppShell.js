@@ -100,7 +100,7 @@ export default function AppShell({ title, children }) {
     return ()=>observer.disconnect();
   },[isWorkspace,pathname]);
   useEffect(()=>{
-    const applyTheme=()=>{document.documentElement.dataset.theme="light";};
+    const applyTheme=()=>{let theme="light";try{theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light";}catch{}document.documentElement.dataset.theme=theme;import("../../appkit.js").then(({appKit})=>appKit.setThemeMode?.(theme)).catch(()=>{});};
     applyTheme();
     window.addEventListener("storage",applyTheme);
     window.addEventListener("ppc:theme-changed",applyTheme);
