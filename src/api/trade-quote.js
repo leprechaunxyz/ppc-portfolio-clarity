@@ -15,6 +15,25 @@ function parseUnits(value, decimals) {
   return units.toString();
 }
 
+async function readBaseContract(to, data) {
+  const rpcs = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
+  let lastError;
+  for (const rpc of rpcs) {
+    try {
+      const response = await fetch(rpc, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "eth_call", params: [{ to, data }, "latest"] }),
+      });
+      if (!response.ok) throw new Error("Base RPC returned HTTP " + response.status);
+      const payload = await response.json();
+      if (payload.error || typeof payload.result !== "string") throw new Error(payload.error?.message || "Base RPC returned no contract data");
+      return payload.result;
+    } catch (error) { lastError = error; }
+  }
+  throw new Error("Base Mainnet contract verification failed: " + (lastError?.message || "RPC unavailable"));
+}
+
 async function loadToken(address) {
   const tokens = [];
   let pageToken = null;
@@ -36,10 +55,19 @@ async function loadToken(address) {
   if (!Number.isInteger(Number(token.decimals)) || Number(token.decimals) < 0 || Number(token.decimals) > 36) {
     throw new Error("The token has unsupported decimal metadata.");
   }
-  const supplyResponse = await fetch("https://api.coinbase.com/v1/tokenized-stocks/total-supply/" + encodeURIComponent(token.contract_address));
-  if (!supplyResponse.ok) throw new Error("Token supply could not be verified; trading is disabled.");
-  const supply = Number((await supplyResponse.text()).trim());
-  if (!Number.isFinite(supply) || supply <= 0) throw new Error("This registered token has no verified positive supply and is not tradeable.");
+  const pausedFeatures = Array.isArray(token.paused_features) ? token.paused_features : [];
+  if (pausedFeatures.length) throw new Error("This token has an issuer-reported paused feature. Trading is disabled until its status is reviewed.");
+  const [supplyResult, decimalsResult] = await Promise.all([
+    readBaseContract(token.contract_address, "0x18160ddd"),
+    readBaseContract(token.contract_address, "0x313ce567"),
+  ]);
+  if (!/^0x[0-9a-f]{64}$/i.test(supplyResult) || !/^0x[0-9a-f]{64}$/i.test(decimalsResult)) {
+    throw new Error("Onchain token metadata could not be verified; trading is disabled.");
+  }
+  const supply = BigInt(supplyResult);
+  const onchainDecimals = Number(BigInt(decimalsResult));
+  if (supply <= 0n) throw new Error("This registered token has no verified positive onchain supply and is not tradeable.");
+  if (onchainDecimals !== Number(token.decimals)) throw new Error("Registry and onchain token decimals do not match. Trading is disabled.");
   return token;
 }
 
