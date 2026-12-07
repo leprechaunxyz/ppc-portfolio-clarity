@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
+import { mergeMarketBatchResults } from "../../lib/market-batch-utils.js";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
@@ -66,17 +67,19 @@ useEffect(() => {
     if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Save companies to see their live market coverage"); return () => { active = false; }; }
     const batches = [];
     for (let i=0;i<addresses.length;i+=30) batches.push(addresses.slice(i,i+30));
-    Promise.all(batches.map(async batch => {
+    Promise.allSettled(batches.map(async batch => {
       const response = await fetch("/api/market?addresses="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
-      const payload = await response.json();
+      const payload = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(payload.error || "Market observations unavailable");
-      return Array.isArray(payload.pairs) ? payload.pairs : [];
-    })).then(groups => {
+      return payload;
+    })).then(results => {
       if (!active) return;
-      const next = {};
-      groups.flat().forEach(pair => { const key=String(pair.address||"").toLowerCase(); if(key && (!next[key] || Number(pair.liquidityUsd||0)>Number(next[key].liquidityUsd||0))) next[key]=pair; });
-      setMarketQuotes(next);
-      setMarketStatus("Observed DEX prices · refresh when returning to Overview");
+      const merged=mergeMarketBatchResults(results);
+      if(!merged.successfulCount)throw new Error("Market observations are unavailable right now.");
+      setMarketQuotes(merged.market);
+      setMarketStatus(merged.failedCount
+        ? "Partial DEX observations · "+merged.failedCount+" batch request(s) failed"
+        : "Observed DEX prices · refresh when returning to Overview");
     }).catch(error => { if(active) setMarketStatus(error.message || "Market observations unavailable"); });
     return () => { active = false; };
   }, [saved]);
