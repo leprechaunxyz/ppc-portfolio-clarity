@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Interface } from "ethers";
-import { decodeB20TransferRevert, decodeB20TransferRevertWithContext } from "../lib/b20-transfer-policy.js";
+import { checkB20TransferPreflight, decodeB20TransferRevert, decodeB20TransferRevertWithContext } from "../lib/b20-transfer-policy.js";
 
 const iface = new Interface([
   "error PolicyForbids(bytes32 policyScope,uint64 policyId)",
@@ -52,4 +52,62 @@ test("decodes B20 transfer pause distinctly from policy membership",()=>{
 test("does not misclassify unknown or unrelated revert data",()=>{
   assert.equal(decodeB20TransferRevert(new Error("RPC unavailable")),null);
   assert.equal(decodeB20TransferRevert({data:"0xdeadbeef"}),null);
+});
+
+
+const tokenCalls = new Interface([
+  "function isPaused(uint8 feature) view returns (bool)",
+  "function policyId(bytes32 policyScope) view returns (uint64)",
+  "function TRANSFER_EXECUTOR_POLICY() view returns (bytes32)",
+  "function TRANSFER_SENDER_POLICY() view returns (bytes32)",
+  "function TRANSFER_RECEIVER_POLICY() view returns (bytes32)"
+]);
+const registryCalls = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)"]);
+const scopes = {
+  TRANSFER_EXECUTOR_POLICY:"0x"+"44".repeat(32),
+  TRANSFER_SENDER_POLICY:"0x"+"55".repeat(32),
+  TRANSFER_RECEIVER_POLICY:"0x"+"66".repeat(32)
+};
+function makePreflightProvider({paused=false,deniedAccount=null,fail=false}={}) {
+  return {call:async({to,data})=>{
+    if(fail) throw new Error("RPC unavailable");
+    if(to.toLowerCase()==="0x8453000000000000000000000000000000000002") {
+      const parsed=registryCalls.parseTransaction({data});
+      const account=String(parsed.args.account).toLowerCase();
+      return registryCalls.encodeFunctionResult("isAuthorized",[account!==String(deniedAccount||"").toLowerCase()]);
+    }
+    const parsed=tokenCalls.parseTransaction({data});
+    if(parsed.name==="isPaused") return tokenCalls.encodeFunctionResult("isPaused",[paused]);
+    if(parsed.name.startsWith("TRANSFER_")) return tokenCalls.encodeFunctionResult(parsed.name,[scopes[parsed.name]]);
+    if(parsed.name==="policyId") return tokenCalls.encodeFunctionResult("policyId",[5n]);
+    throw new Error("Unexpected B20 call");
+  }};
+}
+const tokenAddress="0x"+"aa".repeat(20);
+const sender="0x"+"bb".repeat(20);
+const executor="0x"+"cc".repeat(20);
+
+test("live B20 preflight confirms transfer pause and sender/executor authorization",async()=>{
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,sender,executor});
+  assert.equal(result.allowed,true);
+  assert.equal(result.senderChecked,true);
+  assert.equal(result.executorChecked,true);
+  assert.equal(result.receiverChecked,false);
+});
+
+test("live B20 preflight blocks a paused token and policy-denied sender or executor",async()=>{
+  const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,sender,executor});
+  assert.equal(paused.code,"B20_TRANSFER_PAUSED");
+  const senderDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:sender}),tokenAddress,sender,executor});
+  assert.equal(senderDenied.allowed,false);
+  assert.equal(senderDenied.role,"sending wallet");
+  const executorDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:executor}),tokenAddress,sender,executor});
+  assert.equal(executorDenied.allowed,false);
+  assert.equal(executorDenied.role,"execution adapter");
+});
+
+test("live B20 preflight fails closed when issuer policy state cannot be read",async()=>{
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider({fail:true}),tokenAddress,sender,executor});
+  assert.equal(result.allowed,false);
+  assert.equal(result.code,"B20_POLICY_STATE_UNAVAILABLE");
 });
