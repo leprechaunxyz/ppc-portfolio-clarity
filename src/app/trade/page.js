@@ -265,7 +265,8 @@ export default function TradePage() {
       const transferPreflight = await checkB20TransferPreflight({
         provider,
         tokenAddress:asset.address,
-        sender:signerAddress,
+        account:signerAddress,
+        accountRole:side === "buy" ? "receiver" : "sender",
         executor:BASE_ALLOWANCE_HOLDER
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy could not be verified.");
@@ -390,7 +391,8 @@ export default function TradePage() {
       const transferPreflight = await checkB20TransferPreflight({
         provider,
         tokenAddress:assetAddress,
-        sender:signerAddress,
+        account:signerAddress,
+        accountRole:side === "buy" ? "receiver" : "sender",
         executor:BASE_ALLOWANCE_HOLDER
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
