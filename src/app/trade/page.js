@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
+import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const shell = { background:"#fff", border:"1px solid #e3e8ef", borderRadius:12, padding:18 };
@@ -49,6 +50,8 @@ export default function TradePage() {
   const [approvalHash, setApprovalHash] = useState("");
   const [swapHash, setSwapHash] = useState("");
   const [swapStatus, setSwapStatus] = useState("");
+  const [activity, setActivity] = useState([]);
+  const [activityOwner, setActivityOwner] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -98,6 +101,50 @@ export default function TradePage() {
   }, []);
 
   useEffect(() => {
+    const owner = String(walletAddress || "").toLowerCase();
+    if (!owner) {
+      setActivity([]);
+      setActivityOwner("");
+      return;
+    }
+    let saved = [];
+    try {
+      saved = sanitizeTradeActivity(JSON.parse(localStorage.getItem("ppc:trade-activity:" + owner) || "[]"), owner);
+    } catch {}
+    setActivity(saved);
+    setActivityOwner(owner);
+  }, [walletAddress]);
+
+  useEffect(() => {
+    const owner = String(walletAddress || "").toLowerCase();
+    if (!owner || activityOwner !== owner) return;
+    try { localStorage.setItem("ppc:trade-activity:" + owner, JSON.stringify(activity.slice(0, 50))); } catch {}
+  }, [activity, walletAddress, activityOwner]);
+
+  useEffect(() => {
+    const owner = String(walletAddress || "").toLowerCase();
+    if (!owner || activityOwner !== owner) return;
+    const pending = activity.filter(item => item.status === "submitted");
+    if (!pending.length) return;
+    let active = true;
+    (async () => {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) return;
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) return;
+      for (const item of pending) {
+        const receipt = await provider.getTransactionReceipt(item.hash);
+        if (active && receipt) {
+          setActivity(current => updateTradeActivity(current, item.hash, receipt.status === 1 ? "confirmed" : "failed", receipt.blockNumber, owner));
+        }
+      }
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [walletAddress, activityOwner, activity]);
+
+  useEffect(() => {
     if (!quoteRequest) return;
     const quotedWallet = String(quoteRequest.taker || "").toLowerCase();
     const activeWallet = String(walletAddress || "").toLowerCase();
@@ -116,6 +163,18 @@ export default function TradePage() {
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
   const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
+
+  function recordActivity(entry) {
+    const owner = String(walletAddress || "").toLowerCase();
+    if (!owner) return;
+    setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
+  }
+
+  function updateActivity(hash, status, blockNumber) {
+    const owner = String(walletAddress || "").toLowerCase();
+    if (!owner) return;
+    setActivity(current => updateTradeActivity(current, hash, status, blockNumber, owner));
+  }
 
   function clearQuotes() {
     setQuote(null);
@@ -183,8 +242,21 @@ export default function TradePage() {
       const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
       const transaction = await signer.sendTransaction({ to: quote.quote.sellToken, data, value: 0n });
       setApprovalHash(transaction.hash);
+      recordActivity({
+        hash:transaction.hash,
+        type:"approval",
+        status:"submitted",
+        side,
+        assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"),
+        summary:"Exact allowance · " + formatUnits(quote.quote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
+        createdAt:new Date().toISOString(),
+      });
       const receipt = await transaction.wait();
-      if (!receipt || receipt.status !== 1) throw new Error("The allowance transaction did not confirm successfully.");
+      if (!receipt || receipt.status !== 1) {
+        updateActivity(transaction.hash, "failed");
+        throw new Error("The allowance transaction did not confirm successfully.");
+      }
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber);
       const refreshed = await postQuote(quoteRequest);
       if (!refreshed.response.ok) throw new Error(refreshed.payload.error || "Approval confirmed, but the route could not be refreshed.");
       setQuote(refreshed.payload);
@@ -252,8 +324,21 @@ export default function TradePage() {
         gasPrice: BigInt(txData.gasPrice),
       });
       setSwapHash(transaction.hash);
+      recordActivity({
+        hash:transaction.hash,
+        type:"swap",
+        status:"submitted",
+        side,
+        assetSymbol:asset?.symbol || "TOKEN",
+        summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(firmQuote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(firmQuote.minBuyAmount, outputDecimals) + " " + outputSymbol,
+        createdAt:new Date().toISOString(),
+      });
       const receipt = await transaction.wait();
-      if (!receipt || receipt.status !== 1) throw new Error("The swap transaction reverted. Check the transaction on BaseScan.");
+      if (!receipt || receipt.status !== 1) {
+        updateActivity(transaction.hash, "failed");
+        throw new Error("The swap transaction reverted. Check the transaction on BaseScan.");
+      }
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber);
       setSwapStatus("confirmed");
       setFirmQuote(null);
     } catch (cause) {
@@ -353,5 +438,26 @@ export default function TradePage() {
       <b style={{fontSize:11,color:swapStatus==="confirmed"?"#287449":"#98651f"}}>{swapStatus==="confirmed"?"Swap confirmed on Base":"Swap submitted; awaiting confirmation"}</b>
       <p style={{fontSize:10,marginBottom:0}}><a href={"https://basescan.org/tx/"+swapHash} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>View transaction {shortAddress(swapHash)} ↗</a></p>
     </section>}
+
+    <section style={shell}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+        <div><b style={{fontSize:13}}>Recent wallet activity</b><p style={{fontSize:10,color:"#718096",margin:"5px 0 0"}}>Locally saved for this wallet · verified against Base receipts when available</p></div>
+        <span style={{fontSize:9,color:"#64748b"}}>{activity.length} records</span>
+      </div>
+      {!walletAddress&&<p style={{fontSize:10,color:"#718096",marginBottom:0}}>Connect the wallet to view its saved trade activity.</p>}
+      {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"#718096",marginBottom:0}}>No approval or swap transactions recorded for this wallet in this browser yet.</p>}
+      {walletAddress&&activity.length>0&&<div style={{display:"grid",gap:9,marginTop:12}}>
+        {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid #e8edf3",paddingTop:10}}>
+          <div style={{minWidth:0}}>
+            <b style={{fontSize:10,color:"#243247"}}>{item.summary || (item.type==="approval"?"Token allowance":"Stock swap")}</b>
+            <div style={{fontSize:9,color:"#718096",marginTop:4}}>{item.type==="approval"?"Approval":"Swap"} · {new Date(item.createdAt).toLocaleString()} · {shortAddress(item.hash)}</div>
+          </div>
+          <div style={{display:"flex",alignItems:"center",gap:10}}>
+            <span style={{fontSize:9,fontWeight:800,color:item.status==="confirmed"?"#287449":item.status==="failed"?"#b93845":"#98651f"}}>{item.status==="confirmed"?"Confirmed":item.status==="failed"?"Failed":"Submitted"}</span>
+            <a href={"https://basescan.org/tx/"+item.hash} target="_blank" rel="noreferrer" style={{fontSize:9,color:"#245bd6"}}>BaseScan ↗</a>
+          </div>
+        </div>)}
+      </div>}
+    </section>
   </div>;
 }
