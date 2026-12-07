@@ -28,7 +28,7 @@ export default function WatchlistPage() {
   useEffect(() => {
     setSaved(readSaved());
     let active = true;
-    fetch("/api/assets")
+    fetch("/api/assets", { cache: "no-store" })
       .then(async (response) => {
         if (!response.ok) throw new Error("The verified asset directory is temporarily unavailable.");
         return response.json();
@@ -69,7 +69,7 @@ export default function WatchlistPage() {
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
-    return registry.filter((item) => item.name.toLowerCase().includes(needle) || item.symbol.toLowerCase().includes(needle));
+    return registry.filter((item) => String(item.name || "").toLowerCase().includes(needle) || String(item.symbol || "").toLowerCase().includes(needle));
   }, [query, registry]);
 
   function addCompany(company) {
