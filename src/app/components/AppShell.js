@@ -77,6 +77,27 @@ export default function AppShell({ title, children }) {
     rememberedSidebarScroll=top; rememberedSidebarScrollLeft=left;
   },[isWorkspace]);
   useEffect(()=>{
+    if(!isWorkspace)return;
+    const root=document.querySelector(".content");
+    if(!root)return;
+    const targets=Array.from(root.children).filter(element=>element.tagName!=="FOOTER");
+    targets.forEach((element,index)=>{
+      element.classList.add("scroll-reveal");
+      element.style.setProperty("--reveal-delay",Math.min(index,3)*65+"ms");
+    });
+    if(!("IntersectionObserver" in window)){
+      targets.forEach(element=>element.classList.add("is-revealed"));
+      return;
+    }
+    const observer=new IntersectionObserver(entries=>{
+      entries.forEach(entry=>{
+        if(entry.isIntersecting){entry.target.classList.add("is-revealed");observer.unobserve(entry.target);}
+      });
+    },{threshold:0.08,rootMargin:"0px 0px -4% 0px"});
+    targets.forEach(element=>observer.observe(element));
+    return ()=>observer.disconnect();
+  },[isWorkspace,pathname]);
+  useEffect(()=>{
     const applyTheme=()=>{document.documentElement.dataset.theme="light";};
     applyTheme();
     window.addEventListener("storage",applyTheme);
