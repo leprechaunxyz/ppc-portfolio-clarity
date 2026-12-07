@@ -9,11 +9,11 @@ function createDatabase() {
   const rows = new Map();
   return {
     prepare(sql) {
+      if (sql.startsWith("CREATE TABLE IF NOT EXISTS ai_usage_limits")) {
+        return { run: async () => ({ success: true }) };
+      }
       return {
         bind(...values) {
-          if (sql.startsWith("CREATE TABLE IF NOT EXISTS ai_usage_limits")) {
-            return { run: async () => ({ success: true }) };
-          }
           if (sql.startsWith("INSERT INTO ai_usage_limits")) {
             return {
               run: async () => {
