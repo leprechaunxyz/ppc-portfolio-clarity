@@ -58,8 +58,7 @@ try {
       assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
       assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
     }
-    process.stdout.write("PASS " + path + "
-");
+    process.stdout.write("PASS " + path + "\n");
   }
 
   const tradeStatus = await fetch(origin + "/api/trade-quote");
@@ -71,8 +70,7 @@ try {
     assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable");
   }
 
-  process.stdout.write("Verified " + routes.length + " native Next.js routes.
-");
+  process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
 } finally {
   server.kill("SIGTERM");
 }
