@@ -88,23 +88,27 @@ export default function AppShell({ title, children }) {
     if(!menuOpen)return;
     const previous=document.body.style.overflow;
     const previousTouch=document.body.style.touchAction;
+    const previousOverscroll=document.body.style.overscrollBehaviorY;
+    const previousHtmlOverflow=document.documentElement.style.overflow;
+    const previousHtmlOverscroll=document.documentElement.style.overscrollBehaviorY;
     document.body.style.overflow="hidden";
-    return ()=>{document.body.style.overflow=previous;document.body.style.touchAction=previousTouch;};
+    document.body.style.touchAction="none";
+    document.body.style.overscrollBehaviorY="none";
+    document.documentElement.style.overflow="hidden";
+    document.documentElement.style.overscrollBehaviorY="none";
+    const preventBackgroundTouch=(event)=>{
+      if(!mobilePanelRef.current?.contains(event.target)) event.preventDefault();
+    };
+    document.addEventListener("touchmove",preventBackgroundTouch,{passive:false});
+    return ()=>{
+      document.body.style.overflow=previous;
+      document.body.style.touchAction=previousTouch;
+      document.body.style.overscrollBehaviorY=previousOverscroll;
+      document.documentElement.style.overflow=previousHtmlOverflow;
+      document.documentElement.style.overscrollBehaviorY=previousHtmlOverscroll;
+      document.removeEventListener("touchmove",preventBackgroundTouch);
+    };
   },[menuOpen]);
-  useEffect(()=>{
-    const content=document.querySelector(".content");
-    if(!content)return;
-    const targets=content.querySelectorAll(":scope > *, .metric, .panel, .status, .overviewgrid > *, .intelitem");
-    const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{
-      if(entry.isIntersecting){entry.target.classList.add("is-revealed");observer.unobserve(entry.target);}
-    }),{threshold:.12,rootMargin:"0px 0px -36px 0px"});
-    targets.forEach((target,index)=>{
-      target.classList.add("scroll-reveal");
-      target.style.setProperty("--reveal-delay",String(Math.min(index%5,4)*65)+"ms");
-      observer.observe(target);
-    });
-    return ()=>observer.disconnect();
-  },[pathname]);
   function rememberNavPosition(){
     if(sidebarRef.current)writeSidebarScroll(sidebarRef.current);
     try{sessionStorage.setItem("ppc:return-path",pathname+window.location.search+window.location.hash);}catch{}
