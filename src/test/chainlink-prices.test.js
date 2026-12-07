@@ -1,0 +1,27 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fetchBaseUsdReferences } from "../lib/chainlink-prices.js";
+
+const feedData=(answer,updatedAt,round=10)=>"0x"+[round,answer,updatedAt,updatedAt,round].map(v=>BigInt(v).toString(16).padStart(64,"0")).join("");
+test("reads Base Chainlink ETH/USD and USDC/USD with onchain decimals and freshness",async()=>{
+  const calls=[];
+  const now=2000000000;
+  const result=await fetchBaseUsdReferences({nowSeconds:now,rpcUrls:["https://rpc.test"],fetchImpl:async(url,options)=>{
+    const body=JSON.parse(options.body);calls.push(body.params[0]);
+    const isEth=body.params[0].to=== "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70";
+    const data=body.params[0].data;
+    if(data==="0x313ce567")return {ok:true,json:async()=>({result:"0x8"})};
+    return {ok:true,json:async()=>({result:feedData(isEth?"300000000000":"100000000",now-60)})};
+  }});
+  assert.equal(result.ethUsd.answer,"300000000000");
+  assert.equal(result.usdcUsd.answer,"100000000");
+  assert.equal(result.ethUsd.decimals,8);
+  assert.equal(calls.length,4);
+});
+test("fails closed on stale Chainlink feeds",async()=>{
+  await assert.rejects(()=>fetchBaseUsdReferences({nowSeconds:2000000000,rpcUrls:["https://rpc.test"],fetchImpl:async(url,options)=>{
+    const body=JSON.parse(options.body);const data=body.params[0].data;
+    if(data==="0x313ce567")return {ok:true,json:async()=>({result:"0x8"})};
+    return {ok:true,json:async()=>({result:feedData("300000000000",1999990000)})};
+  }}),/stale/);
+});
