@@ -2,28 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyAgentIntent, validateResolvedTradeIntent } from "../lib/agent-intent.js";
 
-test("ordinary research and investment questions never become trade instructions", () => {
+test("ordinary research, advice questions and negated instructions never become trades", () => {
   for (const prompt of [
     "Research NVIDIA for me",
     "Should I buy $200 of NVIDIA?",
     "Would you sell 25% of my position?",
     "Compare Apple and Microsoft",
-    "What do you think about buying this stock?"
+    "What do you think about buying this stock?",
+    "I don't want to buy $200 of NVIDIA for me",
+    "Never sell my NVIDIA position"
   ]) {
     assert.equal(classifyAgentIntent(prompt).kind, "research", prompt);
   }
 });
 
 test("explicit buy instruction becomes a non-executable trade proposal", () => {
-  const intent = classifyAgentIntent("Buy $200 worth of NVIDIA for me using the best route", {
-    chainId: 8453,
-    spendTokenSymbol: "USDC"
-  });
+  const intent = classifyAgentIntent("Buy $200 worth of NVIDIA for me using the best route and USDC");
   assert.equal(intent.kind, "prepare_trade");
   assert.equal(intent.side, "buy");
   assert.deepEqual(intent.amount, { value: "200", denomination: "USD" });
   assert.equal(intent.assetQuery, "NVIDIA");
+  assert.equal(intent.spendTokenSymbol, "USDC");
   assert.equal(intent.executionAllowed, false);
+});
+
+test("a direct request phrased as a question is recognized as an action request", () => {
+  const intent = classifyAgentIntent("Can you buy $200 of NVIDIA?", { spendTokenSymbol: "USDC" });
+  assert.equal(intent.kind, "prepare_trade");
 });
 
 test("missing amount, asset or spend token requires clarification", () => {
@@ -40,14 +45,27 @@ test("missing amount, asset or spend token requires clarification", () => {
   assert.ok(noSpendToken.missingFields.includes("spendToken"));
 });
 
-test("sell-by-percentage is explicit while dollar-denominated sells request token units", () => {
-  const percentage = classifyAgentIntent("Sell 25% of my NVIDIA position");
-  assert.equal(percentage.kind, "prepare_trade");
-  assert.deepEqual(percentage.amount, { value: "25", denomination: "PERCENT" });
+test("sell-by-percentage resolves selected asset context", () => {
+  const intent = classifyAgentIntent("Sell 25% of my position", {
+    selectedAsset: { name: "NVIDIA", symbol: "NVDA" }
+  });
+  assert.equal(intent.kind, "prepare_trade");
+  assert.deepEqual(intent.amount, { value: "25", denomination: "PERCENT" });
+  assert.equal(intent.assetQuery, "NVIDIA");
+});
 
-  const dollarValue = classifyAgentIntent("Sell $100 of NVIDIA");
-  assert.equal(dollarValue.kind, "clarify");
-  assert.ok(dollarValue.missingFields.includes("tokenAmountOrPercentage"));
+test("dollar-denominated sells require token units or a position percentage", () => {
+  const intent = classifyAgentIntent("Sell $100 of NVIDIA");
+  assert.equal(intent.kind, "clarify");
+  assert.ok(intent.missingFields.includes("tokenAmountOrPercentage"));
+});
+
+test("swap requires an explicit input token and amount", () => {
+  const intent = classifyAgentIntent("Swap 100 USDC into NVIDIA");
+  assert.equal(intent.kind, "prepare_trade");
+  assert.equal(intent.side, "swap");
+  assert.equal(intent.spendTokenSymbol, "USDC");
+  assert.equal(intent.assetQuery, "NVIDIA");
 });
 
 test("unsupported chains are clarified rather than silently routed", () => {
@@ -65,4 +83,5 @@ test("asset resolution rejects unverified, malformed or non-Base assets", () => 
   assert.equal(validateResolvedTradeIntent(intent, { address: "0x0000000000000000000000000000000000000001", chainId: 1, tradable: true }).valid, false);
   assert.equal(validateResolvedTradeIntent(intent, { address: "0x0000000000000000000000000000000000000001", chainId: 8453, tradable: false }).valid, false);
   assert.equal(validateResolvedTradeIntent(intent, { address: "0x0000000000000000000000000000000000000001", chainId: 8453, tradable: true }).valid, true);
+  assert.equal(validateResolvedTradeIntent({ ...intent, amount: { value: "0", denomination: "USD" } }, { address: "0x0000000000000000000000000000000000000001", chainId: 8453, tradable: true }).valid, false);
 });

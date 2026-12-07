@@ -1,11 +1,11 @@
+import { classifyAgentIntent } from "../lib/agent-intent.js";
+
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL });
+  if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL, intentParserAvailable: true, routingConfigured: Boolean(process.env.ZERO_EX_API_KEY) });
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (!process.env.OPENAI_API_KEY) {
-    return res.status(503).json({ error: "The investigation agent is not configured yet. Add OPENAI_API_KEY to the preview runtime before running AI investigations." });
-  }
+
   const symbol = String(req.body?.symbol || "").trim().toUpperCase();
   const company = String(req.body?.company || symbol).trim().slice(0, 120);
   const address = String(req.body?.tokenAddress || "").trim();
@@ -13,6 +13,25 @@ export default async function handler(req, res) {
   const history = (Array.isArray(req.body?.history) ? req.body.history : []).slice(-10).map(item => ({ role: item?.role === "assistant" ? "assistant" : "user", content: String(item?.content || "").trim().slice(0, 2000) })).filter(item => item.content);
   if (!/^[A-Z0-9.]{1,12}$/.test(symbol) || !company || !/^0x[a-fA-F0-9]{40}$/.test(address)) {
     return res.status(400).json({ error: "Select a tracked company with a valid Base token contract before starting an investigation." });
+  }
+
+  const intent = classifyAgentIntent(question, { selectedAsset: { name: company, symbol }, chainId: 8453 });
+  if (intent.kind !== "research") {
+    const analysis = intent.kind === "clarify"
+      ? "I understand that you want to make a trade, but I need one more detail before I can continue. " + intent.clarification + " No quote or transaction has been created."
+      : "I have parsed your trade request. Live DEX routing and wallet-confirmed execution are not connected yet, so this is not a quote or executable order. No approval, signature or transaction has been requested.";
+    return res.status(200).json({
+      analysis,
+      intent: { ...intent, stage: "intent_only", executionAllowed: false },
+      sources: [],
+      filings: [],
+      model: "PPC trade-intent parser",
+      generatedAt: new Date().toISOString()
+    });
+  }
+
+  if (!process.env.OPENAI_API_KEY) {
+    return res.status(503).json({ error: "The investigation agent is not configured yet. Add OPENAI_API_KEY to the preview runtime before running AI investigations." });
   }
   try {
     const protocol = String(req.headers["x-forwarded-proto"] || "https").split(",")[0].trim();
@@ -37,16 +56,16 @@ export default async function handler(req, res) {
       return res.status(200).json({ analysis: "No publisher articles or SEC filings were returned for this company in the current source check. Try again later or broaden the research question.", sources: [], filings: [], sourceStatus: feed.diagnostics || null, model: DEFAULT_MODEL });
     }
     const instructions = [
-      "You are the research analyst for Portfolio Clarity, a read-only tokenized-stock intelligence workspace.",
+      "You are the research analyst for Portfolio Clarity, a tokenized-equity intelligence and non-custodial trading workspace.",
       "Prepare a concise, evidence-led investigation brief using only the supplied source records.",
       "This is an ongoing stock-specific chat: answer the current question directly, use the supplied conversation history for continuity, and do not repeat the full brief unless asked.",
       "Separate confirmed facts from allegations, interpretation and open questions. Never invent facts, source details, market prices or causal links.",
       "Explain plausible issuer and equity implications, then separately explain what those developments could mean for the corresponding token. Do not imply token price moves are guaranteed or that a token is identical to a share.",
       "Historical impact: only claim that similar positive or negative news previously affected the stock or token if historical event and price data is actually supplied. It is not supplied here; explicitly state that no empirical historical event study can be made from this input and recommend the data needed.",
       "Prioritize materiality, likely transmission channels, risks, counter-evidence, confidence and the next verification steps.",
-      "Cite source records inline by their exact URL. Flag missing, stale or incomplete source coverage. Do not provide buy/sell recommendations."
+      "Cite source records inline by their exact URL. Flag missing, stale or incomplete source coverage. Do not turn a research question into an order or imply that the user has authorized a trade."
     ].join(" ");
-    const userInput = JSON.stringify({ company, symbol, tokenContract: address, conversationHistory: history, currentQuestion: question, sourceCoverage: feed.diagnostics || null, publisherArticles: sources, secFilings: filings });
+    const userInput = JSON.stringify({ company, symbol, tokenAddress: address, conversationHistory: history, currentQuestion: question, sourceCoverage: feed.diagnostics || null, publisherArticles: sources, secFilings: filings });
     const aiResponse = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { authorization: "Bearer " + process.env.OPENAI_API_KEY, "content-type": "application/json" },

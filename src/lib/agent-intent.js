@@ -4,13 +4,14 @@ const ACTIONS = [
   { side: "swap", pattern: /\b(?:swap|exchange)\b/i },
 ];
 
-const NON_EXECUTION_QUESTIONS = /^(?:\s*)(?:should i|would you|could i|can i|do you think|is it (?:a good idea|wise|safe|time)|what if|how much|explain|tell me|compare|research|analy[sz]e|look into)\b/i;
-const TRADE_ACTION_CONTEXT = /\b(?:for me|execute|place|make|carry out|go ahead and|i want to|i'd like to|please|now)\b/i;
+const NON_EXECUTION_QUESTIONS = /^\s*(?:should i|would you|could i|can i|do you think|is it (?:a good idea|wise|safe|time)|what if|how much|explain|tell me|compare|research|analy[sz]e|look into)\b/i;
+const NEGATED_TRADE_REQUEST = /\b(?:do not|don't|never|won't|will not)\s+(?:want to\s+)?(?:buy|purchase|sell|swap|exchange)\b/i;
+const TRADE_ACTION_CONTEXT = /\b(?:for me|execute|place|make|carry out|go ahead and|i want to|i'd like to|can you|could you|please|now)\b/i;
 
 function cleanAssetQuery(value) {
   return String(value || "")
     .replace(/[.!?,;]+$/g, "")
-    .replace(/\b(?:for me|please|now|using the best route|via the dex aggregator)\b.*$/i, "")
+    .replace(/\b(?:for me|please|now|using the best route|via the dex aggregator|using\s+(?:USDC|USDT|USDbC|WETH|ETH|DAI))\b.*$/i, "")
     .replace(/^(?:(?:the|my)\s+)?/i, "")
     .replace(/\s+(?:position|holding|shares?)$/i, "")
     .trim()
@@ -19,7 +20,10 @@ function cleanAssetQuery(value) {
 
 function parseAmount(text, side) {
   const money = text.match(/(?:\$\s*([0-9]+(?:\.[0-9]+)?)|\b([0-9]+(?:\.[0-9]+)?)\s*(?:USD|USDC|USDT|USDbC)\b)/i);
-  if (money) return { value: money[1] || money[2], denomination: money[1] ? "USD" : (text.match(/\b(?:USD|USDC|USDT|USDbC)\b/i)?.[0]?.toUpperCase() || "USD") };
+  if (money) {
+    const stablecoin = text.match(/\b(?:USDC|USDT|USDbC)\b/i)?.[0]?.toUpperCase();
+    return { value: money[1] || money[2], denomination: money[1] ? "USD" : (stablecoin || "USD") };
+  }
 
   const percent = text.match(/\b([0-9]+(?:\.[0-9]+)?)\s*%/);
   if (percent && side === "sell") return { value: percent[1], denomination: "PERCENT" };
@@ -27,6 +31,13 @@ function parseAmount(text, side) {
   const units = text.match(/\b([0-9]+(?:\.[0-9]+)?)\s+(?:tokens?\s+of\s+)?([A-Z][A-Z0-9.]{1,11})\b/);
   if (units) return { value: units[1], denomination: units[2].toUpperCase() };
   return null;
+}
+
+function parseSpendToken(text, amount, context) {
+  const explicit = text.match(/\b(?:using|with|from|pay(?:ing)?\s+with)\s+(USDC|USDT|USDbC|WETH|ETH|DAI)\b/i);
+  if (explicit) return explicit[1].toUpperCase();
+  if (["USDC", "USDT", "USDBC"].includes(String(amount?.denomination || "").toUpperCase())) return String(amount.denomination).toUpperCase();
+  return String(context.spendTokenSymbol || "").trim().toUpperCase();
 }
 
 function parseAssetQuery(text, selectedAsset) {
@@ -43,7 +54,7 @@ function parseAssetQuery(text, selectedAsset) {
 
 export function classifyAgentIntent(userText, context = {}) {
   const text = String(userText || "").trim();
-  if (!text || NON_EXECUTION_QUESTIONS.test(text)) {
+  if (!text || NON_EXECUTION_QUESTIONS.test(text) || NEGATED_TRADE_REQUEST.test(text)) {
     return { kind: "research", explicitTradeIntent: false };
   }
 
@@ -55,13 +66,19 @@ export function classifyAgentIntent(userText, context = {}) {
   const amount = parseAmount(text, action.side);
   const assetQuery = parseAssetQuery(text, context.selectedAsset);
   const chainId = Number(context.chainId || 8453);
-  const spendTokenSymbol = String(context.spendTokenSymbol || "").trim().toUpperCase();
+  const spendTokenSymbol = parseSpendToken(text, amount, context);
   const missingFields = [];
 
   if (!amount) missingFields.push("amount");
   if (!assetQuery) missingFields.push("asset");
-  if (action.side === "buy" && !spendTokenSymbol) missingFields.push("spendToken");
+  if ((action.side === "buy" || action.side === "swap") && !spendTokenSymbol) missingFields.push("spendToken");
+  if (action.side === "buy" && amount && !["USD", "USDC", "USDT", "USDBC"].includes(amount.denomination)) {
+    missingFields.push("spendAmount");
+  }
   if (action.side === "sell" && amount?.denomination === "USD") missingFields.push("tokenAmountOrPercentage");
+  if (action.side === "swap" && amount && !["USDC", "USDT", "USDBC", "WETH", "ETH", "DAI"].includes(amount.denomination)) {
+    missingFields.push("swapInputToken");
+  }
   if (chainId !== 8453) missingFields.push("supportedChain");
 
   const base = {
@@ -92,7 +109,9 @@ function buildClarification(fields) {
     amount: "What exact amount would you like to trade?",
     asset: "Which tokenized stock do you mean?",
     spendToken: "Which Base token should be used to pay (for example, USDC)?",
+    spendAmount: "For a buy, specify the amount of a supported spend token or a USD amount and payment token.",
     tokenAmountOrPercentage: "For a sale, specify the number of tokens or percentage of your position to sell.",
+    swapInputToken: "Which token are you swapping from, and how much?",
   };
   return "I need one more detail: " + fields.map(field => prompts[field] || field).join(" ");
 }
@@ -100,6 +119,13 @@ function buildClarification(fields) {
 export function validateResolvedTradeIntent(intent, asset) {
   if (!intent || intent.kind !== "prepare_trade" || intent.executionAllowed !== false) {
     return { valid: false, reason: "Only a non-executable prepare_trade intent can be resolved." };
+  }
+  if (!["buy", "sell", "swap"].includes(intent.side)) {
+    return { valid: false, reason: "Trade side is not supported." };
+  }
+  const amountValue = Number(intent.amount?.value);
+  if (!Number.isFinite(amountValue) || amountValue <= 0) {
+    return { valid: false, reason: "Trade amount must be a positive finite number." };
   }
   if (!asset || !/^0x[a-fA-F0-9]{40}$/.test(String(asset.address || ""))) {
     return { valid: false, reason: "Asset must resolve to a verified token contract." };
