@@ -168,10 +168,18 @@ export default function TradePage() {
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
   const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
 
-  function recordActivity(entry) {
-    const owner = String(walletAddress || "").toLowerCase();
+  function recordActivity(entry, ownerOverride) {
+    const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
     if (!owner) return;
-    setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
+    if (String(walletAddressRef.current || "").toLowerCase() === owner) {
+      setActivity(current => upsertTradeActivity(current, { ...entry, wallet: owner }, owner));
+      return;
+    }
+    try {
+      const saved = sanitizeTradeActivity(JSON.parse(localStorage.getItem("ppc:trade-activity:" + owner) || "[]"), owner);
+      const updated = upsertTradeActivity(saved, { ...entry, wallet: owner }, owner);
+      localStorage.setItem("ppc:trade-activity:" + owner, JSON.stringify(updated));
+    } catch {}
   }
 
   function updateActivity(hash, status, blockNumber, ownerOverride) {
@@ -284,7 +292,7 @@ export default function TradePage() {
         assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"),
         summary:"Exact allowance · " + formatUnits(quote.quote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
         createdAt:new Date().toISOString(),
-      });
+      }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
