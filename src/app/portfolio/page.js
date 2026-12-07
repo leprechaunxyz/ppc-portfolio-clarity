@@ -26,7 +26,8 @@ export default function PortfolioPage() {
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
   const [holdingsPage,setHoldingsPage]=useState(1);
-  const [inspectToken,setInspectToken]=useState(null);\n  const [demoMode,setDemoMode]=useState(true);
+  const [inspectToken,setInspectToken]=useState(null);
+  const [demoMode,setDemoMode]=useState(true);
   async function runScan(wallet) {
     setError(""); setData(null);
     if(demoMode){
