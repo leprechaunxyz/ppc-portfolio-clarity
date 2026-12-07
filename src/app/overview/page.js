@@ -98,7 +98,7 @@ export default function OverviewPage() {
               <table>
                 <thead><tr><th>Company</th><th>Ticker</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {saved.length ? saved.map(company => <tr key={company.address}><td>{company.name || company.symbol}</td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?address="+encodeURIComponent(company.address)} style={{color:"var(--lime)"}}>Inspect ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in Money Train automatically.</td></tr>}
+                  {saved.length ? saved.map(company => <tr key={company.address}><td>{company.name || company.symbol}</td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio"} style={{color:"var(--lime)"}}>Inspect ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in Money Train automatically.</td></tr>}
                 </tbody>
               </table>
             </div>
