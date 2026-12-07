@@ -122,7 +122,7 @@ export default function PortfolioPage() {
   useEffect(()=>{
     if(!data||demoMode)return;
     const wallet=String(address||"").trim().toLowerCase();
-    const fingerprint=wallet+"|"+holdings.map(item=>String(item.address||item.tokenAddress||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",");
+    const fingerprint=wallet+"|registry:"+registryAssets.map(item=>String(item.address||item.contract_address||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",")+"|"+holdings.map(item=>String(item.address||item.tokenAddress||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",");
     if(monitoringAttemptRef.current===fingerprint+"|"+monitoringRetry)return;
     monitoringAttemptRef.current=fingerprint+"|"+monitoringRetry;
     let active=true;
