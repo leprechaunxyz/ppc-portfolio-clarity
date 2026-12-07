@@ -82,7 +82,7 @@ export default function WatchlistPage() {
 
   return (
     <>
-      <CloudSync />
+
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
         <h1>Watchlist</h1>
