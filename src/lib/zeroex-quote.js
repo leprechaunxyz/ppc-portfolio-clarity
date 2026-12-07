@@ -78,6 +78,7 @@ function normalizeRoute(payload, requested) {
     gasPriceWei: positiveInteger(String(payload.gasPrice || "")) ? String(payload.gasPrice) : null,
     totalNetworkFeeWei: totalNetworkFee,
     fees: payload.fees && typeof payload.fees === "object" ? payload.fees : {},
+    providerFees: payload.fees && typeof payload.fees === "object" ? payload.fees : {},
     route: { sources, fills },
     liquidityAvailable: true,
     balanceCheck,
