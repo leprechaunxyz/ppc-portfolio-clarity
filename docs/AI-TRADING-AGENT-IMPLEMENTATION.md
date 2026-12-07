@@ -11,7 +11,7 @@ Implemented in the preview branch:
 - The endpoint is gated by a server-side 0x key, Coinbase token registry verification, issuer pause checks, trusted country screening, asset-specific eligibility rules and non-U.S.-person attestation.
 - Automated tests cover intent boundaries, follow-up clarification and normalized quote validation.
 
-Not enabled: firm quotes, approval signing, swap signing/submission, transaction receipt tracking, and delegated AI execution.
+Implemented in the Trade workspace (but configuration-gated): firm quote retrieval, exact-amount AllowanceHolder approval through an explicit wallet action, wallet-confirmed swap submission, and transaction receipt tracking. These flows require a server-side 0x API key and valid fail-closed jurisdiction/issuer policy bindings. The AI chat can only prepare an indicative proposal; it cannot request a firm quote, approve, sign, or submit. Delegated AI execution is not implemented.
 
 ## Agent responsibilities
 
