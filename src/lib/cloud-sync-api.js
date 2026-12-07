@@ -39,12 +39,12 @@ function parseBody(body) {
 
 function isTrustedMutationOrigin(req) {
   const origin = String(req.headers?.origin || "");
-  const host = String(req.headers?.host || "").trim().toLowerCase();
-  if (!origin || !host) return false;
+  if (!origin) return false;
   try {
+    const requestUrl = new URL(req.url || "/", "https://" + String(req.headers?.host || "ppc.invalid"));
     const parsed = new URL(origin);
-    const localDevelopment = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
-    return parsed.host.toLowerCase() === host &&
+    const localDevelopment = ["localhost", "127.0.0.1", "[::1]"].includes(requestUrl.hostname);
+    return parsed.host.toLowerCase() === requestUrl.host.toLowerCase() &&
       (parsed.protocol === "https:" || (localDevelopment && parsed.protocol === "http:"));
   } catch {
     return false;
