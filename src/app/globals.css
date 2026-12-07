@@ -2803,3 +2803,11 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
  .overview-summary-metrics .metricvalue{font-size:21px!important}
 }
 @media(min-width:721px){.overview-summary-metrics{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:12px!important}}
+
+/* Tight, legible summary grid and a slightly shorter, non-snappy menu entrance. */
+@media(max-width:720px){
+ .overview-summary-metrics{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+ .mobile-nav-backdrop.show .mobile-nav-head{animation-duration:.34s}
+ .mobile-nav-backdrop.show .mobile-nav-card{animation-duration:.34s}
+ .mobile-nav-card:nth-child(1){animation-delay:.14s}.mobile-nav-card:nth-child(2){animation-delay:.17s}.mobile-nav-card:nth-child(3){animation-delay:.20s}.mobile-nav-card:nth-child(4){animation-delay:.23s}.mobile-nav-card:nth-child(5){animation-delay:.26s}.mobile-nav-card:nth-child(6){animation-delay:.29s}.mobile-nav-card:nth-child(7){animation-delay:.32s}.mobile-nav-card:nth-child(8){animation-delay:.35s}.mobile-nav-card:nth-child(9){animation-delay:.38s}.mobile-nav-card:nth-child(10){animation-delay:.41s}.mobile-nav-card:nth-child(11){animation-delay:.44s}.mobile-nav-card:nth-child(12){animation-delay:.47s}
+}
