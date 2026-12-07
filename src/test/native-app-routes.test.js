@@ -26,7 +26,11 @@ test("Watchlist and native saved-company views share one storage key and update 
   const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
   assert.match(watchlist, /ppc-watchlist/);
   assert.match(watchlist, /ppc:watchlist-updated/);
+  assert.match(watchlist, /ppc:watchlist-reconciled/);
   assert.match(nativePage, /ppc-watchlist/);
+  assert.match(nativePage, /ppc:watchlist-reconciled/);
+  const cloudSync = readFileSync(resolve(root, "app", "components", "CloudSync.js"), "utf8");
+  assert.match(cloudSync, /ppc:watchlist-reconciled/);
   assert.match(nativePage, /ppc:watchlist-updated/);
   assert.match(nativePage, /storage/);
 });
