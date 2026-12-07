@@ -27,7 +27,7 @@ const NAV = [
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Intelligence","/intelligence","⌕","Research, dossiers, connections and evidence"],
-  ["AI Assistant","/investigations","✳","Investigate ideas and work with AI"],
+  ["AI Workspace","/investigations","✳","Develop investigation briefs and AI-assisted research"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
 
@@ -36,7 +36,7 @@ const ICON_PATHS = {
   portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
   watchlist:"M12 5v14M5 12h14",
   intelligence:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
-  assistant:"M12 3a7 7 0 0 0-7 7v3a3 3 0 0 0 3 3h1v-5H8v-1a4 4 0 0 1 8 0v1h-1v5h1a3 3 0 0 0 3-3v-3a7 7 0 0 0-7-7ZM10 20h4",
+  ai:"M9 3h6a3 3 0 0 1 3 3v1h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-1v1a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-1H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1V6a3 3 0 0 1 3-3ZM9 11h.01M15 11h.01M9 15h6",
   settings:"M4 7h16M4 17h16M9 4v6m6 4v6"
 };
 function NavIcon({name}) {
@@ -108,7 +108,7 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span><span className="brandname">PORTFOLIO CLARITY</span><span className="brandtag">BUILT ON BASE</span></span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"assistant":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · READ-ONLY</div><div className="sidehint">Independent portfolio intelligence. No transaction execution.</div></div>
     </aside>
@@ -125,7 +125,7 @@ export default function AppShell({ title, children }) {
     {menuOpen&&<div className="mobile-nav-backdrop" onClick={()=>setMenuOpen(false)}>
       <section className="mobile-nav-panel" role="dialog" aria-modal="true" aria-label="Workspace navigation" onClick={event=>event.stopPropagation()}>
         <div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" onClick={()=>setMenuOpen(false)} aria-label="Close menu">×</button></div>
-        <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span><b>{label}</b><small>{description}</small></Link>)}</div>
+        <div className="mobile-nav-grid">{NAV.map(([label,href,glyph,description])=><Link key={href} href={href} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b><small>{description}</small></Link>)}</div>
         <div className="mobile-nav-fade" aria-hidden="true"/>
       </section>
     </div>}
