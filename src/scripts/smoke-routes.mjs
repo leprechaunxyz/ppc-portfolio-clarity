@@ -9,6 +9,7 @@ const routes = [
   ["/overview", "Overview"],
   ["/watchlist", "Watchlist"],
   ["/portfolio", "Portfolio"],
+  ["/markets", "Markets"],
   ["/research", "Research"],
   ["/signals", "Signals"],
   ["/investigations", "Investigations"],
