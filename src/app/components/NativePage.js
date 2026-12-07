@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
+import { buildResearchBrief } from "../../lib/research-brief.js";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -16,6 +17,7 @@ function readJSON(key, fallback) {
 export default function NativePage({ title, eyebrow, description, mode = "saved", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
+  const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
   const [items,setItems] = useState([]);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
@@ -226,6 +228,25 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
         <span style={{color:"#8794a6",fontSize:10}}>No Watchlist entry required</span>
       </form>}
+      {mode==="research"&&(items.length>0||filings.length>0)&&<section style={panel} aria-label="Research agent evidence synthesis">
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+          <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Research agent · evidence synthesis</h2>
+          <span style={{fontSize:10,color:"#245bd6"}}>{researchBrief.freshness}</span>
+        </div>
+        {searchedAsset&&<div style={{marginTop:12}}><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={34}/></div>}
+        <p style={{color:"#526174",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        <div style={{display:"grid",gap:10}}>
+          {researchBrief.findings.map((finding,index)=><article key={(finding.url||finding.title)+index} style={{borderTop:"1px solid #e3e8ef",paddingTop:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:12}}>{finding.title}</b><span style={{fontSize:10,color:"#245bd6"}}>{finding.review}</span></div>
+            <p style={{fontSize:10,color:"#64748b",margin:"4px 0"}}>{finding.label} · {finding.source} · {finding.date||"Date unavailable"}</p>
+            <p style={{fontSize:11,color:"#526174",margin:"4px 0"}}>{finding.note}</p>
+            {finding.url&&<a href={finding.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"#245bd6"}}>Open original source ↗</a>}
+          </article>)}
+        </div>
+        <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>What to verify next</h3>
+        <ul style={{margin:0,paddingLeft:18,color:"#526174",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
+        <p style={{fontSize:10,color:"#8794a6",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
+      </section>}
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
