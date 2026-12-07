@@ -92,7 +92,6 @@ export default function AppShell({ title, children }) {
     const previousHtmlOverflow=document.documentElement.style.overflow;
     const previousHtmlOverscroll=document.documentElement.style.overscrollBehaviorY;
     document.body.style.overflow="hidden";
-    document.body.style.touchAction="none";
     document.body.style.overscrollBehaviorY="none";
     document.documentElement.style.overflow="hidden";
     document.documentElement.style.overscrollBehaviorY="none";
