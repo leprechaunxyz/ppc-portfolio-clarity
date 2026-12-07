@@ -2890,3 +2890,62 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
   .mobile-nav-backdrop.show{touch-action:pan-y!important;overscroll-behavior:none!important}
   .mobile-nav-panel{touch-action:pan-y!important;overscroll-behavior:contain!important}
 }
+
+/* Signals pagination reserves the complete five-result viewport on every page. */
+.signals-results-list{min-height:390px}
+.signals-result-row{min-height:78px}
+.signals-results-list>p{min-height:78px;display:flex;align-items:flex-start;padding-top:13px}
+
+/* Keep the workspace controls pinned while the page content moves underneath. */
+@media(max-width:720px){
+  .topbar{position:sticky!important;top:0!important;z-index:45!important;background:rgba(247,249,252,.9)!important;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 1px 0 rgba(23,34,53,.04)}
+  .topactions{flex-shrink:0}
+}
+
+/* Subtle ambient color, kept behind the readable workspace surfaces. */
+body{background:radial-gradient(ellipse at 88% 2%,rgba(36,91,214,.065),transparent 34%),radial-gradient(ellipse at 8% 48%,rgba(106,151,235,.045),transparent 38%),var(--bg)}
+.main{background:transparent}
+.content{position:relative}
+
+/* Theme preference is browser-local; no account or network setting is changed. */
+.theme-switch{display:inline-flex;gap:4px;padding:3px;border:1px solid var(--line2);border-radius:8px;background:var(--surface2)}
+.theme-switch button{border:0;border-radius:6px;padding:6px 13px;background:transparent;color:var(--muted);font-size:10px;font-weight:700}
+.theme-switch button.selected{background:#245bd6;color:#fff;box-shadow:0 1px 3px rgba(23,34,53,.16)}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#101725;--surface:#172235;--surface2:#202d42;--line:#2b3a50;--line2:#3a4a62;
+  --text:#edf3fc;--muted:#b3c0d2;--dim:#8999af;
+}
+html[data-theme="dark"] body{background:radial-gradient(ellipse at 88% 2%,rgba(48,103,235,.16),transparent 36%),radial-gradient(ellipse at 8% 48%,rgba(65,111,190,.10),transparent 40%),var(--bg)!important;color:var(--text)}
+html[data-theme="dark"] .sidebar,
+html[data-theme="dark"] .topbar{background:rgba(20,31,48,.94)!important;border-color:var(--line)!important}
+html[data-theme="dark"] .content .panel,
+html[data-theme="dark"] .content section,
+html[data-theme="dark"] .content article,
+html[data-theme="dark"] .content [style*="background: rgb(255, 255, 255)"],
+html[data-theme="dark"] .content [style*="background: #fff"]{background:var(--surface)!important;border-color:var(--line)!important;color:var(--text)}
+html[data-theme="dark"] .content h1,
+html[data-theme="dark"] .content h2,
+html[data-theme="dark"] .content h3,
+html[data-theme="dark"] .content b,
+html[data-theme="dark"] .content strong{color:var(--text)}
+html[data-theme="dark"] .content p,
+html[data-theme="dark"] .content small,
+html[data-theme="dark"] .content label,
+html[data-theme="dark"] .content td,
+html[data-theme="dark"] .content th{color:var(--muted)!important}
+html[data-theme="dark"] .content input,
+html[data-theme="dark"] .content textarea,
+html[data-theme="dark"] .content select{background:#111c2c!important;color:var(--text)!important;border-color:var(--line2)!important}
+html[data-theme="dark"] .navitem{color:var(--muted)}
+html[data-theme="dark"] .navitem:hover,
+html[data-theme="dark"] .navitem.active{background:#22334f;color:#9bbcff}
+html[data-theme="dark"] .mobile-nav-cardframe{background:#172235!important;border-color:var(--line)!important}
+html[data-theme="dark"] .mobile-nav-card{background:#202d42!important;color:var(--text)!important}
+html[data-theme="dark"] .mobile-nav-card.active{background:#263d64!important;color:#b7ceff!important}
+html[data-theme="dark"] .mobile-nav-head b{color:var(--text)!important}
+html[data-theme="dark"] .theme-switch{background:#111c2c;border-color:var(--line2)}
+html[data-theme="dark"] .theme-switch button{color:var(--muted)}
+html[data-theme="dark"] .theme-switch button.selected{background:#245bd6;color:#fff}
+html[data-theme="dark"] .topbar{background:rgba(20,31,48,.9)!important}
+@media(max-width:720px){html[data-theme="dark"] .topbar{background:rgba(20,31,48,.9)!important}}
