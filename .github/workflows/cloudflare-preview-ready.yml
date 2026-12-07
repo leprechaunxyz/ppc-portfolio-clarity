@@ -1,0 +1,49 @@
+name: Cloudflare preview build and deploy
+
+on:
+  push:
+    branches:
+      - preview/cloudflare-workers-ready
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-preview-ready
+  cancel-in-progress: true
+
+jobs:
+  cloudflare-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 2ee4edcffeec7bb0bfd5d6d48f36dccf
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Check out the latest React and Next.js preview
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Initialize vinext for Cloudflare and run compatibility scan
+        run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
+
+      - name: Build Cloudflare preview
+        run: npm run build:vinext
+
+      - name: Deploy isolated Cloudflare preview
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        run: npm run deploy:vinext
+
+      - name: Explain deployment secret requirement
+        if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
+        run: |
+          echo "::notice::Cloudflare build passed, but deployment was skipped because CLOUDFLARE_API_TOKEN is not configured."
+          echo "Add a Cloudflare API token with Workers Scripts:Edit permission as the GitHub Actions secret CLOUDFLARE_API_TOKEN, then let the project owner know so deployment can be triggered."
