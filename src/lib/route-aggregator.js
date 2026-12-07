@@ -81,6 +81,8 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
   };
 }
 
+// Chainlink Base Mainnet ETH/USD and USDC/USD feed addresses are configurable via Worker env overrides.
+// Reference directories: https://docs.chain.link/data-feeds/price-feeds/addresses?network=base
 function decimalToScaled(value,scale=18) {
   const text=String(value??"").trim();
   if(!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))return null;
