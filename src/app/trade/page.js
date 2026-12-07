@@ -304,9 +304,26 @@ export default function TradePage() {
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
       if (signerAddress !== walletAddress.toLowerCase() || signerAddress !== String(quoteRequest.taker || "").toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
+      const transferPreflight = await checkB20TransferPreflight({
+        provider,
+        tokenAddress:assetAddress,
+        account:signerAddress,
+        accountRole:side === "buy" ? "receiver" : "sender",
+        executor:BASE_ALLOWANCE_HOLDER
+      });
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
       const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
-      const transaction = await signer.sendTransaction({ to: quote.quote.sellToken, data, value: 0n });
+      const approvalRequest = { to:quote.quote.sellToken, data, value:0n };
+      const approvalSimulation = await provider.call({ from:signerAddress, ...approvalRequest });
+      const approvalResult = approvalInterface.decodeFunctionResult("approve", approvalSimulation)[0];
+      if (approvalResult !== true) throw new Error("The exact token approval simulation did not return success.");
+      const latestNetwork = await provider.getNetwork();
+      const latestSigner = (await provider.getSigner()).getAddress ? await (await provider.getSigner()).getAddress() : "";
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
+        throw new Error("The wallet or network changed during approval simulation. Reconnect and request a fresh route.");
+      }
+      const transaction = await signer.sendTransaction(approvalRequest);
       setApprovalHash(transaction.hash);
       recordActivity({
         hash:transaction.hash,
