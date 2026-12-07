@@ -141,7 +141,7 @@ export default function TradePanel({ asset, marketQuote }) {
   const quoteData = quote?.quote;
   const approvalNeeded = Boolean(quoteData?.issues?.allowance);
   const sellDecimals = side === "buy" ? 6 : Number(asset.decimals ?? 8);
-  const buyDecimals = side === "buy" ? Number(asset.decimals || 8) : 6;
+  const buyDecimals = side === "buy" ? Number(asset.decimals ?? 8) : 6;
   const sellToken = side === "buy" ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" : asset.address;
   const quotedTokenRaw = quote ? (side === "buy" ? quoteData.buyAmount : quoteData.sellAmount) : null;
   const quotedMultiplier = quote?.asset?.multiplier ?? asset.multiplier ?? 1;
@@ -293,7 +293,7 @@ export default function TradePanel({ asset, marketQuote }) {
       <div className={styles.quoteRow}><span>You {side === "buy" ? "spend" : "sell"}</span><b>{displayUnits(quoteData.sellAmount, sellDecimals)} {side === "buy" ? "USDC" : asset.symbol}</b></div>
       <div className={styles.quoteRow}><span>You {side === "buy" ? "receive" : "receive"}</span><b>{displayUnits(quoteData.buyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
       <div className={styles.quoteRow}><span>Minimum received</span><b>{displayUnits(quoteData.minBuyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
-      <div className={styles.quoteRow}><span>Share-equivalent {side === "buy" ? "received" : "sold"}</span><b>{displayShareEquivalent(quotedTokenRaw, Number(asset.decimals || 8), quotedMultiplier)} shares</b></div>
+      <div className={styles.quoteRow}><span>Share-equivalent {side === "buy" ? "received" : "sold"}</span><b>{displayShareEquivalent(quotedTokenRaw, Number(asset.decimals ?? 8), quotedMultiplier)} shares</b></div>
       <div className={styles.quoteRow}><span>Estimated gas units</span><b>{quoteData.gas || "—"}</b></div>
       {Object.entries(quoteData.fees || {}).filter(([,fee]) => fee?.amount && fee?.token?.symbol).map(([kind,fee]) => <div className={styles.quoteRow} key={kind}><span>{kind}</span><b>{displayUnits(fee.amount, Number(fee.token.decimals ?? 18))} {fee.token.symbol}</b></div>)}
       {Array.isArray(quoteData.route?.fills) && quoteData.route.fills.length > 0 && <div className={styles.quoteRow}><span>Route</span><b>{quoteData.route.fills.map(fill => fill.source + (fill.proportionBps != null ? " " + (Number(fill.proportionBps) / 100).toFixed(0) + "%" : "")).join(" · ")}</b></div>}
