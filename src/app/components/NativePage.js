@@ -22,6 +22,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [settingsMessage,setSettingsMessage] = useState("");
+  const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [investigationPrompt,setInvestigationPrompt] = useState("Collate recent news and filings. Explain the likely business and equity implications, possible transmission to the token, counter-evidence, and what I should verify next.");
   const [investigationReport,setInvestigationReport] = useState(null);
   const [investigationBusy,setInvestigationBusy] = useState(false);
@@ -35,6 +36,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewLoading,setReviewLoading] = useState(false);
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme=theme;
+    try { localStorage.setItem("ppc:theme",theme); } catch {}
+  },[theme]);
 
   useEffect(() => {
     const syncSaved = () => {
@@ -177,7 +183,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
-        {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>{saved.length?"No publisher items were returned for the tracked companies.":"Add companies in Watchlist to activate issuer-specific signals."}</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>{saved.length?"No publisher items were returned for the tracked companies.":"Add companies in Watchlist to activate issuer-specific signals."}</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
@@ -271,13 +277,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10,margin:"16px 0"}}>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Saved companies</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
-          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11}}>Base Mainnet · Read-only</div></article>
+          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Read-only</div></article>
         </div>
         <p style={{color:"#64748b",fontSize:11,lineHeight:1.7}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",margin:"22px 0 10px"}}>Workspace configuration</h3>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Light interface · fixed workspace theme</p></article>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Base Mainnet · read-only contract and balance reads</p></article>
+          <article className="settings-config-card" style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 10px"}}>Choose the interface theme for this browser.</p><div className="theme-switch" role="group" aria-label="Appearance theme"><button type="button" aria-pressed={theme==="light"} className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>Light</button><button type="button" aria-pressed={theme==="dark"} className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>Dark</button></div></article>
+          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0",display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · read-only contract and balance reads</p></article>
           <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Research sources</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>SEC EDGAR filings and external publisher discovery feeds</p></article>
           <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
           <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>{saved.length} saved companies and {notes.length} investigation notes in this browser</p></article>
