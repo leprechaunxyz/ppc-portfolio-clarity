@@ -6,6 +6,7 @@ import styles from "./markets.module.css";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
 import { mergeMarketBatchResults } from "../../lib/market-batch-utils.js";
+import { getMarketFreshness } from "../../lib/market-freshness.js";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
@@ -16,17 +17,6 @@ function money(value, digits = 2) {
   if (!Number.isFinite(number)) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits }).format(number);
 }
-function marketFreshness(quote) {
-  if (!quote) return { label:"No pool observation", tone:"unavailable", title:"No Base DEX pool observation was returned for this asset." };
-  const timestamp = Date.parse(quote.retrievedAt || quote.observedAt || "");
-  if (!Number.isFinite(timestamp) || timestamp > Date.now()) return { label:"Timestamp unavailable", tone:"unavailable", title:"The market-data retrieval timestamp is missing or invalid." };
-  const age = Math.max(0, Date.now() - timestamp);
-  const minutes = Math.floor(age / 60000);
-  const label = minutes < 1 ? "Retrieved just now" : "Retrieved " + minutes + "m ago";
-  const tone = age <= 120000 ? "fresh" : age <= 300000 ? "stale" : "unavailable";
-  return { label: tone === "fresh" ? label : tone === "stale" ? "Stale · " + label : "Outdated · " + label, tone, title:"Market data retrieval time: " + new Date(timestamp).toLocaleString() };
-}
-
 function readWatchlist() {
   try {
     const parsed = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]");
@@ -223,7 +213,7 @@ export default function MarketsPage() {
             const price = Number(quote?.priceUsd);
             const change = Number(quote?.priceChange24h);
             const hasChange = Number.isFinite(change);
-            const freshness = marketFreshness(quote);
+            const freshness = getMarketFreshness(quote);
             return <tr key={asset.address}>
               <td><Link href={"/intelligence?tab=research&q="+encodeURIComponent(asset.symbol)} aria-label={"Research "+asset.name+" ("+asset.symbol+")"} style={{display:"inline-flex",color:"inherit",textDecoration:"none"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></Link></td>
               <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
