@@ -71,50 +71,48 @@ const sender="0x"+"bb".repeat(20);
 const executor="0x"+"cc".repeat(20);
 
 test("live B20 preflight confirms transfer pause and sender/executor authorization",async()=>{
-  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:sender,accountRole:"sender",executor});
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(result.allowed,true);
   assert.equal(result.senderChecked,true);
-  assert.equal(result.executorChecked,true);
+  assert.equal(result.routeSimulationRequired,true);
   assert.equal(result.receiverChecked,false);
 });
 
 test("live B20 preflight accepts the canonical always-allow policy ID zero",async()=>{
-  const result=await checkB20TransferPreflight({provider:makePreflightProvider({policyId:0n}),tokenAddress,account:sender,accountRole:"sender",executor});
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider({policyId:0n}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(result.allowed,true);
   assert.equal(result.code,"B20_TRANSFER_PREFLIGHT_PASSED");
 });
 
 test("live B20 preflight checks the connected receiver and executor for buys",async()=>{
   const receiver="0x"+"dd".repeat(20);
-  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:receiver,accountRole:"receiver",executor});
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:receiver,accountRole:"receiver"});
   assert.equal(result.allowed,true);
   assert.equal(result.receiverChecked,true);
   assert.equal(result.senderChecked,false);
   assert.equal(result.executorChecked,true);
-  const denied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:receiver}),tokenAddress,account:receiver,accountRole:"receiver",executor});
+  const denied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:receiver}),tokenAddress,account:receiver,accountRole:"receiver"});
   assert.equal(denied.allowed,false);
   assert.equal(denied.role,"receiving wallet");
 });
 
 test("live B20 preflight blocks a paused token and policy-denied sender or executor",async()=>{
-  const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,account:sender,accountRole:"sender",executor});
+  const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(paused.code,"B20_TRANSFER_PAUSED");
-  const senderDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:sender}),tokenAddress,account:sender,accountRole:"sender",executor});
+  const senderDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:sender}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(senderDenied.allowed,false);
   assert.equal(senderDenied.role,"sending wallet");
-  const executorDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:executor}),tokenAddress,account:sender,accountRole:"sender",executor});
-  assert.equal(executorDenied.allowed,false);
-  assert.equal(executorDenied.role,"execution adapter");
+  // Route-dependent executor authorization is checked by the exact firm-quote simulation.
 });
 
 test("live B20 preflight fails closed when issuer policy state cannot be read",async()=>{
-  const result=await checkB20TransferPreflight({provider:makePreflightProvider({fail:true}),tokenAddress,account:sender,accountRole:"sender",executor});
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider({fail:true}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(result.allowed,false);
   assert.equal(result.code,"B20_POLICY_STATE_UNAVAILABLE");
 });
 
 test("live B20 preflight fails closed when a configured policy ID is unknown",async()=>{
-  const result=await checkB20TransferPreflight({provider:makePreflightProvider({missingPolicy:true}),tokenAddress,account:sender,accountRole:"sender",executor});
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider({missingPolicy:true}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(result.allowed,false);
   assert.equal(result.code,"B20_POLICY_STATE_UNAVAILABLE");
 });
