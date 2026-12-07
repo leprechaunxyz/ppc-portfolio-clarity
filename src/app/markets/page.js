@@ -34,7 +34,7 @@ export default function MarketsPage() {
   const [error, setError] = useState("");
   const [registryError, setRegistryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
-  const [scope, setScope] = useState("watchlist");
+  const [scope, setScope] = useState("all");
   const [selectedAsset, setSelectedAsset] = useState(null);
 
   useEffect(() => {
