@@ -23,8 +23,11 @@ function mockResponse() {
     end(value) { this.body = value; },
   };
 }
-function request(method, url, body, cookie) {
-  return { method, url, body, headers: cookie ? { cookie } : {} };
+function request(method, url, body, cookie, origin = "https://ppc.example") {
+  const headers = { host: "ppc.example" };
+  if (origin) headers.origin = origin;
+  if (cookie) headers.cookie = cookie;
+  return { method, url, body, headers };
 }
 const parse = response => JSON.parse(String(response.body));
 
@@ -168,6 +171,21 @@ test("private Cloud Sync actions reject requests without a valid signed session"
   const res = mockResponse();
   await handler(request("GET", "/api/reviews?action=watchlist"), res);
   assert.equal(res.statusCode, 401);
+  assert.equal(workerCalls, 0);
+});
+
+test("Cloud Sync rejects cross-origin and origin-less mutation requests before contacting storage", async () => {
+  let workerCalls = 0;
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async () => { workerCalls++; return jsonResponse({ ok: true }); },
+  });
+  const cookie = "ppc_session=" + createSessionToken(Wallet.createRandom().address, ENV.PPC_AUTH_SECRET);
+  for (const origin of ["https://attacker.example", null]) {
+    const res = mockResponse();
+    await handler(request("POST", "/api/reviews?action=watchlist", { tokenAddress: "0x1111111111111111111111111111111111111111" }, cookie, origin), res);
+    assert.equal(res.statusCode, 403);
+  }
   assert.equal(workerCalls, 0);
 });
 
