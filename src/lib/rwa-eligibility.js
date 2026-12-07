@@ -53,6 +53,10 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
     return { allowed: false, code: "ASSET_RULES_MISSING", reason: "This asset is not enabled because its issuer geographic restrictions have not been configured." };
   }
 
+  if (!isCountryArray(rule.allowedCountries, false) || !isCountryArray(rule.excludedCountries, true)) {
+    return { allowed: false, code: "ASSET_RULES_INVALID", reason: "This asset is disabled because its issuer geographic policy is incomplete or invalid." };
+  }
+
   const issuerExcluded = parseCountryList(rule.excludedCountries);
   if (issuerExcluded.includes(country)) {
     return { allowed: false, code: "ISSUER_COUNTRY_EXCLUDED", reason: "The issuer does not permit this asset to be offered in your jurisdiction." };
