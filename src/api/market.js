@@ -19,7 +19,7 @@ export default async function handler(req, res) {
   });
 
   try {
-    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","));
+    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","), { signal: AbortSignal.timeout(10000) });
     if (!response.ok) throw new Error("DexScreener returned HTTP " + response.status);
     const payload = await response.json();
     const fetchedAt = new Date().toISOString();
