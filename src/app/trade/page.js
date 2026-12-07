@@ -319,7 +319,7 @@ export default function TradePage() {
       const approvalResult = approvalInterface.decodeFunctionResult("approve", approvalSimulation)[0];
       if (approvalResult !== true) throw new Error("The exact token approval simulation did not return success.");
       const latestNetwork = await provider.getNetwork();
-      const latestSigner = (await provider.getSigner()).getAddress ? await (await provider.getSigner()).getAddress() : "";
+      const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
         throw new Error("The wallet or network changed during approval simulation. Reconnect and request a fresh route.");
       }
