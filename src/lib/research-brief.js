@@ -59,11 +59,13 @@ export function buildResearchBrief({ asset = null, items = [], filings = [], now
     summary,
     freshness,
     findings,
-    scenarios: [
-      { label: "Upside conditions", condition: "A verified issuer disclosure confirms a catalyst and indicates improving business outlook, earnings, cash flow or strategic position.", verify: "Compare the disclosure with prior guidance and financial statements; separately verify token liquidity and transfer eligibility." },
+    scenarios: safeFilings.length || safeItems.length ? [
+{ label: "Upside conditions", condition: "A verified issuer disclosure confirms a catalyst and indicates improving business outlook, earnings, cash flow or strategic position.", verify: "Compare the disclosure with prior guidance and financial statements; separately verify token liquidity and transfer eligibility." },
       { label: "Base conditions", condition: "New information does not materially change disclosed guidance, operating performance or known risks.", verify: "Compare with prior disclosures and monitor the next issuer reporting milestone." },
       { label: "Downside conditions", condition: "Primary evidence shows weaker outlook, liquidity stress, legal or regulatory exposure, dilution, or token transfer/eligibility restrictions.", verify: "Read the filing and exhibits; check issuer notices, contract pause/transfer controls and executable market depth." },
     ],
+
+    ] : [],
     scenarioNote: "Conditional paths for investigation only. No probabilities, target prices or trade instructions are generated.",
     verificationSteps: [
       "Open the original SEC filing or issuer announcement and inspect relevant sections and exhibits.",
