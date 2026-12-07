@@ -292,7 +292,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         <p style={{fontSize:10,color:"#64748b",margin:"10px 0 0"}}>Verified Base registry asset · Route availability, eligibility and wallet confirmation are checked in the next step.</p>
       </section>}
-      {mode==="research"&&(searchedAsset||items.length>0||filings.length>0)&&<section style={panel} aria-label="Research agent evidence synthesis">
+      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="Research agent evidence synthesis">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Research agent · evidence synthesis</h2>
           <span style={{fontSize:10,color:"#245bd6"}}>{researchBrief.freshness}</span>
