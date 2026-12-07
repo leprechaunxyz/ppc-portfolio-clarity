@@ -1657,30 +1657,30 @@ html[data-theme="light"] #root .app .watch-token small,
 html[data-theme="light"] #root .app .watch-search,
 html[data-theme="light"] #root .app .saved-label,
 html[data-theme="light"] #root .app .tablehead,
-html[data-theme="light"] #root .app .badge{color:#405247!important}
-html[data-theme="light"] #root .app .navitem{color:#34483a!important}
-html[data-theme="light"] #root .app .navitem.active{color:#214d2d!important}
+html[data-theme="light"] #root .app .badge{color:#526174!important}
+html[data-theme="light"] #root .app .navitem{color:#40516a!important}
+html[data-theme="light"] #root .app .navitem.active{color:#245bd6!important}
 html[data-theme="light"] #root .app .sidebar,
-html[data-theme="light"] #root .app .sidebarbottom{background:#edf2eb!important;border-color:#d6e0d7!important}
-html[data-theme="light"] #root .app .topbar{background:rgba(248,250,246,.96)!important;border-color:#d6e0d7!important}
+html[data-theme="light"] #root .app .sidebarbottom{background:#edf3fa!important;border-color:#d6e0ed!important}
+html[data-theme="light"] #root .app .topbar{background:rgba(248,250,255,.96)!important;border-color:#d6e0ed!important}
 html[data-theme="light"] #root .app .panel,
 html[data-theme="light"] #root .app .metric,
 html[data-theme="light"] #root .app .tablepanel,
 html[data-theme="light"] #root .app .watch-result,
 html[data-theme="light"] #root .app .watch-row,
-html[data-theme="light"] #root .app .feedback-entry{background:#fff!important;border-color:#d6e0d7!important;box-shadow:0 5px 20px rgba(26,48,29,.035)!important}
+html[data-theme="light"] #root .app .feedback-entry{background:#fff!important;border-color:#d6e0ed!important;box-shadow:0 5px 20px rgba(26,48,75,.035)!important}
 html[data-theme="light"] #root .app .metricgrid{background:transparent!important;border:0!important;gap:11px!important}
 html[data-theme="light"] #root .app .metric{padding:17px 18px!important;border-radius:16px!important}
-html[data-theme="light"] #root .app .sectiontitle{color:#405247!important}
-html[data-theme="light"] #root .app .badge{background:#edf3e9!important;border-color:#d2dfcf!important}
-html[data-theme="light"] #root .app th{background:#f0f4ed!important;color:#405247!important;border-color:#dce5d9!important}
-html[data-theme="light"] #root .app td{color:#293d30!important;border-color:#e2e9df!important}
-html[data-theme="light"] #root .app .emptybox{background:#f8faf6!important;border-color:#cbd9c8!important}
-html[data-theme="light"] #root .app .feedmark{background:#e7efe2!important;color:#285b35!important}
+html[data-theme="light"] #root .app .sectiontitle{color:#40516a!important}
+html[data-theme="light"] #root .app .badge{background:#edf3fa!important;border-color:#d2dfef!important}
+html[data-theme="light"] #root .app th{background:#f2f5fa!important;color:#526174!important;border-color:#dce5f0!important}
+html[data-theme="light"] #root .app td{color:#293b53!important;border-color:#e2e9f2!important}
+html[data-theme="light"] #root .app .emptybox{background:#f8fafd!important;border-color:#cbd8e8!important}
+html[data-theme="light"] #root .app .feedmark{background:#e7efff!important;color:#245bd6!important}
 html[data-theme="light"] #root .app .btn.lime,
-html[data-theme="light"] #root .app .walletbtn{background:#28643a!important;border-color:#28643a!important;color:#fff!important}
+html[data-theme="light"] #root .app .walletbtn{background:#245bd6!important;border-color:#245bd6!important;color:#fff!important}
 html[data-theme="light"] #root .app .btn{border-radius:11px!important}
-html[data-theme="dark"] #root .app{color:#f0f6ef!important}
+html[data-theme="dark"] #root .app{color:#edf3fc!important}
 html[data-theme="dark"] #root .app h1,
 html[data-theme="dark"] #root .app h2,
 html[data-theme="dark"] #root .app h3,
@@ -1688,7 +1688,7 @@ html[data-theme="dark"] #root .app h4,
 html[data-theme="dark"] #root .app .panelhead,
 html[data-theme="dark"] #root .app .metricvalue,
 html[data-theme="dark"] #root .app .emptytitle,
-html[data-theme="dark"] #root .app .emptybox b{color:#f0f6ef!important}
+html[data-theme="dark"] #root .app .emptybox b{color:#edf3fc!important}
 html[data-theme="dark"] #root .app p,
 html[data-theme="dark"] #root .app small,
 html[data-theme="dark"] #root .app label,
@@ -1708,22 +1708,37 @@ html[data-theme="dark"] #root .app .emptybox,
 html[data-theme="dark"] #root .app .privacy-note p,
 html[data-theme="dark"] #root .app .setting-block p,
 html[data-theme="dark"] #root .app .watch-token small,
-html[data-theme="dark"] #root .app .badge{color:#c0cec1!important}
-html[data-theme="dark"] #root .app .navitem{color:#c0cec1!important}
-html[data-theme="dark"] #root .app .navitem.active{color:#d9f0ca!important}
+html[data-theme="dark"] #root .app .badge{color:#b4c1d4!important}
+html[data-theme="dark"] #root .app .navitem{color:#b4c1d4!important}
+html[data-theme="dark"] #root .app .navitem.active{color:#a9c1ff!important}
 html[data-theme="dark"] #root .app .panel,
 html[data-theme="dark"] #root .app .metric,
 html[data-theme="dark"] #root .app .tablepanel,
 html[data-theme="dark"] #root .app .watch-result,
 html[data-theme="dark"] #root .app .watch-row,
-html[data-theme="dark"] #root .app .feedback-entry{background:#121a14!important;border-color:#2b392e!important}
+html[data-theme="dark"] #root .app .feedback-entry{background:#121d2e!important;border-color:#293a54!important}
 html[data-theme="dark"] #root .app .sidebar,
-html[data-theme="dark"] #root .app .sidebarbottom{background:#0d1510!important;border-color:#2b392e!important}
-html[data-theme="dark"] #root .app .topbar{background:rgba(13,21,16,.96)!important;border-color:#2b392e!important}
-html[data-theme="dark"] #root .app th{background:#19251b!important;color:#c0cec1!important}
-html[data-theme="dark"] #root .app td{color:#d3ded3!important;border-color:#2b392e!important}
+html[data-theme="dark"] #root .app .sidebarbottom{background:#0d1728!important;border-color:#293a54!important}
+html[data-theme="dark"] #root .app .topbar{background:rgba(13,21,32,.96)!important;border-color:#293a54!important}
+html[data-theme="dark"] #root .app th{background:#19263b!important;color:#b4c1d4!important}
+html[data-theme="dark"] #root .app td{color:#d3deef!important;border-color:#293a54!important}
 html[data-theme="dark"] #root .app .btn.lime,
-html[data-theme="dark"] #root .app .walletbtn{background:#b9e77b!important;border-color:#b9e77b!important;color:#172018!important}
+html[data-theme="dark"] #root .app .walletbtn{background:#8fb0ff!important;border-color:#8fb0ff!important;color:#0b1220!important}
+html[data-theme="dark"] #root .app .content section[style*="background"],
+html[data-theme="dark"] #root .app .content article[style*="background"],
+html[data-theme="dark"] #root .app .content form[style*="background"],
+html[data-theme="dark"] #root .app .content section[class],
+html[data-theme="dark"] #root .app .content article[class],
+html[data-theme="dark"] #root .app .content form[class]{background-color:#121d2e!important;border-color:#293a54!important;color:#edf3fc!important}
+html[data-theme="dark"] #root .app .content input[style*="background"],
+html[data-theme="dark"] #root .app .content textarea[style*="background"],
+html[data-theme="dark"] #root .app .content select[style*="background"]{background:#0d1728!important;border-color:#3a4d6a!important;color:#edf3fc!important}
+html[data-theme="dark"] #root .app .content [style*="color: rgb(100, 116, 139)"],
+html[data-theme="dark"] #root .app .content [style*="color: rgb(135, 148, 166)"],
+html[data-theme="dark"] #root .app .content [style*="color: rgb(52, 68, 92)"],
+html[data-theme="dark"] #root .app .content [style*="color: rgb(23, 34, 53)"]{color:#b4c1d4!important}
+html[data-theme="dark"] #root .app .content [style*="border: 1px solid rgb(227, 232, 239)"],
+html[data-theme="dark"] #root .app .content [style*="border-top: 1px solid rgb(227, 232, 239)"]{border-color:#293a54!important}
 /* Consistent rounded geometry for every product surface and control */
 #root .panel,#root .metric,#root .tablepanel,#root .search,#root .searchhero,
 #root .watch-row,#root .watch-result,#root .feedback-entry,#root .signal-filters,
