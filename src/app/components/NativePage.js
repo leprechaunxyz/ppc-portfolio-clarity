@@ -266,9 +266,17 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             {agentState.monitoringStatus.map(item=>{
               const asset={symbol:item.symbol};
               const registryAsset=assetRecord(asset);
-              return <div key={item.symbol} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,borderTop:"1px solid #e3e8ef",paddingTop:8}}>
-                <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"#64748b",marginTop:3}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first scheduled check"} · {Number(item.items_seen||0)} source items</small></div>
-                <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"#16805d":"#b45309",flex:"0 0 auto"}}>{item.status==="success"?"HEALTHY":"NEEDS REVIEW"}</span>
+              let paused=[];
+              try{const parsed=JSON.parse(item.paused_features||"[]");paused=Array.isArray(parsed)?parsed:[];}catch{}
+              return <div key={item.symbol} style={{borderTop:"1px solid #e3e8ef",paddingTop:9,display:"grid",gap:5}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
+                  <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"#64748b",marginTop:3}}>{item.last_checked_at?"News checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting news check"} · {Number(item.items_seen||0)} source items</small></div>
+                  <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"#16805d":"#b45309",flex:"0 0 auto"}}>{item.status==="success"?"NEWS HEALTHY":"NEWS NEEDS REVIEW"}</span>
+                </div>
+                <small style={{fontSize:9,color:item.token_status==="success"?"#16805d":item.token_status==="error"?"#b45309":"#64748b"}}>Token registry: {item.token_status==="success"?"checked":item.token_status==="error"?"needs review":"awaiting first check"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small>
+                <small style={{fontSize:9,color:"#64748b"}}>Supply: {item.total_supply||"—"} · Multiplier: {item.multiplier||"—"} · Paused features: {paused.length?paused.join(", "):item.paused_features==="[]"?"none reported":"—"}</small>
+                <small style={{fontSize:9,color:"#64748b"}}>Issuer NAV: {item.nav_price?"$"+item.nav_price:"—"} · DEX price: {item.market_price_usd?"$"+item.market_price_usd:"—"} · DEX liquidity: {item.liquidity_usd?"$"+Number(item.liquidity_usd).toLocaleString("en-US"):"—"}</small>
+                {item.token_error&&<small style={{fontSize:9,color:"#b45309"}}>{item.token_error}</small>}
               </div>;
             })}
           </div>}
