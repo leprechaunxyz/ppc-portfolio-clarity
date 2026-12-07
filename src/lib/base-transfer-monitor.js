@@ -29,7 +29,7 @@ export function buildTransferLogFilters({ tokenAddress, wallets, fromBlock, toBl
   ];
 }
 
-export function decodeTransferLog(log) {
+export function decodeTransferLog(log, expected = {}) {
   const topics = Array.isArray(log?.topics) ? log.topics : [];
   const txHash = String(log?.transactionHash || "").toLowerCase();
   const logIndex = String(log?.logIndex || "").toLowerCase();
@@ -45,6 +45,15 @@ export function decodeTransferLog(log) {
   const amount = BigInt(log.data);
   const blockNumber = Number(BigInt(log.blockNumber));
   if (!Number.isSafeInteger(blockNumber) || blockNumber < 0) throw new Error("Invalid transfer block number.");
+  if (expected.tokenAddress && String(expected.tokenAddress).toLowerCase() !== address) {
+    throw new Error("Transfer log does not match the expected token contract.");
+  }
+  if (expected.fromBlock !== undefined && (!Number.isSafeInteger(expected.fromBlock) || blockNumber < expected.fromBlock)) {
+    throw new Error("Transfer log is before the requested block range.");
+  }
+  if (expected.toBlock !== undefined && (!Number.isSafeInteger(expected.toBlock) || blockNumber > expected.toBlock)) {
+    throw new Error("Transfer log is after the requested block range.");
+  }
   return {
     address,
     from,
