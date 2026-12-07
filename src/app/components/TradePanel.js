@@ -15,6 +15,13 @@ function displayUnits(value, decimals, digits = 6) {
     return fraction ? whole + "." + fraction.slice(0, digits).replace(/0+$/, "") : whole;
   } catch { return "—"; }
 }
+function decimalToUnits(value, decimals) {
+  const text = String(value ?? "").trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(text)) throw new Error("Enter a positive decimal amount.");
+  const [whole, fraction = ""] = text.split(".");
+  if (fraction.length > decimals) throw new Error("Amount has too many decimal places.");
+  return (BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(fraction.padEnd(decimals, "0") || "0")).toString();
+}
 function money(value) {
   const number = Number(value);
   return Number.isFinite(number) ? new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 }).format(number) : "—";
