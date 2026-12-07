@@ -36,12 +36,10 @@ async function loadToken(address) {
   if (!Number.isInteger(Number(token.decimals)) || Number(token.decimals) < 0 || Number(token.decimals) > 36) {
     throw new Error("The token has unsupported decimal metadata.");
   }
-  try {
-    if (BigInt(token.total_supply || "0") <= 0n) throw new Error("This registered token has no issued supply and is not tradeable.");
-  } catch (error) {
-    if (error.message.includes("not tradeable")) throw error;
-    throw new Error("Token supply could not be verified; trading is disabled.");
-  }
+  const supplyResponse = await fetch("https://api.coinbase.com/v1/tokenized-stocks/total-supply/" + encodeURIComponent(token.contract_address));
+  if (!supplyResponse.ok) throw new Error("Token supply could not be verified; trading is disabled.");
+  const supply = Number((await supplyResponse.text()).trim());
+  if (!Number.isFinite(supply) || supply <= 0) throw new Error("This registered token has no verified positive supply and is not tradeable.");
   return token;
 }
 
