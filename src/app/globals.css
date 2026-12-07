@@ -2683,3 +2683,5 @@ html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier
 
 html[data-theme="light"] .headmeta{text-align:left!important;align-self:flex-start!important}
 html[data-theme="light"] .pagehead{align-items:flex-start}
+
+@media(max-width:720px){.mobile-nav-panel{scrollbar-width:none}.mobile-nav-panel::-webkit-scrollbar{display:none}.mobile-nav-fade{box-shadow:0 -10px 16px #ffffffaa}}
