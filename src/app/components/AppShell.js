@@ -27,7 +27,6 @@ const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
   ["Markets","/markets","↗","Aggregated market prices, liquidity and venue observations"],
-  ["Trade","/trade","⇄","Compare DEX routes and prepare wallet-authorized trades"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Intelligence","/intelligence","⌕","Research, dossiers, connections, evidence and signals"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
