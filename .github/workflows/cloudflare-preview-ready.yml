@@ -68,7 +68,7 @@ jobs:
             echo "PASS /$route"
           done
           curl --retry 5 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/api/trade-quote" -o /tmp/ppc-trade-config.json
-          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-trade-config.json","utf8")); if(p.chainId!==8453 || p.tradingEnabled!==false) process.exit(1); console.log("PASS safe Base-only, fail-closed trade configuration");'
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-trade-config.json","utf8")); if(p.chainId!==8453 || p.tradingEnabled!==(p.routingConfigured===true && p.eligibilityPolicyConfigured===true)) process.exit(1); console.log("PASS safe Base-only, fail-closed trade configuration");'
           for endpoint in rwa-eligibility swap execute orders transactions; do
             status=$(curl -sS -o /dev/null -w "%{http_code}" "$PREVIEW_URL/api/$endpoint")
             test "$status" = "404"
