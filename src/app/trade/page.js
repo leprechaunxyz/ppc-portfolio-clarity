@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
 import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
+import AssetIdentity from "../components/AssetIdentity";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const shell = { background:"#fff", border:"1px solid #e3e8ef", borderRadius:12, padding:18 };
@@ -410,6 +411,7 @@ export default function TradePage() {
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
+        {asset&&<div style={{gridColumn:"1 / -1",padding:"2px 0 4px"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon||asset.iconUrl} size={38}/></div>}
         <label style={label}>TOKENIZED STOCK
           <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy}>
             {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
