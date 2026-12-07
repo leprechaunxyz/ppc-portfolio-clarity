@@ -86,7 +86,7 @@ export default async function handler(req, res) {
     const host = String(req.headers.host || "");
     if (!host) throw new Error("Request host is unavailable.");
     const feedQuery = symbol ? "symbols=" + encodeURIComponent(symbol) : "q=" + encodeURIComponent(company || question);
-    const feedResponse = await fetch(protocol + "://" + host + "/api/news?" + feedQuery, { headers: { accept: "application/json" }, cache: "no-store" });
+    const feedResponse = await fetch(protocol + "://" + host + "/api/news?" + feedQuery, { headers: { accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(20000) });
     const feed = await feedResponse.json().catch(() => ({}));
     if (!feedResponse.ok) throw new Error(feed.error || "Issuer research sources are unavailable.");
     const sources = (Array.isArray(feed.items) ? feed.items : []).slice(0, 16).map(item => ({
@@ -118,7 +118,8 @@ export default async function handler(req, res) {
     const aiResponse = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { authorization: "Bearer " + process.env.OPENAI_API_KEY, "content-type": "application/json" },
-      body: JSON.stringify({ model: DEFAULT_MODEL, store: false, instructions, input: userInput })
+      body: JSON.stringify({ model: DEFAULT_MODEL, store: false, instructions, input: userInput, max_output_tokens: 1800 }),
+      signal: AbortSignal.timeout(45000)
     });
     const result = await aiResponse.json().catch(() => ({}));
     if (!aiResponse.ok) throw new Error(result.error?.message || "The AI research provider returned HTTP " + aiResponse.status);
