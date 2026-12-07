@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const worker = readFileSync(new URL("../workers/ppc-clarity-data.js", import.meta.url), "utf8");
+
+test("scheduled Stock Intelligence Agent monitors token registry and DEX changes", () => {
+  assert.match(worker, /normalizeTokenRegistrySnapshot/);
+  assert.match(worker, /compareTokenRegistrySnapshots/);
+  assert.match(worker, /CREATE TABLE IF NOT EXISTS token_monitoring_state/);
+  assert.match(worker, /\/api\/assets/);
+  assert.match(worker, /\/api\/market\?addresses=/);
+  assert.match(worker, /token_last_checked_at/);
+  assert.match(worker, /publishScheduledAlert/);
+});
