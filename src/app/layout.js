@@ -11,12 +11,12 @@ export const metadata = {
     type: "website",
     siteName: "PPC — Portfolio Clarity",
     title: "PPC — Know what you hold. See the full picture.",
-    description: "Read-only portfolio intelligence for supported tokenized stocks on Base."
+    description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   },
   twitter: {
     card: "summary",
     title: "PPC — Portfolio Clarity",
-    description: "Read-only portfolio intelligence for supported tokenized stocks on Base."
+    description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   }
 };
 
