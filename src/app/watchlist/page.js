@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./watchlist.module.css";
-import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 
 const STORAGE_KEY = "ppc-watchlist";
@@ -83,7 +82,7 @@ export default function WatchlistPage() {
   }
 
   return (
-    <AppShell title="Watchlist">
+    <>
       <CloudSync />
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
@@ -127,6 +126,6 @@ export default function WatchlistPage() {
         </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
       </section>
       <footer className={styles.footer}>PPC · Read-only portfolio intelligence on Base</footer>
-    </AppShell>
+    </>
   );
 }
