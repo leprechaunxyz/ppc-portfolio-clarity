@@ -34,6 +34,7 @@ The zero address above is a placeholder, not a real supported asset. Replace it 
 - The operator may add further country blocks using `RWA_BLOCKED_COUNTRIES`.
 - A country must pass the platform allowlist and the token-specific issuer allowlist, and must not appear in the issuer exclusion list.
 - Policy configuration failures block the quote before any 0x request is made.
+- The quote handler emits a structured eligibility decision log containing country, asset contract, allow/deny result, reason code, and timestamp; it does not log wallet addresses or raw IP addresses. Configure Cloudflare log retention/Logpush if a durable audit record is required.
 
 ## Important limitations and launch gate
 
