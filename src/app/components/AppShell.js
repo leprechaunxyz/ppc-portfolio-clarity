@@ -75,6 +75,9 @@ export default function AppShell({ title, children }) {
     rememberedSidebarScroll=top; rememberedSidebarScrollLeft=left;
   },[isWorkspace]);
   useEffect(()=>{
+    try { document.documentElement.dataset.theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { document.documentElement.dataset.theme="light"; }
+  },[]);
+  useEffect(()=>{
     if (previousPath.current !== pathname) {
       previousPath.current = pathname;
       setMenuOpen(false);
