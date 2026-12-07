@@ -231,11 +231,11 @@ export default function CloudSync({ compact = false }) {
     </div>
 
     {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid #e3e8ef",paddingTop:10}}>
-      <summary style={{cursor:"pointer",color:"#245bd6",fontSize:10}}>Manage alerts, email and push preferences</summary>
+      <summary style={{cursor:"pointer",color:"#245bd6",fontSize:10}}>Stock Intelligence Agent · monitoring & notifications</summary>
       <div style={{display:"grid",gap:14,marginTop:14}}>
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
-            <b style={{fontSize:10}}>Recent account alerts</b>
+            <b style={{fontSize:10}}>Recent agent findings</b>
             {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
           </div>
           {sync.alertEvents?.length?sync.alertEvents.slice((alertsPage-1)*5,alertsPage*5).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef",opacity:item.is_read?0.65:1}}>
@@ -245,17 +245,27 @@ export default function CloudSync({ compact = false }) {
             </div>
             <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
             {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#245bd6",fontSize:10,marginTop:4}}>Review source ↗</a>}
-          </article>):<p style={muted}>No account alerts have been recorded yet.</p>}
+          </article>):<p style={muted}>No agent findings have been recorded yet.</p>}
           <Pagination total={sync.alertEvents?.length||0} page={alertsPage} pageSize={5} onChange={setAlertsPage}/>
         </section>
         <section>
-          <b style={{fontSize:10}}>Company alerts</b>
-          <p style={muted}>Choose which tracked companies should generate account alerts.</p>
+          <b style={{fontSize:10}}>Monitored assets</b>
+          <p style={muted}>Choose which tracked assets the background agent should monitor for company developments.</p>
           {watchlist.length?watchlist.slice((watchlistPage-1)*5,watchlistPage*5).map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
             {item.name} · {item.symbol}
           </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
           <Pagination total={watchlist.length} page={watchlistPage} pageSize={5} onChange={setWatchlistPage}/>
+        </section>
+        <section>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
+            <b style={{fontSize:10}}>Background monitoring health</b>
+            <small style={muted}>Checks every {sync.monitoringIntervalHours||6} hours</small>
+          </div>
+          {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid #e3e8ef"}}>
+            <div><b style={{fontSize:11}}>{item.symbol}</b><small style={{display:"block",...muted}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first check"} · {Number(item.items_seen||0)} source items</small></div>
+            <span style={{fontSize:10,fontWeight:700,color:item.status==="success"?"#16805d":"#b45309"}}>{item.status==="success"?"Checked":"Needs review"}</span>
+          </article>):<p style={muted}>The agent has not completed its first scheduled check for these assets yet.</p>}
         </section>
         <section style={{borderTop:"1px solid #e3e8ef",paddingTop:12}}>
           <b style={{fontSize:10}}>Browser notifications</b>
