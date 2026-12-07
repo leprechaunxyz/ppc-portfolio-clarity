@@ -11,7 +11,8 @@ function cleanAssetQuery(value) {
   return String(value || "")
     .replace(/[.!?,;]+$/g, "")
     .replace(/\b(?:for me|please|now|using the best route|via the dex aggregator)\b.*$/i, "")
-    .replace(/^(?:the\s+)?/i, "")
+    .replace(/^(?:(?:the|my)\s+)?/i, "")
+    .replace(/\s+(?:position|holding|shares?)$/i, "")
     .trim()
     .slice(0, 120);
 }
@@ -20,7 +21,7 @@ function parseAmount(text, side) {
   const money = text.match(/(?:\$\s*([0-9]+(?:\.[0-9]+)?)|\b([0-9]+(?:\.[0-9]+)?)\s*(?:USD|USDC|USDT|USDbC)\b)/i);
   if (money) return { value: money[1] || money[2], denomination: money[1] ? "USD" : (text.match(/\b(?:USD|USDC|USDT|USDbC)\b/i)?.[0]?.toUpperCase() || "USD") };
 
-  const percent = text.match(/\b([0-9]+(?:\.[0-9]+)?)\s*%\b/);
+  const percent = text.match(/\b([0-9]+(?:\.[0-9]+)?)\s*%/);
   if (percent && side === "sell") return { value: percent[1], denomination: "PERCENT" };
 
   const units = text.match(/\b([0-9]+(?:\.[0-9]+)?)\s+(?:tokens?\s+of\s+)?([A-Z][A-Z0-9.]{1,11})\b/);
