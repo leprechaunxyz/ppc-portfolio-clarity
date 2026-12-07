@@ -3377,3 +3377,53 @@ html[data-theme="dark"] .topbar .topactions>button[aria-pressed]{
   background:#1a2d4a!important;color:#a9c8ff!important;border-color:#405a7b!important;
 }
 html[data-theme="dark"] .topbar .topactions>button[aria-pressed]:hover{background:#243b60!important}
+
+
+/* Keep the AI conversation readable in both workspace themes. */
+html[data-theme="dark"] .content .page .ppc-ai-chat{
+  background:#101b2b!important;
+  color:#edf3fc!important;
+  border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat [style*="background"]{
+  background-color:#172235!important;
+  border-color:#3a4a62!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat [style*="#edf3ff"]{
+  background-color:#1a2d4a!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat p,
+html[data-theme="dark"] .content .page .ppc-ai-chat small,
+html[data-theme="dark"] .content .page .ppc-ai-chat label,
+html[data-theme="dark"] .content .page .ppc-ai-chat article,
+html[data-theme="dark"] .content .page .ppc-ai-chat article div{
+  color:#b3c0d2!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat h2,
+html[data-theme="dark"] .content .page .ppc-ai-chat b{
+  color:#edf3fc!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat a{
+  color:#8fb5ff!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat textarea{
+  background:#0e1929!important;
+  color:#edf3fc!important;
+  border-color:#52627a!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat textarea::placeholder{
+  color:#9aabc0!important;
+  opacity:1;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat button{
+  color:#d7e2f2!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat form button[type="submit"]{
+  background:#245bd6!important;
+  color:#fff!important;
+  border-color:#245bd6!important;
+}
+html[data-theme="dark"] .content .page .ppc-ai-chat [style*="background:#245bd6"]{
+  background:#245bd6!important;
+  color:#fff!important;
+}
