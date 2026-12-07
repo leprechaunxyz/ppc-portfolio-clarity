@@ -100,24 +100,27 @@ export function classifyAgentIntentWithHistory(userText, history = [], context =
 
   if (lastAssistant?.intentKind === "clarify" && previousUser?.content && reply) {
     const previous = classifyAgentIntent(previousUser.content, context);
-    if (previous.kind === "clarify") {
+    const pendingFields = Array.isArray(lastAssistant.intentMissingFields) && lastAssistant.intentMissingFields.length
+      ? lastAssistant.intentMissingFields
+      : (previous.missingFields || []);
+    if (previous.kind === "clarify" || pendingFields.length) {
       const nextContext = { ...context };
       let resolved = false;
       const replyAmount = parseAmount(reply, previous.side);
-      if (previous.missingFields.some(field => ["amount", "tokenAmountOrPercentage", "spendAmount", "swapInputToken"].includes(field)) && replyAmount) {
+      if (pendingFields.some(field => ["amount", "tokenAmountOrPercentage", "spendAmount", "swapInputToken"].includes(field)) && replyAmount) {
         nextContext.amountOverride = replyAmount;
         resolved = true;
       }
       const replyToken = reply.match(/^\s*(USDC|USDT|USDbC|WETH|ETH|DAI)\s*$/i)?.[1];
-      if (previous.missingFields.some(field => ["spendToken", "supportedSpendToken"].includes(field)) && replyToken) {
+      if (pendingFields.some(field => ["spendToken", "supportedSpendToken"].includes(field)) && replyToken) {
         nextContext.spendTokenOverride = replyToken.toUpperCase();
         resolved = true;
       }
-      if (previous.missingFields.includes("asset") && /^[A-Za-z0-9][A-Za-z0-9 .-]{1,80}$/.test(reply)) {
+      if (pendingFields.includes("asset") && /^[A-Za-z0-9][A-Za-z0-9 .-]{1,80}$/.test(reply)) {
         nextContext.assetQueryOverride = reply;
         resolved = true;
       }
-      if (resolved) return classifyAgentIntent(previous.userRequest, nextContext);
+      if (resolved) return classifyAgentIntent(previous.userRequest || previousUser.content, nextContext);
     }
   }
   return classifyAgentIntent(reply, context);
