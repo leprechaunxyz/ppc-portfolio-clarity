@@ -6,7 +6,7 @@ const port = 3187;
 const origin = "http://127.0.0.1:" + port;
 const routes = [
   ["/", "Know what you hold."],
-  ["/overview", "Know what you hold."],
+  ["/overview", "Overview"],
   ["/watchlist", "Watchlist"],
   ["/portfolio", "Portfolio"],
   ["/research", "Research"],
@@ -45,9 +45,14 @@ try {
     const html = await response.text();
     assert.match(html, /<html[^>]*data-theme="dark"/i, path + " should use the native dark theme");
     assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
-    assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
-    assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
     assert.ok(html.includes(expected), path + " should render its expected page content");
+    if (path === "/") {
+      assert.ok(html.includes("Open workspace"), "landing page should link into the workspace");
+      assert.ok(html.includes("Interactive preview"), "landing page should expose the interactive sample dashboard");
+    } else {
+      assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
+      assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
+    }
     process.stdout.write("PASS " + path + "\n");
   }
   process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");
