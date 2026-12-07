@@ -26,14 +26,8 @@ const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
-  ["Signals","/signals","⌁","Issuer events and priority developments"],
-  ["Research","/research","⌕","Search company news and source material"],
-  ["Investigations","/investigations","◎","Record theses, risks and follow-up work"],
-  ["Dossiers","/dossiers","▤","Company profiles and issuer intelligence"],
-  ["Connections","/connections","⌘","Inspect token and wallet relationships"],
-  ["Evidence","/evidence","◇","Review sources and supporting evidence"],
-  ["Saved Companies","/saved-companies","▣","Manage your tracked companies"],
-  ["Money Train","/money-train","↗","Monitor tracked companies and market context"],
+  ["Intelligence","/intelligence","⌕","Research, dossiers, connections and evidence"],
+  ["AI Assistant","/investigations","✳","Investigate ideas and work with AI"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
 
@@ -41,14 +35,8 @@ const ICON_PATHS = {
   home:"M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7",
   portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
   watchlist:"M12 5v14M5 12h14",
-  signals:"M3 12h4l3-8 4 16 3-8h4",
-  research:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
-  investigations:"M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4l3 2",
-  dossiers:"M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7",
-  connections:"M6 6h.01M18 6h.01M12 18h.01M6 6l6 12 6-12M6 6h12",
-  evidence:"M5 3h14v18H5zM8 12l2.5 2.5L16 9",
-  saved:"M6 3h12v18l-6-4-6 4z",
-  money:"M4 17 10 11l4 4 6-8M14 7h6v6",
+  intelligence:"M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15ZM16 16l5 5",
+  assistant:"M12 3a7 7 0 0 0-7 7v3a3 3 0 0 0 3 3h1v-5H8v-1a4 4 0 0 1 8 0v1h-1v5h1a3 3 0 0 0 3-3v-3a7 7 0 0 0-7-7ZM10 20h4",
   settings:"M4 7h16M4 17h16M9 4v6m6 4v6"
 };
 function NavIcon({name}) {
@@ -120,7 +108,7 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span><span className="brandname">PORTFOLIO CLARITY</span><span className="brandtag">BUILT ON BASE</span></span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"assistant":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · READ-ONLY</div><div className="sidehint">Independent portfolio intelligence. No transaction execution.</div></div>
     </aside>
