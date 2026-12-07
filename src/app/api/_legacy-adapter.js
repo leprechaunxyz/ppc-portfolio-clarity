@@ -1,6 +1,9 @@
 export async function invokeLegacyApi(handler, request) {
   const url = new URL(request.url);
   const headers = Object.fromEntries(request.headers.entries());
+  // Use Cloudflare Workers request.cf metadata, not a client-provided header.
+  // An absent edge country remains empty and is rejected by the RWA policy.
+  headers["cf-ipcountry"] = String(request.cf?.country || "").trim().toUpperCase();
   const query = Object.fromEntries(url.searchParams.entries());
   let body;
   if (!["GET", "HEAD", "OPTIONS"].includes(request.method.toUpperCase())) {
