@@ -1,17 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import WalletConnect from "../components/WalletConnect";
+import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 
 const KEY = "ppc-watchlist";
-const NAV = [
-  ["Overview","/overview","⌂"],["Portfolio","/portfolio","◫"],["Signals","/signals","⌁"],
-  ["Research","/research","⌕"],["Investigations","/investigations","◎"],["Dossiers","/dossiers","▤"],
-  ["Connections","/connections","⌘"],["Evidence","/evidence","◇"],["Watchlist","/watchlist","＋"],
-  ["Saved Companies","/saved-companies","▣"],["Money Train","/money-train","↗"],["Settings","/settings","⚙"]
-];
-
 function readSaved() {
   try {
     const value = JSON.parse(localStorage.getItem(KEY) || "[]");
@@ -26,7 +19,6 @@ export default function OverviewPage() {
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
   const [status, setStatus] = useState("Loading live data…");
-  const [menuOpen, setMenuOpen] = useState(false);
 
   useEffect(() => {
     const sync = () => setSaved(readSaved());
@@ -62,33 +54,8 @@ export default function OverviewPage() {
   }, []);
 
   return (
-    <div className="app">
-      <aside className={`sidebar${menuOpen ? " open" : ""}`}>
-        <a className="brand home-link" href="/overview">
-          <span className="mark">P</span>
-          <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
-        </a>
-        <div className="navgroup">
-          <div className="navlabel">Workspace</div>
-          {NAV.map(([label, href, glyph]) => (
-            <a key={href} className={`navitem${href === "/overview" ? " active" : ""}`} href={href} onClick={() => setMenuOpen(false)}>
-              <span className="navicon">{glyph}</span>{label}
-            </a>
-          ))}
-        </div>
-        <div className="sidebarbottom">
-          <div className="networktag"><i className="networkdot" /> BASE MAINNET · READ-ONLY</div>
-          <div className="sidehint">Independent portfolio intelligence. No transaction execution.</div>
-        </div>
-      </aside>
-      <button aria-label="Close navigation" className={`mobileoverlay${menuOpen ? " show" : ""}`} onClick={() => setMenuOpen(false)} />
-      <main className="main">
-        <div className="topbar">
-          <button className="mobilemenu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>☰</button>
-          <div className="crumb">PPC / <strong>Overview</strong></div>
-          <div className="topactions"><WalletConnect /></div>
-        </div>
-        <div className="content">
+    <AppShell title="Overview">
+
           <div className="pagehead">
             <div>
               <div className="overline">Portfolio intelligence · Built on Base</div>
@@ -139,8 +106,6 @@ export default function OverviewPage() {
             </div>
           </section>
           <footer style={{marginTop:30,color:"var(--dim)",fontSize:10}}>Independent research context. Informational only; not investment advice.</footer>
-        </div>
-      </main>
-    </div>
+    </AppShell>
   );
 }
