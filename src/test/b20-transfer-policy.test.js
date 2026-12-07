@@ -51,18 +51,18 @@ const tokenCalls = new Interface([
   "function policyId(bytes32 policyScope) view returns (uint64)"
 ]);
 const registryCalls = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)", "function policyExists(uint64 policyId) view returns (bool)"]);
-function makePreflightProvider({paused=false,deniedAccount=null,fail=false,missingPolicy=false}={}) {
+function makePreflightProvider({paused=false,deniedAccount=null,fail=false,missingPolicy=false,policyId=5n}={}) {
   return {call:async({to,data})=>{
     if(fail) throw new Error("RPC unavailable");
     if(to.toLowerCase()==="0x8453000000000000000000000000000000000002") {
       const parsed=registryCalls.parseTransaction({data});
-      if(parsed.name==="policyExists") return registryCalls.encodeFunctionResult("policyExists",[!missingPolicy]);
+      if(parsed.name==="policyExists") return registryCalls.encodeFunctionResult("policyExists",[!missingPolicy || BigInt(parsed.args.policyId)===0n]);
       const account=String(parsed.args.account).toLowerCase();
       return registryCalls.encodeFunctionResult("isAuthorized",[account!==String(deniedAccount||"").toLowerCase()]);
     }
     const parsed=tokenCalls.parseTransaction({data});
     if(parsed.name==="isPaused") return tokenCalls.encodeFunctionResult("isPaused",[paused]);
-    if(parsed.name==="policyId") return tokenCalls.encodeFunctionResult("policyId",[5n]);
+    if(parsed.name==="policyId") return tokenCalls.encodeFunctionResult("policyId",[policyId]);
     throw new Error("Unexpected B20 call");
   }};
 }
@@ -76,6 +76,12 @@ test("live B20 preflight confirms transfer pause and sender/executor authorizati
   assert.equal(result.senderChecked,true);
   assert.equal(result.executorChecked,true);
   assert.equal(result.receiverChecked,false);
+});
+
+test("live B20 preflight accepts the canonical always-allow policy ID zero",async()=>{
+  const result=await checkB20TransferPreflight({provider:makePreflightProvider({policyId:0n}),tokenAddress,account:sender,accountRole:"sender",executor});
+  assert.equal(result.allowed,true);
+  assert.equal(result.code,"B20_TRANSFER_PREFLIGHT_PASSED");
 });
 
 test("live B20 preflight checks the connected receiver and executor for buys",async()=>{
