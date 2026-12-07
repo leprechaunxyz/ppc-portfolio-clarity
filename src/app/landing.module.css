@@ -59,3 +59,5 @@
 .final{background:radial-gradient(ellipse at 50% 45%,#245bd60b,transparent 60%);border-color:#e3e8ef}
 .footer{border-color:#e3e8ef;color:#8794a6}
 @media(max-width:720px){.home{padding-inline:18px}.hero{padding-top:70px}}
+
+.baseWithMark{display:inline-flex;align-items:center;gap:7px}.baseWithMark svg,.baseLabel svg{width:13px;height:13px;flex:0 0 13px}
