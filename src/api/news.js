@@ -45,13 +45,20 @@ export default async function handler(req, res) {
   const query = String(queryValue("q")).trim().slice(0, 120);
   if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
   try {
-    const registryResponse = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: SEC_HEADERS });
-    if (!registryResponse.ok) throw new Error("SEC ticker directory returned HTTP " + registryResponse.status);
-    const companies = resolveCompanies(await registryResponse.json(), symbols, query);
-    const [sec, news] = await Promise.allSettled([loadSecFilings(companies), loadNewsDiscovery(companies, symbols.map(normalizeSymbol), query)]);
+    let companies = [], registryError = null;
+    try {
+      const registryResponse = await fetch("https://www.sec.gov/files/company_tickers.json", { headers: SEC_HEADERS });
+      if (!registryResponse.ok) throw new Error("SEC ticker directory returned HTTP " + registryResponse.status);
+      companies = resolveCompanies(await registryResponse.json(), symbols, query);
+    } catch (error) {
+      // SEC outages must not prevent independent publisher-news discovery.
+      registryError = error?.message || "SEC ticker directory unavailable";
+    }
+    const secTask = companies.length ? loadSecFilings(companies) : Promise.resolve([]);
+    const [sec, news] = await Promise.allSettled([secTask, loadNewsDiscovery(companies, symbols.map(normalizeSymbol), query)]);
     const filings = sec.status === "fulfilled" ? sec.value : [];
     const items = news.status === "fulfilled" ? news.value.items : [];
-    const secError = sec.status === "rejected" ? sec.reason?.message || "SEC unavailable" : null;
+    const secError = registryError || (sec.status === "rejected" ? sec.reason?.message || "SEC unavailable" : null);
     const newsFailures = news.status === "fulfilled" ? news.value.failures : 1;
     return res.status(200).json({
       items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
