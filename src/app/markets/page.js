@@ -27,6 +27,7 @@ function readWatchlist() {
 
 export default function MarketsPage() {
   const [registry, setRegistry] = useState([]);
+  const [registryLoading, setRegistryLoading] = useState(true);
   const [saved, setSaved] = useState([]);
   const [market, setMarket] = useState({});
   const [loading, setLoading] = useState(true);
@@ -55,10 +56,16 @@ export default function MarketsPage() {
           address: (token.address || token.contract_address).toLowerCase(),
           symbol: token.symbol || "—",
           name: token.name || token.symbol || "Unknown asset",
-          decimals: Number(token.decimals)
+          decimals: Number(token.decimals),
+          multiplier: Number(token.multiplier ?? 1)
         })));
+        setRegistryLoading(false);
       })
-      .catch(cause => active && setRegistryError(cause.message || "Could not load verified assets."));
+      .catch(cause => {
+        if (!active) return;
+        setRegistryError(cause.message || "Could not load verified assets.");
+        setRegistryLoading(false);
+      });
     const closeTrade = () => setSelectedAsset(null);
     window.addEventListener("ppc:close-trade-panel", closeTrade);
     return () => {
@@ -75,7 +82,8 @@ export default function MarketsPage() {
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
       name: item.name || item.symbol || "Unknown asset",
-      decimals: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.decimals ?? item.decimals ?? 8)
+      decimals: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.decimals ?? item.decimals ?? 8),
+      multiplier: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.multiplier ?? item.multiplier ?? 1)
     }));
   }, [scope, saved, registry]);
 
@@ -126,7 +134,7 @@ export default function MarketsPage() {
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
-      <article><small>Assets covered</small><b>{assets.length}</b><span>{scope === "watchlist" && saved.length ? "Saved companies" : "Verified registry sample"}</span></article>
+      <article><small>Assets covered</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Saved companies" : "Verified registry sample"}</span></article>
       <article><small>With market price</small><b>{loading ? "—" : pricedCount}</b><span>At least one pool observed</span></article>
       <article><small>Observed liquidity</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>Across selected assets</span></article>
       <article><small>24h pool volume</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>Across selected assets</span></article>
@@ -146,7 +154,8 @@ export default function MarketsPage() {
 
       {registryError && <p className={styles.error}>{registryError}</p>}
       {error && <p className={styles.error}>{error}</p>}
-      {!loading && !assets.length && <div className={styles.empty}>No verified assets are available yet. Try again after the asset directory loads.</div>}
+      {registryLoading && scope === "all" && <div className={styles.empty}>Loading verified Base stock directory…</div>}
+      {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No verified assets are available yet. Try again after the asset directory loads.</div>}
       {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
       {loading && <div className={styles.empty}>Loading live market observations…</div>}
 
