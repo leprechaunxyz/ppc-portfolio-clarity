@@ -88,6 +88,7 @@ export async function verifyZeroExSignedResponse({
     throw new Error("The 0x response signature uses an untrusted signing key.");
   }
   if (parsed.params.alg !== "ed25519") throw new Error("The 0x response signature uses an unsupported algorithm.");
+  if (parsed.params.tag !== "0x-swap-api") throw new Error("The response signature is not tagged as a 0x Swap API response.");
   const created = parsed.params.created;
   if (!Number.isInteger(created) || Math.abs(now - created) > maxAgeSeconds) {
     throw new Error("The 0x response signature is outside the accepted freshness window.");
