@@ -35,12 +35,13 @@ export default function WatchlistPage() {
       })
       .then((payload) => {
         if (!active) return;
-        const tokens = Array.isArray(payload.tokens) ? payload.tokens : [];
-        setRegistry(tokens.map((token) => ({
-          address: token.address || token.contract_address,
-          name: token.name || token.issuerName || token.symbol,
+        const tokens = Array.isArray(payload.tokens) ? payload.tokens : Array.isArray(payload.assets) ? payload.assets : [];
+        const normalized = tokens.map((token) => ({
+          address: token.address || token.contract_address || token.contractAddress,
+          name: token.name || token.issuerName || token.company_name || token.symbol || token.ticker,
           symbol: token.symbol || token.ticker,
-        })).filter((token) => /^0x[a-fA-F0-9]{40}$/.test(String(token.address || "")) && token.name && token.symbol));
+        })).filter((token) => /^0x[a-fA-F0-9]{40}$/.test(String(token.address || "")) && token.name && token.symbol);
+        setRegistry(normalized);
       })
       .catch((cause) => active && setError(cause.message || "Could not load supported companies."))
       .finally(() => active && setLoading(false));
@@ -68,7 +69,7 @@ export default function WatchlistPage() {
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
-    return registry.filter((item) => item.name.toLowerCase().includes(needle) || item.symbol.toLowerCase().includes(needle)).slice(0, 12);
+    return registry.filter((item) => item.name.toLowerCase().includes(needle) || item.symbol.toLowerCase().includes(needle));
   }, [query, registry]);
 
   function addCompany(company) {
