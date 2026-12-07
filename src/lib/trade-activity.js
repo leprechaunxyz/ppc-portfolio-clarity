@@ -11,7 +11,8 @@ export function sanitizeTradeActivity(items, walletAddress) {
     String(item.wallet || "").toLowerCase() === wallet &&
     HASH.test(String(item.hash || "")) &&
     TYPES.has(item.type) &&
-    STATUSES.has(item.status)
+    STATUSES.has(item.status) &&
+    Number.isFinite(Date.parse(String(item.createdAt || "")))
   ).slice(0, 50).map(item => ({
     hash: String(item.hash),
     wallet,
