@@ -7,8 +7,8 @@ const forbiddenWalletOperations = /eth_sendTransaction|personal_sign|eth_signTyp
 
 test("wallet connection UI is limited to connecting and disconnecting", () => {
   const source = read("../app/components/WalletConnect.js");
-  assert.match(source, /appKit\.open\(\{\s*view:\s*["']Connect["']\s*\}\)/);
-  assert.match(source, /appKit\?\.disconnect\(\)/);
+  assert.match(source, /kit\\.open\\(\{\s*view:\s*["']Connect["']\s*\}\)/);
+  assert.match(source, /kit\\?\\.disconnect\(\)/);
   assert.doesNotMatch(source, forbiddenWalletOperations);
 });
 
