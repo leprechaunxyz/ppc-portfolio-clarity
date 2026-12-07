@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import tradeQuoteHandler from "../api/trade-quote.js";
 import { invokeLegacyApi } from "../app/api/_legacy-adapter.js";
+import { applyTrustedCountryHeader } from "../lib/rwa-eligibility.js";
 
 test("a client-forged allowed country cannot reach the 0x quote handler", async () => {
   const previous = {
@@ -18,9 +19,8 @@ test("a client-forged allowed country cannot reach the 0x quote handler", async 
   });
   process.env.ZEROX_API_KEY = "test-key";
   try {
-    const request = new Request("https://preview.example/api/trade-quote?asset=" + token + "&side=buy&taker=0x2222222222222222222222222222222222222222&amount=10", {
-      headers: { "cf-ipcountry": "GB" },
-    });
+    const spoofedHeaders = applyTrustedCountryHeader(new Headers({ "cf-ipcountry": "GB", "x-ppc-edge-country": "GB" }), undefined);
+    const request = new Request("https://preview.example/api/trade-quote?asset=" + token + "&side=buy&taker=0x2222222222222222222222222222222222222222&amount=10", { headers: spoofedHeaders });
     const response = await invokeLegacyApi(tradeQuoteHandler, request);
     assert.equal(response.status, 403);
     const payload = await response.json();
