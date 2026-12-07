@@ -53,6 +53,7 @@ test("AI research uses supplied source records and bounds the model response", a
     assert.equal(res.payload.sources.length, 1);
     assert.equal(modelRequest.body.max_output_tokens, 1800);
     assert.equal(modelRequest.body.store, false);
+    assert.match(modelRequest.body.instructions, /not full article text/);
     assert.ok(modelRequest.signal instanceof AbortSignal);
   } finally {
     globalThis.fetch = previousFetch;
