@@ -97,6 +97,13 @@ export default function TradePage() {
     return () => { active = false; if (typeof unsubscribe === "function") unsubscribe(); };
   }, []);
 
+  useEffect(() => {
+    if (!quoteRequest) return;
+    const quotedWallet = String(quoteRequest.taker || "").toLowerCase();
+    const activeWallet = String(walletAddress || "").toLowerCase();
+    if (!activeWallet || quotedWallet !== activeWallet) clearQuotes();
+  }, [walletAddress, quoteRequest]);
+
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
@@ -203,7 +210,17 @@ export default function TradePage() {
   }
 
   async function confirmSwap() {
-    if (!firmQuote?.transaction) return;
+    if (!firmQuote?.transaction || !quoteRequest) return;
+    const requestMatchesFirmQuote =
+      firmQuote.chainId === 8453 &&
+      String(firmQuote.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
+      String(firmQuote.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
+      String(firmQuote.sellAmount || "") === String(quoteRequest.sellAmount || "");
+    if (!requestMatchesFirmQuote || String(quoteRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase()) {
+      setFirmQuote(null);
+      setError("The wallet or trade details changed after this quote was prepared. Request a fresh route.");
+      return;
+    }
     setError("");
     setSwapBusy(true);
     setSwapStatus("");
@@ -318,7 +335,8 @@ export default function TradePage() {
     {firmQuote&&<section style={{...shell,borderColor:"#b8d9c3"}}>
       <div style={{fontSize:9,color:"#287449",fontWeight:850,letterSpacing:".14em"}}>FIRM QUOTE · USER SIGNATURE REQUIRED</div>
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
-      <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol} · Route: {firmQuote.route.sources.join(" · ")}</p>
+      <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>You pay: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
+      <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
       <p style={{fontSize:10,color:"#98651f"}}>Quote expires at {new Date(firmQuote.expiresAt).toLocaleTimeString()}. If it expires, request a fresh quote.</p>
       <p style={{fontSize:10,color:"#64748b",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
       <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"#287449",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
