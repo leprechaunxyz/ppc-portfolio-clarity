@@ -57,3 +57,12 @@ test("preserves the last successful Base transfer cursor when RPC is not configu
   assert.ok(worker.includes('await setTransferMonitorState(env,token.address,token.symbol,Number(state?.last_scanned_block)||0,checkedAt,"not_configured"'));
   assert.ok(worker.includes('state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0'));
 });
+
+test("monitoring subscriptions persist and enforce the exact verified token contract", () => {
+  assert.match(worker, /ALTER TABLE alert_subscriptions ADD COLUMN token_address TEXT/);
+  assert.match(worker, /s\.token_address/);
+  assert.match(worker, /token_address=COALESCE\(excluded\.token_address,alert_subscriptions\.token_address\)/);
+  assert.match(worker, /item\.tokenAddress===token\.address/);
+  assert.match(worker, /subscription\.tokenAddress&&subscription\.tokenAddress!==address/);
+  assert.match(worker, /validateAssetSubscription/);
+});
