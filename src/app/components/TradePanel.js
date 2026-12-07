@@ -89,6 +89,13 @@ export default function TradePanel({ asset, marketQuote }) {
   }, [walletAddress]);
 
   useEffect(() => {
+    setQuote(null);
+    setDemoPreview(null);
+    setStatus("");
+    setError("");
+  }, [demoMode]);
+
+  useEffect(() => {
     if (!walletProvider) { setChainId(null); return; }
     let active = true;
     new BrowserProvider(walletProvider).getNetwork()
@@ -232,8 +239,9 @@ export default function TradePanel({ asset, marketQuote }) {
       <div className={styles.quoteRow}><span>You {side === "buy" ? "spend" : "sell"}</span><b>{displayUnits(quoteData.sellAmount, sellDecimals)} {side === "buy" ? "USDC" : asset.symbol}</b></div>
       <div className={styles.quoteRow}><span>You {side === "buy" ? "receive" : "receive"}</span><b>{displayUnits(quoteData.buyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
       <div className={styles.quoteRow}><span>Minimum received</span><b>{displayUnits(quoteData.minBuyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
-      <div className={styles.quoteRow}><span>Estimated gas</span><b>{quoteData.gas || "—"}</b></div>
-      {quoteData.fees && <div className={styles.quoteRow}><span>Provider fees</span><b>Included in quote</b></div>}
+      <div className={styles.quoteRow}><span>Estimated gas units</span><b>{quoteData.gas || "—"}</b></div>
+      {Object.entries(quoteData.fees || {}).filter(([,fee]) => fee?.amount && fee?.token?.symbol).map(([kind,fee]) => <div className={styles.quoteRow} key={kind}><span>{kind}</span><b>{displayUnits(fee.amount, Number(fee.token.decimals ?? 18))} {fee.token.symbol}</b></div>)}
+      {Array.isArray(quoteData.route?.fills) && quoteData.route.fills.length > 0 && <div className={styles.quoteRow}><span>Route</span><b>{quoteData.route.fills.map(fill => fill.source + (fill.proportionBps != null ? " " + (Number(fill.proportionBps) / 100).toFixed(0) + "%" : "")).join(" · ")}</b></div>}
       <p className={styles.quoteDisclaimer}>Quotes can change or expire. Check the final wallet transaction details. Approval is limited to the exact sell amount; no unlimited token approval is requested.</p>
       {approvalNeeded
         ? <button type="button" className={styles.quoteButton} onClick={approveExactAmount} disabled={submitting}>{submitting ? "Waiting for approval…" : "Approve exact amount"}</button>
