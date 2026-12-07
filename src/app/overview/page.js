@@ -20,6 +20,8 @@ export default function OverviewPage() {
   const [status, setStatus] = useState("Loading live data…");
   const [newsPage,setNewsPage] = useState(1);
   const [trackingPage,setTrackingPage] = useState(1);
+  const [marketQuotes,setMarketQuotes] = useState({});
+  const [marketStatus,setMarketStatus] = useState("Waiting for tracked market data");
 
   useEffect(() => {
     const sync = () => setSaved(readSaved());
@@ -78,8 +80,19 @@ export default function OverviewPage() {
           <section className="overviewgrid">
             <article className="panel chartpanel">
               <div className="panelhead"><div><div className="sectiontitle">Portfolio context</div><div className="sectionmeta">Supported holdings overview</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
-              <div className="chartempty"><span>{saved.length ? "Connect a wallet to inspect supported on-chain balances." : "Add companies to your watchlist to begin building portfolio context."}</span></div>
-              <div className="intelfoot">Read-only Base Mainnet data · No trades or transfers are executed</div>
+              <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
+                <div style={{display:"grid",justifyItems:"center",gap:10}}>
+                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" saved companies have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(#245bd6 "+marketCoveragePct+"%,#e8edf5 0)",display:"grid",placeItems:"center",position:"relative"}}>
+                    <div style={{width:104,height:104,borderRadius:"50%",background:"#fff",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"#718096"}}>priced tracked</small></div>
+                  </div>
+                  <small style={{color:"#718096",fontSize:9,textAlign:"center"}}>DEX pool coverage · not wallet allocation</small>
+                </div>
+                <div>
+                  {trackedQuotes.length ? trackedQuotes.map(item=><div key={item.address} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",padding:"9px 0",borderBottom:"1px solid #e3e8ef"}}><div><b style={{fontSize:11}}>{item.name||item.symbol}</b><small style={{display:"block",fontSize:9,color:"#718096"}}>{item.symbol} · {item.quote.dexId||"Base DEX"}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:11}}>{Number(item.quote.priceUsd).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:4})}</b><small style={{display:"block",fontSize:9,color:Number(item.quote.priceChange24h)>0?"#16834a":Number(item.quote.priceChange24h)<0?"#c34b58":"#718096"}}>{Number.isFinite(Number(item.quote.priceChange24h))?(Number(item.quote.priceChange24h)>0?"+":"")+Number(item.quote.priceChange24h).toFixed(2)+"% · 24h":"24h change n/a"}</small></div></div>):<div className="emptybox">Add companies to Watchlist to build a live market coverage view. This does not imply wallet ownership.</div>}
+                  <p style={{fontSize:9,color:"#718096",margin:"10px 0 0"}}>{marketStatus}</p>
+                </div>
+              </div>
+              <div className="intelfoot">Market observations for saved companies · No wallet balance is inferred</div>
             </article>
             <article className="panel">
               <div className="panelhead"><div><div className="sectiontitle">Issuer intelligence</div><div className="sectionmeta">Latest discovery feed</div></div><a href="/research" className="btn ghost">Research ↗</a></div>
