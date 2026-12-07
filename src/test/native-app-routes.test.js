@@ -85,4 +85,5 @@ test("Markets hands verified assets into Research and contextual route preparati
   assert.match(nativePage, /\/trade\?assetAddress=/);
   assert.match(tradePage, /params\.get\("assetAddress"\)/);
   assert.match(tradePage, /params\.get\("side"\)/);
+  assert.match(tradePage, /AssetIdentity name=\{asset\.name\}/);
 });
