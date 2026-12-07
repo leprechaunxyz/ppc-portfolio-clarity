@@ -10,6 +10,9 @@ test("connected wallet address opens account controls instead of disconnecting",
   assert.match(source, /kit\.open\(\{\s*view:\s*["']Connect["']\s*\}\)/);
   assert.match(source, /kit\.open\(\{view:"Account"\}\)/);
   assert.match(source, /onClick=\{address\?openAccount:connect\}/);
+  assert.match(source, /appKit\.subscribeNetwork/);
+  assert.match(source, /kit\.switchNetwork\(base\)/);
+  assert.match(source, /chainId!==8453/);
   assert.doesNotMatch(source, /onClick=\{address\?disconnect/);
   assert.doesNotMatch(source, forbiddenWalletOperations);
 });
