@@ -1,0 +1,30 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const surfaces = [
+  "../app/overview/page.js",
+  "../app/portfolio/page.js",
+  "../app/markets/page.js",
+  "../app/watchlist/page.js",
+  "../app/trade/page.js",
+  "../app/components/CloudSync.js",
+  "../app/components/NativePage.js",
+];
+
+test("all major asset-specific product surfaces use the shared AssetIdentity component", () => {
+  for (const path of surfaces) {
+    const source = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(source, /import AssetIdentity from/);
+    assert.match(source, /<AssetIdentity\b/);
+  }
+});
+
+test("AssetIdentity enforces HTTPS logos, accessible labels and a neutral initials fallback", () => {
+  const source = readFileSync(new URL("../app/components/AssetIdentity.js", import.meta.url), "utf8");
+  assert.match(source, /\^https:/);
+  assert.match(source, /role="img"/);
+  assert.match(source, /aria-label=\{label\}/);
+  assert.match(source, /initials\(name, symbol\)/);
+  assert.match(source, /onError=\{\(\)=>setFailed\(true\)\}/);
+});
