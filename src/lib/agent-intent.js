@@ -13,7 +13,7 @@ function cleanAssetQuery(value) {
     .replace(/[.!?,;]+$/g, "")
     .replace(/\b(?:for me|please|now|using the best route|via the dex aggregator|using\s+(?:USDC|USDT|USDbC|WETH|ETH|DAI))\b.*$/i, "")
     .replace(/^(?:(?:the|my)\s+)?/i, "")
-    .replace(/\s+(?:position|holding|shares?)$/i, "")
+    .replace(/\s+(?:position|holding|shares?|stock|equity|token)$/i, "")
     .trim()
     .slice(0, 120);
 }
@@ -69,10 +69,11 @@ export function classifyAgentIntent(userText, context = {}) {
 
   if (!amount) missingFields.push("amount");
   if (!assetQuery) missingFields.push("asset");
-  if ((action.side === "buy" || action.side === "swap") && !spendTokenSymbol) missingFields.push("spendToken");
-  if (action.side === "buy" && amount && !["USD", "USDC", "USDT", "USDBC"].includes(amount.denomination)) missingFields.push("spendAmount");
-  if (action.side === "sell" && amount?.denomination === "USD") missingFields.push("tokenAmountOrPercentage");
-  if (action.side === "swap" && amount && !["USDC", "USDT", "USDBC", "WETH", "ETH", "DAI"].includes(amount.denomination)) missingFields.push("swapInputToken");
+  if (action.side === "buy" && !spendTokenSymbol) missingFields.push("spendToken");
+  if (action.side === "buy" && spendTokenSymbol && spendTokenSymbol !== "USDC") missingFields.push("supportedSpendToken");
+  if (action.side === "buy" && amount && !["USD", "USDC"].includes(amount.denomination)) missingFields.push("spendAmount");
+  if (action.side === "sell" && (amount?.denomination === "USD" || amount?.denomination === "PERCENT")) missingFields.push("tokenAmountOrPercentage");
+  if (action.side === "swap") missingFields.push("supportedAction");
   if (chainId !== 8453) missingFields.push("supportedChain");
 
   const base = {
@@ -126,10 +127,11 @@ function buildClarification(fields) {
   const prompts = {
     amount: "What exact amount would you like to trade?",
     asset: "Which tokenized stock do you mean?",
-    spendToken: "Which Base token should be used to pay (for example, USDC)?",
-    spendAmount: "For a buy, specify the amount of a supported spend token or a USD amount and payment token.",
-    tokenAmountOrPercentage: "For a sale, specify the number of tokens or percentage of your position to sell.",
-    swapInputToken: "Which token are you swapping from, and how much?",
+    spendToken: "Which Base token should be used to pay? The initial trading flow uses USDC.",
+    supportedSpendToken: "The initial tokenized-stock trading flow supports USDC on Base only. Would you like to use USDC?",
+    spendAmount: "For a buy, specify a USDC amount or a USD amount to spend using USDC.",
+    tokenAmountOrPercentage: "Percentage-based and dollar-value sells are not available yet. Specify the exact number of stock-token units to sell.",
+    supportedAction: "The initial trading flow supports buying or selling verified tokenized stocks against USDC, not arbitrary token swaps.",
   };
   return "I need one more detail: " + fields.map(field => prompts[field] || field).join(" ");
 }
