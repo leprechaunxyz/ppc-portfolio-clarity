@@ -14,7 +14,7 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - Configure the Worker variable/secret `BASE_RPC_URL` with an HTTPS JSON-RPC endpoint for Base mainnet.
 - The Worker checks `eth_chainId` and refuses to scan unless it returns 8453.
 - The endpoint URL must not embed username/password credentials.
-- If `BASE_RPC_URL` is absent, Cloud Sync reports transfer monitoring as `not_configured`; the existing registry/news monitoring continues independently.
+- If `BASE_RPC_URL` is absent, Cloud Sync reports transfer monitoring as `not_configured`; the existing registry/news monitoring continues independently. An existing successful transfer cursor is preserved during the outage so monitoring resumes from the last completed block when RPC is restored.
 - No RPC endpoint or Worker secret is configured by this source change.
 
 ## Cursor and workload controls
