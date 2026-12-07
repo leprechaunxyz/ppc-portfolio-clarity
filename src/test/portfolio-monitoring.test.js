@@ -41,7 +41,7 @@ test("ticker matches with a different contract or ambiguous registry symbols are
   const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings:[
     {address:"0x9999999999999999999999999999999999999999",symbol:"AAPLx"},
     {address:"0xffffffffffffffffffffffffffffffffffffffff",symbol:"DUP"},
-  ],registryAssets,scanComplete:true,demoMode:false});
+  ],registryAssets,registryComplete:true,scanComplete:true,demoMode:false});
   assert.equal(plan.eligible,true);
   assert.equal(plan.reason,"no-verified-registry-holdings");
   assert.deepEqual(plan.symbols,[]);
