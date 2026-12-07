@@ -29,6 +29,7 @@ test("scheduled monitoring has bounded Base wallet transfer scans with an explic
   assert.match(worker, /maxBlocksPerRun=2500/);
   assert.match(worker, /tokenRegistryReady/);
   assert.match(worker, /transfer_status/);
+  assert.match(worker, /await ensureBaseTransferTables\(env\)/);
 });
 
 test("Base transfer alerts use verified token decimals and fail closed when decimals are unknown", () => {
