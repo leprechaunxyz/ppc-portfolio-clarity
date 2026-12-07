@@ -39,8 +39,15 @@ function decodeXml(value) {
     .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).trim();
 }
 function tagValue(xml, tag) {
-  const match = String(xml || "").match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
-  return match ? decodeXml(match[1]) : "";
+  const source = String(xml || "");
+  const closed = source.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  if (closed) return decodeXml(closed[1]);
+  // RSS 2.0 permits link elements to be serialized as bare text nodes.
+  if (String(tag).toLowerCase() === "link") {
+    const bare = source.match(/<link(?:\\s[^>]*)?>([^<\\s][^<]*)/i);
+    return bare ? decodeXml(bare[1]) : "";
+  }
+  return "";
 }
 function parseNewsRss(xml, symbol, limit = 12) {
   const items = [];
