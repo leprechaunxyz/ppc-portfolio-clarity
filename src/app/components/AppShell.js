@@ -136,7 +136,7 @@ export default function AppShell({ title, children }) {
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
       </div>
-      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · READ-ONLY</div><div className="sidehint">Independent portfolio intelligence. No transaction execution.</div></div>
+      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · LIVE MARKETS</div><div className="sidehint">Independent market intelligence. Trades require explicit wallet approval.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
