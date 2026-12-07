@@ -11,7 +11,7 @@ const TABS = [
   { id: "signals", label: "Signals", title: "Signals", eyebrow: "ISSUER & MARKET DEVELOPMENTS", description: "Search independently for issuer developments. Headlines are discovery leads, not verified conclusions.", mode: "signals" }
 ];
 
-export default function IntelligenceWorkspace({ initialTab = "research" }) {
+export default function IntelligenceWorkspace({ initialTab = "research", initialSearchQuery = "" }) {
   const [activeTab, setActiveTab] = useState(TABS.some(tab => tab.id === initialTab) ? initialTab : "research");
   const active = TABS.find(tab => tab.id === activeTab) || TABS[0];
   return <section style={{maxWidth:1180,margin:"0 auto"}}>
@@ -24,7 +24,7 @@ export default function IntelligenceWorkspace({ initialTab = "research" }) {
       {TABS.map(tab=><button key={tab.id} type="button" role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} style={{flex:"0 0 auto",border:activeTab===tab.id?"1px solid #245bd6":"1px solid transparent",borderRadius:999,background:activeTab===tab.id?"rgba(36,91,214,.10)":"transparent",color:activeTab===tab.id?"#245bd6":"var(--text-secondary, #64748b)",padding:"9px 15px",font:"inherit",fontSize:12,fontWeight:activeTab===tab.id?750:600,cursor:"pointer",whiteSpace:"nowrap"}}>{tab.label}</button>)}
     </nav>
     <div role="tabpanel" aria-label={active.label}>
-      <NativePage title={active.title} eyebrow={active.eyebrow} description={active.description} mode={active.mode} hideHeader />
+      <NativePage title={active.title} eyebrow={active.eyebrow} description={active.description} mode={active.mode} initialSearchQuery={active.id === "research" ? initialSearchQuery : ""} hideHeader />
     </div>
   </section>;
 }
