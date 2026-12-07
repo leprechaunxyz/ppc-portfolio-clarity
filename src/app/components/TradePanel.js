@@ -47,6 +47,7 @@ export default function TradePanel({ asset, marketQuote }) {
     import("../../appkit.js").then(({ appKit }) => {
       if (!active) return;
       setKit(appKit);
+      setWalletProvider(appKit.getWalletProvider?.() || null);
       unsubscribeAccount = appKit.subscribeAccount(state => {
         if (!active) return;
         setWalletAddress(state?.isConnected && state?.address ? state.address : "");
