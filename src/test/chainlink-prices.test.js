@@ -25,3 +25,12 @@ test("fails closed on stale Chainlink feeds",async()=>{
     return {ok:true,json:async()=>({result:feedData("300000000000",1999990000)})};
   }}),/stale/);
 });
+
+test("rejects negative signed Chainlink answers",async()=>{
+  const negative=(1n<<256n)-1n;
+  await assert.rejects(()=>fetchBaseUsdReferences({nowSeconds:2000000000,rpcUrls:["https://rpc.test"],fetchImpl:async(url,options)=>{
+    const body=JSON.parse(options.body);const data=body.params[0].data;
+    if(data==="0x313ce567")return {ok:true,json:async()=>({result:"0x8"})};
+    return {ok:true,json:async()=>({result:feedData(negative,1999999990)})};
+  }}),/invalid answer or round/);
+});
