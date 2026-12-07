@@ -79,7 +79,7 @@ export default async function handler(req, res) {
       return res.status(403).json({ error: eligibility.reason, code: eligibility.code });
     }
 
-    const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker });
+    const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker, slippagePpm: "10000" });
     const endpoint = mode === "firm" ? "quote" : "price";
     const providerResponse = await fetch("https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString(), {
       headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json" },
