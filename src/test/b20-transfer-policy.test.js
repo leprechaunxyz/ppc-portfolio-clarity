@@ -1,17 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Interface } from "ethers";
+import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import { checkB20TransferPreflight, decodeB20TransferRevert, decodeB20TransferRevertWithContext } from "../lib/b20-transfer-policy.js";
 
 const iface = new Interface([
   "error PolicyForbids(bytes32 policyScope,uint64 policyId)",
   "error ContractPaused(uint8 feature)"
 ]);
-const getters = new Interface([
-  "function TRANSFER_EXECUTOR_POLICY() view returns (bytes32)",
-  "function TRANSFER_SENDER_POLICY() view returns (bytes32)",
-  "function TRANSFER_RECEIVER_POLICY() view returns (bytes32)"
-]);
+
 
 test("decodes B20 policy denial without guessing the denied role",()=>{
   const data=iface.encodeErrorResult("PolicyForbids",["0x"+"11".repeat(32),42n]);
@@ -22,15 +18,10 @@ test("decodes B20 policy denial without guessing the denied role",()=>{
   assert.match(result.message,/sending wallet, route recipient or execution adapter/);
 });
 
-test("resolves exact B20 policy role using canonical token getters",async()=>{
-  const scope="0x"+"22".repeat(32);
+test("resolves exact B20 policy role from canonical scope hashes",()=>{
+  const scope=keccak256(toUtf8Bytes("TRANSFER_RECEIVER_POLICY"));
   const data=iface.encodeErrorResult("PolicyForbids",[scope,7n]);
-  const provider={call:async({data:callData})=>{
-    const parsed=getters.parseTransaction({data:callData});
-    const value=parsed.name==="TRANSFER_RECEIVER_POLICY" ? scope : "0x"+"00".repeat(32);
-    return getters.encodeFunctionResult(parsed.name,[value]);
-  }};
-  const result=await decodeB20TransferRevertWithContext({data},{provider,tokenAddress:"0x"+"aa".repeat(20)});
+  const result=decodeB20TransferRevert({data});
   assert.equal(result.scope,"TRANSFER_RECEIVER_POLICY");
   assert.equal(result.role,"route recipient");
   assert.match(result.message,/route recipient policy rejected/);
@@ -57,17 +48,9 @@ test("does not misclassify unknown or unrelated revert data",()=>{
 
 const tokenCalls = new Interface([
   "function isPaused(uint8 feature) view returns (bool)",
-  "function policyId(bytes32 policyScope) view returns (uint64)",
-  "function TRANSFER_EXECUTOR_POLICY() view returns (bytes32)",
-  "function TRANSFER_SENDER_POLICY() view returns (bytes32)",
-  "function TRANSFER_RECEIVER_POLICY() view returns (bytes32)"
+  "function policyId(bytes32 policyScope) view returns (uint64)"
 ]);
 const registryCalls = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)", "function policyExists(uint64 policyId) view returns (bool)"]);
-const scopes = {
-  TRANSFER_EXECUTOR_POLICY:"0x"+"44".repeat(32),
-  TRANSFER_SENDER_POLICY:"0x"+"55".repeat(32),
-  TRANSFER_RECEIVER_POLICY:"0x"+"66".repeat(32)
-};
 function makePreflightProvider({paused=false,deniedAccount=null,fail=false,missingPolicy=false}={}) {
   return {call:async({to,data})=>{
     if(fail) throw new Error("RPC unavailable");
@@ -79,7 +62,6 @@ function makePreflightProvider({paused=false,deniedAccount=null,fail=false,missi
     }
     const parsed=tokenCalls.parseTransaction({data});
     if(parsed.name==="isPaused") return tokenCalls.encodeFunctionResult("isPaused",[paused]);
-    if(parsed.name.startsWith("TRANSFER_")) return tokenCalls.encodeFunctionResult(parsed.name,[scopes[parsed.name]]);
     if(parsed.name==="policyId") return tokenCalls.encodeFunctionResult("policyId",[5n]);
     throw new Error("Unexpected B20 call");
   }};
@@ -97,7 +79,7 @@ test("live B20 preflight confirms transfer pause and sender/executor authorizati
 });
 
 test("live B20 preflight blocks a paused token and policy-denied sender or executor",async()=>{
-  const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,sender,executor});
+  const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,account:sender,accountRole:"sender",executor});
   assert.equal(paused.code,"B20_TRANSFER_PAUSED");
   const senderDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:sender}),tokenAddress,account:sender,accountRole:"sender",executor});
   assert.equal(senderDenied.allowed,false);
