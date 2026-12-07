@@ -45,6 +45,16 @@ test("follow-up replies resolve a pending payment-token clarification", () => {
   assert.deepEqual(intent.amount, { value: "200", denomination: "USD" });
 });
 
+test("a clarification can replace an explicitly unsupported payment token", () => {
+  const history = [
+    { role: "user", content: "Buy $200 of NVIDIA using USDT" },
+    { role: "assistant", content: "The initial flow supports USDC only. Would you like to use USDC?", intentKind: "clarify" }
+  ];
+  const intent = classifyAgentIntentWithHistory("USDC", history);
+  assert.equal(intent.kind, "prepare_trade");
+  assert.equal(intent.spendTokenSymbol, "USDC");
+});
+
 test("follow-up replies resolve a missing amount and a percentage sale", () => {
   const buyHistory = [
     { role: "user", content: "Buy NVIDIA for me" },
