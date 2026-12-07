@@ -33,7 +33,7 @@ export default function AppShell({ title, children }) {
         <Link className="brand home-link" href="/overview" onClick={rememberNavPosition}>
           <span className="mark">P</span>
           <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
-        </a>
+        </Link>
         <div className="navgroup">
           <div className="navlabel">Workspace</div>
           {NAV.map(([label, href, glyph]) => (
