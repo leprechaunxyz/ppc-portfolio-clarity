@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./watchlist.module.css";
-import WalletConnect from "../components/WalletConnect";
+import AppShell from "../components/AppShell";
 import CloudSync from "../components/CloudSync";
 
 const STORAGE_KEY = "ppc-watchlist";
@@ -83,11 +83,8 @@ export default function WatchlistPage() {
   }
 
   return (
-    <main className={styles.page}>
-      <header className={styles.top}>
-        <a className={styles.brand} href="/">PPC <span>PORTFOLIO CLARITY</span></a>
-        <nav style={{flexWrap:"wrap",justifyContent:"flex-end"}}><a href="/">Overview</a><a className={styles.active} href="/watchlist">Watchlist</a><a href="/portfolio">Portfolio</a><a href="/research">Research</a><a href="/signals">Signals</a><a href="/investigations">Investigations</a><a href="/dossiers">Dossiers</a><a href="/connections">Connections</a><a href="/evidence">Evidence</a><a href="/saved-companies">Saved</a><a href="/money-train">Money Train</a><a href="/settings">Settings</a></nav>
-      <WalletConnect /></header><CloudSync />
+    <AppShell title="Watchlist">
+      <CloudSync />
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
         <h1>Watchlist</h1>
@@ -130,6 +127,6 @@ export default function WatchlistPage() {
         </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
       </section>
       <footer className={styles.footer}>PPC · Read-only portfolio intelligence on Base</footer>
-    </main>
+    </AppShell>
   );
 }
