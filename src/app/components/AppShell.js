@@ -62,6 +62,19 @@ export default function AppShell({ title, children }) {
   const isWorkspace = pathname !== "/";
   const pageTitle = title || PAGE_TITLES[pathname] || "Workspace";
   const [menuOpen,setMenuOpen] = useState(false);
+  const [theme,setTheme] = useState("light");
+  useEffect(()=>{
+    let stored="light";
+    try { stored=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch {}
+    setTheme(stored);
+    document.documentElement.dataset.theme=stored;
+  },[]);
+  function toggleTheme(){
+    const next=theme==="dark"?"light":"dark";
+    setTheme(next);
+    document.documentElement.dataset.theme=next;
+    try { localStorage.setItem("ppc:theme",next); } catch {}
+  }
   const sidebarRef = useRef(null);
   useLayoutEffect(() => {
     if (!isWorkspace || !sidebarRef.current) return;
@@ -104,10 +117,10 @@ export default function AppShell({ title, children }) {
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
-      <div className="topbar">
+      <div className="topbar" role="banner">
         <Link className="topbrand" href="/" aria-label="Return to PPC landing page" onClick={rememberNavPosition}><span className="topbrandmark">PPC</span></Link>
         <div className="crumb"><strong>{pageTitle}</strong></div>
-        <div className="topactions"><WalletConnect/><CloudSync compact/></div>
+        <div className="topactions"><a className="top-demo-link" href="/#demo">Demo</a><WalletConnect/><CloudSync compact/><button type="button" className="theme-toggle top-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme==="dark"?"light":"dark"} mode`} aria-pressed={theme==="dark"}><span aria-hidden="true">{theme==="dark"?"☀":"☾"}</span><span>{theme==="dark"?"Light":"Dark"}</span></button></div>
       </div>
       <div className="content">{children}</div>
     </main>
