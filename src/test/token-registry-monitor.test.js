@@ -44,3 +44,9 @@ test("detects material DEX liquidity and market-price moves without conflating i
   assert.ok(changes.some(item => item.type === "DEX market price observation"));
   assert.equal(changes.some(item => item.type === "Issuer reference value update"), false);
 });
+
+test("does not interpret missing market data as a 100 percent liquidity or price collapse", () => {
+  const previous = { liquidity_usd:"100000", market_price_usd:"100" };
+  const current = { liquidityUsd:null, marketPriceUsd:null };
+  assert.deepEqual(compareTokenRegistrySnapshots(previous, current), []);
+});
