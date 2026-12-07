@@ -1,0 +1,44 @@
+# RWA geographic eligibility controls
+
+PPC's 0x quote endpoint uses a fail-closed eligibility check before it calls the 0x API. This is an implementation control, not a legal determination or a guarantee that an offering is permitted.
+
+## Required Cloudflare Worker variables
+
+Configure these as Worker environment variables for the preview environment first. Do not put API keys or policy data in client-side code.
+
+- `RWA_ALLOWED_COUNTRIES`: comma-separated ISO 3166-1 alpha-2 country codes approved for PPC's platform-level operating footprint. Leave empty until reviewed; an empty value disables RWA quotes.
+- `RWA_ASSET_RULES`: JSON object keyed by lowercase token contract address. Every token must have an explicit issuer-reviewed `allowedCountries` list and an `excludedCountries` list.
+- `RWA_BLOCKED_COUNTRIES`: optional comma-separated additional country blocks maintained by the operator as sanctions and provider requirements change.
+- `ZEROX_API_KEY`: server-side secret only. RWA routing also requires the separate 0x approval process.
+
+Example policy shape (illustrative only; do not copy these countries as an approval decision):
+
+```json
+{
+  "0x0000000000000000000000000000000000000000": {
+    "allowedCountries": ["GB"],
+    "excludedCountries": ["US"]
+  }
+}
+```
+
+The zero address above is a placeholder, not a real supported asset. Replace it only with a verified token contract and issuer-approved jurisdiction lists. A missing, malformed, or incomplete asset policy blocks quotes.
+
+## Enforcement behavior
+
+- Country is taken from Cloudflare's `CF-IPCountry` request header; client query parameters and browser assertions are ignored.
+- Unknown geolocation values are blocked.
+- The United States is always blocked.
+- Cuba, Iran, and North Korea are blocked by the built-in conservative country block.
+- Ukraine is blocked at country level because country-only IP geolocation cannot distinguish Crimea, Donetsk, and Luhansk from other Ukrainian regions. This is deliberately over-inclusive until a reliable region-level source is integrated.
+- The operator may add further country blocks using `RWA_BLOCKED_COUNTRIES`.
+- A country must pass the platform allowlist and the token-specific issuer allowlist, and must not appear in the issuer exclusion list.
+- Policy configuration failures block the quote before any 0x request is made.
+
+## Important limitations and launch gate
+
+IP geolocation is only one signal. It can be affected by VPNs, proxies, mobile carrier routing, and inaccurate IP databases. It does not establish a user's residence, beneficial ownership, sanctions-list status, or legal eligibility. Asset/issuer lists must be sourced from current issuer terms and reviewed for each security. Sanctions and securities rules change; the operator must maintain and periodically review the policy.
+
+The current app prepares an unsigned quote and the wallet submits the transaction directly. This quote-endpoint gate does not control independent transactions submitted outside PPC, nor can it revoke a quote already copied by a user. Before enabling live RWA routing, add any identity/residency, wallet screening, transaction monitoring, and quote-expiry controls required by 0x, issuers, counsel, and the applicable regulatory regime. Protect the Worker origin so requests cannot bypass Cloudflare's geolocation layer.
+
+Do not represent PPC as fully compliant or tell 0x that all geographic restrictions are implemented until the operator has populated and verified the policies, tested blocked and allowed cases in the deployed environment, and completed the remaining legal/compliance review.
