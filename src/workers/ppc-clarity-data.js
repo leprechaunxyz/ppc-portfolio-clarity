@@ -1,3 +1,5 @@
+import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
+
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
 const bytes=(s)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
@@ -62,6 +64,77 @@ async function deliverQueuedEmails(env){
  }
 }
 
+async function ensureTokenMonitoringTable(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_monitoring_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,total_supply TEXT,paused_features TEXT NOT NULL DEFAULT '[]',nav_price TEXT,nav_updated_at TEXT,multiplier TEXT,market_price_usd TEXT,liquidity_usd TEXT,market_observed_at TEXT,last_checked_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'success',error TEXT)").run();
+}
+async function publishScheduledAlert(env,subscription,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt){
+ if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")return;
+ if(priority==="Elevated review focus"&&!subscription.notifyElevated)return;
+ if(priority!=="Elevated review focus"&&!subscription.notifyStandard)return;
+ const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt).run();
+ if(Number(inserted.meta?.changes||0)>0){
+  const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=?").bind(subscription.userId).all();
+  for(const pushSub of pushSubs){
+   try{
+    const sent=await sendWebPush(env,pushSub,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/intelligence?tab=research&q="+encodeURIComponent(symbol)});
+    if(sent.expired)await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(subscription.userId,pushSub.endpoint).run();
+   }catch(pushError){console.warn("PPC push delivery failed",String(pushError?.message||pushError).slice(0,160))}
+  }
+  await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(title).slice(0,400),priority,String(sourceUrl||"").slice(0,1000),createdAt);
+ }
+}
+async function eventKeyFor(prefix,value){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));
+ return prefix+"-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
+ await ensureTokenMonitoringTable(env);
+ const response=await fetch(base+"/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+ if(!response.ok)throw new Error("Token registry returned HTTP "+response.status);
+ const payload=await response.json();
+ const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
+ const bySymbolToken=new Map(tokens.map(token=>[String(token.symbol||"").toUpperCase(),token]));
+ const tracked=symbols.map(symbol=>bySymbolToken.get(symbol)).filter(token=>token&&/^0x[a-fA-F0-9]{40}$/.test(String(token.address||token.contract_address||"")));
+ const marketByAddress=new Map();
+ for(let index=0;index<tracked.length;index+=30){
+  const batch=tracked.slice(index,index+30),addresses=batch.map(token=>String(token.address||token.contract_address).toLowerCase());
+  try{
+   const marketResponse=await fetch(base+"/api/market?addresses="+encodeURIComponent(addresses.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+   if(!marketResponse.ok)throw new Error("Market observations returned HTTP "+marketResponse.status);
+   const marketPayload=await marketResponse.json();
+   for(const pair of Array.isArray(marketPayload.pairs)?marketPayload.pairs:[]){
+    const address=String(pair.address||"").toLowerCase();
+    if(!address)continue;
+    const existing=marketByAddress.get(address);
+    if(!existing||Number(pair.liquidityUsd||0)>Number(existing.liquidityUsd||0))marketByAddress.set(address,pair);
+   }
+  }catch(error){console.warn("PPC token market observation failed",String(error?.message||error).slice(0,160))}
+ }
+ for(const token of tracked){
+  const address=String(token.address||token.contract_address).toLowerCase();
+  const symbol=String(token.symbol||"").toUpperCase();
+  const current=normalizeTokenRegistrySnapshot({...token,address},marketByAddress.get(address),checkedAt);
+  const previous=await env.DB.prepare("SELECT * FROM token_monitoring_state WHERE address=?").bind(address).first();
+  const previousSnapshot=previous?{
+   totalSupply:previous.total_supply,
+   pausedFeatures:previous.paused_features,
+   navPrice:previous.nav_price,
+   multiplier:previous.multiplier,
+   marketPriceUsd:previous.market_price_usd,
+   liquidityUsd:previous.liquidity_usd,
+  }:null;
+  const changes=compareTokenRegistrySnapshots(previousSnapshot,current);
+  await env.DB.prepare("INSERT INTO token_monitoring_state(address,symbol,total_supply,paused_features,nav_price,nav_updated_at,multiplier,market_price_usd,liquidity_usd,market_observed_at,last_checked_at,status,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,'success',NULL) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,total_supply=COALESCE(excluded.total_supply,token_monitoring_state.total_supply),paused_features=excluded.paused_features,nav_price=COALESCE(excluded.nav_price,token_monitoring_state.nav_price),nav_updated_at=COALESCE(excluded.nav_updated_at,token_monitoring_state.nav_updated_at),multiplier=excluded.multiplier,market_price_usd=COALESCE(excluded.market_price_usd,token_monitoring_state.market_price_usd),liquidity_usd=COALESCE(excluded.liquidity_usd,token_monitoring_state.liquidity_usd),market_observed_at=COALESCE(excluded.market_observed_at,token_monitoring_state.market_observed_at),last_checked_at=excluded.last_checked_at,status='success',error=NULL")
+   .bind(address,symbol,current.totalSupply,JSON.stringify(current.pausedFeatures),current.navPrice,current.navUpdatedAt,current.multiplier,current.marketPriceUsd,current.liquidityUsd,current.marketObservedAt,checkedAt).run();
+  for(const change of changes){
+   const eventKey=await eventKeyFor("token",address+":"+change.type+":"+change.oldValue+":"+change.newValue);
+   const sourceUrl=change.type.startsWith("DEX")?"https://api.dexscreener.com/latest/dex/tokens/"+address:"https://api.coinbase.com/v1/tokenized-stocks";
+   for(const subscription of bySymbol.get(symbol)||[]){
+    await publishScheduledAlert(env,subscription,symbol,eventKey,change.type,change.title,sourceUrl,current.navUpdatedAt||current.marketObservedAt||checkedAt,change.priority,checkedAt);
+   }
+  }
+ }
+}
 export default {
  async fetch(request, env) {
   const headers={"content-type":"application/json","cache-control":"no-store"};
@@ -206,7 +279,8 @@ export default {
    if(path==="/monitoring-status"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
-    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
+    await ensureTokenMonitoringTable(env);
+    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
     return json({monitoring:results,intervalHours:1});
    }
    if(path==="/reviews"&&request.method==="GET"){
@@ -257,12 +331,7 @@ export default {
       if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
       if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
       if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
-      const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,checkedAt).run();
-      if(Number(inserted.meta?.changes||0)>0){
-       const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=?").bind(subscription.userId).all();
-       for(const pushSub of pushSubs){try{const sent=await sendWebPush(env,pushSub,{title:symbol+" · "+priority,body:String(item.title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/watchlist"});if(sent.expired)await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(subscription.userId,pushSub.endpoint).run()}catch(pushError){console.warn("PPC push delivery failed",String(pushError?.message||pushError).slice(0,160))}}
-       await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(item.title).slice(0,400),priority,String(item.url).slice(0,1000),checkedAt);
-      }
+      await publishScheduledAlert(env,subscription,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,checkedAt);
      }
     }
    }catch(error){
@@ -270,6 +339,7 @@ export default {
     for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,checkedAt,message).run();
    }
   }
+  try{await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));try{await ensureTokenMonitoringTable(env);for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run()}catch{}}
   }
   await deliverQueuedEmails(env);
  }
