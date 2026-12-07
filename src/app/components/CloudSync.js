@@ -292,5 +292,5 @@ export default function CloudSync({ compact = false }) {
         </div>
       </div>
     </div>}
-  </section>;
+  </section></>;
 }
