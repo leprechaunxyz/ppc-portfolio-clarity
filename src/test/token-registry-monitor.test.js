@@ -81,3 +81,10 @@ test("only reports pause clearance when the current issuer pause list is explici
   );
   assert.ok(knownClearance.some(item => item.type === "Issuer control change" && item.priority === "Standard review"));
 });
+
+test("preserves verified registry decimals and leaves missing decimals unknown", () => {
+  const known = normalizeTokenRegistrySnapshot({ ...token, decimals: 8 });
+  const unknown = normalizeTokenRegistrySnapshot({ ...token, decimals: null });
+  assert.equal(known.decimals, 8);
+  assert.equal(unknown.decimals, null);
+});
