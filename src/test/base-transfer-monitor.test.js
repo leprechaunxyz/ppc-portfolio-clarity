@@ -78,3 +78,18 @@ test("rejects Transfer event data that is not a 32-byte uint256", () => {
   };
   assert.throws(() => decodeTransferLog(log), /Malformed ERC-20 Transfer log/);
 });
+
+test("binds decoded transfer logs to the queried token and inclusive block range", () => {
+  const log = {
+    address: token,
+    topics: [ERC20_TRANSFER_TOPIC, normalizeWalletTopic(wallet), normalizeWalletTopic(external)],
+    data: "0x01",
+    transactionHash: "0x" + "b".repeat(64),
+    logIndex: "0x0",
+    blockNumber: "0x100",
+  };
+  assert.equal(decodeTransferLog(log, { tokenAddress: token, fromBlock: 255, toBlock: 256 }).blockNumber, 256);
+  assert.throws(() => decodeTransferLog(log, { tokenAddress: external }));
+  assert.throws(() => decodeTransferLog(log, { tokenAddress: token, fromBlock: 257, toBlock: 300 }));
+  assert.throws(() => decodeTransferLog(log, { tokenAddress: token, fromBlock: 1, toBlock: 255 }));
+});
