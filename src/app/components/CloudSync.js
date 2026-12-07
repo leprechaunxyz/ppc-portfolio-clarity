@@ -261,7 +261,7 @@ export default function CloudSync({ compact = false }) {
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
             <b style={{fontSize:10}}>Background monitoring health</b>
-            <small style={muted}>Checks every {sync.monitoringIntervalHours||6} hours</small>
+            <small style={muted}>Checks every {sync.monitoringIntervalHours||1} hours</small>
           </div>
           {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid #e3e8ef"}}>
             <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Last checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting first check"} · {Number(item.items_seen||0)} source items</small></div>
