@@ -24,7 +24,7 @@ export default function AppShell({ title, children }) {
         <div className="navgroup">
           <div className="navlabel">Workspace</div>
           {NAV.map(([label, href, glyph]) => (
-            <a key={href} className={`navitem${href === pathname ? " active" : ""}`} href={href} onClick={() => setMenuOpen(false)}>
+            <a key={href} className={`navitem${(href === pathname || (pathname === "/" && href === "/overview")) ? " active" : ""}`} href={href} onClick={() => setMenuOpen(false)}>
               <span className="navicon">{glyph}</span>{label}
             </a>
           ))}
