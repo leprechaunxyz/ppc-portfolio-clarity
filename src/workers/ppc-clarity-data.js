@@ -215,13 +215,14 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
        if(!Array.isArray(logs))throw new Error("Base RPC returned malformed eth_getLogs data");
        for(const log of logs){
         const decoded=decodeTransferLog(log);
+        if(decoded.address!==token.address||decoded.blockNumber<range.fromBlock||decoded.blockNumber>range.toBlock)throw new Error("Base RPC returned a transfer log outside the requested token or block range");
         seenLogs.set(decoded.transactionHash+":"+decoded.logIndex,decoded);
        }
       }
      }
     }
     for(const decoded of seenLogs.values()){
-     const decimals=token.decimals;
+     const decimals=token.decimals!==null&&token.decimals!==undefined&&token.decimals!==""&&Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null;
      for(const wallet of [decoded.from,decoded.to]){
       const subscription=walletSubscriptions.get(wallet);
       if(!subscription)continue;
