@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatWalletConnectionError } from "../../lib/wallet-errors.js";
 
 export default function WalletConnect() {
   const [kit,setKit]=useState(null);
@@ -17,7 +18,7 @@ export default function WalletConnect() {
       unsubscribeEvents=appKit.subscribeEvents?.(({data})=>{
         if(data?.event==="CONNECT_ERROR"){
           const detail=data?.properties?.message||data?.properties?.error||"Wallet connection could not be completed.";
-          setError(typeof detail==="string"?detail:"Wallet connection failed. Check the wallet and retry.");
+          setError(formatWalletConnectionError(detail));
         }
       });
       try {
@@ -33,11 +34,11 @@ export default function WalletConnect() {
     if(!kit){setError("Wallet service is still loading. Please try again.");return;}
     setBusy(true);setError("");
     try { await kit.open({view:"Connect"}); }
-    catch(e){setError(e?.message||"Wallet connection failed. Please retry.");}
+    catch(e){setError(formatWalletConnectionError(e));}
     finally{setBusy(false);}
   }
   async function disconnect(){
-    try{await kit?.disconnect();setAddress("");}catch(e){setError(e?.message||"Could not disconnect wallet.");}
+    try{await kit?.disconnect();setAddress("");}catch(e){setError(formatWalletConnectionError(e));}
   }
   const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
   return <div style={{display:"flex",alignItems:"center",gap:8}}>
