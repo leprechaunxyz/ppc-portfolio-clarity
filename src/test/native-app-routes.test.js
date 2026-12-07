@@ -44,3 +44,17 @@ test("Watchlist is the only saved-company collection and intelligence is indepen
   const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
   for (const tab of ["Research", "Dossiers", "Connections", "Evidence"]) assert.ok(workspace.includes(tab));
 });
+
+test("AI Workspace is a conversational interface backed by a server-only API route", () => {
+  const page = readFileSync(resolve(root, "app", "investigations", "page.js"), "utf8");
+  const chat = readFileSync(resolve(root, "app", "components", "AIChatWorkspace.js"), "utf8");
+  const api = readFileSync(resolve(root, "app", "api", "chat", "route.js"), "utf8");
+  assert.match(page, /AIChatWorkspace/);
+  assert.match(chat, /fetch\("\/api\/chat"/);
+  assert.match(chat, /localStorage/);
+  assert.match(chat, /Watchlist is optional/);
+  assert.match(api, /process\.env\.OPENAI_API_KEY/);
+  assert.match(api, /Cross-origin requests are not allowed/);
+  assert.match(api, /never invent current prices/);
+  assert.match(api, /never claim to have connected a wallet/);
+});
