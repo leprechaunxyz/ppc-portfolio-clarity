@@ -49,7 +49,7 @@ export function compareIndicativeRoutes(quotes) {
     );
     valid.splice(0, valid.length, ...consistent);
   }
-  const netComparable=valid.length>0&&valid.every((quote)=>quote.routeEconomics?.netOutputComparable===true&&/^\\d+$/.test(String(quote.routeEconomics.netOutputAmount||"")));
+  const netComparable=valid.length>0&&valid.every((quote)=>quote.routeEconomics?.netOutputComparable===true&&/^\d+$/.test(String(quote.routeEconomics.netOutputAmount||"")));
   return valid.sort((a, b) => {
     if(netComparable){const leftNet=BigInt(a.routeEconomics.netOutputAmount);const rightNet=BigInt(b.routeEconomics.netOutputAmount);if(leftNet!==rightNet)return leftNet>rightNet?-1:1;}
     const left = BigInt(a.buyAmount);
@@ -83,7 +83,7 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
 
 function decimalToScaled(value,scale=18) {
   const text=String(value??"").trim();
-  if(!/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(text))return null;
+  if(!/^(?:0|[1-9]\d*)(?:\\.\d+)?$/.test(text))return null;
   const [whole,fraction=""]=text.split(".");
   if(fraction.length>scale)return null;
   return BigInt(whole)*(10n**BigInt(scale))+BigInt((fraction+"0".repeat(scale)).slice(0,scale)||"0");
@@ -118,7 +118,6 @@ export function applyNetOutputEconomics(quote,reference) {
     if(nav===null||multiplier===null||nav<=0n||multiplier<=0n||!Number.isFinite(updated)||age<0||age>86400000)return unavailable("The issuer NAV reference is missing or older than 24 hours.");
     outputUsd18=nav*multiplier/(10n**18n);
     priceSource="Coinbase issuer NAV × token multiplier";
-    priceUpdatedAt:new Date(updated).toISOString();
     priceUpdatedAt=new Date(updated).toISOString();
   } else if(String(quote.buyToken).toLowerCase()===String(reference?.usdcAddress||"").toLowerCase()){
     outputUsd18=usdAnswer18(reference?.usdcUsd);
