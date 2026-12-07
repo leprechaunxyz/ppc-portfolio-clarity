@@ -24,7 +24,7 @@ const appKit = createAppKit({
   projectId,
   metadata: {
     name: "PPC — Portfolio Clarity",
-    description: "Live market intelligence and wallet-approved tokenized-stock workflows on Base",
+    description: "Read-only tokenized-stock market aggregation and portfolio intelligence on Base",
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
