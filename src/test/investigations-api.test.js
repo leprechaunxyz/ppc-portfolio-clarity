@@ -15,11 +15,16 @@ function mockResponse() {
 
 test("AI research uses supplied source records and bounds the model response", async () => {
   const previousKey = process.env.OPENAI_API_KEY;
+  const previousWorkerUrl = process.env.PPC_DATA_WORKER_URL;
+  const previousWorkerSecret = process.env.PPC_DATA_WORKER_SECRET;
   const previousFetch = globalThis.fetch;
   process.env.OPENAI_API_KEY = "test-only-openai-key";
+  process.env.PPC_DATA_WORKER_URL = "https://worker.example";
+  process.env.PPC_DATA_WORKER_SECRET = "test-only-worker-secret";
   let modelRequest;
   globalThis.fetch = async (url, options = {}) => {
     const target = String(url);
+    if (target === "https://worker.example/ai-usage") return Response.json({ allowed: true, hourlyRemaining: 29, dailyRemaining: 149 });
     if (target.startsWith("https://ppc.example/api/news?")) {
       return Response.json({
         items: [{
@@ -59,6 +64,10 @@ test("AI research uses supplied source records and bounds the model response", a
     globalThis.fetch = previousFetch;
     if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previousKey;
+    if (previousWorkerUrl === undefined) delete process.env.PPC_DATA_WORKER_URL;
+    else process.env.PPC_DATA_WORKER_URL = previousWorkerUrl;
+    if (previousWorkerSecret === undefined) delete process.env.PPC_DATA_WORKER_SECRET;
+    else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
   }
 });
 
@@ -102,4 +111,37 @@ test("AI research rejects oversized request payloads", async () => {
     body: { question: "x".repeat(25000) },
   }, res);
   assert.equal(res.statusCode, 413);
+});
+
+test("AI research fails closed when durable usage protection is unavailable", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousWorkerUrl = process.env.PPC_DATA_WORKER_URL;
+  const previousWorkerSecret = process.env.PPC_DATA_WORKER_SECRET;
+  const previousFetch = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "test-only-openai-key";
+  process.env.PPC_DATA_WORKER_URL = "https://worker.example";
+  process.env.PPC_DATA_WORKER_SECRET = "test-only-worker-secret";
+  globalThis.fetch = async (url) => {
+    if (String(url) === "https://worker.example/ai-usage") return Response.json({ error: "Worker unavailable" }, { status: 503 });
+    throw new Error("News and AI providers must not be called when rate limiting fails.");
+  };
+  try {
+    const res = mockResponse();
+    await handler({
+      method: "POST",
+      url: "https://ppc.example/api/investigations",
+      headers: { host: "ppc.example", "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.5" },
+      body: { company: "Example issuer", question: "What should I verify?" },
+    }, res);
+    assert.equal(res.statusCode, 503);
+    assert.match(res.payload.error, /usage protection/);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousWorkerUrl === undefined) delete process.env.PPC_DATA_WORKER_URL;
+    else process.env.PPC_DATA_WORKER_URL = previousWorkerUrl;
+    if (previousWorkerSecret === undefined) delete process.env.PPC_DATA_WORKER_SECRET;
+    else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
+  }
 });
