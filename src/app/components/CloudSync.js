@@ -94,7 +94,7 @@ export default function CloudSync({ compact = false }) {
     setBusy(true);setConsent(false);setMessage("Requesting a one-time wallet message signature…");
     try{
       await clientRef.current.signIn();
-      setMessage("Cloud Sync connected. Reviews, saved companies and alert settings are synced for this wallet.");
+      setMessage("Cloud Sync connected. Research reviews, Watchlist entries and agent alert settings are synced for this wallet.");
     }catch(error){setMessage(error?.message||"Cloud Sync sign-in failed. Please retry.");}
     finally{setBusy(false);}
   }
