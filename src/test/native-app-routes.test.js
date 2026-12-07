@@ -87,3 +87,18 @@ test("Markets hands verified assets into Research and contextual route preparati
   assert.match(tradePage, /params\.get\("side"\)/);
   assert.match(tradePage, /AssetIdentity name=\{asset\.name\}/);
 });
+
+
+test("Research receives wallet-scoped scheduled agent findings from Cloud Sync", () => {
+  const cloudSync = readFileSync(resolve(root, "app", "components", "CloudSync.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const worker = readFileSync(resolve(root, "workers", "ppc-clarity-data.js"), "utf8");
+  assert.match(cloudSync, /ppc:agent-monitoring-updated/);
+  assert.match(nativePage, /addEventListener\("ppc:agent-monitoring-updated"/);
+  assert.match(nativePage, /Background stock intelligence agent/);
+  assert.match(nativePage, /agentState\.monitoringStatus/);
+  assert.match(nativePage, /agentState\.alertEvents/);
+  assert.match(worker, /async scheduled\(controller,env,ctx\)/);
+  assert.match(worker, /INSERT INTO alert_monitoring_state/);
+  assert.match(worker, /INSERT INTO alert_events/);
+});
