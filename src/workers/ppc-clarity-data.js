@@ -66,7 +66,8 @@ async function deliverQueuedEmails(env){
 }
 
 async function ensureTokenMonitoringTable(env){
- await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_monitoring_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,total_supply TEXT,paused_features TEXT NOT NULL DEFAULT '[]',nav_price TEXT,nav_updated_at TEXT,multiplier TEXT,market_price_usd TEXT,liquidity_usd TEXT,market_observed_at TEXT,last_checked_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'success',error TEXT)").run();
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_monitoring_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,total_supply TEXT,paused_features TEXT NOT NULL DEFAULT '[]',nav_price TEXT,nav_updated_at TEXT,multiplier TEXT,decimals INTEGER,market_price_usd TEXT,liquidity_usd TEXT,market_observed_at TEXT,last_checked_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'success',error TEXT)").run();
+ try{await env.DB.prepare("ALTER TABLE token_monitoring_state ADD COLUMN decimals INTEGER").run()}catch{}
 }
 async function publishScheduledAlert(env,subscription,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt){
  if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")return;
@@ -136,8 +137,8 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
    liquidityUsd:previous.liquidity_usd,
   }:null;
   const changes=compareTokenRegistrySnapshots(previousSnapshot,current);
-  await env.DB.prepare("INSERT INTO token_monitoring_state(address,symbol,total_supply,paused_features,nav_price,nav_updated_at,multiplier,market_price_usd,liquidity_usd,market_observed_at,last_checked_at,status,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,'success',NULL) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,total_supply=COALESCE(excluded.total_supply,token_monitoring_state.total_supply),paused_features=CASE WHEN excluded.paused_features='null' THEN token_monitoring_state.paused_features ELSE excluded.paused_features END,nav_price=COALESCE(excluded.nav_price,token_monitoring_state.nav_price),nav_updated_at=COALESCE(excluded.nav_updated_at,token_monitoring_state.nav_updated_at),multiplier=COALESCE(excluded.multiplier,token_monitoring_state.multiplier),market_price_usd=COALESCE(excluded.market_price_usd,token_monitoring_state.market_price_usd),liquidity_usd=COALESCE(excluded.liquidity_usd,token_monitoring_state.liquidity_usd),market_observed_at=COALESCE(excluded.market_observed_at,token_monitoring_state.market_observed_at),last_checked_at=excluded.last_checked_at,status='success',error=NULL")
-   .bind(address,symbol,current.totalSupply,JSON.stringify(current.pausedFeatures),current.navPrice,current.navUpdatedAt,current.multiplier,current.marketPriceUsd,current.liquidityUsd,current.marketObservedAt,checkedAt).run();
+  await env.DB.prepare("INSERT INTO token_monitoring_state(address,symbol,total_supply,paused_features,nav_price,nav_updated_at,multiplier,decimals,market_price_usd,liquidity_usd,market_observed_at,last_checked_at,status,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'success',NULL) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,total_supply=COALESCE(excluded.total_supply,token_monitoring_state.total_supply),paused_features=CASE WHEN excluded.paused_features='null' THEN token_monitoring_state.paused_features ELSE excluded.paused_features END,nav_price=COALESCE(excluded.nav_price,token_monitoring_state.nav_price),nav_updated_at=COALESCE(excluded.nav_updated_at,token_monitoring_state.nav_updated_at),multiplier=COALESCE(excluded.multiplier,token_monitoring_state.multiplier),decimals=COALESCE(excluded.decimals,token_monitoring_state.decimals),market_price_usd=COALESCE(excluded.market_price_usd,token_monitoring_state.market_price_usd),liquidity_usd=COALESCE(excluded.liquidity_usd,token_monitoring_state.liquidity_usd),market_observed_at=COALESCE(excluded.market_observed_at,token_monitoring_state.market_observed_at),last_checked_at=excluded.last_checked_at,status='success',error=NULL")
+   .bind(address,symbol,current.totalSupply,JSON.stringify(current.pausedFeatures),current.navPrice,current.navUpdatedAt,current.multiplier,token.decimals!==null&&token.decimals!==undefined&&token.decimals!==''&&Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null,current.marketPriceUsd,current.liquidityUsd,current.marketObservedAt,checkedAt).run();
   for(const change of changes){
    const eventKey=await eventKeyFor("token",address+":"+change.type+":"+change.oldValue+":"+change.newValue+":"+checkedAt);
    const sourceUrl=change.type.startsWith("DEX")?"https://api.dexscreener.com/latest/dex/tokens/"+address:"https://api.coinbase.com/v1/tokenized-stocks";
@@ -169,9 +170,9 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
  if(!symbols.length)return;
  const tracked=[];
  for(const symbol of symbols){
-  const {results=[]}=await env.DB.prepare("SELECT address FROM token_monitoring_state WHERE symbol=?").bind(symbol).all();
+  const {results=[]}=await env.DB.prepare("SELECT address,decimals FROM token_monitoring_state WHERE symbol=?").bind(symbol).all();
   const addresses=[...new Set(results.map(row=>String(row.address||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
-  if(addresses.length===1)tracked.push({address:addresses[0],symbol});
+  if(addresses.length===1)tracked.push({address:addresses[0],symbol,decimals:results.find(row=>String(row.address||'').toLowerCase()===addresses[0])?.decimals??null});
   else if(addresses.length>1)console.warn("PPC Base transfer monitoring skipped ambiguous token identity",symbol);
  }
  if(!env.BASE_RPC_URL){
@@ -220,7 +221,7 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
      }
     }
     for(const decoded of seenLogs.values()){
-     const decimals=Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null;
+     const decimals=token.decimals;
      for(const wallet of [decoded.from,decoded.to]){
       const subscription=walletSubscriptions.get(wallet);
       if(!subscription)continue;
