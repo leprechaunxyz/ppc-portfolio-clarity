@@ -11,14 +11,14 @@ const routes = [
   ["/portfolio", "Portfolio"],
   ["/markets", "Markets"],
   ["/trade", "Trade tokenized equities"],
-  ["/research", "Research"],
+  ["/intelligence", "Research & Intelligence"],\n  ["/research", "Research & Intelligence"],
   ["/signals", "Signals"],
-  ["/investigations", "Investigations"],
+  ["/investigations", "AI Workspace"],
   ["/dossiers", "Dossiers"],
   ["/connections", "Connections"],
   ["/evidence", "Evidence"],
-  ["/saved-companies", "Saved Companies"],
-  ["/money-train", "Money Train"],
+  ["/saved-companies", "Your Watchlist"],
+  ["/money-train", "Your Watchlist"],
   ["/settings", "Settings"],
 ];
 
