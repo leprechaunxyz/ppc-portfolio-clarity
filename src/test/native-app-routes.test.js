@@ -38,8 +38,8 @@ test("Watchlist is the only saved-company collection and intelligence is indepen
   assert.match(nativePage, /No Watchlist membership required/);
   assert.match(nativePage, /storage/);
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
-  assert.match(shell, /Intelligence.*\\/intelligence/);
-  assert.match(shell, /AI Workspace.*\\/investigations/);
+  assert.ok(shell.includes('["Intelligence","/intelligence"'));
+  assert.ok(shell.includes('["AI Workspace","/investigations"'));
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
   const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
   for (const tab of ["Research", "Dossiers", "Connections", "Evidence"]) assert.ok(workspace.includes(tab));
