@@ -26,18 +26,27 @@ const NAV = [
   ["Saved Companies","/saved-companies","▣"],["Money Train","/money-train","↗"],["Settings","/settings","⚙"]
 ];
 
+const PAGE_TITLES = {
+  "/overview":"Overview","/watchlist":"Watchlist","/portfolio":"Portfolio","/research":"Research",
+  "/signals":"Signals","/investigations":"Investigations","/dossiers":"Dossiers","/connections":"Connections",
+  "/evidence":"Evidence","/saved-companies":"Saved Companies","/money-train":"Money Train","/settings":"Settings"
+};
+
 export default function AppShell({ title, children }) {
   const pathname = usePathname();
+  const isWorkspace = pathname !== "/";
+  const pageTitle = title || PAGE_TITLES[pathname] || "Workspace";
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebarRef = useRef(null);
   useLayoutEffect(() => {
+    if (!isWorkspace) return;
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
     const stored = readSidebarScroll();
     const restoreTo = Math.max(rememberedSidebarScroll, stored);
     sidebar.scrollTop = restoreTo;
     rememberedSidebarScroll = restoreTo;
-  }, []);
+  }, [isWorkspace]);
   useEffect(() => {
     const content = document.querySelector(".content");
     if (!content) return;
@@ -63,6 +72,7 @@ export default function AppShell({ title, children }) {
     }
     setMenuOpen(false);
   }
+  if (!isWorkspace) return children;
   return (
     <div className="app">
       <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => writeSidebarScroll(event.currentTarget.scrollTop)}>
@@ -87,7 +97,7 @@ export default function AppShell({ title, children }) {
       <main className="main">
         <div className="topbar">
           <button type="button" className="mobilemenu" aria-label="Open navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>☰</button>
-          <div className="crumb">PPC / <strong>{title}</strong></div>
+          <div className="crumb">PPC / <strong>{pageTitle}</strong></div>
           <div className="topactions"><WalletConnect /></div>
         </div>
         <div className="content">{children}</div>
