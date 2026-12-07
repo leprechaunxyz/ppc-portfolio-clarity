@@ -8,6 +8,10 @@ function parseCountryList(value) {
   return [...new Set(value.map((entry) => String(entry || "").trim().toUpperCase()).filter((entry) => /^[A-Z]{2}$/.test(entry)))];
 }
 
+function isCountryArray(value, allowEmpty = true) {
+  return Array.isArray(value) && (allowEmpty || value.length > 0) && value.every((entry) => /^[A-Z]{2}$/.test(String(entry || "").trim().toUpperCase()));
+}
+
 function readAssetRules(raw) {
   if (!raw) return null;
   try {
