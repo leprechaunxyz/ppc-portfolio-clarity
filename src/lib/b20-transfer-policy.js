@@ -9,6 +9,12 @@ const B20_POLICY_GETTERS = new Interface([
   "function TRANSFER_SENDER_POLICY() view returns (bytes32)",
   "function TRANSFER_RECEIVER_POLICY() view returns (bytes32)"
 ]);
+const B20_PREFLIGHT = new Interface([
+  "function isPaused(uint8 feature) view returns (bool)",
+  "function policyId(bytes32 policyScope) view returns (uint64)"
+]);
+const POLICY_REGISTRY = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)"]);
+const POLICY_REGISTRY_ADDRESS = "0x8453000000000000000000000000000000000002";
 const POLICY_ROLES = [
   ["TRANSFER_EXECUTOR_POLICY", "execution adapter"],
   ["TRANSFER_SENDER_POLICY", "sending wallet"],
@@ -74,4 +80,49 @@ export async function decodeB20TransferRevertWithContext(error, { provider, toke
     }
   }
   return failure;
+}
+
+
+/**
+ * Read live B20 transfer pause, sender and executor policy state.
+ * Receiver authorization is route-specific and is checked by exact transaction eth_call.
+ * Any unavailable read fails closed.
+ */
+export async function checkB20TransferPreflight({ provider, tokenAddress, sender, executor } = {}) {
+  if (!provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || "")) ||
+      !/^0x[a-fA-F0-9]{40}$/.test(String(sender || "")) ||
+      !/^0x[a-fA-F0-9]{40}$/.test(String(executor || ""))) {
+    return { allowed:false, code:"B20_POLICY_INPUT_INVALID", reason:"B20 transfer eligibility could not be checked because the token or wallet context is invalid." };
+  }
+  try {
+    const pausedData = B20_PREFLIGHT.encodeFunctionData("isPaused", [0]);
+    const pausedRaw = await provider.call({to:tokenAddress,data:pausedData});
+    const transferPaused = B20_PREFLIGHT.decodeFunctionResult("isPaused",pausedRaw)[0];
+    if (transferPaused) return {allowed:false,code:"B20_TRANSFER_PAUSED",reason:"The issuer has paused transfers for this Base B20 token. No route can be prepared."};
+
+    const scopeValues = await Promise.all(POLICY_ROLES.slice(0,2).map(async ([getter]) => {
+      const getterData = B20_POLICY_GETTERS.encodeFunctionData(getter);
+      const scopeRaw = await provider.call({to:tokenAddress,data:getterData});
+      const scope = B20_POLICY_GETTERS.decodeFunctionResult(getter,scopeRaw)[0];
+      const policyData = B20_PREFLIGHT.encodeFunctionData("policyId",[scope]);
+      const policyRaw = await provider.call({to:tokenAddress,data:policyData});
+      const policyId = B20_PREFLIGHT.decodeFunctionResult("policyId",policyRaw)[0];
+      return {getter,scope,policyId};
+    }));
+    const checks = await Promise.all(scopeValues.map(async (item,index) => {
+      const account = index === 0 ? executor : sender;
+      const authData = POLICY_REGISTRY.encodeFunctionData("isAuthorized",[item.policyId,account]);
+      const authRaw = await provider.call({to:POLICY_REGISTRY_ADDRESS,data:authData});
+      const authorized = POLICY_REGISTRY.decodeFunctionResult("isAuthorized",authRaw)[0];
+      return {...item,account,authorized};
+    }));
+    const denied = checks.find(item => !item.authorized);
+    if (denied) {
+      const role = denied.getter === "TRANSFER_EXECUTOR_POLICY" ? "execution adapter" : "sending wallet";
+      return {allowed:false,code:"B20_TRANSFER_POLICY_DENIED",policyId:String(denied.policyId),scope:denied.scope,role,reason:"The issuer's Base B20 " + role + " policy does not authorize this address. No route can be prepared."};
+    }
+    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",senderChecked:true,executorChecked:true,receiverChecked:false};
+  } catch {
+    return {allowed:false,code:"B20_POLICY_STATE_UNAVAILABLE",reason:"The token's live Base B20 transfer pause or policy state could not be verified. Trading is disabled until the issuer controls can be read."};
+  }
 }
