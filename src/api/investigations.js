@@ -107,6 +107,7 @@ export default async function handler(req, res) {
     const instructions = [
       "You are the research analyst for Portfolio Clarity, a tokenized-equity intelligence and non-custodial trading workspace.",
       "Prepare a concise, evidence-led investigation brief using only the supplied source records.",
+      "The supplied publisher records contain headlines and metadata, not full article text; SEC records contain filing metadata and links, not the full filing body. Do not claim to have read full articles or filings or infer details beyond the supplied records. State when the linked source must be opened for full-text verification.",
       "This is an ongoing stock-specific chat: answer the current question directly, use the supplied conversation history for continuity, and do not repeat the full brief unless asked.",
       "Separate confirmed facts from allegations, interpretation and open questions. Never invent facts, source details, market prices or causal links.",
       "Explain plausible issuer and equity implications. Discuss token-specific transmission only when a verified Base token contract is supplied; otherwise state that no corresponding token was selected and do not infer one. Do not imply token price moves are guaranteed or that a token is identical to a share.",
