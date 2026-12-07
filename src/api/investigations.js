@@ -1,4 +1,4 @@
-import { classifyAgentIntent } from "../lib/agent-intent.js";
+import { classifyAgentIntentWithHistory } from "../lib/agent-intent.js";
 
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 export default async function handler(req, res) {
@@ -10,12 +10,16 @@ export default async function handler(req, res) {
   const company = String(req.body?.company || symbol).trim().slice(0, 120);
   const address = String(req.body?.tokenAddress || "").trim();
   const question = String(req.body?.question || "Collate recent company news, identify material developments and explain what should be verified next.").trim().slice(0, 2000);
-  const history = (Array.isArray(req.body?.history) ? req.body.history : []).slice(-10).map(item => ({ role: item?.role === "assistant" ? "assistant" : "user", content: String(item?.content || "").trim().slice(0, 2000) })).filter(item => item.content);
+  const history = (Array.isArray(req.body?.history) ? req.body.history : []).slice(-10).map(item => ({
+    role: item?.role === "assistant" ? "assistant" : "user",
+    content: String(item?.content || "").trim().slice(0, 2000),
+    intentKind: item?.role === "assistant" && ["clarify", "prepare_trade"].includes(item?.intent?.kind) ? item.intent.kind : null,
+  })).filter(item => item.content);
   if (!/^[A-Z0-9.]{1,12}$/.test(symbol) || !company || !/^0x[a-fA-F0-9]{40}$/.test(address)) {
     return res.status(400).json({ error: "Select a tracked company with a valid Base token contract before starting an investigation." });
   }
 
-  const intent = classifyAgentIntent(question, { selectedAsset: { name: company, symbol }, chainId: 8453 });
+  const intent = classifyAgentIntentWithHistory(question, history, { selectedAsset: { name: company, symbol }, chainId: 8453 });
   if (intent.kind !== "research") {
     const analysis = intent.kind === "clarify"
       ? "I understand that you want to make a trade, but I need one more detail before I can continue. " + intent.clarification + " No quote or transaction has been created."
