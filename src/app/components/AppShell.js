@@ -10,6 +10,22 @@ import DemoModeToggle from "./DemoModeToggle";
 
 let rememberedSidebarScroll = 0;
 let rememberedSidebarScrollLeft = 0;
+const rememberedPageScroll = new Map();
+function readPageScroll(pathname) {
+  if (rememberedPageScroll.has(pathname)) return rememberedPageScroll.get(pathname);
+  try {
+    const value = sessionStorage.getItem("ppc:page-scroll:" + pathname);
+    if (value === null) return null;
+    const top = Math.max(0, Number(value) || 0);
+    rememberedPageScroll.set(pathname, top);
+    return top;
+  } catch { return null; }
+}
+function writePageScroll(pathname, top) {
+  const value = Math.max(0, Number(top) || 0);
+  rememberedPageScroll.set(pathname, value);
+  try { sessionStorage.setItem("ppc:page-scroll:" + pathname, String(value)); } catch {}
+}
 
 function readSidebarAxis(key) {
   try { return Math.max(0, Number(sessionStorage.getItem(key) || 0) || 0); }
@@ -99,11 +115,25 @@ export default function AppShell({ title, children }) {
     return ()=>{window.removeEventListener("storage",applyTheme);window.removeEventListener("ppc:theme-changed",applyTheme);};
   },[]);
   useEffect(()=>{
-    if (previousPath.current !== pathname) {
-      previousPath.current = pathname;
-      setMenuOpen(false);
-      window.scrollTo({top:0,left:0,behavior:"instant"});
-    }
+    const previousRestoration=window.history.scrollRestoration;
+    window.history.scrollRestoration="manual";
+    return ()=>{window.history.scrollRestoration=previousRestoration;};
+  },[]);
+  useEffect(()=>{
+    const saveScroll=()=>writePageScroll(pathname,window.scrollY);
+    saveScroll();
+    window.addEventListener("scroll",saveScroll,{passive:true});
+    return ()=>window.removeEventListener("scroll",saveScroll);
+  },[pathname]);
+  useLayoutEffect(()=>{
+    if(previousPath.current===pathname)return;
+    const previous=previousPath.current;
+    const carried=readPageScroll(previous);
+    const destination=readPageScroll(pathname);
+    const target=destination===null?(carried===null?window.scrollY:carried):destination;
+    previousPath.current=pathname;
+    setMenuOpen(false);
+    window.scrollTo({top:target,left:0,behavior:"instant"});
   },[pathname]);
   useLayoutEffect(()=>{
     if(menuOpen && mobilePanelRef.current) mobilePanelRef.current.scrollTop=mobileMenuScroll.current;
@@ -133,6 +163,7 @@ export default function AppShell({ title, children }) {
     };
   },[menuOpen]);
   function rememberNavPosition(){
+    writePageScroll(pathname,window.scrollY);
     if(sidebarRef.current)writeSidebarScroll(sidebarRef.current);
     try{sessionStorage.setItem("ppc:return-path",pathname+window.location.search+window.location.hash);}catch{}
     if (mobilePanelRef.current) mobileMenuScroll.current = mobilePanelRef.current.scrollTop;
@@ -168,9 +199,10 @@ export default function AppShell({ title, children }) {
       <section ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>
         <div className="mobile-nav-sections">{[
-          {title:"Portfolio",items:NAV.slice(0,5)},
-          {title:"Intelligence",items:NAV.slice(5,6)},
-          {title:"Workspace",items:NAV.slice(6)}
+          {title:"Overview",items:NAV.slice(0,1)},
+          {title:"Portfolio",items:NAV.slice(1,4)},
+          {title:"Research",items:NAV.slice(4,5)},
+          {title:"Workspace",items:NAV.slice(5,6)}
         ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>
