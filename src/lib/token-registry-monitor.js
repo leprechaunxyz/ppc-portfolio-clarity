@@ -11,6 +11,7 @@ function list(value) {
 }
 
 function percentChange(previous, current) {
+  if (previous === null || previous === undefined || previous === "" || current === null || current === undefined || current === "") return null;
   const before = Number(previous), after = Number(current);
   if (!Number.isFinite(before) || !Number.isFinite(after) || before <= 0) return null;
   return ((after - before) / before) * 100;
@@ -29,7 +30,7 @@ export function normalizeTokenRegistrySnapshot(token, market = null, checkedAt =
     multiplier: value(token.multiplier ?? 1),
     marketPriceUsd: value(market?.priceUsd),
     liquidityUsd: value(market?.liquidityUsd),
-    marketObservedAt: value(market?.fetchedAt ?? checkedAt),
+    marketObservedAt: value(market?.fetchedAt),
     lastCheckedAt: checkedAt,
   };
 }
