@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
+import BaseMark from "./BaseMark";
 
 const NAV = [
   ["Overview","/overview","⌂"],["Portfolio","/portfolio","◫"],["Signals","/signals","⌁"],
@@ -42,7 +43,7 @@ export default function AppShell({ title, children }) {
           ))}
         </div>
         <div className="sidebarbottom">
-          <div className="networktag"><i className="networkdot" /> BASE MAINNET · READ-ONLY</div>
+          <div className="networktag"><BaseMark /> BASE MAINNET · READ-ONLY</div>
           <div className="sidehint">Independent portfolio intelligence. No transaction execution.</div>
         </div>
       </aside>
