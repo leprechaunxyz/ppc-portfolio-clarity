@@ -3,7 +3,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_MESSAGES = 24;
 const MAX_INPUT_CHARS = 6000;
-const MAX_BODY_CHARS = 24000;
+const MAX_BODY_CHARS = 150000;
 
 function json(data, status = 200) {
   return Response.json(data, {
