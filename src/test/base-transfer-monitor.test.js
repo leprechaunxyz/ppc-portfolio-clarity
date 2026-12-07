@@ -83,7 +83,7 @@ test("binds decoded transfer logs to the queried token and inclusive block range
   const log = {
     address: token,
     topics: [ERC20_TRANSFER_TOPIC, normalizeWalletTopic(wallet), normalizeWalletTopic(external)],
-    data: "0x01",
+    data: "0x" + "0".repeat(63) + "1",
     transactionHash: "0x" + "b".repeat(64),
     logIndex: "0x0",
     blockNumber: "0x100",
