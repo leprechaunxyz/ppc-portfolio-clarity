@@ -49,7 +49,9 @@ export function compareIndicativeRoutes(quotes) {
     );
     valid.splice(0, valid.length, ...consistent);
   }
+  const netComparable=valid.length>0&&valid.every((quote)=>quote.routeEconomics?.netOutputComparable===true&&/^\\d+$/.test(String(quote.routeEconomics.netOutputAmount||"")));
   return valid.sort((a, b) => {
+    if(netComparable){const leftNet=BigInt(a.routeEconomics.netOutputAmount);const rightNet=BigInt(b.routeEconomics.netOutputAmount);if(leftNet!==rightNet)return leftNet>rightNet?-1:1;}
     const left = BigInt(a.buyAmount);
     const right = BigInt(b.buyAmount);
     if (left !== right) return left > right ? -1 : 1;
@@ -77,4 +79,57 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
     providers,
     comparisonBasis: "Routes are ordered by quoted output, then minimum output. Gas and provider fees are shown in source denominations; net output is not comparable until fee values can be reliably converted into the output token. This is not a best-execution guarantee.",
   };
+}
+
+function decimalToScaled(value,scale=18) {
+  const text=String(value??"").trim();
+  if(!/^(?:0|[1-9]\\d*)(?:\\.\\d+)?$/.test(text))return null;
+  const [whole,fraction=""]=text.split(".");
+  if(fraction.length>scale)return null;
+  return BigInt(whole)*(10n**BigInt(scale))+BigInt((fraction+"0".repeat(scale)).slice(0,scale)||"0");
+}
+function ceilDiv(a,b){return (a+b-1n)/b;}
+function usdAnswer18(feed){
+  if(!feed||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
+  const answer=BigInt(feed.answer);
+  return feed.decimals<=18?answer*(10n**BigInt(18-feed.decimals)):answer/(10n**BigInt(feed.decimals-18));
+}
+export function applyNetOutputEconomics(quote,reference) {
+  const base=quote?.routeEconomics||normalizeRouteEconomics(quote);
+  const unavailable=(reason)=>({...base,netOutputComparable:false,netOutputAmount:null,networkFeeUsd:null,netOutputReason:reason});
+  if(base.providerFees.length)return unavailable("Provider fee treatment is not independently verified; fee amounts are not subtracted to avoid double counting.");
+  let gasUsd18=null;
+  if(base.estimatedGasUsd){gasUsd18=decimalToScaled(base.estimatedGasUsd,18);}
+  else if(base.networkFee?.amount){
+    const ethUsd18=usdAnswer18(reference?.ethUsd);
+    if(ethUsd18===null)return unavailable("A fresh Chainlink ETH/USD reference is unavailable.");
+    gasUsd18=ceilDiv(BigInt(base.networkFee.amount)*ethUsd18,10n**18n);
+  }
+  if(gasUsd18===null||gasUsd18<0n)return unavailable("A valid network gas cost is unavailable.");
+  let outputUsd18=null;
+  let priceSource="";
+  let priceUpdatedAt=null;
+  let outputDecimals=Number(reference?.outputDecimals);
+  if(String(quote.buyToken).toLowerCase()===String(reference?.assetAddress||"").toLowerCase()){
+    const nav=decimalToScaled(reference?.assetNavPrice,18);
+    const multiplier=decimalToScaled(reference?.assetMultiplier??"1",18);
+    const updated=Date.parse(reference?.assetNavUpdatedAt||"");
+    const age=Date.now()-updated;
+    if(nav===null||multiplier===null||nav<=0n||multiplier<=0n||!Number.isFinite(updated)||age<0||age>86400000)return unavailable("The issuer NAV reference is missing or older than 24 hours.");
+    outputUsd18=nav*multiplier/(10n**18n);
+    priceSource="Coinbase issuer NAV × token multiplier";
+    priceUpdatedAt:new Date(updated).toISOString();
+    priceUpdatedAt=new Date(updated).toISOString();
+  } else if(String(quote.buyToken).toLowerCase()===String(reference?.usdcAddress||"").toLowerCase()){
+    outputUsd18=usdAnswer18(reference?.usdcUsd);
+    if(outputUsd18===null)return unavailable("A fresh Chainlink USDC/USD reference is unavailable.");
+    priceSource="Chainlink USDC/USD";
+    priceUpdatedAt=new Date(Number(reference.usdcUsd.updatedAt)*1000).toISOString();
+  } else return unavailable("No verified USD reference is configured for the output token.");
+  if(!Number.isInteger(outputDecimals)||outputDecimals<0||outputDecimals>36||outputUsd18===null||outputUsd18<=0n)return unavailable("Output-token decimals or price reference are invalid.");
+  const costRaw=ceilDiv(gasUsd18*(10n**BigInt(outputDecimals)),outputUsd18);
+  const gross=BigInt(base.outputAmount||"0");
+  const net=gross>costRaw?gross-costRaw:0n;
+  const usdText=(gasUsd18/(10n**10n)).toString()+"."+(gasUsd18%(10n**10n)).toString().padStart(10,"0").replace(/0+$/,"");
+  return {...base,networkFeeUsd:usdText,networkFeeOutputAmount:costRaw.toString(),netOutputAmount:net.toString(),netOutputComparable:true,netOutputReason:null,priceReference:priceSource,priceReferenceUpdatedAt:priceUpdatedAt,outputDecimals,netOutputBasis:"Gross provider output less estimated network gas valued using a fresh reference price. Provider fees excluded where fee semantics are not independently verified."};
 }
