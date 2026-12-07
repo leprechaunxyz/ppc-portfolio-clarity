@@ -115,7 +115,7 @@ export default function TradePage() {
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
-  const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
+  const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
 
   function clearQuotes() {
     setQuote(null);
@@ -326,6 +326,7 @@ export default function TradePage() {
       {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"#b93845"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
       {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"#98651f"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
       {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"#98651f"}}>Provider simulation is incomplete. Firm quote is disabled.</p>}
+      {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"#98651f"}}>The minimum output implies more than the 1% slippage limit. Firm quote is disabled.</p>}
       {(Number(quote.quote.tokenMetadata?.buyTaxBps||0)>0||Number(quote.quote.tokenMetadata?.sellTaxBps||0)>0)&&<p style={{fontSize:10,color:"#98651f"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
       {quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"#fff8ed",border:"1px solid #f0dfbd",borderRadius:8}}>
         <b style={{fontSize:10,color:"#98651f"}}>Token allowance required</b>
