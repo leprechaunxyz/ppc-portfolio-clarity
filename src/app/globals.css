@@ -2583,3 +2583,13 @@ th{color:#8794a6;border-color:#e3e8ef}td{color:#34445c;border-color:#edf1f6}
 .scroll-reveal{opacity:0;transform:translateY(18px);transition:opacity .58s cubic-bezier(.2,.75,.25,1),transform .58s cubic-bezier(.2,.75,.25,1);transition-delay:var(--reveal-delay,0ms);will-change:opacity,transform}
 .scroll-reveal.is-revealed{opacity:1;transform:translateY(0)}
 @media(prefers-reduced-motion:reduce){.scroll-reveal,.scroll-reveal.is-revealed{opacity:1;transform:none;transition:none;will-change:auto}}
+
+
+/* Final light-blue token override, including legacy appearance variables. */
+:root{--accent:#245bd6;--lime:#245bd6;--lime2:#174bbd}
+html[data-theme="light"]{--accent:#245bd6;--lime:#245bd6;--lime2:#174bbd;color-scheme:light}
+html[data-theme="light"] .sidebar{background:#fff!important;border-color:#e3e8ef!important}
+@media(max-width:720px){
+ html[data-theme="light"] .sidebar{background:rgba(255,255,255,.97)!important;border-top:1px solid #e3e8ef!important;box-shadow:0 -8px 28px #24365310!important}
+ html[data-theme="light"] .mobile-cloud-sync{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
+}
