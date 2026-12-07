@@ -129,7 +129,7 @@ export default function MarketsPage() {
 
   return <>
     <section className={styles.heading}>
-      <div className={styles.eyebrow}>BASE MAINNET · LIVE DEX OBSERVATIONS</div>
+      <div className={styles.eyebrow}>BASE MAINNET · AGGREGATED MARKET DATA</div>
       <h1>Markets</h1>
       <p>Explore and compare observed market prices, 24-hour moves, liquidity and trading volume for verified tokenized stocks. PPC aggregates public Base DEX pool data; it does not execute trades.</p>
     </section>
