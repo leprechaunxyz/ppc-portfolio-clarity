@@ -18,12 +18,12 @@ const routes = [
   ["/intelligence?tab=signals", "Signals"],
   ["/research", "Research"],
   ["/signals", "Signals"],
-  ["/investigations", "AI Workspace"],
+  ["/investigations", "Investigation Notes"],
   ["/dossiers", "Dossiers"],
   ["/connections", "Connections"],
   ["/evidence", "Evidence"],
-  ["/saved-companies", "Your Watchlist"],
-  ["/money-train", "Your Watchlist"],
+  ["/saved-companies", "Watchlist"],
+  ["/money-train", "Watchlist"],
   ["/settings", "Settings"],
 ];
 
@@ -69,9 +69,9 @@ try {
   assert.equal(tradeStatus.status, 200, "trade quote endpoint should expose its safe configuration status");
   const tradeStatusPayload = await tradeStatus.json();
   assert.equal(tradeStatusPayload.chainId, 8453, "trade routing must remain Base-only");
-  for (const endpoint of ["rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
+  for (const endpoint of ["investigations", "rwa-eligibility", "swap", "execute", "orders", "transactions"]) {
     const response = await fetch(origin + "/api/" + endpoint);
-    assert.equal(response.status, 404, "retired execution endpoint /api/" + endpoint + " must remain unavailable");
+    assert.equal(response.status, 404, "retired endpoint /api/" + endpoint + " must remain unavailable");
   }
 
   process.stdout.write("Verified " + routes.length + " native Next.js routes.\n");

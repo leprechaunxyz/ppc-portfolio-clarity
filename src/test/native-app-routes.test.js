@@ -12,13 +12,24 @@ const routes = [
 ];
 
 test("all required product sections have native Next.js route entry points", () => {
-  for (const route of routes) {
-    assert.ok(existsSync(resolve(root, "app", route, "page.js")), "missing native route: " + route);
-  }
+  for (const route of routes) assert.ok(existsSync(resolve(root, "app", route, "page.js")), "missing native route: " + route);
 });
 
 test("the legacy bundle-mounting route is not part of the native app", () => {
   assert.equal(existsSync(resolve(root, "app", "legacy", "page.js")), false);
+});
+
+test("legacy intelligence destinations redirect into the unified tabbed workspace", () => {
+  for (const [route, tab] of [["research", "research"], ["dossiers", "dossiers"], ["connections", "connections"], ["evidence", "evidence"], ["signals", "signals"]]) {
+    const source = readFileSync(resolve(root, "app", route, "page.js"), "utf8");
+    assert.ok(source.includes('/intelligence?tab=' + tab));
+  }
+  for (const route of ["saved-companies", "money-train"]) {
+    const source = readFileSync(resolve(root, "app", route, "page.js"), "utf8");
+    assert.match(source, /redirect\("\/watchlist"\)/);
+  }
+  const apiRoute = readFileSync(resolve(root, "app", "api", "[...path]", "route.js"), "utf8");
+  assert.doesNotMatch(apiRoute, /investigationsHandler|api\/investigations/);
 });
 
 test("Watchlist is independent from Intelligence and the local investigation notebook", () => {

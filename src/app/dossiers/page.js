@@ -1,5 +1,2 @@
 import { redirect } from "next/navigation";
-
-export default function Page() {
-  redirect("/intelligence?tab=dossiers");
-}
+export default function Page() { redirect("/intelligence?tab=dossiers"); }
