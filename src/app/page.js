@@ -34,7 +34,7 @@ export default function HomePage() {
  return <main className={styles.home}>
   <header className={styles.nav}>
    <Link className={styles.brand} href="/" aria-label="PPC home"><span className={styles.mark}>PPC</span><span><b>PORTFOLIO CLARITY</b><small>BUILT ON BASE</small></span></Link>
-   <nav aria-label="Main navigation"><a href="#platform">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><BaseMark /> Built on Base</span></nav>
+   <nav aria-label="Main navigation"><a href="#process">Product</a><a href="#method">Our approach</a><span className={styles.baseLabel}><BaseMark /> Built on Base</span></nav>
    <Link className={styles.launch} href="/overview" onClick={returnToWorkspace}>Open workspace <span>↗</span></Link>
   </header>
   <section className={styles.hero}>
