@@ -68,12 +68,14 @@ export default function AppShell({ title, children }) {
     try { stored=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch {}
     setTheme(stored);
     document.documentElement.dataset.theme=stored;
+    import("../../appkit.js").then(({appKit})=>appKit.setThemeMode?.(stored)).catch(()=>{});
   },[]);
   function toggleTheme(){
     const next=theme==="dark"?"light":"dark";
     setTheme(next);
     document.documentElement.dataset.theme=next;
     try { localStorage.setItem("ppc:theme",next); } catch {}
+    import("../../appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
   }
   const sidebarRef = useRef(null);
   useLayoutEffect(() => {
