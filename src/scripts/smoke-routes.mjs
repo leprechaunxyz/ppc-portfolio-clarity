@@ -43,7 +43,7 @@ try {
     assert.equal(response.status, 200, path + " should return HTTP 200");
     assert.match(response.headers.get("content-type") || "", /text\/html/i, path + " should render HTML");
     const html = await response.text();
-    assert.match(html, /<html[^>]*data-theme="dark"/i, path + " should use the native dark theme");
+    assert.match(html, /<html[^>]*data-theme="light"/i, path + " should use the native light theme");
     assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
     assert.ok(html.includes(expected), path + " should render its expected page content");
     if (path === "/") {
