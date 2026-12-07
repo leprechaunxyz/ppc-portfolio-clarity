@@ -65,3 +65,13 @@ Documented fit:
 The current 0x adapter requests RFC 9421 signed responses and verifies the active Ed25519 key, signature freshness, required request/response component coverage, response Content-Digest and exact request URL before using a price or firm quote. Unknown signing keys or malformed/stale signatures fail closed.
 
 Official 0x documentation: https://docs.0x.org/docs/developer-resources/response-signatures
+
+
+## Reference-priced route economics — implementation checkpoint
+
+- Added Chainlink Base Mainnet ETH/USD and USDC/USD feed reads using onchain `latestRoundData()` and `decimals()`, positive signed-answer checks, round consistency and freshness limits (ETH 20 minutes; USDC 24 hours).
+- Converts native network gas cost into USD using ETH/USD, or preserves Uniswap's API-provided gas USD estimate.
+- For stock-token outputs, uses Coinbase issuer NAV multiplied by the registry multiplier and requires NAV to be no older than 24 hours. For USDC outputs, uses the Chainlink USDC/USD reference.
+- Estimates net output after network gas only when all required prices are fresh and provider-fee semantics cannot cause double counting. Otherwise, comparison safely falls back to gross output and discloses the reason.
+- Tests cover Chainlink decoding/freshness, stale feed fail-closed behaviour, NAV freshness, fee double-count protection and conditional net-output ranking.
+- Next.js CI passed on source head 0d57c6c7c60b696afc9681c9362d6ccbdaf9738c: 169/169 tests and production build passed. Cloudflare compatibility/Worker bundle validation remains in progress. No deployment.
