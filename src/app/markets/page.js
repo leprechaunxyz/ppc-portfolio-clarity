@@ -80,7 +80,7 @@ export default function MarketsPage() {
 
   const assets = useMemo(() => {
     const source = scope === "watchlist" ? saved : registry;
-    return source.map(item => ({
+    return source.slice(0, 30).map(item => ({
       address: item.address.toLowerCase(),
       symbol: item.symbol || "—",
       name: item.name || item.symbol || "Unknown asset",
@@ -88,6 +88,8 @@ export default function MarketsPage() {
       multiplier: Number(registry.find(token => token.address.toLowerCase() === item.address.toLowerCase())?.multiplier ?? item.multiplier ?? 1)
     }));
   }, [scope, saved, registry]);
+
+  useEffect(() => { setMarketPage(1); }, [scope]);
 
   const loadMarket = useCallback(async (isRefresh = false) => {
     if (!assets.length) { setLoading(false); return; }
