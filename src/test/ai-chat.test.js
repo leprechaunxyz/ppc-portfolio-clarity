@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/chat/route.js";
+import { createSessionToken } from "../lib/cloud-sync-api.js";
+
+const AUTH_SECRET = "test-only-auth-secret";
+const WALLET = "0x1111111111111111111111111111111111111111";
+process.env.PPC_AUTH_SECRET = AUTH_SECRET;
 
 function request(body, headers = {}) {
   return new Request("https://ppc.example/api/chat", {
     method: "POST",
-    headers: { "content-type": "application/json", origin: "https://ppc.example", ...headers },
+    headers: { "content-type": "application/json", origin: "https://ppc.example", cookie: "ppc_session=" + createSessionToken(WALLET, AUTH_SECRET), ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
@@ -35,4 +40,11 @@ test("AI chat reports missing server configuration without exposing secrets", as
     if (previous === undefined) delete process.env.OPENAI_API_KEY;
     else process.env.OPENAI_API_KEY = previous;
   }
+});
+
+test("AI chat requires an authenticated Cloud Sync wallet session", async () => {
+  const response = await POST(request({ messages: [{ role: "user", content: "hello" }] }, { cookie: "" }));
+  assert.equal(response.status, 401);
+  const payload = await response.json();
+  assert.match(payload.error, /Connect your wallet/);
 });
