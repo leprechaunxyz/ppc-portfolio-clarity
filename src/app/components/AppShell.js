@@ -75,7 +75,11 @@ export default function AppShell({ title, children }) {
     rememberedSidebarScroll=top; rememberedSidebarScrollLeft=left;
   },[isWorkspace]);
   useEffect(()=>{
-    try { document.documentElement.dataset.theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { document.documentElement.dataset.theme="light"; }
+    const applyTheme=()=>{try{document.documentElement.dataset.theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light";}catch{document.documentElement.dataset.theme="light";}};
+    applyTheme();
+    window.addEventListener("storage",applyTheme);
+    window.addEventListener("ppc:theme-changed",applyTheme);
+    return ()=>{window.removeEventListener("storage",applyTheme);window.removeEventListener("ppc:theme-changed",applyTheme);};
   },[]);
   useEffect(()=>{
     if (previousPath.current !== pathname) {
