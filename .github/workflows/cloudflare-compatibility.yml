@@ -1,0 +1,60 @@
+name: Cloudflare compatibility (no deploy)
+
+on:
+  push:
+    branches:
+      - migration/intelligence-financial-product
+    paths:
+      - "src/**"
+      - ".github/workflows/cloudflare-compatibility.yml"
+  pull_request:
+    branches:
+      - preview/cloudflare-workers-ready
+    paths:
+      - "src/**"
+      - ".github/workflows/cloudflare-compatibility.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-compatibility-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cloudflare-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies and run validation
+        run: npm install --no-audit --no-fund && npm run check && npm test
+
+      - name: Validate native Next.js build and route smoke tests
+        run: npm run build && npm run smoke
+
+      - name: Initialize vinext for Cloudflare
+        run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
+
+      - name: Declare fail-closed RWA policy bindings
+        run: node scripts/patch-cloudflare-config.mjs
+        env:
+          RWA_ALLOWED_COUNTRIES: ${{ vars.RWA_ALLOWED_COUNTRIES }}
+          RWA_BLOCKED_COUNTRIES: ${{ vars.RWA_BLOCKED_COUNTRIES }}
+          RWA_ASSET_RULES: ${{ vars.RWA_ASSET_RULES }}
+
+      - name: Build Cloudflare Worker bundle (no deployment)
+        run: npm run build:vinext
+
+      - name: Confirm deployment was not requested
+        run: echo "Cloudflare compatibility build only; no Worker was deployed."
