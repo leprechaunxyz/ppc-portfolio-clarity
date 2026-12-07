@@ -35,6 +35,9 @@ jobs:
       - name: Install dependencies and run validation
         run: npm install --no-audit --no-fund && npm run check && npm test
 
+      - name: Validate native Next.js production build and route smoke tests
+        run: npm run build && npm run smoke
+
       - name: Initialize vinext for Cloudflare and run compatibility scan
         run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
 
@@ -51,6 +54,26 @@ jobs:
       - name: Deploy isolated Cloudflare preview
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         run: npm run deploy:vinext
+
+      - name: Smoke-test isolated Cloudflare preview
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          PREVIEW_URL: https://ppc-portfolio-clarity-preview.leprechaunxyz.workers.dev
+        run: |
+          set -euo pipefail
+          curl --retry 10 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/" -o /tmp/ppc-home.html
+          grep -q "Know what you hold." /tmp/ppc-home.html
+          for route in overview watchlist portfolio markets trade research signals investigations dossiers connections evidence saved-companies money-train settings; do
+            curl --retry 5 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/$route" -o /dev/null
+            echo "PASS /$route"
+          done
+          curl --retry 5 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/api/trade-quote" -o /tmp/ppc-trade-config.json
+          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-trade-config.json","utf8")); if(p.chainId!==8453 || p.tradingEnabled!==false) process.exit(1); console.log("PASS safe Base-only, fail-closed trade configuration");'
+          for endpoint in rwa-eligibility swap execute orders transactions; do
+            status=$(curl -sS -o /dev/null -w "%{http_code}" "$PREVIEW_URL/api/$endpoint")
+            test "$status" = "404"
+            echo "PASS retired /api/$endpoint remains unavailable"
+          done
 
       - name: Explain deployment secret requirement
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
