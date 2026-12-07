@@ -2788,3 +2788,19 @@ html[data-theme="dark"] .content a:not(.btn):not(.navitem){color:#9dbdff}
 html[data-theme="dark"] .topbrandmark{background:#356fce!important}
 html[data-theme="dark"] .networkdot{background:#82adff!important}
 @media(prefers-reduced-motion:reduce){#root .app .top-demo-link,#root .app .top-theme-toggle{transition:none}}
+
+/* Dark-mode coverage for native pages that still use inline component styles. */
+html[data-theme="dark"] .content section[style*="background"],
+html[data-theme="dark"] .content article[style*="background"],
+html[data-theme="dark"] .content form[style*="background"]{
+  background:#111c2d!important;border-color:#2a3c55!important;color:#e8eef7!important;
+}
+html[data-theme="dark"] .content article[style*="border"]{border-color:#2a3c55!important}
+html[data-theme="dark"] .content input[style],html[data-theme="dark"] .content select[style],
+html[data-theme="dark"] .content textarea[style]{
+  background:#172438!important;color:#e8eef7!important;border-color:#3a4e69!important;
+}
+html[data-theme="dark"] .content label[style*="color"]{color:#b4c1d3!important}
+html[data-theme="dark"] .content button[style*="background: transparent"]{
+  color:#a4c2ff!important;border-color:#3a4e69!important;
+}
