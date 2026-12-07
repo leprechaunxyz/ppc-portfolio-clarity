@@ -12,7 +12,7 @@ function decodeVapidKey(value) {
   return Uint8Array.from(atob(padded),char=>char.charCodeAt(0));
 }
 
-export default function CloudSync() {
+export default function CloudSync({ compact = false }) {
   const kitRef=useRef(null);
   const providerRef=useRef(null);
   const clientRef=useRef(null);
@@ -21,7 +21,7 @@ export default function CloudSync() {
   const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[]});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
-  const [consent,setConsent]=useState(false);
+  const [consent,setConsent]=useState(false);\n  const [expanded,setExpanded]=useState(false);
   const [watchlist,setWatchlist]=useState([]);
   const [preferenceBusy,setPreferenceBusy]=useState(false);
   const [emailDraft,setEmailDraft]=useState("");
@@ -215,8 +215,8 @@ export default function CloudSync() {
 
   const button={border:"1px solid #c9d8f5",background:sync.authenticated?"#edf3ff":"#245bd6",color:sync.authenticated?"#245bd6":"#ffffff",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
   const muted={color:"#526174",fontSize:10};
-  return <section style={{border:"1px solid #e3e8ef",background:"#ffffff",padding:14,marginTop:12}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
+  return <>{compact&&<button type="button" className="cloudsync-trigger" onClick={()=>setExpanded(value=>!value)} aria-expanded={expanded}>☁ <span>Cloud Sync</span></button>}<section style={{display:compact&&!expanded?"none":"block",...(compact?{position:"fixed",top:72,right:18,zIndex:10020,width:"min(520px,calc(100vw - 28px))",maxHeight:"calc(100vh - 90px)",overflowY:"auto",boxShadow:"0 18px 55px rgba(23,34,53,.16)",marginTop:0}:{border:"1px solid #e3e8ef",background:"#ffffff",padding:14,marginTop:12})}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>{compact&&<button type="button" onClick={()=>setExpanded(false)} aria-label="Close Cloud Sync" style={{marginLeft:"auto",border:0,background:"transparent",fontSize:20,color:"#526174"}}>×</button>}
       <div><div style={{color:"#245bd6",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
       <span style={{color:sync.authenticated?"#245bd6":"#526174",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
     </div>
