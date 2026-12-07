@@ -206,8 +206,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const tokens=Array.isArray(assetPayload.tokens)?assetPayload.tokens:[];
       const normalized=query.toLowerCase();
       const exact=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase()===normalized));
-      const partial=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase().includes(normalized)));
-      const asset=exact.length===1?exact[0]:exact.length===0&&partial.length===1?partial[0]:null;
+      const partialMatches=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase().includes(normalized)));
+      const asset=exact.length===1?exact[0]:exact.length===0&&partialMatches.length===1?partialMatches[0]:null;
       setSearchedAsset(asset);
       setSelectedSymbol(asset?.symbol||"");
       setSelectedAddress(asset?.address||"");
