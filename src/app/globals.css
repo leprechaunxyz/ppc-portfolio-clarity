@@ -2870,3 +2870,17 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
   .mobile-nav-card{padding:8px 7px!important;gap:6px!important}
   .mobile-nav-card b{font-size:10px!important}
 }
+
+
+/* Workspace polish: centered card contents, true sheet clipping, and modal scroll isolation. */
+@media(max-width:720px){
+  html:has(.mobile-nav-backdrop.show),body:has(.mobile-nav-backdrop.show){overscroll-behavior-y:none!important;overscroll-behavior:none!important}
+  .mobile-nav-backdrop.show{touch-action:none!important;overscroll-behavior:none!important}
+  .mobile-nav-panel{background:transparent!important;border:0!important;box-shadow:none!important;overflow-x:hidden!important;overscroll-behavior:contain!important;touch-action:pan-y!important}
+  .mobile-nav-cardframe{overflow:hidden!important;isolation:isolate;background:#fff!important;border:1px solid #e1e7ef!important;border-radius:22px!important;clip-path:inset(0 round 22px)}
+  .mobile-nav-card{align-items:center!important}
+  .mobile-nav-card b{align-self:center!important;line-height:1.25!important}
+  .mobile-nav-icon{align-self:center!important}
+}
+/* Section labels use the same blue hierarchy throughout the workspace. */
+.sectiontitle,.panelhead .sectiontitle,.tablehead .sectiontitle{color:#245bd6!important}
