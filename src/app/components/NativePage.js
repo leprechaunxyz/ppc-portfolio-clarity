@@ -26,10 +26,6 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
-  const [investigationPrompt,setInvestigationPrompt] = useState("Collate recent news and filings. Explain the likely business and equity implications, possible transmission to the token, counter-evidence, and what I should verify next.");
-  const [investigationReport,setInvestigationReport] = useState(null);
-  const [investigationBusy,setInvestigationBusy] = useState(false);
-  const [investigationError,setInvestigationError] = useState("");
   const [targetWallet,setTargetWallet] = useState("");
   const [cloudReviews,setCloudReviews] = useState([]);
   const [reviewSource,setReviewSource] = useState(null);
@@ -180,19 +176,6 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     } catch {setStatus("Issuer sources are temporarily unavailable.");}
   }
 
-  async function runInvestigation(event) {
-    event.preventDefault();
-    const company=saved.find(item=>item.address===selectedAddress)||saved[0];
-    if(!company){setInvestigationError("Add a company to Watchlist before starting an investigation.");return;}
-    setInvestigationBusy(true);setInvestigationError("");setInvestigationReport(null);
-    try{
-      const response=await fetch("/api/investigations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({company:company.name||company.symbol,symbol:company.symbol,tokenAddress:company.address,question:investigationPrompt})});
-      const payload=await response.json().catch(()=>({}));
-      if(!response.ok)throw new Error(payload.error||"The investigation agent could not complete this run.");
-      setInvestigationReport(payload);
-    }catch(error){setInvestigationError(error.message||"The investigation agent is unavailable.");}
-    finally{setInvestigationBusy(false);}
-  }
 
   const panel={background:"#ffffff",border:"1px solid #e3e8ef",padding:18,marginTop:14};
   const field={width:"100%",background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:11,borderRadius:3,font:"inherit"};
