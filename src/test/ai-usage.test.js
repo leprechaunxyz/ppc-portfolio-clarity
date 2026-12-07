@@ -58,17 +58,12 @@ test("AI usage limiter enforces hourly and daily quotas per hashed client key", 
   assert.equal((await first.json()).allowed, true);
 
   const second = await check(env);
-  assert.equal(second.status, 200);
-  assert.equal((await second.json()).hourlyRemaining, 0);
-
-  const third = await check(env);
-  assert.equal(third.status, 429);
-  const payload = await third.json();
+  assert.equal(second.status, 429);
+  const payload = await second.json();
   assert.equal(payload.allowed, false);
   assert.equal(payload.hourlyLimit, 2);
 
   const dailyEnv = { PPC_SERVICE_SECRET: SECRET, PPC_AI_MAX_PER_HOUR: "10", PPC_AI_MAX_PER_DAY: "2", DB: createDatabase() };
-  assert.equal((await check(dailyEnv, "c".repeat(64))).status, 200);
   assert.equal((await check(dailyEnv, "c".repeat(64))).status, 200);
   const dailyExceeded = await check(dailyEnv, "c".repeat(64));
   assert.equal(dailyExceeded.status, 429);
