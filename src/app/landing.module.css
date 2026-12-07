@@ -116,3 +116,34 @@
  .methodList strong{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.assuranceTrack{animation:none;transform:none}.assurance{mask-image:none}}
+
+
+/* The marketing/landing route follows the same persisted workspace theme. */
+:global(html[data-theme="dark"]) .home{
+  --bg:#101725;--surface:#172235;--line:#2b3a50;--line2:#3a4a62;
+  --text:#edf3fc;--muted:#b3c0d2;--dim:#8999af;--accent:#8fb5ff;
+  background:var(--bg);color:var(--text);
+}
+:global(html[data-theme="dark"]) .nav,
+:global(html[data-theme="dark"]) .proof,
+:global(html[data-theme="dark"]) .process,
+:global(html[data-theme="dark"]) .method,
+:global(html[data-theme="dark"]) .final,
+:global(html[data-theme="dark"]) .footer{border-color:var(--line)}
+:global(html[data-theme="dark"]) .home p,
+:global(html[data-theme="dark"]) .home span,
+:global(html[data-theme="dark"]) .home nav a,
+:global(html[data-theme="dark"]) .home .brand{color:var(--muted)}
+:global(html[data-theme="dark"]) .home h1,
+:global(html[data-theme="dark"]) .home h2,
+:global(html[data-theme="dark"]) .home h3,
+:global(html[data-theme="dark"]) .home strong,
+:global(html[data-theme="dark"]) .home b{color:var(--text)}
+:global(html[data-theme="dark"]) .home em,
+:global(html[data-theme="dark"]) .home .eyebrow,
+:global(html[data-theme="dark"]) .home .textLink{color:#9fc1ff}
+:global(html[data-theme="dark"]) .home .mark,
+:global(html[data-theme="dark"]) .home .launch,
+:global(html[data-theme="dark"]) .home .primary{background:#245bd6;color:#fff;border-color:#245bd6}
+:global(html[data-theme="dark"]) .home .secondary{color:#c7dcff;border-color:#526b91}
+:global(html[data-theme="dark"]) .home article{background:transparent;border-color:var(--line)}
