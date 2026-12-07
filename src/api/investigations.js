@@ -1,6 +1,36 @@
-import { classifyAgentIntentWithHistory } from "../lib/agent-intent.js";
+import { classifyAgentIntentWithHistory, validateResolvedTradeIntent } from "../lib/agent-intent.js";
+import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
+
+function normalizeAssetLookup(value) {
+  return String(value || "")
+    .toLowerCase()
+    .replace(/\\b(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|stock|equity|token)\\b/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+async function resolveTradeAsset(intent, selectedAddress) {
+  const registry = await fetchCoinbaseTokenRegistry();
+  const requested = normalizeAssetLookup(intent.assetQuery);
+  if (!requested) return { error: "Which verified tokenized stock do you want to trade?" };
+
+  const selected = registry.tokens.find(token => token.address === selectedAddress.toLowerCase());
+  if (selected && [selected.name, selected.symbol].some(value => normalizeAssetLookup(value) === requested)) {
+    return { asset: selected };
+  }
+
+  const matches = registry.tokens.filter(token =>
+    normalizeAssetLookup(token.symbol) === requested || normalizeAssetLookup(token.name) === requested
+  );
+  if (matches.length !== 1) {
+    return { error: matches.length > 1
+      ? "That asset name matches more than one verified token. Please specify its exact ticker."
+      : "I couldn't match that asset to the verified Base tokenized-stock registry. Please use its exact ticker or issuer name." };
+  }
+  return { asset: matches[0] };
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL, intentParserAvailable: true, routingConfigured: Boolean(process.env.ZERO_EX_API_KEY) });
@@ -19,14 +49,36 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Select a tracked company with a valid Base token contract before starting an investigation." });
   }
 
-  const intent = classifyAgentIntentWithHistory(question, history, { selectedAsset: { name: company, symbol }, chainId: 8453 });
+  let intent = classifyAgentIntentWithHistory(question, history, { selectedAsset: { name: company, symbol }, chainId: 8453 });
+  if (intent.kind === "prepare_trade") {
+    try {
+      const resolution = await resolveTradeAsset(intent, address);
+      if (resolution.error) {
+        intent = { ...intent, kind: "clarify", missingFields: ["asset"], clarification: resolution.error };
+      } else {
+        const asset = resolution.asset;
+        const validation = validateResolvedTradeIntent(intent, {
+          ...asset,
+          chainId: 8453,
+          tradable: Array.isArray(asset.pausedFeatures) && asset.pausedFeatures.length === 0,
+        });
+        if (!validation.valid) {
+          intent = { ...intent, kind: "clarify", missingFields: ["asset"], clarification: validation.reason };
+        } else {
+          intent = { ...intent, resolvedAsset: { address: validation.asset.address, symbol: asset.symbol, name: asset.name } };
+        }
+      }
+    } catch {
+      intent = { ...intent, kind: "clarify", missingFields: ["asset"], clarification: "The verified Base stock registry is temporarily unavailable. I won't guess an asset address; please try again shortly." };
+    }
+  }
   if (intent.kind !== "research") {
     const analysis = intent.kind === "clarify"
       ? "I understand that you want to make a trade, but I need one more detail before I can continue. " + intent.clarification + " No quote or transaction has been created."
-      : "I have parsed your trade request. Live DEX routing and wallet-confirmed execution are not connected yet, so this is not a quote or executable order. No approval, signature or transaction has been requested.";
+      : "I have resolved your request to " + intent.resolvedAsset.name + " (" + intent.resolvedAsset.symbol + ") in the verified Base stock registry. Continue to the Trade workspace to request a route and review it. No quote, approval, signature or transaction has been created.";
     return res.status(200).json({
       analysis,
-      intent: { ...intent, stage: "intent_only", executionAllowed: false },
+      intent: { ...intent, stage: intent.kind === "prepare_trade" ? "asset_resolved" : "clarification", executionAllowed: false },
       sources: [],
       filings: [],
       model: "PPC trade-intent parser",
