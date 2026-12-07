@@ -29,6 +29,7 @@ function normalizeRoute(payload, requested) {
   if (sellToken !== requestedSell || buyToken !== requestedBuy) throw new Error("The routing provider returned a quote for a different token pair.");
   if (requested.sellAmount && String(payload.sellAmount) !== String(requested.sellAmount)) throw new Error("The routing provider changed the requested sell amount.");
   if (!positiveInteger(payload.sellAmount) || !positiveInteger(payload.buyAmount) || !positiveInteger(payload.minBuyAmount)) throw new Error("The routing provider returned invalid token amounts.");
+  if (BigInt(payload.minBuyAmount) > BigInt(payload.buyAmount)) throw new Error("The routing provider returned a minimum output above its quoted output.");
   if (!Array.isArray(payload.route?.fills) || !payload.route.fills.length) throw new Error("The routing provider returned no route details.");
 
   const fills = payload.route.fills.map((fill) => ({
@@ -50,6 +51,8 @@ function normalizeRoute(payload, requested) {
 
   const sources = [...new Set(fills.map((fill) => fill.source))];
   const balanceCheck = normalizeBalanceIssue(payload.issues?.balance);
+  if (balanceCheck && balanceCheck.token !== sellToken) throw new Error("The provider balance check refers to a different token than the requested sell asset.");
+  if (balanceCheck && requested.sellAmount && balanceCheck.expected !== String(requested.sellAmount)) throw new Error("The provider balance check refers to a different sell amount than the requested trade.");
   const minOutputShortfallBps = ((BigInt(payload.buyAmount) - BigInt(payload.minBuyAmount)) * 10000n / BigInt(payload.buyAmount)).toString();
   const gas = positiveInteger(String(payload.gas || "")) ? String(payload.gas) : null;
   const totalNetworkFee = positiveInteger(String(payload.totalNetworkFee || "")) ? String(payload.totalNetworkFee) : null;
