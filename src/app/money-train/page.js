@@ -1,5 +1,5 @@
-import NativePage from "../components/NativePage";
+import { redirect } from "next/navigation";
 
-export default function Page(){
-  return <NativePage title="Money Train" eyebrow="PORTFOLIO TRACKING" description="A synchronized view of every company saved from Watchlist. Add or remove companies in one place." mode="money-train" />;
+export default function Page() {
+  redirect("/watchlist");
 }
