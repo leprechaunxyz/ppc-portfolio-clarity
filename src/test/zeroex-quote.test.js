@@ -58,6 +58,17 @@ test("rejects a minimum output greater than the quoted output", () => {
   assert.throws(() => normalizeZeroExPrice({ ...payload, minBuyAmount:"260000000000000000" }, {sellToken,buyToken,sellAmount:"1000000"}), /minimum output above/);
 });
 
+test("rejects firm quotes that exceed the 100 bps slippage ceiling", () => {
+  const firmPayload = {
+    ...payload,
+    minBuyAmount:"247475000000000000",
+    issues:{...payload.issues,allowance:null},
+    zid:"0xquoteid123",
+    transaction:{to:spender,data:"0x12345678",value:"0",gas:"180000",gasPrice:"1000000"}
+  };
+  assert.throws(() => normalizeZeroExFirmQuote(firmPayload,{sellToken,buyToken,sellAmount:"1000000"}), /100 bps slippage limit/);
+});
+
 test("rejects an allowance target that does not match the provider spender", () => {
   assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{ ...payload.issues, allowance:{ actual:"0", spender:buyToken } } }, { sellToken, buyToken }), /does not match/);
 });
