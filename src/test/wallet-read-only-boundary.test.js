@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const forbiddenWalletOperations = /eth_sendTransaction|personal_sign|eth_signTypedData(?:_v[0-9]+)?|sendTransaction\s*\(|signMessage\s*\(|signTypedData\s*\(|\.approve\s*\(/i;
 
-test("wallet connection UI is limited to connecting and disconnecting", () => {
+test("connected wallet address opens account controls instead of disconnecting", () => {
   const source = read("../app/components/WalletConnect.js");
   assert.match(source, /kit\.open\(\{\s*view:\s*["']Connect["']\s*\}\)/);
   assert.match(source, /kit\?\.disconnect\(\)/);
