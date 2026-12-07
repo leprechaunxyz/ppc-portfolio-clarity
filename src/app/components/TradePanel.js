@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BrowserProvider, Contract, formatUnits } from "ethers";
+import { BrowserProvider, Contract, formatUnits, parseUnits } from "ethers";
 import styles from "../markets/markets.module.css";
 
 const ERC20_ABI = [
@@ -13,6 +13,13 @@ function displayUnits(value, decimals, digits = 6) {
     const formatted = formatUnits(BigInt(value || "0"), decimals);
     const [whole, fraction = ""] = formatted.split(".");
     return fraction ? whole + "." + fraction.slice(0, digits).replace(/0+$/, "") : whole;
+  } catch { return "—"; }
+}
+function displayShareEquivalent(value, decimals, multiplier) {
+  try {
+    const factor = parseUnits(String(multiplier ?? "1"), 18);
+    const scaled = BigInt(value || "0") * factor / (10n ** 18n);
+    return displayUnits(scaled.toString(), decimals);
   } catch { return "—"; }
 }
 function money(value) {
@@ -103,6 +110,8 @@ export default function TradePanel({ asset, marketQuote }) {
   const sellDecimals = side === "buy" ? 6 : Number(asset.decimals || 8);
   const buyDecimals = side === "buy" ? Number(asset.decimals || 8) : 6;
   const sellToken = side === "buy" ? "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" : asset.address;
+  const quotedTokenRaw = quote ? (side === "buy" ? quoteData.buyAmount : quoteData.sellAmount) : null;
+  const quotedMultiplier = quote?.asset?.multiplier ?? asset.multiplier ?? 1;
 
   async function openWallet() {
     setError("");
@@ -121,9 +130,11 @@ export default function TradePanel({ asset, marketQuote }) {
       const observedPrice = Number(marketQuote?.priceUsd);
       if (!Number.isFinite(entered) || entered <= 0) { setError("Enter a valid positive amount."); return; }
       if (!Number.isFinite(observedPrice) || observedPrice <= 0) { setError("A live DEX pool price is unavailable, so this asset cannot be simulated yet."); return; }
+      const tokenAmount = side === "buy" ? entered / observedPrice : entered;
+      const shareAmount = tokenAmount * Number(asset.multiplier || 1);
       setDemoPreview(side === "buy"
-        ? { side, price: observedPrice, spend: entered, receive: entered / observedPrice }
-        : { side, price: observedPrice, sell: entered, receive: entered * observedPrice });
+        ? { side, price: observedPrice, spend: entered, tokens: tokenAmount, shares: shareAmount }
+        : { side, price: observedPrice, sell: entered, shares: shareAmount, receive: entered * observedPrice });
       setStatus("SIMULATION ONLY — no wallet, balance, approval or blockchain transaction was used.");
       return;
     }
@@ -204,7 +215,7 @@ export default function TradePanel({ asset, marketQuote }) {
       <button type="button" className={side === "sell" ? styles.modeActive : ""} onClick={() => setSide("sell")}>Sell</button>
     </div>
     <div className={styles.tradeForm}>
-      <label htmlFor="trade-amount">{side === "buy" ? "Spend amount (USDC)" : "Stock amount (" + asset.symbol + ")"}</label>
+      <label htmlFor="trade-amount">{side === "buy" ? "Spend amount (USDC)" : "B20 token amount (" + asset.symbol + ")"}</label>
       <input id="trade-amount" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder={side === "buy" ? "e.g. 25.00" : "e.g. 0.1"} disabled={loading || submitting}/>
       <div className={styles.tradeMeta}>
         <span>Observed pool price: {marketQuote?.priceUsd ? money(marketQuote.priceUsd) : "Unavailable"}</span>
@@ -220,9 +231,11 @@ export default function TradePanel({ asset, marketQuote }) {
       <div className={styles.quoteRow}><span>Observed pool price</span><b>{money(demoPreview.price)} / token</b></div>
       {demoPreview.side === "buy" ? <>
         <div className={styles.quoteRow}><span>Simulated spend</span><b>{money(demoPreview.spend)} USDC</b></div>
-        <div className={styles.quoteRow}><span>Estimated tokens received</span><b>{demoPreview.receive.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+        <div className={styles.quoteRow}><span>Estimated B20 tokens received</span><b>{demoPreview.tokens.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+        <div className={styles.quoteRow}><span>Share-equivalent received</span><b>{demoPreview.shares.toLocaleString("en-US",{maximumFractionDigits:8})} shares</b></div>
       </> : <>
-        <div className={styles.quoteRow}><span>Simulated amount sold</span><b>{demoPreview.sell.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+        <div className={styles.quoteRow}><span>Simulated B20 tokens sold</span><b>{demoPreview.sell.toLocaleString("en-US",{maximumFractionDigits:8})} {asset.symbol}</b></div>
+        <div className={styles.quoteRow}><span>Share-equivalent sold</span><b>{demoPreview.shares.toLocaleString("en-US",{maximumFractionDigits:8})} shares</b></div>
         <div className={styles.quoteRow}><span>Estimated proceeds</span><b>{money(demoPreview.receive)} USDC</b></div>
       </>}
       <p className={styles.quoteDisclaimer}>Illustrative gross estimate using the latest observed pool price. It excludes slippage, trading fees, gas and price movement; it is not an executable quote and does not update your demo portfolio.</p>
@@ -232,6 +245,7 @@ export default function TradePanel({ asset, marketQuote }) {
       <div className={styles.quoteRow}><span>You {side === "buy" ? "spend" : "sell"}</span><b>{displayUnits(quoteData.sellAmount, sellDecimals)} {side === "buy" ? "USDC" : asset.symbol}</b></div>
       <div className={styles.quoteRow}><span>You {side === "buy" ? "receive" : "receive"}</span><b>{displayUnits(quoteData.buyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
       <div className={styles.quoteRow}><span>Minimum received</span><b>{displayUnits(quoteData.minBuyAmount, buyDecimals)} {side === "buy" ? asset.symbol : "USDC"}</b></div>
+      <div className={styles.quoteRow}><span>Share-equivalent {side === "buy" ? "received" : "sold"}</span><b>{displayShareEquivalent(quotedTokenRaw, Number(asset.decimals || 8), quotedMultiplier)} shares</b></div>
       <div className={styles.quoteRow}><span>Estimated gas units</span><b>{quoteData.gas || "—"}</b></div>
       {Object.entries(quoteData.fees || {}).filter(([,fee]) => fee?.amount && fee?.token?.symbol).map(([kind,fee]) => <div className={styles.quoteRow} key={kind}><span>{kind}</span><b>{displayUnits(fee.amount, Number(fee.token.decimals ?? 18))} {fee.token.symbol}</b></div>)}
       {Array.isArray(quoteData.route?.fills) && quoteData.route.fills.length > 0 && <div className={styles.quoteRow}><span>Route</span><b>{quoteData.route.fills.map(fill => fill.source + (fill.proportionBps != null ? " " + (Number(fill.proportionBps) / 100).toFixed(0) + "%" : "")).join(" · ")}</b></div>}
