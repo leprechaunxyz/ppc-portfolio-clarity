@@ -13,7 +13,7 @@ const B20_PREFLIGHT = new Interface([
   "function isPaused(uint8 feature) view returns (bool)",
   "function policyId(bytes32 policyScope) view returns (uint64)"
 ]);
-const POLICY_REGISTRY = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)"]);
+const POLICY_REGISTRY = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)", "function policyExists(uint64 policyId) view returns (bool)"]);
 const POLICY_REGISTRY_ADDRESS = "0x8453000000000000000000000000000000000002";
 const POLICY_ROLES = [
   ["TRANSFER_EXECUTOR_POLICY", "execution adapter"],
@@ -112,6 +112,10 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
       const policyData = B20_PREFLIGHT.encodeFunctionData("policyId",[scope]);
       const policyRaw = await provider.call({to:tokenAddress,data:policyData});
       const policyId = B20_PREFLIGHT.decodeFunctionResult("policyId",policyRaw)[0];
+      const existsData = POLICY_REGISTRY.encodeFunctionData("policyExists",[policyId]);
+      const existsRaw = await provider.call({to:POLICY_REGISTRY_ADDRESS,data:existsData});
+      const exists = POLICY_REGISTRY.decodeFunctionResult("policyExists",existsRaw)[0];
+      if (!exists) throw new Error("Configured policy ID does not exist in the Base Policy Registry.");
       const authData = POLICY_REGISTRY.encodeFunctionData("isAuthorized",[policyId,item.account]);
       const authRaw = await provider.call({to:POLICY_REGISTRY_ADDRESS,data:authData});
       const authorized = POLICY_REGISTRY.decodeFunctionResult("isAuthorized",authRaw)[0];
@@ -121,7 +125,7 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
     if (denied) {
       return {allowed:false,code:"B20_TRANSFER_POLICY_DENIED",policyId:String(denied.policyId),scope:denied.scope,role:denied.role,reason:"The issuer's Base B20 " + denied.role + " policy does not authorize this address. No route can be prepared."};
     }
-    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",accountRole,senderOrReceiverChecked:true,executorChecked:true};
+    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",accountRole,senderChecked:accountRole === "sender",receiverChecked:accountRole === "receiver",executorChecked:true};
   } catch {
     return {allowed:false,code:"B20_POLICY_STATE_UNAVAILABLE",reason:"The token's live Base B20 transfer pause or policy state could not be verified. Trading is disabled until the issuer controls can be read."};
   }
