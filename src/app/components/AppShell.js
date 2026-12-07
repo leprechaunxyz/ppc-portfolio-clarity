@@ -8,6 +8,17 @@ import BaseMark from "./BaseMark";
 
 let rememberedSidebarScroll = 0;
 
+function readSidebarScroll() {
+  try { return Math.max(0, Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0) || 0); }
+  catch { return 0; }
+}
+
+function writeSidebarScroll(value) {
+  rememberedSidebarScroll = Math.max(0, Number(value) || 0);
+  try { sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll)); }
+  catch {}
+}
+
 const NAV = [
   ["Overview","/overview","⌂"],["Portfolio","/portfolio","◫"],["Signals","/signals","⌁"],
   ["Research","/research","⌕"],["Investigations","/investigations","◎"],["Dossiers","/dossiers","▤"],
@@ -22,7 +33,7 @@ export default function AppShell({ title, children }) {
   useLayoutEffect(() => {
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
-    const stored = Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0);
+    const stored = readSidebarScroll();
     const restoreTo = Math.max(rememberedSidebarScroll, stored);
     sidebar.scrollTop = restoreTo;
     rememberedSidebarScroll = restoreTo;
@@ -48,14 +59,13 @@ export default function AppShell({ title, children }) {
   }, [pathname]);
   function rememberNavPosition() {
     if (sidebarRef.current) {
-      rememberedSidebarScroll = sidebarRef.current.scrollTop;
-      sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll));
+      writeSidebarScroll(sidebarRef.current.scrollTop);
     }
     setMenuOpen(false);
   }
   return (
     <div className="app">
-      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => { rememberedSidebarScroll = event.currentTarget.scrollTop; sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll)); }}>
+      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => writeSidebarScroll(event.currentTarget.scrollTop)}>
         <Link className="brand home-link" href="/overview" onClick={rememberNavPosition}>
           <span className="mark">P</span>
           <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
