@@ -410,8 +410,8 @@ export default function TradePage() {
       // Simulate the exact provider transaction from the connected wallet against current Base state.
       await provider.call({ from: signerAddress, to: txData.to, data: txData.data, value: txValue });
       const latestNetwork = await provider.getNetwork();
-      const latestSigner = (await provider.getSigner()).address.toLowerCase();
-      if (latestNetwork.chainId !== 8453n || latestSigner !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
+      const latestSigner = (await provider.getSigner()).getAddress().then(address => address.toLowerCase());
+      if (latestNetwork.chainId !== 8453n || await latestSigner !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
         setFirmQuote(null);
         throw new Error("The wallet or network changed during transaction simulation. Request a fresh quote.");
       }
