@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
 import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
+import { decodeB20TransferRevert } from "../../lib/b20-transfer-policy.js";
 import AssetIdentity from "../components/AssetIdentity";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
@@ -436,7 +437,8 @@ export default function TradePage() {
         setPortfolioSync({ status:"unavailable", message:"Swap confirmed, but the portfolio refresh could not complete: " + (syncError.message || "scan unavailable") });
       }
     } catch (cause) {
-      setError(cause.message || "The swap was not submitted or confirmed.");
+      const b20Failure = decodeB20TransferRevert(cause);
+      setError(b20Failure?.message || cause.message || "The swap was not submitted or confirmed.");
     } finally { setSwapBusy(false); }
   }
 
