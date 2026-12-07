@@ -74,9 +74,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function assetRecord(asset) {
     const address=String(asset?.address||"").toLowerCase();
     const symbol=String(asset?.symbol||"").toUpperCase();
-    return assetRegistry.find(token=>address&&String(token.address||"").toLowerCase()===address)
-      || assetRegistry.find(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol)
-      || null;
+    const byAddress=assetRegistry.find(token=>address&&String(token.address||token.contract_address||"").toLowerCase()===address);
+    if(byAddress)return byAddress;
+    const symbolMatches=assetRegistry.filter(token=>symbol&&String(token.symbol||"").toUpperCase()===symbol);
+    return symbolMatches.length===1?symbolMatches[0]:null;
   }
   function logoFor(asset) {
     const record=assetRecord(asset);
