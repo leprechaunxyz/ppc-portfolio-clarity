@@ -213,12 +213,12 @@ export default function CloudSync() {
     finally{setPreferenceBusy(false);}
   }
 
-  const button={border:"1px solid #536244",background:sync.authenticated?"#172119":"#c5f27b",color:sync.authenticated?"#c5f27b":"#10160b",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
-  const muted={color:"#929d94",fontSize:10};
-  return <section style={{border:"1px solid #27312b",background:"#111614",padding:14,marginTop:12}}>
+  const button={border:"1px solid #c9d8f5",background:sync.authenticated?"#edf3ff":"#245bd6",color:sync.authenticated?"#245bd6":"#ffffff",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
+  const muted={color:"#526174",fontSize:10};
+  return <section style={{border:"1px solid #e3e8ef",background:"#ffffff",padding:14,marginTop:12}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-      <div><div style={{color:"#c5f27b",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
-      <span style={{color:sync.authenticated?"#c5f27b":"#929d94",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
+      <div><div style={{color:"#245bd6",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
+      <span style={{color:sync.authenticated?"#245bd6":"#526174",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
     </div>
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
@@ -227,62 +227,62 @@ export default function CloudSync() {
       {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
     </div>
 
-    {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid #27312b",paddingTop:10}}>
-      <summary style={{cursor:"pointer",color:"#c5f27b",fontSize:10}}>Manage alerts, email and push preferences</summary>
+    {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid #e3e8ef",paddingTop:10}}>
+      <summary style={{cursor:"pointer",color:"#245bd6",fontSize:10}}>Manage alerts, email and push preferences</summary>
       <div style={{display:"grid",gap:14,marginTop:14}}>
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
             <b style={{fontSize:10}}>Recent account alerts</b>
             {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
           </div>
-          {sync.alertEvents?.length?sync.alertEvents.slice(0,8).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #27312b",opacity:item.is_read?0.65:1}}>
+          {sync.alertEvents?.length?sync.alertEvents.slice(0,8).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef",opacity:item.is_read?0.65:1}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}>
               <b style={{fontSize:11}}>{item.symbol} · {item.title}</b>
               {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
             </div>
             <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
-            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#c5f27b",fontSize:10,marginTop:4}}>Review source ↗</a>}
+            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#245bd6",fontSize:10,marginTop:4}}>Review source ↗</a>}
           </article>):<p style={muted}>No account alerts have been recorded yet.</p>}
         </section>
         <section>
           <b style={{fontSize:10}}>Company alerts</b>
           <p style={muted}>Choose which tracked companies should generate account alerts.</p>
-          {watchlist.length?watchlist.map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#c1cbc2"}}>
+          {watchlist.length?watchlist.map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
             {item.name} · {item.symbol}
           </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
         </section>
-        <section style={{borderTop:"1px solid #27312b",paddingTop:12}}>
+        <section style={{borderTop:"1px solid #e3e8ef",paddingTop:12}}>
           <b style={{fontSize:10}}>Browser notifications</b>
-          {["notifyElevated","notifyStandard"].map(key=><label key={key} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#c1cbc2"}}>
+          {["notifyElevated","notifyStandard"].map(key=><label key={key} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
             <input type="checkbox" checked={!!sync.notificationPreferences?.[key]} disabled={preferenceBusy} onChange={event=>saveNotificationPreferences({[key]:event.target.checked})} />
             {key==="notifyElevated"?"Notify on elevated-priority developments":"Notify on standard-priority developments"}
           </label>)}
           <button type="button" disabled={preferenceBusy} onClick={togglePush} style={{...button,marginTop:7}}>{sync.pushEnabled?"Disable background push":"Enable background push"}</button>
         </section>
-        <section style={{borderTop:"1px solid #27312b",paddingTop:12,display:"grid",gap:8}}>
+        <section style={{borderTop:"1px solid #e3e8ef",paddingTop:12,display:"grid",gap:8}}>
           <b style={{fontSize:10}}>Email delivery</b>
-          <label style={{fontSize:10,color:"#929d94"}}>Email address<input type="email" value={emailDraft} onChange={event=>setEmailDraft(event.target.value)} placeholder="name@example.com" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}} /></label>
-          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"#c1cbc2"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
-          <label style={{fontSize:10,color:"#929d94"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"#0b100d",border:"1px solid #344039",color:"#eef2ec",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
+          <label style={{fontSize:10,color:"#526174"}}>Email address<input type="email" value={emailDraft} onChange={event=>setEmailDraft(event.target.value)} placeholder="name@example.com" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5,background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:9}} /></label>
+          <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"#34445c"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
+          <label style={{fontSize:10,color:"#526174"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
           <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
           <small style={muted}>Queue {sync.emailPreferences?.counts?.queued||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
         </section>
       </div>
     </details>}
 
-    {consent&&<div role="dialog" aria-modal="true" aria-labelledby="cloud-sync-consent-title" style={{position:"fixed",inset:0,zIndex:10050,background:"rgba(0,0,0,.78)",display:"grid",placeItems:"center",padding:18}}>
-      <div style={{maxWidth:520,width:"100%",background:"#111614",border:"1px solid #536244",padding:22,boxShadow:"0 20px 80px rgba(0,0,0,.5)"}}>
-        <div style={{color:"#c5f27b",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / WALLET AUTHENTICATION</div>
+    {consent&&<div role="dialog" aria-modal="true" aria-labelledby="cloud-sync-consent-title" style={{position:"fixed",inset:0,zIndex:10050,background:"rgba(23,34,53,.35)",display:"grid",placeItems:"center",padding:18}}>
+      <div style={{maxWidth:520,width:"100%",background:"#ffffff",border:"1px solid #c9d8f5",padding:22,boxShadow:"0 20px 80px rgba(0,0,0,.5)"}}>
+        <div style={{color:"#245bd6",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / WALLET AUTHENTICATION</div>
         <h2 id="cloud-sync-consent-title" style={{fontSize:22,margin:"10px 0"}}>One message signature required</h2>
-        <p style={{color:"#c1cbc2",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to sign a one-time authentication message to prove you control this address and enable private account sync.</p>
-        <div style={{borderTop:"1px solid #27312b",borderBottom:"1px solid #27312b",padding:"12px 0",margin:"14px 0",fontSize:11,color:"#aab6ab"}}>
-          <p><b style={{color:"#eef2ec"}}>What it does:</b> authenticates your wallet for private Cloud Sync.</p>
-          <p><b style={{color:"#eef2ec"}}>What it does not do:</b> no transaction, no gas fee, no token approval, and no transfer of funds.</p>
+        <p style={{color:"#34445c",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to sign a one-time authentication message to prove you control this address and enable private account sync.</p>
+        <div style={{borderTop:"1px solid #e3e8ef",borderBottom:"1px solid #e3e8ef",padding:"12px 0",margin:"14px 0",fontSize:11,color:"#64748b"}}>
+          <p><b style={{color:"#172235"}}>What it does:</b> authenticates your wallet for private Cloud Sync.</p>
+          <p><b style={{color:"#172235"}}>What it does not do:</b> no transaction, no gas fee, no token approval, and no transfer of funds.</p>
         </div>
-        <p style={{color:"#edb57a",fontSize:10}}>Only continue if your wallet requests a message signature. Reject any transaction or token-approval request.</p>
+        <p style={{color:"#a66a13",fontSize:10}}>Only continue if your wallet requests a message signature. Reject any transaction or token-approval request.</p>
         <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:18}}>
-          <button type="button" onClick={()=>setConsent(false)} style={{...button,background:"transparent",color:"#c1cbc2"}}>Cancel</button>
+          <button type="button" onClick={()=>setConsent(false)} style={{...button,background:"transparent",color:"#34445c"}}>Cancel</button>
           <button type="button" onClick={signIn} disabled={busy} style={button}>Continue to wallet</button>
         </div>
       </div>
