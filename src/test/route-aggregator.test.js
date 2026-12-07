@@ -34,6 +34,7 @@ test("normalizes a Base Uniswap indicative quote without treating it as executab
 
 test("rejects wrong chain, pair, amount, route type and invalid min output",()=>{
   assert.throws(()=>normalizeUniswapIndicativeQuote({...payload,quote:{...payload.quote,chainId:1}},request),/other than Base/);
+  assert.throws(()=>normalizeUniswapIndicativeQuote({...payload,quote:{...payload.quote,chainId:0}},request),/other than Base/);
   assert.throws(()=>normalizeUniswapIndicativeQuote({...payload,quote:{...payload.quote,input:{...payload.quote.input,token:buyToken}}},request),/different token pair/);
   assert.throws(()=>normalizeUniswapIndicativeQuote({...payload,quote:{...payload.quote,input:{...payload.quote.input,amount:"2"}}},request),/changed the requested/);
   assert.throws(()=>normalizeUniswapIndicativeQuote({...payload,routing:"DUTCH_V2"},request),/unsupported route type/);
