@@ -44,8 +44,9 @@ function isTrustedMutationOrigin(req) {
     const requestUrl = new URL(req.url || "/", "https://" + String(req.headers?.host || "ppc.invalid"));
     const parsed = new URL(origin);
     const localDevelopment = ["localhost", "127.0.0.1", "[::1]"].includes(requestUrl.hostname);
+    const allowedScheme = parsed.protocol === "https:" || (localDevelopment && parsed.protocol === "http:");
     return parsed.host.toLowerCase() === requestUrl.host.toLowerCase() &&
-      (parsed.protocol === "https:" || (localDevelopment && parsed.protocol === "http:"));
+      parsed.protocol === requestUrl.protocol && allowedScheme;
   } catch {
     return false;
   }
