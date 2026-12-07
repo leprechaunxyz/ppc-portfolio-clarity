@@ -43,7 +43,7 @@ test("parses RSS news with publisher, timestamp and secure source link", () => {
   assert.equal(items[0].publishedAt, "2026-12-04T12:00:00.000Z");
 });
 test("accepts publisher RSS link elements without a closing tag", () => {
-  const xml = '<rss><item><title>Nvidia announces a new product</title><link>https://publisher.example/nvidia</link><pubDate>Mon, 07 Dec 2026 08:00:00 GMT</pubDate></item></rss>';
+  const xml = '<rss><item><title>Nvidia announces a new product</title><link>https://publisher.example/nvidia<pubDate>Mon, 07 Dec 2026 08:00:00 GMT</pubDate></item></rss>';
   const items = parseNewsRss(xml, "NVDA");
   assert.equal(items.length, 1);
   assert.equal(items[0].url, "https://publisher.example/nvidia");
