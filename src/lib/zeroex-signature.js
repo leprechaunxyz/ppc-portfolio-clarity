@@ -22,14 +22,14 @@ function toBase64(bytes) {
 }
 
 function parseSignatureInput(value) {
-  const match = String(value || "").match(/^sig=\\(([^)]*)\\)(.*)$/);
+  const match = String(value || "").match(/^sig=\(([^)]*)\)(.*)$/);
   if (!match) throw new Error("The 0x response has a malformed Signature-Input header.");
   const components = [...match[1].matchAll(/"([^"]+)"(;req)?/g)].map((item) => ({
     name: item[1],
     request: item[2] !== undefined,
   }));
   const params = {};
-  for (const item of match[2].matchAll(/;([a-z]+)=(?:"([^"]*)"|(\\d+))/g)) {
+  for (const item of match[2].matchAll(/;([a-z]+)=(?:"([^"]*)"|(\d+))/g)) {
     params[item[1]] = item[2] !== undefined ? item[2] : Number(item[3]);
   }
   return { components, serializedParams: match[0].slice(4), params };
