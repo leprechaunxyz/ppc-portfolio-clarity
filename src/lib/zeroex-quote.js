@@ -1,6 +1,7 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 const HEX_DATA = /^0x(?:[a-fA-F0-9]{2})+$/;
+const BASE_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 
 function positiveInteger(value) {
   return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
@@ -46,6 +47,7 @@ function normalizeRoute(payload, requested) {
   if (allowanceIssue) {
     const spender = String(allowanceIssue.spender || "").toLowerCase();
     if (!allowanceTarget || spender !== allowanceTarget) throw new Error("The provider allowance spender does not match its AllowanceHolder target.");
+    if (spender !== BASE_ALLOWANCE_HOLDER) throw new Error("The provider returned an unrecognized Base AllowanceHolder address.");
     approvalSpender = spender;
   }
 
@@ -107,7 +109,7 @@ export function normalizeZeroExFirmQuote(payload, requested) {
 
   const allowanceTarget = String(payload.allowanceTarget || "").toLowerCase();
   const transaction = payload.transaction;
-  if (!ADDRESS.test(allowanceTarget) || !transaction || typeof transaction !== "object") {
+  if (allowanceTarget !== BASE_ALLOWANCE_HOLDER || !transaction || typeof transaction !== "object") {
     throw new Error("The firm quote is missing a valid AllowanceHolder target or transaction.");
   }
   const to = String(transaction.to || "").toLowerCase();
