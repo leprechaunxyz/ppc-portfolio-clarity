@@ -170,7 +170,7 @@ export default function MarketsPage() {
           })}</tbody>
         </table>
       </div>}
-      <TradePanel asset={selectedAsset} marketQuote={selectedAsset ? market[selectedAsset.address] || null : null}/>
+      {selectedAsset && <TradePanel asset={selectedAsset} marketQuote={market[selectedAsset.address] || null}/>}
       <div className={styles.footnote}>A DEX pool observation is not a guaranteed execution quote. Displayed prices may reflect thin or fragmented liquidity; execution price, slippage and fees must be quoted separately before any trade.</div>
     </section>
     <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
