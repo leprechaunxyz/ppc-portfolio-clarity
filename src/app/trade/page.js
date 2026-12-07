@@ -518,7 +518,7 @@ export default function TradePage() {
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
       <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>You pay: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
       <p style={{fontSize:10,color:"#526174",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
-      <p style={{fontSize:10,color:"#98651f"}}>Quote expires at {new Date(firmQuote.expiresAt).toLocaleTimeString()}. If it expires, request a fresh quote.</p>
+      <p style={{fontSize:10,color:"#98651f"}}>PPC local quote freshness cap ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh quote if the cap is reached.</p>
       <p style={{fontSize:10,color:"#64748b",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
       <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"#287449",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
       <p style={{fontSize:9,color:"#718096",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
