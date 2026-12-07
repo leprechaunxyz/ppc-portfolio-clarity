@@ -110,6 +110,6 @@ test("asset logo matching prefers verified contract addresses and avoids ambiguo
   const portfolio = readFileSync(resolve(root, "app", "portfolio", "page.js"), "utf8");
   assert.match(nativePage, /byAddress=assetRegistry\.find/);
   assert.match(nativePage, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
-  assert.match(overview, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
+  assert.match(overview, /function assetForSymbol\(symbol\)/);\n  assert.match(overview, /matches\.length===1\?matches\[0\]:null/);
   assert.match(portfolio, /assetIcons\[String\(h\.address\|\|""\)\.toLowerCase\(\)\]/);
 });
