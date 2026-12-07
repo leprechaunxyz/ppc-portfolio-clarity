@@ -1,5 +1,6 @@
 import assetsHandler from "../../../api/assets.js";
 import marketHandler from "../../../api/market.js";
+import tradeQuoteHandler from "../../../api/trade-quote.js";
 import newsHandler from "../../../api/news.js";
 import portfolioHandler from "../../../api/portfolio.js";
 import reviewsHandler from "../../../api/reviews.js";
@@ -9,6 +10,7 @@ import { invokeLegacyApi } from "../_legacy-adapter.js";
 const handlers = {
   assets: assetsHandler,
   market: marketHandler,
+  "trade-quote": tradeQuoteHandler,
   news: newsHandler,
   portfolio: portfolioHandler,
   reviews: reviewsHandler,
