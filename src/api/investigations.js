@@ -73,7 +73,7 @@ async function enforceAiUsageLimit(req,res) {
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL, intentParserAvailable: true, routingConfigured: Boolean(process.env.ZERO_EX_API_KEY) });
+  if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY && process.env.PPC_DATA_WORKER_URL && process.env.PPC_DATA_WORKER_SECRET), usageProtectionConfigured: Boolean(process.env.PPC_DATA_WORKER_URL && process.env.PPC_DATA_WORKER_SECRET), model: DEFAULT_MODEL, intentParserAvailable: true, routingConfigured: Boolean(process.env.ZERO_EX_API_KEY) });
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
 
   if (!trustedSameOrigin(req)) return res.status(403).json({ error: "AI research requires a verified same-origin request." });
