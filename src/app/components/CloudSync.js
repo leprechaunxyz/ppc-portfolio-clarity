@@ -255,6 +255,7 @@ export default function CloudSync({ compact = false }) {
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
             {item.name} · {item.symbol}
           </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
+          <Pagination total={watchlist.length} page={watchlistPage} pageSize={5} onChange={setWatchlistPage}/>
         </section>
         <section style={{borderTop:"1px solid #e3e8ef",paddingTop:12}}>
           <b style={{fontSize:10}}>Browser notifications</b>
