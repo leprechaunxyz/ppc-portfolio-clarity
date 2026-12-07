@@ -33,6 +33,14 @@ test("Watchlist is the only saved-company collection and intelligence is indepen
   assert.match(cloudSync, /accountRef\.current=next/);
   assert.match(cloudSync, /if\(requestedAccount!==accountRef\.current\)return null/);
   assert.match(cloudSync, /if\(!payload\)return/);
-  assert.match(nativePage, /ppc:watchlist-updated/);\n  assert.match(nativePage, /searchIndependently/);\n  assert.match(nativePage, /No Watchlist membership required/);
-  assert.match(nativePage, /storage/);\n  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");\n  assert.match(shell, /Intelligence.*\\/intelligence/);\n  assert.match(shell, /AI Assistant.*\\/investigations/);\n  assert.doesNotMatch(shell, /Money Train|Saved Companies/);\n  const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");\n  for (const tab of ["Research", "Dossiers", "Connections", "Evidence"]) assert.ok(workspace.includes(tab));
+  assert.match(nativePage, /ppc:watchlist-updated/);
+  assert.match(nativePage, /searchIndependently/);
+  assert.match(nativePage, /No Watchlist membership required/);
+  assert.match(nativePage, /storage/);
+  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
+  assert.match(shell, /Intelligence.*\\/intelligence/);
+  assert.match(shell, /AI Workspace.*\\/investigations/);
+  assert.doesNotMatch(shell, /Money Train|Saved Companies/);
+  const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
+  for (const tab of ["Research", "Dossiers", "Connections", "Evidence"]) assert.ok(workspace.includes(tab));
 });
