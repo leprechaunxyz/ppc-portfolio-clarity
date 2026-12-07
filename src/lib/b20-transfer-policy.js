@@ -71,16 +71,15 @@ export function decodeB20TransferRevertWithContext(error) {
 
 
 /**
- * Read live B20 transfer pause, the connected wallet's sender/receiver role, and the
- * execution adapter role. Exact transaction eth_call validates the remaining
- * route-dependent counterparty before the wallet is asked to sign.
+ * Read live B20 transfer pause and the connected wallet's sender/receiver role.
+ * Executor and counterparty authorization are route-dependent; the exact firm-quote
+ * eth_call validates those actual transfer participants before the wallet is asked to sign.
  * Any unavailable read fails closed.
  */
 export async function checkB20TransferPreflight({ provider, tokenAddress, account, accountRole, executor } = {}) {
   if (!provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || "")) ||
       !/^0x[a-fA-F0-9]{40}$/.test(String(account || "")) ||
-      !["sender","receiver"].includes(accountRole) ||
-      !/^0x[a-fA-F0-9]{40}$/.test(String(executor || ""))) {
+      !["sender","receiver"].includes(accountRole)) {
     return { allowed:false, code:"B20_POLICY_INPUT_INVALID", reason:"B20 transfer eligibility could not be checked because the token or wallet context is invalid." };
   }
   try {
@@ -90,7 +89,6 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
     if (transferPaused) return {allowed:false,code:"B20_TRANSFER_PAUSED",reason:"The issuer has paused transfers for this Base B20 token. No route can be prepared."};
 
     const requiredRoles = [
-      {scope:POLICY_ROLES[0].id,role:"execution adapter",account:executor},
       {scope:accountRole === "sender" ? POLICY_ROLES[1].id : POLICY_ROLES[2].id,role:accountRole === "sender" ? "sending wallet" : "receiving wallet",account}
     ];
     const checks = await Promise.all(requiredRoles.map(async item => {
@@ -111,7 +109,7 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
     if (denied) {
       return {allowed:false,code:"B20_TRANSFER_POLICY_DENIED",policyId:String(denied.policyId),scope:denied.scope,role:denied.role,reason:"The issuer's Base B20 " + denied.role + " policy does not authorize this address. No route can be prepared."};
     }
-    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",accountRole,senderChecked:accountRole === "sender",receiverChecked:accountRole === "receiver",executorChecked:true};
+    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",accountRole,senderChecked:accountRole === "sender",receiverChecked:accountRole === "receiver",routeSimulationRequired:true};
   } catch {
     return {allowed:false,code:"B20_POLICY_STATE_UNAVAILABLE",reason:"The token's live Base B20 transfer pause or policy state could not be verified. Trading is disabled until the issuer controls can be read."};
   }
