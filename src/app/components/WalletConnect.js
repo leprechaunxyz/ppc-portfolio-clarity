@@ -39,9 +39,9 @@ export default function WalletConnect() {
   async function disconnect(){
     try{await kit?.disconnect();setAddress("");}catch(e){setError(e?.message||"Could not disconnect wallet.");}
   }
-  const button={border:"1px solid #536244",background:address?"#172119":"#c5f27b",color:address?"#c5f27b":"#10160b",fontWeight:750,padding:"9px 13px",borderRadius:3,fontSize:10,cursor:"pointer"};
+  const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
   return <div style={{display:"flex",alignItems:"center",gap:8}}>
     <button type="button" onClick={address?disconnect:connect} disabled={busy} style={button}>{busy?"Opening…":address?address.slice(0,6)+"…"+address.slice(-4):"Connect wallet"}</button>
-    {error&&<span role="status" style={{color:"#ed8d86",fontSize:10,maxWidth:240}}>{error}</span>}
+    {error&&<span role="status" style={{color:"#c94b55",fontSize:10,maxWidth:240}}>{error}</span>}
   </div>;
 }
