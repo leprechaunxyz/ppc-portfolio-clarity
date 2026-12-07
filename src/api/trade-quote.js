@@ -5,6 +5,7 @@ import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
 import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 import { fetchBaseUsdReferences } from "../lib/chainlink-prices.js";
+import { bindFirmQuoteToExecutionAdapter, listExecutionAdapters } from "../lib/trade-execution-adapters.js";
 
 const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
@@ -15,7 +16,8 @@ function policyStatus() {
   const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
   const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
-  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, tradingEnabled:routingConfigured && eligibilityPolicyConfigured, executableProviders:routingConfigured ? ["0x"] : [] };
+  const executionAdapters = listExecutionAdapters(process.env);
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, tradingEnabled:routingConfigured && eligibilityPolicyConfigured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
 }
 
 export default async function handler(req, res) {
@@ -23,7 +25,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       chainId: BASE_CHAIN_ID,
-      providers:[{id:"0x",name:"0x Swap API",configured:Boolean(process.env.ZERO_EX_API_KEY),role:"broad DEX aggregation and execution adapter"},{id:"uniswap",name:"Uniswap Trading API",configured:Boolean(process.env.UNISWAP_API_KEY),role:"independent Uniswap liquidity comparison; indicative only"}],
+      providers:[{id:"0x",name:"0x Swap API",configured:Boolean(process.env.ZERO_EX_API_KEY),role:"indicative quotes and AllowanceHolder execution adapter"},{id:"uniswap",name:"Uniswap Trading API",configured:Boolean(process.env.UNISWAP_API_KEY),role:"independent Uniswap liquidity comparison; indicative only"}],
       ...policyStatus(),
       supportedSpendTokens: [{ address: BASE_USDC, symbol: "USDC", decimals: 6 }],
     });
@@ -32,7 +34,8 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const mode = String(body.mode || "price");
   if (!["price", "firm"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
-  if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The current wallet-execution adapter is not configured. No provider-specific firm quote can be prepared." });
+  if (mode === "firm" && String(body.providerId || "") !== "0x") return res.status(400).json({ error:"The selected quote source does not have a verified execution adapter. Select an explicitly execution-capable route before requesting a firm quote." });
+  if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The selected 0x execution adapter is not configured. No provider-specific firm quote can be prepared." });
   if (mode === "price" && !process.env.ZERO_EX_API_KEY && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"No quote providers are configured. Add provider API keys as server-side Worker secrets." });
   const chainId = Number(body.chainId || BASE_CHAIN_ID);
   const sellToken = String(body.sellToken || "").toLowerCase();
@@ -153,7 +156,8 @@ export default async function handler(req, res) {
     }
 
     if (mode === "firm") {
-      const firmQuote = normalizeZeroExFirmQuote(providerPayload, { sellToken, buyToken, sellAmount });
+      const normalizedFirmQuote = normalizeZeroExFirmQuote(providerPayload, { sellToken, buyToken, sellAmount });
+      const firmQuote = bindFirmQuoteToExecutionAdapter({ quote:normalizedFirmQuote, providerId:"0x", request:{chainId,sellToken,buyToken,sellAmount,taker}, env:process.env });
       return res.status(200).json({
         firmQuote,
         asset: { address: asset.address, symbol: asset.symbol, name: asset.name, decimals: asset.decimals },
