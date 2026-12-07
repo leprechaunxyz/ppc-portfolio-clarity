@@ -85,6 +85,7 @@ export default function TradePage() {
       const requestedAmount = params.get("amount") || "";
       const denomination = params.get("denomination") || "";
       if (requestedAmount && denomination !== "PERCENT") setAmount(requestedAmount);
+      if (params.get("attested") === "1") setAttested(true);
     }).catch(cause => { if (active) setError(cause.message || "Could not load the trade workspace."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
@@ -166,7 +167,7 @@ export default function TradePage() {
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
-  const canGetFirmQuote = Boolean(quote?.quote && quoteRequest && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
+  const canGetFirmQuote = Boolean(attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && Number(quote.quote.tokenMetadata.buyTaxBps) === 0 && Number(quote.quote.tokenMetadata.sellTaxBps) === 0 && !busy && !approvalBusy && !swapBusy);
 
   function recordActivity(entry, ownerOverride) {
     const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
@@ -268,7 +269,7 @@ export default function TradePage() {
   }
 
   async function approveExactAmount() {
-    if (!quote?.quote?.approvalRequired || !quote.quote.approvalSpender || !quoteRequest) return;
+    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || !quote.quote.approvalSpender || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     setError("");
     setApprovalBusy(true);
@@ -311,7 +312,7 @@ export default function TradePage() {
   }
 
   async function requestFirmQuote() {
-    if (!canGetFirmQuote || !quoteRequest) return;
+    if (!tradingEnabled || !attested || !canGetFirmQuote || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setBusy(true);
     setFirmQuote(null);
@@ -330,7 +331,7 @@ export default function TradePage() {
   }
 
   async function confirmSwap() {
-    if (!firmQuote?.transaction || !quoteRequest) return;
+    if (!tradingEnabled || !attested || !firmQuote?.transaction || !quoteRequest) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     const requestMatchesFirmQuote =
       firmQuote.chainId === 8453 &&
@@ -424,8 +425,8 @@ export default function TradePage() {
           <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"#245bd6":"#9aacc9",color:"#fff",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
         </div>
         <label style={{gridColumn:"1 / -1",display:"flex",gap:9,alignItems:"flex-start",fontSize:10,lineHeight:1.65,color:"#526174"}}>
-          <input type="checkbox" checked={attested} onChange={event=>setAttested(event.target.checked)} style={{marginTop:2}}/>
-          <span>I confirm that I am not a U.S. person and that I am accessing this asset from a jurisdiction where the issuer permits me to trade it. This attestation does not replace issuer eligibility checks.</span>
+          <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} style={{marginTop:2}}/>
+          <span>For the current Coinbase tokenized-stock offering, I confirm that I am not a U.S. person and am accessing this asset from a jurisdiction where the issuer permits me to trade. This self-attestation does not replace issuer eligibility checks.</span>
         </label>
       </form>
       {loading&&<p style={{fontSize:10,color:"#718096",margin:"14px 0 0"}}>Loading verified token registry and routing configuration…</p>}
