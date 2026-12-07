@@ -85,7 +85,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
     setTradeQuoteErrors({});
     setTradeAttested(false);
   },[walletAddress]);
-  const conversationKey=address?address.toLowerCase():"general-"+(companySearch.trim().toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,60)||"research");
+  const conversationKey=address?address.toLowerCase():"general";
   useEffect(()=>{
     setLoadedAddress("");
     try{
@@ -111,7 +111,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
     const normalized=value.trim().toLowerCase();
     const match=availableCompanies.find(item=>[item.name,item.symbol].some(part=>String(part||"").toLowerCase()===normalized));
     setAddress(match?.address||"");
-    setLoadedAddress("");setMessages([]);setTradeQuotes({});setTradeQuoteErrors({});setTradeAttested(false);
+    if(match){setLoadedAddress("");setTradeQuotes({});setTradeQuoteErrors({});setTradeAttested(false);}
   }
 
   function canRequestTradeQuote(intent) {
@@ -189,7 +189,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
     <div style={{padding:"14px 20px",borderBottom:"1px solid #e3e8ef",background:"#f7f9fc",display:"grid",gap:10}}>
       <label style={{display:"grid",gap:6,maxWidth:520,fontSize:10,color:"#526174",fontWeight:700}}>SEARCH COMPANY, ASSET OR TOPIC
         <input value={companySearch} onChange={event=>updateCompanySearch(event.target.value)} list="ppc-ai-asset-options" placeholder="Any company, ticker or research topic…" style={field} maxLength={120}/>
-        <datalist id="ppc-ai-asset-options">{availableCompanies.map(company=><option key={company.address} value={company.name+" ("+company.symbol+")"}/>)}</datalist>
+        <datalist id="ppc-ai-asset-options">{availableCompanies.flatMap(company=>[<option key={company.address+"-name"} value={company.name}/>,<option key={company.address+"-symbol"} value={company.symbol}/>])}</datalist>
         <small style={{fontSize:9,color:"#718096",fontWeight:400}}>{selectedCompany?"Verified Base asset selected · "+selectedCompany.symbol:"No Watchlist entry required. For token-specific trade proposals, choose a verified asset from the registry or name its exact ticker in your request."}</small>
       </label>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
