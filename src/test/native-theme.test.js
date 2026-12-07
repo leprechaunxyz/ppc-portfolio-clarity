@@ -10,7 +10,7 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   const landingStyles = await readFile(new URL("../app/landing.module.css", import.meta.url), "utf8");
   const appkit = await readFile(new URL("../appkit.js", import.meta.url), "utf8");
 
-  assert.match(layout, /<html lang="en" data-theme="light">/);
+  assert.match(layout, /<html lang="en" data-theme="light"(?:\\s+suppressHydrationWarning)?>/);
   assert.ok(shell.includes('localStorage.getItem("ppc:theme")'));
   assert.ok(shell.includes('localStorage.setItem("ppc:theme",next)'));
   assert.ok(shell.includes("document.documentElement.dataset.theme=next"));
