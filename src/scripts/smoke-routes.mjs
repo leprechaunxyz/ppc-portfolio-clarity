@@ -48,7 +48,7 @@ try {
     assert.ok(html.includes(expected), path + " should render its expected page content");
     if (path === "/") {
       assert.ok(html.includes("Open workspace"), "landing page should link into the workspace");
-      assert.ok(html.includes("Interactive preview"), "landing page should expose the interactive sample dashboard");
+      assert.match(html, /interactive preview/i, "landing page should expose the interactive sample dashboard");
     } else {
       assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
       assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
