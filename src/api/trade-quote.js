@@ -95,14 +95,14 @@ export default async function handler(req, res) {
       const providerResults = settled.map((result,index) => result.status === "fulfilled" ? {id:result.value.id,name:result.value.name,status:"fulfilled",value:result.value.quote} : {id:configuredProviders[index],name:configuredProviders[index],status:"rejected",reason:result.reason});
       let usdReferences=null;
       try { usdReferences=await fetchBaseUsdReferences({env:process.env}); } catch {}
-      const assetNavDate=asset.nav_price_updated_at?Date.parse(asset.nav_price_updated_at):NaN;
+      const assetNavDate=asset.navUpdatedAt?Date.parse(asset.navUpdatedAt):NaN;
       const assetNavFresh=Number.isFinite(assetNavDate)&&Date.now()-assetNavDate>=0&&Date.now()-assetNavDate<=86400000;
       const quotes = compareIndicativeRoutes(providerResults.filter(item => item.status === "fulfilled").map(item => {
         const quote={...item.value,routeEconomics:normalizeRouteEconomics(item.value)};
         return {...quote,routeEconomics:applyNetOutputEconomics(quote,{
           ethUsd:usdReferences?.ethUsd,usdcUsd:usdReferences?.usdcUsd,
-          assetAddress,assetNavPrice:assetNavFresh?asset.nav_price:null,
-          assetNavUpdatedAt:asset.nav_price_updated_at,assetMultiplier:asset.multiplier??1,
+          assetAddress,assetNavPrice:assetNavFresh?asset.navPrice:null,
+          assetNavUpdatedAt:asset.navUpdatedAt,assetMultiplier:asset.multiplier??1,
           assetDecimals:Number(asset.decimals),outputDecimals:quote.buyToken===assetAddress?Number(asset.decimals):6,
           usdcAddress:BASE_USDC
         })};
