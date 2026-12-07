@@ -1,25 +1,20 @@
-import { Interface } from "ethers";
+import { Interface, keccak256, toUtf8Bytes } from "ethers";
 
 const B20_ERRORS = new Interface([
   "error PolicyForbids(bytes32 policyScope,uint64 policyId)",
   "error ContractPaused(uint8 feature)"
 ]);
-const B20_POLICY_GETTERS = new Interface([
-  "function TRANSFER_EXECUTOR_POLICY() view returns (bytes32)",
-  "function TRANSFER_SENDER_POLICY() view returns (bytes32)",
-  "function TRANSFER_RECEIVER_POLICY() view returns (bytes32)"
-]);
+const POLICY_ROLES = [
+  {scope:"TRANSFER_EXECUTOR_POLICY",id:keccak256(toUtf8Bytes("TRANSFER_EXECUTOR_POLICY")),role:"execution adapter"},
+  {scope:"TRANSFER_SENDER_POLICY",id:keccak256(toUtf8Bytes("TRANSFER_SENDER_POLICY")),role:"sending wallet"},
+  {scope:"TRANSFER_RECEIVER_POLICY",id:keccak256(toUtf8Bytes("TRANSFER_RECEIVER_POLICY")),role:"route recipient"}
+];
 const B20_PREFLIGHT = new Interface([
   "function isPaused(uint8 feature) view returns (bool)",
   "function policyId(bytes32 policyScope) view returns (uint64)"
 ]);
 const POLICY_REGISTRY = new Interface(["function isAuthorized(uint64 policyId,address account) view returns (bool)", "function policyExists(uint64 policyId) view returns (bool)"]);
 const POLICY_REGISTRY_ADDRESS = "0x8453000000000000000000000000000000000002";
-const POLICY_ROLES = [
-  ["TRANSFER_EXECUTOR_POLICY", "execution adapter"],
-  ["TRANSFER_SENDER_POLICY", "sending wallet"],
-  ["TRANSFER_RECEIVER_POLICY", "route recipient"]
-];
 
 function collectRevertData(error) {
   const candidates = [
@@ -62,22 +57,14 @@ export async function decodeB20TransferRevertWithContext(error, { provider, toke
   const failure = decodeB20TransferRevert(error);
   if (!failure || failure.code !== "B20_TRANSFER_POLICY_DENIED" || !provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || ""))) return failure;
 
-  const reads = await Promise.allSettled(POLICY_ROLES.map(async ([getter]) => {
-    const data = B20_POLICY_GETTERS.encodeFunctionData(getter);
-    const result = await provider.call({ to:tokenAddress, data });
-    return B20_POLICY_GETTERS.decodeFunctionResult(getter, result)[0].toLowerCase();
-  }));
-  for (let index = 0; index < reads.length; index++) {
-    const read = reads[index];
-    if (read.status === "fulfilled" && read.value === failure.policyScope) {
-      const [scope, role] = POLICY_ROLES[index];
-      return {
-        ...failure,
-        scope,
-        role,
-        message:"The token's Base B20 " + role + " policy rejected this route (policy ID " + failure.policyId + "). Check the issuer's current authorization policy. No swap transaction was submitted."
-      };
-    }
+  const matched = POLICY_ROLES.find(item => item.id.toLowerCase() === failure.policyScope);
+  if (matched) {
+    return {
+      ...failure,
+      scope:matched.scope,
+      role:matched.role,
+      message:"The token's Base B20 " + matched.role + " policy rejected this route (policy ID " + failure.policyId + "). Check the issuer's current authorization policy. No swap transaction was submitted."
+    };
   }
   return failure;
 }
@@ -102,13 +89,11 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
     if (transferPaused) return {allowed:false,code:"B20_TRANSFER_PAUSED",reason:"The issuer has paused transfers for this Base B20 token. No route can be prepared."};
 
     const requiredRoles = [
-      {getter:"TRANSFER_EXECUTOR_POLICY",account:executor,role:"execution adapter"},
-      {getter:accountRole === "sender" ? "TRANSFER_SENDER_POLICY" : "TRANSFER_RECEIVER_POLICY",account,role:accountRole === "sender" ? "sending wallet" : "receiving wallet"}
+      {scope:POLICY_ROLES[0].id,role:"execution adapter",account:executor},
+      {scope:accountRole === "sender" ? POLICY_ROLES[1].id : POLICY_ROLES[2].id,role:accountRole === "sender" ? "sending wallet" : "receiving wallet",account}
     ];
     const checks = await Promise.all(requiredRoles.map(async item => {
-      const getterData = B20_POLICY_GETTERS.encodeFunctionData(item.getter);
-      const scopeRaw = await provider.call({to:tokenAddress,data:getterData});
-      const scope = B20_POLICY_GETTERS.decodeFunctionResult(item.getter,scopeRaw)[0];
+      const scope = item.scope;
       const policyData = B20_PREFLIGHT.encodeFunctionData("policyId",[scope]);
       const policyRaw = await provider.call({to:tokenAddress,data:policyData});
       const policyId = B20_PREFLIGHT.decodeFunctionResult("policyId",policyRaw)[0];
