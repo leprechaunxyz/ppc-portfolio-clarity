@@ -29,5 +29,6 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.ok(landing.includes("function toggleTheme()"));
   assert.ok(landing.includes("className={styles.themeToggle}"));
   assert.ok(landing.includes("ppc:theme-changed"));
+  assert.ok(landing.includes('import("../appkit.js")'));
   assert.ok(landingStyles.includes(':global(html[data-theme="dark"]) .home'));
 });
