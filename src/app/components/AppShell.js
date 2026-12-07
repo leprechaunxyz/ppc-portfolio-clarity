@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
 import BaseMark from "./BaseMark";
+
+let rememberedSidebarScroll = 0;
 
 const NAV = [
   ["Overview","/overview","⌂"],["Portfolio","/portfolio","◫"],["Signals","/signals","⌁"],
@@ -17,19 +19,43 @@ export default function AppShell({ title, children }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const sidebarRef = useRef(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const sidebar = sidebarRef.current;
     if (!sidebar) return;
-    const saved = Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0);
-    sidebar.scrollTop = saved;
+    const stored = Number(sessionStorage.getItem("ppc:sidebar-scroll") || 0);
+    const restoreTo = Math.max(rememberedSidebarScroll, stored);
+    sidebar.scrollTop = restoreTo;
+    rememberedSidebarScroll = restoreTo;
+  }, []);
+  useEffect(() => {
+    const content = document.querySelector(".content");
+    if (!content) return;
+    const targets = content.querySelectorAll(":scope > *, .metric, .panel, .status, .overviewgrid > *, .intelitem");
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -36px 0px" });
+    targets.forEach((target, index) => {
+      target.classList.add("scroll-reveal");
+      target.style.setProperty("--reveal-delay", String(Math.min(index % 5, 4) * 65) + "ms");
+      observer.observe(target);
+    });
+    return () => observer.disconnect();
   }, [pathname]);
   function rememberNavPosition() {
-    if (sidebarRef.current) sessionStorage.setItem("ppc:sidebar-scroll", String(sidebarRef.current.scrollTop));
+    if (sidebarRef.current) {
+      rememberedSidebarScroll = sidebarRef.current.scrollTop;
+      sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll));
+    }
     setMenuOpen(false);
   }
   return (
     <div className="app">
-      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => sessionStorage.setItem("ppc:sidebar-scroll", String(event.currentTarget.scrollTop))}>
+      <aside ref={sidebarRef} className={`sidebar${menuOpen ? " open" : ""}`} onScroll={event => { rememberedSidebarScroll = event.currentTarget.scrollTop; sessionStorage.setItem("ppc:sidebar-scroll", String(rememberedSidebarScroll)); }}>
         <Link className="brand home-link" href="/overview" onClick={rememberNavPosition}>
           <span className="mark">P</span>
           <span><span className="brandname">PPC</span><span className="brandtag">Portfolio Clarity</span></span>
