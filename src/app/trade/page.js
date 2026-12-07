@@ -290,7 +290,7 @@ export default function TradePage() {
   }
 
   async function approveExactAmount() {
-    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || String(quote.quote.approvalSpender || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(quote.quote.sellToken || "").toLowerCase() !== String(quoteRequest?.sellToken || "").toLowerCase() || String(quote.quote.sellAmount || "") !== String(quoteRequest?.sellAmount || "") || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || quote.quote.providerId !== "0x" || Number(quote.quote.chainId || quoteRequest?.chainId) !== 8453 || String(quote.quote.approvalSpender || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(quote.quote.sellToken || "").toLowerCase() !== String(quoteRequest?.sellToken || "").toLowerCase() || String(quote.quote.buyToken || "").toLowerCase() !== String(quoteRequest?.buyToken || "").toLowerCase() || String(quote.quote.sellAmount || "") !== String(quoteRequest?.sellAmount || "") || String(quoteRequest?.assetAddress || "").toLowerCase() !== String(assetAddress || "").toLowerCase() || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     setError("");
     setApprovalBusy(true);
