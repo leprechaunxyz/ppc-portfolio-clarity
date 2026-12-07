@@ -1733,10 +1733,10 @@ html[data-theme="dark"] #root .app .content form[class]{background-color:#121d2e
 html[data-theme="dark"] #root .app .content input[style*="background"],
 html[data-theme="dark"] #root .app .content textarea[style*="background"],
 html[data-theme="dark"] #root .app .content select[style*="background"]{background:#0d1728!important;border-color:#3a4d6a!important;color:#edf3fc!important}
-html[data-theme="dark"] #root .app .content [style*="color: rgb(100, 116, 139)"],
-html[data-theme="dark"] #root .app .content [style*="color: rgb(135, 148, 166)"],
-html[data-theme="dark"] #root .app .content [style*="color: rgb(52, 68, 92)"],
-html[data-theme="dark"] #root .app .content [style*="color: rgb(23, 34, 53)"]{color:#b4c1d4!important}
+html[data-theme="dark"] #root .app .content [style*="64748b"],
+html[data-theme="dark"] #root .app .content [style*="8794a6"],
+html[data-theme="dark"] #root .app .content [style*="34445c"],
+html[data-theme="dark"] #root .app .content [style*="172235"]{color:#b4c1d4!important}
 html[data-theme="dark"] #root .app .content [style*="border: 1px solid rgb(227, 232, 239)"],
 html[data-theme="dark"] #root .app .content [style*="border-top: 1px solid rgb(227, 232, 239)"]{border-color:#293a54!important}
 /* Consistent rounded geometry for every product surface and control */
