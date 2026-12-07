@@ -198,6 +198,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const field={width:"100%",background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:11,borderRadius:3,font:"inherit"};
   const btn={background:"#245bd6",border:"1px solid #c9d8f5",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
   const selected=saved.find(x=>x.address===selectedAddress);
+  const dossierSubject=searchedAsset||selected||(searchQuery.trim()?{name:searchQuery.trim(),symbol:"",address:""}:null);
 
   const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid #e3e8ef"}}>
     <div><b>{company.name||company.symbol}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol} · {company.address}</div></div>
@@ -219,7 +220,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
-        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>{saved.length?"No publisher items were returned for the tracked companies.":"Search for any issuer or question above to load signals."}</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
@@ -237,10 +238,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
       {mode==="investigations"&&<InvestigationChat companies={saved} initialAddress={selectedAddress}/>}
       {mode==="dossiers"&&<section style={panel}>
-        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Tracked company dossiers</h2>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Search above to create a dossier without adding the company to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        {(searchedAsset||selected)&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
-          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><h3 style={{fontSize:20,margin:"7px 0"}}>{(searchedAsset||selected).name} <span style={{color:"#64748b",fontSize:12}}>{(searchedAsset||selected).symbol}</span></h3><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{(searchedAsset||selected).address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
+        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Company dossier</h2>
+        <p style={{color:"#64748b",fontSize:11}}>Search any issuer above. Watchlist entries are not required and are not used to populate this dossier.</p>
+        {dossierSubject&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
+          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><h3 style={{fontSize:20,margin:"7px 0"}}>{dossierSubject.name} <span style={{color:"#64748b",fontSize:12}}>{dossierSubject.symbol}</span></h3><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
           <h4 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",marginTop:20}}>Issuer developments</h4>
           {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"10px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#64748b",fontSize:11}}>No issuer news returned for this company.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         </div>}
