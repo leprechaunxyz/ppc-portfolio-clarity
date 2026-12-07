@@ -2593,3 +2593,74 @@ html[data-theme="light"] .sidebar{background:#fff!important;border-color:#e3e8ef
  html[data-theme="light"] .sidebar{background:rgba(255,255,255,.97)!important;border-top:1px solid #e3e8ef!important;box-shadow:0 -8px 28px #24365310!important}
  html[data-theme="light"] .mobile-cloud-sync{background:#245bd6!important;color:#fff!important;border-color:#245bd6!important}
 }
+
+
+/* PPC refinement pass: consistent blue accents, readable hierarchy and mobile navigation */
+:root{--accent:#245bd6;--lime:#245bd6;--lime2:#174bbd}
+html[data-theme="light"]{--accent:#245bd6;--lime:#245bd6;--lime2:#174bbd}
+html[data-theme="light"] .pagehead h1,
+html[data-theme="light"] .heading h1,
+html[data-theme="light"] .content h1{font-size:clamp(30px,3.1vw,36px);font-weight:720;letter-spacing:-.045em;line-height:1.12;color:#172235}
+html[data-theme="light"] .sectiontitle,
+html[data-theme="light"] .tablehead .sectiontitle,
+html[data-theme="light"] .panelhead .sectiontitle{font-size:13px!important;font-weight:750!important;letter-spacing:-.015em!important;text-transform:none!important;color:#172235!important;line-height:1.35}
+html[data-theme="light"] .sectionmeta{font-size:12px!important;line-height:1.5;color:#64748b!important;margin-top:4px}
+html[data-theme="light"] .overline{color:#245bd6!important}
+html[data-theme="light"] .btn.lime,
+html[data-theme="light"] .btn.lime:hover,
+html[data-theme="light"] .btn.primary,
+html[data-theme="light"] .searchhero button,
+html[data-theme="light"] .search button,
+html[data-theme="light"] .form button,
+html[data-theme="light"] .walletbtn:not(.connected){background:#245bd6!important;border-color:#245bd6!important;color:#fff!important}
+html[data-theme="light"] .btn.lime:hover,
+html[data-theme="light"] .search button:hover,
+html[data-theme="light"] .form button:hover{background:#174bbd!important}
+html[data-theme="light"] .navitem.active{background:#eaf0fc!important;color:#174bbd!important;box-shadow:inset 3px 0 #245bd6!important}
+html[data-theme="light"] .range button.sel,
+html[data-theme="light"] .tab.active,
+html[data-theme="light"] .tab.selected,
+html[data-theme="light"] [aria-current="page"]{background:#eaf0fc!important;color:#174bbd!important}
+html[data-theme="light"] .navitem,
+html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier(.2,.8,.2,1),color .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s cubic-bezier(.2,.8,.2,1),transform .28s cubic-bezier(.2,.8,.2,1)}
+/* Shared title hierarchy: primary heading first, supporting copy second */
+.pagehead h1,.heading h1{font-size:clamp(30px,3.1vw,36px);font-weight:720;letter-spacing:-.045em;line-height:1.12}
+.pagehead p,.heading p{font-size:14px;line-height:1.7;color:#526174}
+/* Persistent brand/home control and Cloud Sync header action */
+.topbrand{display:flex;align-items:center;justify-content:center;width:36px;height:36px;flex:0 0 36px;border-radius:10px;text-decoration:none;margin-right:13px;transition:background .2s,transform .25s}
+.topbrand:hover{background:#edf3ff;transform:translateY(-1px)}
+.topbrandmark{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#245bd6;color:#fff;font-size:10px;font-weight:850;letter-spacing:-.04em}
+.crumb{font-size:14px!important;font-weight:650;color:#172235!important;margin-right:auto}
+.topactions{gap:9px}
+.cloudsync-trigger{display:inline-flex;align-items:center;gap:7px;border:1px solid #c9d8f5;background:#edf3ff;color:#174bbd;border-radius:8px;padding:8px 11px;font-size:10px;font-weight:750;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,transform .2s}
+.cloudsync-trigger:hover{background:#e1ebff;border-color:#9eb9eb;transform:translateY(-1px)}
+/* Mobile navigation is a right-side floating launcher with a descriptive grid */
+.mobile-nav-fab,.mobile-nav-backdrop{display:none}
+@media(max-width:720px){
+ .mobilemenu{display:none!important}
+ .mobile-nav-fab{display:grid;place-items:center;position:fixed;right:15px;top:50%;transform:translateY(-50%);z-index:10030;width:48px;height:48px;border:1px solid #c9d8f5;border-radius:50%;background:#245bd6;color:#fff;box-shadow:0 8px 24px #173b802b;font-size:22px;cursor:pointer}
+ .mobile-nav-fab span{line-height:1}
+ .mobile-nav-backdrop{display:flex;position:fixed;inset:0;z-index:10025;background:#14213a55;backdrop-filter:blur(5px);align-items:center;justify-content:center;padding:18px}
+ .mobile-nav-panel{position:relative;width:min(560px,100%);max-height:min(82vh,760px);overflow:auto;overscroll-behavior:contain;background:#fff;border:1px solid #dce5f2;border-radius:18px;padding:18px;box-shadow:0 24px 70px #17223530}
+ .mobile-nav-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:15px}
+ .mobile-nav-head b{display:block;font-size:17px;color:#172235}
+ .mobile-nav-head small{display:block;color:#718096;font-size:11px;margin-top:3px}
+ .mobile-nav-head button{width:32px;height:32px;border:0;border-radius:50%;background:#f1f5fb;color:#34445c;font-size:21px}
+ .mobile-nav-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .mobile-nav-card{display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto;align-items:center;column-gap:9px;min-height:78px;padding:11px;border:1px solid #e3e8ef;border-radius:12px;background:#fff;color:#172235;text-decoration:none;transition:background .2s,border-color .2s,transform .2s}
+ .mobile-nav-card:active{transform:scale(.985)}
+ .mobile-nav-card.active{background:#edf3ff;border-color:#b9cdf1}
+ .mobile-nav-icon{grid-row:1/3;display:grid;place-items:center;width:32px;height:32px;border-radius:9px;background:#edf3ff;color:#245bd6;font-size:17px}
+ .mobile-nav-card b{font-size:11px;font-weight:750;align-self:end}
+ .mobile-nav-card small{font-size:9px;line-height:1.4;color:#718096;align-self:start;margin-top:3px}
+ .mobile-nav-fade{position:sticky;bottom:-18px;height:18px;margin-top:-18px;pointer-events:none;background:linear-gradient(transparent,#fff)}
+ .topbar{padding:0 12px}
+ .topbrand{margin-right:7px}
+ .topactions{gap:6px}
+ .cloudsync-trigger{padding:8px 9px}
+ .cloudsync-trigger span{display:none}
+ input,textarea,select,.searchhero input,.search input{font-size:16px!important}
+ .pagehead h1,.heading h1{font-size:31px}
+}
+@media(max-width:390px){.mobile-nav-grid{gap:7px}.mobile-nav-card{padding:9px;grid-template-columns:28px 1fr}.mobile-nav-icon{width:28px;height:28px}.cloudsync-trigger{font-size:9px;padding:8px}}
+@media(prefers-reduced-motion:reduce){.cloudsync-trigger,.mobile-nav-card,.topbrand{transition:none}}
