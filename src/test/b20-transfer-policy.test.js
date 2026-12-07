@@ -84,19 +84,19 @@ test("live B20 preflight accepts the canonical always-allow policy ID zero",asyn
   assert.equal(result.code,"B20_TRANSFER_PREFLIGHT_PASSED");
 });
 
-test("live B20 preflight checks the connected receiver and executor for buys",async()=>{
+test("live B20 preflight checks the connected receiver for buys",async()=>{
   const receiver="0x"+"dd".repeat(20);
   const result=await checkB20TransferPreflight({provider:makePreflightProvider(),tokenAddress,account:receiver,accountRole:"receiver"});
   assert.equal(result.allowed,true);
   assert.equal(result.receiverChecked,true);
   assert.equal(result.senderChecked,false);
-  assert.equal(result.executorChecked,true);
+  assert.equal(result.routeSimulationRequired,true);
   const denied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:receiver}),tokenAddress,account:receiver,accountRole:"receiver"});
   assert.equal(denied.allowed,false);
   assert.equal(denied.role,"receiving wallet");
 });
 
-test("live B20 preflight blocks a paused token and policy-denied sender or executor",async()=>{
+test("live B20 preflight blocks a paused token and policy-denied sender",async()=>{
   const paused=await checkB20TransferPreflight({provider:makePreflightProvider({paused:true}),tokenAddress,account:sender,accountRole:"sender"});
   assert.equal(paused.code,"B20_TRANSFER_PAUSED");
   const senderDenied=await checkB20TransferPreflight({provider:makePreflightProvider({deniedAccount:sender}),tokenAddress,account:sender,accountRole:"sender"});
