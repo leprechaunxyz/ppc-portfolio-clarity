@@ -3,7 +3,7 @@ import AppShell from "./components/AppShell";
 
 export const metadata = {
   title: "PPC — Portfolio Intelligence · Built on Base",
-  description: "Read-only portfolio intelligence for supported tokenized stocks on Base. Map verified holdings, follow issuer developments and review market context.",
+  description: "Live market observations, verified tokenized-stock discovery and read-only portfolio intelligence on Base.",
   applicationName: "PPC Portfolio Clarity",
   metadataBase: new URL("https://ppc-portfolio-clarity.vercel.app"),
   openGraph: {
