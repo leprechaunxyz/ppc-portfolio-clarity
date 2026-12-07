@@ -37,8 +37,8 @@ test("reports when every market batch fails without fabricating observations", (
 
 test("retains prior per-asset observations only for failed batches", () => {
   const prior = { [address]: { address, priceUsd: 10, retrievedAt: "2026-12-07T09:00:00Z" } };
-  const failedBatch = [{ address }];
-  const result = mergeMarketBatchResults([{ status: "rejected", reason: new Error("timeout") }], prior, failedBatch);
+  const failedBatches = [[{ address }]];
+  const result = mergeMarketBatchResults([{ status: "rejected", reason: new Error("timeout") }], prior, failedBatches);
   assert.equal(result.market[address].priceUsd, 10);
   assert.equal(result.failedCount, 1);
 });
