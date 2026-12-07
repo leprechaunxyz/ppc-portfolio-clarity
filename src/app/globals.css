@@ -2664,3 +2664,12 @@ html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier
 }
 @media(max-width:390px){.mobile-nav-grid{gap:7px}.mobile-nav-card{padding:9px;grid-template-columns:28px 1fr}.mobile-nav-icon{width:28px;height:28px}.cloudsync-trigger{font-size:9px;padding:8px}}
 @media(prefers-reduced-motion:reduce){.cloudsync-trigger,.mobile-nav-card,.topbrand{transition:none}}
+
+
+.pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-top:1px solid #e3e8ef}
+.pagination>div{display:flex;align-items:center;gap:5px}
+.pagination button{min-width:30px;height:30px;padding:0 9px;border:1px solid #dce4ee;border-radius:7px;background:#fff;color:#526174;font-size:10px;font-weight:650;transition:background .18s,border-color .18s,color .18s}
+.pagination button:hover:not(:disabled){border-color:#9eb9eb;background:#edf3ff;color:#174bbd}
+.pagination button.active{background:#245bd6;border-color:#245bd6;color:#fff}
+.pagination button:disabled{opacity:.38;cursor:not-allowed}
+@media(max-width:420px){.pagination{padding:11px 10px}.pagination button{min-width:28px;padding:0 7px}}
