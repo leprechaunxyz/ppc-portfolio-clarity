@@ -24,6 +24,7 @@ test("AI chat follows the dark theme and keeps the newest message in view", asyn
   const chat = await readFile(new URL("../app/components/InvestigationChat.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(chat, /className="ppc-ai-chat"/);
+  assert.match(chat, /New chat/);
   assert.match(chat, /bottomRef\.current\?\.scrollIntoView/);
   assert.match(chat, /event\.key==="Enter"&&!event\.shiftKey/);
   assert.match(styles, /html\[data-theme="dark"\] \.content \.page \.ppc-ai-chat/);
