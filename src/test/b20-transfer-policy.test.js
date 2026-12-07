@@ -18,10 +18,10 @@ test("decodes B20 policy denial without guessing the denied role",()=>{
   assert.match(result.message,/sending wallet, route recipient or execution adapter/);
 });
 
-test("resolves exact B20 policy role from canonical scope hashes",()=>{
+test("resolves exact B20 policy role from canonical scope hashes",async()=>{
   const scope=keccak256(toUtf8Bytes("TRANSFER_RECEIVER_POLICY"));
   const data=iface.encodeErrorResult("PolicyForbids",[scope,7n]);
-  const result=decodeB20TransferRevert({data});
+  const result=await decodeB20TransferRevertWithContext({data},{provider:{},tokenAddress:"0x"+"aa".repeat(20)});
   assert.equal(result.scope,"TRANSFER_RECEIVER_POLICY");
   assert.equal(result.role,"route recipient");
   assert.match(result.message,/route recipient policy rejected/);
