@@ -83,7 +83,7 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
 }
 
 export function getRwaCountryFromRequest(requestHeaders) {
-  // Cloudflare overwrites CF-IPCountry at the edge. Do not trust a browser-supplied
-  // country query parameter or client-side country assertion.
+  // The API adapter supplies this value only from Cloudflare Workers request.cf.country.
+  // Do not trust browser-supplied headers, query parameters, or client-side assertions.
   return String(requestHeaders?.["cf-ipcountry"] || "").trim().toUpperCase();
 }
