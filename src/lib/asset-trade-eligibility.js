@@ -13,7 +13,7 @@ export function evaluateRegistryAssetForTrade(asset, now = Date.now()) {
   if (!asset || typeof asset !== "object" || !ADDRESS.test(String(asset.address || "").toLowerCase())) {
     return { allowed:false, code:"ASSET_IDENTITY_INVALID", reason:"The issuer registry did not provide a valid contract address for this asset." };
   }
-  if (!Number.isInteger(Number(asset.decimals)) || Number(asset.decimals) < 0 || Number(asset.decimals) > 36) {
+  if (!/^[0-9]+$/.test(String(asset.decimals ?? "")) || !Number.isInteger(Number(asset.decimals)) || Number(asset.decimals) < 0 || Number(asset.decimals) > 36) {
     return { allowed:false, code:"ASSET_DECIMALS_INVALID", reason:"The token's decimal metadata is unavailable or invalid." };
   }
   if (!Array.isArray(asset.pausedFeatures)) {
