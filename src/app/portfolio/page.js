@@ -37,6 +37,7 @@ export default function PortfolioPage() {
   const [marketError,setMarketError]=useState("");
   const [assetIcons,setAssetIcons]=useState({});
   const [registryAssets,setRegistryAssets]=useState([]);
+  const [registryComplete,setRegistryComplete]=useState(false);
   const [monitoringEnrollment,setMonitoringEnrollment]=useState(null);
   const [monitoringRetry,setMonitoringRetry]=useState(0);
   const monitoringAttemptRef=useRef("");
@@ -48,7 +49,8 @@ export default function PortfolioPage() {
         if(!active)return;
         const next={};
         const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
-        setRegistryAssets(tokens);
+        setRegistryComplete(payload.paginationComplete===true);
+        setRegistryAssets(payload.paginationComplete===true?tokens:[]);
         for(const token of tokens){
           const icon=token?.icon||token?.icon_url;
           if(!icon)continue;
@@ -140,12 +142,13 @@ export default function PortfolioPage() {
         const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
         const session=await sessionResponse.json().catch(()=>({}));
         if(!sessionResponse.ok)throw new Error(session.error||"Cloud Sync session is unavailable.");
-        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,scanComplete:data.scanComplete,demoMode:false});
+        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,registryComplete,scanComplete:data.scanComplete,demoMode:false});
         if(!plan.eligible){
           const messages={
             "cloud-sync-not-authenticated":"Connect Cloud Sync with this wallet to enable automatic monitoring for its portfolio holdings.",
             "wallet-session-mismatch":"The scanned portfolio address does not match the wallet signed into Cloud Sync. No monitoring subscriptions were created.",
-            "no-verified-registry-holdings":"No holding could be matched to one unique verified registry contract. No ticker-only monitoring subscription was created."
+            "no-verified-registry-holdings":"No holding could be matched to one unique verified registry contract. No ticker-only monitoring subscription was created.",
+            "registry-incomplete":"The token registry could not be verified as complete. No holdings were enrolled in monitoring."
           };
           if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
           return;
