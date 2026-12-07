@@ -318,15 +318,15 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       </section>}
 
       {mode==="saved"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Saved Companies</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} tracked</span></div>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>No companies tracked yet. Open Watchlist to search the verified Base registry. Additions appear here and in Money Train automatically.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        <p style={{fontSize:10,color:"#8794a6",marginTop:18}}>The canonical saved-company list is shared with Watchlist and Money Train in this browser.</p>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Watchlist</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} tracked</span></div>
+        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>No companies tracked yet. Open Watchlist to search the verified Base registry. Additions appear in Watchlist and related portfolio views.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <p style={{fontSize:10,color:"#8794a6",marginTop:18}}>The canonical Watchlist is shared across portfolio and research views in this browser.</p>
       </section>}
 
       {mode==="money-train"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Money Train · tracked universe</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} companies</span></div>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Contextual trading · tracked universe</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} companies</span></div>
         <p style={{color:"#64748b",fontSize:11}}>Every company added from Watchlist is mirrored here. This is a tracking queue, not a trade execution or performance ledger.</p>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Your Money Train is empty. Add a supported company in Watchlist to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Your Contextual trading is empty. Add a supported company in Watchlist to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
         <a href="/watchlist" style={{display:"inline-block",marginTop:16,color:"#245bd6",fontSize:11}}>Add companies ↗</a>
       </section>}
 
