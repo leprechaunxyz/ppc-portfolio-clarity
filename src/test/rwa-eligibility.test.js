@@ -90,3 +90,23 @@ test("reads geolocation only from the server-provided header map", () => {
   assert.equal(getRwaCountryFromRequest({ "cf-ipcountry": "" }), "");
   assert.equal(getRwaCountryFromRequest({ "x-country": "GB" }), "");
 });
+
+test("eligibility readiness requires valid country lists and at least one valid issuer asset rule", () => {
+  const base = {
+    RWA_ALLOWED_COUNTRIES: "NG,GB",
+    RWA_BLOCKED_COUNTRIES: "",
+    RWA_ASSET_RULES: JSON.stringify({
+      "0x0000000000000000000000000000000000000001": {
+        allowedCountries: ["NG"],
+        excludedCountries: ["GB"],
+      },
+    }),
+  };
+  assert.equal(isEligibilityPolicyConfigured(base), true);
+  assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ASSET_RULES: "{}" }), false);
+  assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ALLOWED_COUNTRIES: "NG,invalid" }), false);
+  assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_BLOCKED_COUNTRIES: "bad" }), false);
+  assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ASSET_RULES: JSON.stringify({
+    "0x0000000000000000000000000000000000000001": { allowedCountries: [], excludedCountries: [] },
+  }) }), false);
+});
