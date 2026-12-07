@@ -1,3 +1,5 @@
+import { readSession } from "../../../lib/cloud-sync-api.js";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -36,6 +38,11 @@ export async function POST(request) {
       return json({ error: "Invalid request origin." }, 403);
     }
   }
+
+  const authSecret = process.env.PPC_AUTH_SECRET;
+  if (!authSecret) return json({ error: "Wallet sign-in is not configured on this deployment." }, 503);
+  const session = readSession({ headers: { cookie: request.headers.get("cookie") || "" } }, authSecret);
+  if (!session) return json({ error: "Connect your wallet and sign in with Cloud Sync to use PPC AI." }, 401);
 
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return json({ error: "Send a JSON request." }, 415);
