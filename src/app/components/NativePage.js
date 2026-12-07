@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
@@ -14,7 +14,7 @@ function readJSON(key, fallback) {
   catch { return fallback; }
 }
 
-export default function NativePage({ title, eyebrow, description, mode = "saved", hideHeader = false }) {
+export default function NativePage({ title, eyebrow, description, mode = "saved", initialSearchQuery = "", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [items,setItems] = useState([]);
@@ -25,6 +25,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
+  const initialSearchApplied = useRef("");
   const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
@@ -159,9 +160,18 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     if(!window.confirm("Clear this browser's saved companies and investigation notes? This cannot be undone.")) return;
     persistSaved([]);setNotes([]);localStorage.removeItem(NOTES_KEY);setSettingsMessage("Browser workspace data cleared.");
   }
-  async function searchIndependently(event) {
-    event.preventDefault();
-    const query=searchQuery.trim();
+  useEffect(()=>{
+    const query=String(initialSearchQuery||"").trim();
+    if(mode!=="research"||!query||initialSearchApplied.current===query)return;
+    initialSearchApplied.current=query;
+    setSearchQuery(query);
+    searchIndependently({preventDefault(){}},query);
+  },[initialSearchQuery,mode]);
+
+  async function searchIndependently(event, overrideQuery) {
+    event?.preventDefault?.();
+    const query=String(overrideQuery ?? searchQuery).trim();
+    if(overrideQuery !== undefined) setSearchQuery(query);
     if(!query)return;
     setStatus("Searching issuer, filing and asset sources…");
     setItems([]);setFilings([]);setSearchedAsset(null);setReviewSource(null);
@@ -228,12 +238,22 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
         <span style={{color:"#8794a6",fontSize:10}}>No Watchlist entry required</span>
       </form>}
+      {mode==="research"&&searchedAsset&&<section style={panel} aria-label="Selected verified asset">
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
+          <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
+          <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
+            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid #c9d8f5",background:"#edf3ff",color:"#245bd6",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare sell route ↗</a>
+          </div>
+        </div>
+        <p style={{fontSize:10,color:"#64748b",margin:"10px 0 0"}}>Verified Base registry asset · Route availability, eligibility and wallet confirmation are checked in the next step.</p>
+      </section>}
       {mode==="research"&&(items.length>0||filings.length>0)&&<section style={panel} aria-label="Research agent evidence synthesis">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Research agent · evidence synthesis</h2>
           <span style={{fontSize:10,color:"#245bd6"}}>{researchBrief.freshness}</span>
         </div>
-        {searchedAsset&&<div style={{marginTop:12}}><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={34}/></div>}
+        
         <p style={{color:"#526174",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
         <div style={{display:"grid",gap:10}}>
           {researchBrief.findings.map((finding,index)=><article key={(finding.url||finding.title)+index} style={{borderTop:"1px solid #e3e8ef",paddingTop:10}}>
