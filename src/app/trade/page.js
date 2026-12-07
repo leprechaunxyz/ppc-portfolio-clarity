@@ -320,7 +320,7 @@ export default function TradePage() {
     setBusy(true);
     setFirmQuote(null);
     try {
-      const { response, payload } = await postQuote({ ...quoteRequest, mode:"firm" });
+      const { response, payload } = await postQuote({ ...quoteRequest, providerId:quote?.quote?.providerId, mode:"firm" });
       if (response.status === 409 && payload.approvalRequired && payload.approvalSpender) {
         setQuote(current => current ? { ...current, quote:{ ...current.quote, approvalRequired:true, approvalSpender:payload.approvalSpender } } : current);
         throw new Error("The provider requires an exact token allowance before it can issue a firm quote.");
@@ -336,7 +336,13 @@ export default function TradePage() {
   async function confirmSwap() {
     if (!tradingEnabled || !attested || !firmQuote?.transaction || !quoteRequest) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
+    const binding = firmQuote.executionBinding || {};
     const requestMatchesFirmQuote =
+      firmQuote.providerId === "0x" && firmQuote.executionAdapterId === "0x-allowance-holder" && firmQuote.executionSupported === true &&
+      Number(binding.chainId) === 8453 && String(binding.taker || "").toLowerCase() === transactionWallet &&
+      String(binding.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
+      String(binding.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
+      String(binding.sellAmount || "") === String(quoteRequest.sellAmount || "") &&
       firmQuote.chainId === 8453 &&
       String(firmQuote.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
       String(firmQuote.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
