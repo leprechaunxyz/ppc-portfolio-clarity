@@ -221,7 +221,7 @@ export default function TradePanel({ asset, marketQuote }) {
       setQuote(null);
       setStatus("Exact-amount approval confirmed. Request a fresh quote before swapping.");
     } catch (cause) {
-      setError(cause?.shortMessage || cause?.message || "Token approval failed.");
+      setError(formatWalletConnectionError(cause) || "Token approval failed.");
     } finally { setSubmitting(false); }
   }
 
@@ -247,7 +247,7 @@ export default function TradePanel({ asset, marketQuote }) {
       setStatus("Trade confirmed on Base. Transaction: " + tx.hash);
       setQuote(null);
     } catch (cause) {
-      setError(cause?.shortMessage || cause?.message || "The trade was not completed.");
+      setError(formatWalletConnectionError(cause) || "The trade was not completed.");
     } finally { setSubmitting(false); }
   }
 
