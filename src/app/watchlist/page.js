@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import styles from "./watchlist.module.css";
+import styles from "./watchlist.module.css";\nimport Pagination from "../components/Pagination";
 
 const STORAGE_KEY = "ppc-watchlist";
 
@@ -20,7 +20,7 @@ export default function WatchlistPage() {
   const [saved, setSaved] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState("");\n  const [resultsPage,setResultsPage] = useState(1);\n  const [savedPage,setSavedPage] = useState(1);
 
   useEffect(() => {
     setSaved(readSaved());
@@ -60,7 +60,7 @@ export default function WatchlistPage() {
     window.dispatchEvent(new CustomEvent("ppc:watchlist-updated", { detail: next }));
   }, []);
 
-  const savedAddresses = useMemo(() => new Set(saved.map((item) => item.address.toLowerCase())), [saved]);
+  useEffect(()=>setResultsPage(1),[query]);\n  const savedAddresses = useMemo(() => new Set(saved.map((item) => item.address.toLowerCase())), [saved]);
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
@@ -99,30 +99,30 @@ export default function WatchlistPage() {
       {error && <p className={styles.error} role="alert">{error}</p>}
       {query.trim() && <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Search results</h2><span>{loading ? "Loading registry…" : results.length + " matches"}</span></div>
-        {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.map((company) => {
+        {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
             <div><strong>{company.name}</strong><small>{company.symbol} · Verified Base Mainnet contract</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
-        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
+        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}\n        <Pagination total={results.length} page={resultsPage} pageSize={5} onChange={setResultsPage}/>
       </section>}
 
       <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Saved Companies</h2><span>{saved.length} saved on this device</span></div>
-        {saved.length ? saved.map((company) => <div className={styles.row} key={company.address}>
+        {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
           <div><strong>{company.name}</strong><small>{company.symbol} · Base Mainnet verified</small></div>
           <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
-        </div>) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}
+        </div>) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}\n        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
       <section className={styles.panel}>
         <div className={styles.panelHead}><h2>Money Train</h2><span>{saved.length} companies automatically tracked</span></div>
         <div className={styles.syncBadge}>SYNCED TO SAVED COMPANIES</div>
-        {saved.length ? saved.map((company) => <div className={styles.row} key={company.address}>
+        {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
           <div><strong>{company.name}</strong><small>{company.symbol} · Saved company</small></div>
           <span className={styles.saved}>✓ On Money Train</span>
-        </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
+        </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}\n        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
       <footer className={styles.footer}>PPC · Read-only portfolio intelligence on Base</footer>
     </>
