@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const field = { width:"100%", background:"#f5f7fa", border:"1px solid #d2dbe6", color:"#172235", padding:11, borderRadius:8, font:"inherit" };
@@ -47,6 +47,11 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
   const [tradeQuotes,setTradeQuotes] = useState({});
   const [tradeQuoteBusy,setTradeQuoteBusy] = useState({});
   const [tradeQuoteErrors,setTradeQuoteErrors] = useState({});
+  const bottomRef = useRef(null);
+
+  useEffect(()=>{
+    bottomRef.current?.scrollIntoView({behavior:"smooth",block:"end"});
+  },[messages,busy]);
 
   useEffect(()=>{
     let active=true;
@@ -181,7 +186,7 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
     finally{setBusy(false);}
   }
 
-  return <section style={{background:"#fff",border:"1px solid #e3e8ef",marginTop:14,overflow:"hidden"}}>
+  return <section className="ppc-ai-chat" style={{background:"#fff",border:"1px solid #e3e8ef",marginTop:14,overflow:"hidden"}}>
     <header style={{padding:"18px 20px",borderBottom:"1px solid #e3e8ef",display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
       <div><div style={{fontSize:9,letterSpacing:".15em",color:"#245bd6",fontWeight:800}}>PPC AI RESEARCH + TRADING ASSISTANT</div><h2 style={{fontSize:17,margin:"5px 0 2px"}}>Research, then take action</h2><p style={{fontSize:10,color:"#64748b",margin:0}}>Ask research questions or state an explicit trade request. PPC can fetch an indicative route; every approval and swap still requires your wallet confirmation.</p></div>
       <span style={{fontSize:9,color:agentConfigured===false?"#a64b36":"#64748b",border:"1px solid "+(agentConfigured===false?"#efc7bd":"#d2dbe6"),background:agentConfigured===false?"#fff5f1":"#fff",padding:"6px 9px",borderRadius:20}}>{agentConfigured===null?"Checking AI agent…":agentConfigured?"AI ready · "+agentModel:"AI research setup required"}</span>
@@ -234,10 +239,11 @@ export default function InvestigationChat({ companies = [], initialAddress = "" 
         {message.role==="assistant"&&<small style={{display:"block",marginTop:9,color:"#8794a6",fontSize:9}}>{message.generatedAt?new Date(message.generatedAt).toLocaleString():""} · {message.model||"AI analyst"}</small>}
       </article>)}
       {busy&&<div style={{fontSize:10,color:"#64748b",padding:"8px 4px"}}>Reviewing your request and preparing a response…</div>}
+      <div ref={bottomRef} aria-hidden="true" />
     </div>
     {error&&<p role="alert" style={{margin:"0 20px 12px",background:"#fff5f5",border:"1px solid #f0c5c8",color:"#b93845",padding:10,fontSize:10}}>{error}</p>}
     <form onSubmit={send} style={{borderTop:"1px solid #e3e8ef",padding:14,display:"grid",gap:9,background:"#fff"}}>
-      <textarea aria-label="Message the PPC AI assistant" value={draft} onChange={event=>setDraft(event.target.value)} rows={3} maxLength={2000} placeholder="Research a company or describe a trade you want to prepare…" style={{...field,resize:"vertical"}}/>
+      <textarea aria-label="Message the PPC AI assistant" value={draft} onChange={event=>setDraft(event.target.value)} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();if(draft.trim()&&!busy)send(event);}}} rows={3} maxLength={2000} placeholder="Research a company or describe a trade you want to prepare…" style={{...field,resize:"vertical"}}/>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><small style={{fontSize:9,color:"#8794a6"}}>AI research is source-grounded. Trade requests produce indicative quotes only; you approve every transaction in your wallet.</small><button type="submit" disabled={busy||!draft.trim()} style={{...button,opacity:busy||!draft.trim()?0.55:1}}>{busy?"Working…":"Send message →"}</button></div>
     </form>
   </section>;
