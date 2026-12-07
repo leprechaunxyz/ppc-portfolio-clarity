@@ -175,7 +175,7 @@ test("firm quote binding pins provider, Base request, wallet, and verified Allow
   assert.equal(bound.adapterCapabilities.userSignatureRequired,true);
   assert.equal(bound.adapterCapabilities.autonomousExecution,false);
   assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"uniswap",request,env:{ZERO_EX_API_KEY:"configured"}}),/No configured, verified execution adapter/);
-  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request:{...request,taker:"0x0000000000000000000000000000000000000004"},env:{ZERO_EX_API_KEY:"configured"}}),/does not match/);
+  assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request:{...request,sellAmount:"101"},env:{ZERO_EX_API_KEY:"configured"}}),/does not match/);
   assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote:{...quote,transaction:{...quote.transaction,to:buyToken}},providerId:"0x",request,env:{ZERO_EX_API_KEY:"configured"}}),/verified execution adapter/);
   assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request,env:{}}),/No configured, verified execution adapter/);
 });
