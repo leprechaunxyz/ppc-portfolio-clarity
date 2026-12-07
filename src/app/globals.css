@@ -3358,3 +3358,22 @@ html[data-theme="dark"] .theme-switch button.selected{
   .mobile-nav-fab.is-open .hamburger-lines i:nth-child(1),
   .mobile-nav-fab.is-open .hamburger-lines i:nth-child(3){top:9px!important}
 }
+
+
+/* Desktop command bar stays pinned while every workspace route scrolls. */
+@media(min-width:721px){
+  .main{overflow:visible!important;transform:none!important;filter:none!important}
+  .main>.topbar{
+    position:sticky!important;top:0!important;z-index:120!important;
+    align-self:flex-start!important;
+    background:rgba(247,249,252,.96)!important;
+    backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;
+    box-shadow:0 1px 0 rgba(23,34,53,.07)!important;
+  }
+  html[data-theme="dark"] .main>.topbar{background:rgba(11,18,32,.97)!important;border-color:#293b52!important}
+}
+/* Keep the Demo control legible when the workspace is in Dark mode. */
+html[data-theme="dark"] .topbar .topactions>button[aria-pressed]{
+  background:#1a2d4a!important;color:#a9c8ff!important;border-color:#405a7b!important;
+}
+html[data-theme="dark"] .topbar .topactions>button[aria-pressed]:hover{background:#243b60!important}
