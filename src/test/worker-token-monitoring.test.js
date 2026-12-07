@@ -13,3 +13,8 @@ test("scheduled Stock Intelligence Agent monitors token registry and DEX changes
   assert.match(worker, /token_last_checked_at/);
   assert.match(worker, /publishScheduledAlert/);
 });
+
+test("keeps the last known issuer pause and multiplier values when a poll omits them", () => {
+  assert.match(worker, /paused_features=CASE WHEN excluded\.paused_features='null' THEN token_monitoring_state\.paused_features ELSE excluded\.paused_features END/);
+  assert.match(worker, /multiplier=COALESCE\(excluded\.multiplier,token_monitoring_state\.multiplier\)/);
+});
