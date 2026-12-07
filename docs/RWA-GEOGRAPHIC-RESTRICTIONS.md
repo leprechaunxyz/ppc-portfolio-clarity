@@ -26,16 +26,16 @@ The zero address above is a placeholder, not a real supported asset. Replace it 
 
 ## Enforcement behavior
 
-- Country is taken from Cloudflare's `CF-IPCountry` request header; client query parameters and browser assertions are ignored.
+- Country is taken from Cloudflare Workers `request.cf.country` metadata in the server adapter; client-supplied country headers, query parameters and browser assertions are ignored.
 - Unknown geolocation values are blocked.
 - The United States is always blocked.
-- Cuba, Iran, and North Korea are blocked by the built-in conservative country block.
-- Ukraine is blocked at country level because country-only IP geolocation cannot distinguish Crimea, Donetsk, and Luhansk from other Ukrainian regions. This is deliberately over-inclusive until a reliable region-level source is integrated.
+- Cuba, Iran, and North Korea are blocked by the built-in broad-jurisdiction block. OFAC describes broad jurisdiction-based restrictions as applying to Cuba, Iran, North Korea and specified Ukrainian regions; it does not classify all of Ukraine as comprehensively sanctioned.
+- Ukraine is separately blocked at country level because country-only IP geolocation cannot distinguish restricted regions from other Ukrainian regions. This is a conservative technical over-block, not a claim that all of Ukraine is comprehensively sanctioned.
+- Review current official sanctions information before maintaining the operator blocklist: https://ofac.treasury.gov/faqs/10 and https://ofac.treasury.gov/sanctions-programs-and-country-information.
 - The operator may add further country blocks using `RWA_BLOCKED_COUNTRIES`.
 - A country must pass the platform allowlist and the token-specific issuer allowlist, and must not appear in the issuer exclusion list.
 - Policy configuration failures block the quote before any 0x request is made.
 - The live TradePanel first checks the same server policy through `/api/rwa-eligibility`; the 0x quote endpoint independently repeats the check before contacting 0x.
-- The quote handler emits a structured eligibility decision log containing country, asset contract, allow/deny result, reason code, and timestamp; it does not log wallet addresses or raw IP addresses. Configure Cloudflare log retention/Logpush if a durable audit record is required.
 - The quote handler emits a structured eligibility decision log containing country, asset contract, allow/deny result, reason code, and timestamp; it does not log wallet addresses or raw IP addresses. Configure Cloudflare log retention/Logpush if a durable audit record is required.
 
 ## Important limitations and launch gate
