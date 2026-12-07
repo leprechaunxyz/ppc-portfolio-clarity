@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
+import DemoModeToggle from "./DemoModeToggle";
 
 let rememberedSidebarScroll = 0;
 let rememberedSidebarScrollLeft = 0;
@@ -140,7 +141,7 @@ export default function AppShell({ title, children }) {
     <main className="main">
       <div className="topbar">
         <Link className="topbrand" href="/" aria-label="PPC home"><span className="mark">PPC</span></Link>
-        <div className="topactions"><WalletConnect/><CloudSync compact/></div>
+        <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content">{children}</div>
     </main>
