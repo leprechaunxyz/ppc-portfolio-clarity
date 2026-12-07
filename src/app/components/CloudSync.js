@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createCloudSyncClient } from "../../lib/cloud-sync-client";
 import { mergeCloudSyncViewState } from "../../lib/cloud-sync-view-state";
+import Pagination from "./Pagination";
 
 const WATCHLIST_KEY = "ppc-watchlist";
 
@@ -21,7 +22,9 @@ export default function CloudSync({ compact = false }) {
   const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[]});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
-  const [consent,setConsent]=useState(false);\n  const [expanded,setExpanded]=useState(false);
+  const [consent,setConsent]=useState(false);
+  const [expanded,setExpanded]=useState(false);
+  const [alertsPage,setAlertsPage]=useState(1),[watchlistPage,setWatchlistPage]=useState(1);
   const [watchlist,setWatchlist]=useState([]);
   const [preferenceBusy,setPreferenceBusy]=useState(false);
   const [emailDraft,setEmailDraft]=useState("");
@@ -235,7 +238,7 @@ export default function CloudSync({ compact = false }) {
             <b style={{fontSize:10}}>Recent account alerts</b>
             {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
           </div>
-          {sync.alertEvents?.length?sync.alertEvents.slice(0,8).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef",opacity:item.is_read?0.65:1}}>
+          {sync.alertEvents?.length?sync.alertEvents.slice((alertsPage-1)*5,alertsPage*5).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid #e3e8ef",opacity:item.is_read?0.65:1}}>
             <div style={{display:"flex",justifyContent:"space-between",gap:8,alignItems:"start"}}>
               <b style={{fontSize:11}}>{item.symbol} · {item.title}</b>
               {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
@@ -243,11 +246,12 @@ export default function CloudSync({ compact = false }) {
             <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
             {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"#245bd6",fontSize:10,marginTop:4}}>Review source ↗</a>}
           </article>):<p style={muted}>No account alerts have been recorded yet.</p>}
+          <Pagination total={sync.alertEvents?.length||0} page={alertsPage} pageSize={5} onChange={setAlertsPage}/>
         </section>
         <section>
           <b style={{fontSize:10}}>Company alerts</b>
           <p style={muted}>Choose which tracked companies should generate account alerts.</p>
-          {watchlist.length?watchlist.map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
+          {watchlist.length?watchlist.slice((watchlistPage-1)*5,watchlistPage*5).map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
             {item.name} · {item.symbol}
           </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
