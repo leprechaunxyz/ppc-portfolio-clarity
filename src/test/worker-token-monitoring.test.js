@@ -45,3 +45,8 @@ test("exposes Base transfer cursor and error diagnostics in wallet-scoped monito
   assert.match(worker, /x\.last_scanned_block AS transfer_last_scanned_block/);
   assert.match(worker, /x\.error AS transfer_error/);
 });
+
+test("pauses registry and Base transfer monitoring when token pagination is incomplete", () => {
+  assert.match(worker, /payload\.paginationComplete!==true/);
+  assert.match(worker, /Token registry pagination is incomplete; transfer monitoring is paused/);
+});
