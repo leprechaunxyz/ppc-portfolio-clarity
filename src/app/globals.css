@@ -3332,5 +3332,5 @@ html[data-theme="dark"] .theme-switch button.selected{
   .mobilemenu{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:26;width:60px;height:60px;display:grid;place-items:center;border:1px solid #174bbd;border-radius:50%;background:#245bd6;color:#fff;font-size:28px;line-height:1;box-shadow:0 10px 30px #174bbd45,0 0 0 5px #245bd615;transition:transform .2s var(--ease-out),box-shadow .2s}
   .mobilemenu:active{transform:translateX(-50%) scale(.94)}
   .mobilemenu:focus-visible{outline:3px solid #8db3ff;outline-offset:4px}
-  .mobileoverlay.show{z-index:20}
+  .mobileoverlay.show{z-index:9}
 }
