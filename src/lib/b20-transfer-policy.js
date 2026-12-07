@@ -88,9 +88,10 @@ export async function decodeB20TransferRevertWithContext(error, { provider, toke
  * Receiver authorization is route-specific and is checked by exact transaction eth_call.
  * Any unavailable read fails closed.
  */
-export async function checkB20TransferPreflight({ provider, tokenAddress, sender, executor } = {}) {
+export async function checkB20TransferPreflight({ provider, tokenAddress, account, accountRole, executor } = {}) {
   if (!provider || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || "")) ||
-      !/^0x[a-fA-F0-9]{40}$/.test(String(sender || "")) ||
+      !/^0x[a-fA-F0-9]{40}$/.test(String(account || "")) ||
+      !["sender","receiver"].includes(accountRole) ||
       !/^0x[a-fA-F0-9]{40}$/.test(String(executor || ""))) {
     return { allowed:false, code:"B20_POLICY_INPUT_INVALID", reason:"B20 transfer eligibility could not be checked because the token or wallet context is invalid." };
   }
@@ -100,28 +101,27 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, sender
     const transferPaused = B20_PREFLIGHT.decodeFunctionResult("isPaused",pausedRaw)[0];
     if (transferPaused) return {allowed:false,code:"B20_TRANSFER_PAUSED",reason:"The issuer has paused transfers for this Base B20 token. No route can be prepared."};
 
-    const scopeValues = await Promise.all(POLICY_ROLES.slice(0,2).map(async ([getter]) => {
-      const getterData = B20_POLICY_GETTERS.encodeFunctionData(getter);
+    const requiredRoles = [
+      {getter:"TRANSFER_EXECUTOR_POLICY",account:executor,role:"execution adapter"},
+      {getter:accountRole === "sender" ? "TRANSFER_SENDER_POLICY" : "TRANSFER_RECEIVER_POLICY",account,role:accountRole === "sender" ? "sending wallet" : "receiving wallet"}
+    ];
+    const checks = await Promise.all(requiredRoles.map(async item => {
+      const getterData = B20_POLICY_GETTERS.encodeFunctionData(item.getter);
       const scopeRaw = await provider.call({to:tokenAddress,data:getterData});
-      const scope = B20_POLICY_GETTERS.decodeFunctionResult(getter,scopeRaw)[0];
+      const scope = B20_POLICY_GETTERS.decodeFunctionResult(item.getter,scopeRaw)[0];
       const policyData = B20_PREFLIGHT.encodeFunctionData("policyId",[scope]);
       const policyRaw = await provider.call({to:tokenAddress,data:policyData});
       const policyId = B20_PREFLIGHT.decodeFunctionResult("policyId",policyRaw)[0];
-      return {getter,scope,policyId};
-    }));
-    const checks = await Promise.all(scopeValues.map(async (item,index) => {
-      const account = index === 0 ? executor : sender;
-      const authData = POLICY_REGISTRY.encodeFunctionData("isAuthorized",[item.policyId,account]);
+      const authData = POLICY_REGISTRY.encodeFunctionData("isAuthorized",[policyId,item.account]);
       const authRaw = await provider.call({to:POLICY_REGISTRY_ADDRESS,data:authData});
       const authorized = POLICY_REGISTRY.decodeFunctionResult("isAuthorized",authRaw)[0];
-      return {...item,account,authorized};
+      return {...item,scope,policyId,authorized};
     }));
     const denied = checks.find(item => !item.authorized);
     if (denied) {
-      const role = denied.getter === "TRANSFER_EXECUTOR_POLICY" ? "execution adapter" : "sending wallet";
-      return {allowed:false,code:"B20_TRANSFER_POLICY_DENIED",policyId:String(denied.policyId),scope:denied.scope,role,reason:"The issuer's Base B20 " + role + " policy does not authorize this address. No route can be prepared."};
+      return {allowed:false,code:"B20_TRANSFER_POLICY_DENIED",policyId:String(denied.policyId),scope:denied.scope,role:denied.role,reason:"The issuer's Base B20 " + denied.role + " policy does not authorize this address. No route can be prepared."};
     }
-    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",senderChecked:true,executorChecked:true,receiverChecked:false};
+    return {allowed:true,code:"B20_TRANSFER_PREFLIGHT_PASSED",accountRole,senderOrReceiverChecked:true,executorChecked:true};
   } catch {
     return {allowed:false,code:"B20_POLICY_STATE_UNAVAILABLE",reason:"The token's live Base B20 transfer pause or policy state could not be verified. Trading is disabled until the issuer controls can be read."};
   }
