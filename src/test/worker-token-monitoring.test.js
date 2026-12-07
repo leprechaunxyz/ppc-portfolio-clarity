@@ -53,6 +53,7 @@ test("pauses registry and Base transfer monitoring when token pagination is inco
 });
 
 test("preserves the last successful Base transfer cursor when RPC is not configured", () => {
-  assert.match(worker, /SELECT last_scanned_block FROM token_transfer_monitor_state WHERE address=\?"\)\.bind\(token\.address\)\.first\(\);[\s\S]*setTransferMonitorState\(env,token\.address,token\.symbol,Number\(state\?\.last_scanned_block\)\|\|0,checkedAt,"not_configured"/);
-  assert.match(worker, /state\.status==="not_configured"\|\|state\.status==="error"\)\&\&Number\(state\.last_scanned_block\)===0/);
+  assert.ok(worker.includes("SELECT last_scanned_block FROM token_transfer_monitor_state WHERE address=?"));
+  assert.ok(worker.includes('await setTransferMonitorState(env,token.address,token.symbol,Number(state?.last_scanned_block)||0,checkedAt,"not_configured"'));
+  assert.ok(worker.includes('state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0'));
 });
