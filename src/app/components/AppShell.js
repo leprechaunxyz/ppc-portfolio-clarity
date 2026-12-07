@@ -26,7 +26,7 @@ function writeSidebarScroll(element) {
 const NAV = [
   ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
-  ["Markets","/markets","↗","Live prices, liquidity and trading activity for Base stocks"],
+  ["Markets","/markets","↗","Aggregated market prices, liquidity and venue observations"],
   ["Watchlist","/watchlist","＋","Find and track verified companies"],
   ["Signals","/signals","⌁","Issuer events and priority developments"],
   ["Research","/research","⌕","Search company news and source material"],
@@ -136,7 +136,7 @@ export default function AppShell({ title, children }) {
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/watchlist"?"watchlist":href==="/signals"?"signals":href==="/research"?"research":href==="/investigations"?"investigations":href==="/dossiers"?"dossiers":href==="/connections"?"connections":href==="/evidence"?"evidence":href==="/saved-companies"?"saved":href==="/money-train"?"money":"settings"}/></span>{label}</Link>)}
       </div>
-      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · LIVE MARKETS</div><div className="sidehint">Independent market intelligence. Trades require explicit wallet approval.</div></div>
+      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · MARKET DATA</div><div className="sidehint">Independent market intelligence. Wallet access is read-only.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
