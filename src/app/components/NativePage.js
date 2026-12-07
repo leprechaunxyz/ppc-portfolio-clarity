@@ -145,7 +145,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const companyRows = saved.map(company => <div key={company.address} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>
     <div><b>{company.name||company.symbol}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol} · {company.address}</div></div>
     <div style={{display:"flex",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-      <a href={"/portfolio?address="+encodeURIComponent(company.address)} style={{color:"#245bd6",fontSize:10}}>Inspect portfolio ↗</a>
+      <a href={"/portfolio"} style={{color:"#245bd6",fontSize:10}}>Open portfolio scanner ↗</a>
       {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"transparent",border:"1px solid #d2dbe6",color:"#64748b",padding:"6px 9px",fontSize:10}}>Remove</button>}
       {mode==="dossiers"&&<button onClick={()=>selectCompany(company)} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"6px 9px",fontSize:10}}>Open dossier</button>}
     </div>
@@ -221,7 +221,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="connections"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Tracked company network</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} nodes</span></div>
         <p style={{color:"#64748b",fontSize:11}}>A registry-backed map of companies in your tracking universe. Each node is a verified Base token contract; no off-chain ownership or corporate relationship is inferred.</p>
-        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>BASE MAINNET NODE</div><b style={{display:"block",marginTop:8}}>{company.name}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio?address="+encodeURIComponent(company.address)} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect holdings ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Add companies in Watchlist to populate your tracked network.</p>}
+        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>BASE MAINNET NODE</div><b style={{display:"block",marginTop:8}}>{company.name}</b><div style={{color:"#64748b",fontSize:10}}>{company.symbol}</div><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Open portfolio scanner ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Add companies in Watchlist to populate your tracked network.</p>}
       </section>}
 
       {mode==="settings"&&<section style={panel}>
