@@ -49,7 +49,15 @@ export default function OverviewPage() {
       if (active) setStatus(error.message || "Some data sources are unavailable.");
     });
 
-    useEffect(() => {
+
+  return () => {
+      active = false;
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("ppc:watchlist-updated", sync);
+    };
+  }, []);
+
+useEffect(() => {
     let active = true;
     const addresses = [...new Set(saved.map(item => String(item.address || "").toLowerCase()).filter(value => /^0x[a-f0-9]{40}$/.test(value)))];
     if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Save companies to see their live market coverage"); return () => { active = false; }; }
@@ -73,12 +81,6 @@ export default function OverviewPage() {
   const marketCoveragePct = saved.length ? marketCoverage/saved.length*100 : 0;
   const trackedQuotes = saved.map(item=>({ ...item, quote:marketQuotes[String(item.address||"").toLowerCase()] })).filter(item=>Number(item.quote?.priceUsd)>0).slice(0,5);
 
-  return () => {
-      active = false;
-      window.removeEventListener("storage", sync);
-      window.removeEventListener("ppc:watchlist-updated", sync);
-    };
-  }, []);
 
   return (
     <>
