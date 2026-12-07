@@ -52,6 +52,7 @@ export default function TradePage() {
   const [approvalHash, setApprovalHash] = useState("");
   const [swapHash, setSwapHash] = useState("");
   const [swapStatus, setSwapStatus] = useState("");
+  const [portfolioSync, setPortfolioSync] = useState(null);
   const [activity, setActivity] = useState([]);
   const [activityOwner, setActivityOwner] = useState("");
   const [activityRefreshing, setActivityRefreshing] = useState(false);
@@ -228,6 +229,7 @@ export default function TradePage() {
     setApprovalHash("");
     setSwapHash("");
     setSwapStatus("");
+    setPortfolioSync(null);
   }
 
   async function postQuote(body) {
@@ -410,6 +412,23 @@ export default function TradePage() {
       updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
       setSwapStatus("confirmed");
       setFirmQuote(null);
+      setPortfolioSync({ status:"refreshing", message:"Swap confirmed. Reconciling the wallet's Base holdings…" });
+      try {
+        const portfolioResponse = await fetch("/api/portfolio?address=" + encodeURIComponent(transactionWallet), { cache:"no-store" });
+        const portfolioPayload = await portfolioResponse.json().catch(() => ({}));
+        if (!portfolioResponse.ok) throw new Error(portfolioPayload.error || portfolioPayload.message || "Portfolio scan unavailable.");
+        if (String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
+          setPortfolioSync({ status:"wallet-changed", message:"Swap confirmed for the previous wallet. Reconnect it to view refreshed holdings." });
+        } else if (portfolioPayload.scanComplete !== true) {
+          setPortfolioSync({ status:"partial", message:"Swap confirmed. Portfolio scan returned partial data; refresh the Portfolio workspace to review remaining reads." });
+        } else {
+          const holdings = Array.isArray(portfolioPayload.holdings) ? portfolioPayload.holdings : [];
+          setPortfolioSync({ status:"complete", message:"Portfolio reconciled after confirmation · " + holdings.length + " supported holdings detected.", holdingsCount:holdings.length });
+          window.dispatchEvent(new CustomEvent("ppc:portfolio-refresh", { detail:{ walletAddress:transactionWallet, transactionHash:transaction.hash } }));
+        }
+      } catch (syncError) {
+        setPortfolioSync({ status:"unavailable", message:"Swap confirmed, but the portfolio refresh could not complete: " + (syncError.message || "scan unavailable") });
+      }
     } catch (cause) {
       setError(cause.message || "The swap was not submitted or confirmed.");
     } finally { setSwapBusy(false); }
@@ -522,6 +541,11 @@ export default function TradePage() {
       <p style={{fontSize:10,color:"#64748b",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
       <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"#287449",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
       <p style={{fontSize:9,color:"#718096",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
+    </section>}
+
+    {portfolioSync&&<section role="status" style={{...shell,borderColor:portfolioSync.status==="complete"?"#b8d9c3":"#e3e8ef"}}>
+      <b style={{fontSize:11,color:portfolioSync.status==="complete"?"#287449":"#526174"}}>Post-trade portfolio reconciliation</b>
+      <p style={{fontSize:10,color:"#64748b",lineHeight:1.7,marginBottom:0}}>{portfolioSync.message}</p>
     </section>}
 
     {swapHash&&<section style={{...shell,borderColor:"#b8d9c3"}}>
