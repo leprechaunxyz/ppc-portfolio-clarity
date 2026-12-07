@@ -79,7 +79,7 @@ test("Markets hands verified assets into Research and contextual route preparati
   assert.match(markets, /\/intelligence\?tab=research&q=/);
   assert.match(intelligencePage, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery/);
-  assert.match(nativePage, /searchIndependently\(\{preventDefault\(\)\},query\)/);
+  assert.match(nativePage, /searchIndependently\(\{preventDefault\(\)\{\}\},query\)/);
   assert.match(nativePage, /Prepare buy route/);
   assert.match(nativePage, /Prepare sell route/);
   assert.match(nativePage, /\/trade\?assetAddress=/);
