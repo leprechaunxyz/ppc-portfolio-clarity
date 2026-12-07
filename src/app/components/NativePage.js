@@ -223,6 +223,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       setResearchMeta({partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics});
       setStatus(partial?"Partial results: "+(failures.join(", ")||"some research sources")+" unavailable or incomplete.":"Search completed independently of Watchlist.");
     } catch(error) {
+      setResearchMeta({partial:true,error:error?.message||"Source request failed",diagnostics:{}});
       setStatus(error.message||"Search is temporarily unavailable.");
     }
   }
