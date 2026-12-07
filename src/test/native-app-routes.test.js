@@ -55,6 +55,6 @@ test("AI Workspace is a conversational interface backed by a server-only API rou
   assert.match(chat, /Watchlist is optional/);
   assert.match(api, /process\.env\.OPENAI_API_KEY/);
   assert.match(api, /Cross-origin requests are not allowed/);
-  assert.match(api, /never invent current prices/);
+  assert.match(api, /Never invent current prices/);
   assert.match(api, /never claim to have connected a wallet/);
 });
