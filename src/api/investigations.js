@@ -1,6 +1,7 @@
 const DEFAULT_MODEL = process.env.OPENAI_MODEL || "gpt-4.1-mini";
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
+  if (req.method === "GET") return res.status(200).json({ configured: Boolean(process.env.OPENAI_API_KEY), model: DEFAULT_MODEL });
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   if (!process.env.OPENAI_API_KEY) {
     return res.status(503).json({ error: "The investigation agent is not configured yet. Add OPENAI_API_KEY to the preview runtime before running AI investigations." });
