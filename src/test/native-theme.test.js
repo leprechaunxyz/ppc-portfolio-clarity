@@ -6,6 +6,8 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   const layout = await readFile(new URL("../app/layout.js", import.meta.url), "utf8");
   const shell = await readFile(new URL("../app/components/AppShell.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+  const landing = await readFile(new URL("../app/page.js", import.meta.url), "utf8");
+  const landingStyles = await readFile(new URL("../app/landing.module.css", import.meta.url), "utf8");
 
   assert.match(layout, /<html lang="en" data-theme="light">/);
   assert.ok(shell.includes('localStorage.getItem("ppc:theme")'));
@@ -20,4 +22,8 @@ test("workspace theme toggle persists and switches both light and dark modes", a
   assert.match(styles, /@media\(max-width:720px\)\{[\s\S]*?position:sticky;position:-webkit-sticky;top:0;z-index:40/);
   assert.ok(styles.includes('html[data-theme="light"] .theme-toggle'));
   assert.ok(styles.includes('html[data-theme="dark"] .theme-toggle'));
+  assert.ok(landing.includes("function toggleTheme()"));
+  assert.ok(landing.includes("className={styles.themeToggle}"));
+  assert.ok(landing.includes("ppc:theme-changed"));
+  assert.ok(landingStyles.includes(':global(html[data-theme="dark"]) .home'));
 });
