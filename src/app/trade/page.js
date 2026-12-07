@@ -266,8 +266,7 @@ export default function TradePage() {
         provider,
         tokenAddress:asset.address,
         account:signerAddress,
-        accountRole:side === "buy" ? "receiver" : "sender",
-        executor:BASE_ALLOWANCE_HOLDER
+        accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy could not be verified.");
       const sellAmount = parseUnits(amount, amountDecimals);
