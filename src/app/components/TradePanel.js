@@ -264,7 +264,7 @@ export default function TradePanel({ asset, marketQuote }) {
     </div>
     <div className={styles.tradeForm}>
       <label htmlFor="trade-amount">{side === "buy" ? "Spend amount (USDC)" : "B20 token amount (" + asset.symbol + ")"}</label>
-      <input id="trade-amount" inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} placeholder={side === "buy" ? "e.g. 25.00" : "e.g. 0.1"} disabled={loading || submitting}/>
+      <input id="trade-amount" inputMode="decimal" value={amount} onChange={event => { const next = event.target.value; setAmount(next); if (quote) setStatus("Amount changed. Request a fresh firm quote before continuing."); setQuote(null); setDemoPreview(null); setError(""); }} placeholder={side === "buy" ? "e.g. 25.00" : "e.g. 0.1"} disabled={loading || submitting}/>
       <div className={styles.tradeMeta}>
         <span>Observed pool price: {marketQuote?.priceUsd ? money(marketQuote.priceUsd) : "Unavailable"}</span>
         <span>Wallet: {walletAddress ? walletAddress.slice(0, 6) + "…" + walletAddress.slice(-4) : "Not connected"}</span>
