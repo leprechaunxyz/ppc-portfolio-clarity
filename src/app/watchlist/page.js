@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import styles from "./watchlist.module.css";\nimport Pagination from "../components/Pagination";
+import styles from "./watchlist.module.css";
+import Pagination from "../components/Pagination";
 
 const STORAGE_KEY = "ppc-watchlist";
 
@@ -20,7 +21,9 @@ export default function WatchlistPage() {
   const [saved, setSaved] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");\n  const [resultsPage,setResultsPage] = useState(1);\n  const [savedPage,setSavedPage] = useState(1);
+  const [notice, setNotice] = useState("");
+  const [resultsPage,setResultsPage] = useState(1);
+  const [savedPage,setSavedPage] = useState(1);
 
   useEffect(() => {
     setSaved(readSaved());
@@ -60,7 +63,8 @@ export default function WatchlistPage() {
     window.dispatchEvent(new CustomEvent("ppc:watchlist-updated", { detail: next }));
   }, []);
 
-  useEffect(()=>setResultsPage(1),[query]);\n  const savedAddresses = useMemo(() => new Set(saved.map((item) => item.address.toLowerCase())), [saved]);
+  useEffect(()=>setResultsPage(1),[query]);
+  const savedAddresses = useMemo(() => new Set(saved.map((item) => item.address.toLowerCase())), [saved]);
   const results = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return [];
@@ -105,7 +109,8 @@ export default function WatchlistPage() {
             <div><strong>{company.name}</strong><small>{company.symbol} · Verified Base Mainnet contract</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
-        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}\n        <Pagination total={results.length} page={resultsPage} pageSize={5} onChange={setResultsPage}/>
+        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
+        <Pagination total={results.length} page={resultsPage} pageSize={5} onChange={setResultsPage}/>
       </section>}
 
       <section className={styles.panel}>
@@ -113,7 +118,8 @@ export default function WatchlistPage() {
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
           <div><strong>{company.name}</strong><small>{company.symbol} · Base Mainnet verified</small></div>
           <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
-        </div>) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}\n        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
+        </div>) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}
+        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
       <section className={styles.panel}>
@@ -122,7 +128,8 @@ export default function WatchlistPage() {
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => <div className={styles.row} key={company.address}>
           <div><strong>{company.name}</strong><small>{company.symbol} · Saved company</small></div>
           <span className={styles.saved}>✓ On Money Train</span>
-        </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}\n        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
+        </div>) : <p className={styles.empty}>Your Money Train is empty. Add a company above and it will appear here automatically.</p>}
+        <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
       <footer className={styles.footer}>PPC · Read-only portfolio intelligence on Base</footer>
     </>
