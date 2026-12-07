@@ -37,6 +37,20 @@ function parseBody(body) {
   return {};
 }
 
+function isTrustedMutationOrigin(req) {
+  const origin = String(req.headers?.origin || "");
+  const host = String(req.headers?.host || "").trim().toLowerCase();
+  if (!origin || !host) return false;
+  try {
+    const parsed = new URL(origin);
+    const localDevelopment = ["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname);
+    return parsed.host.toLowerCase() === host &&
+      (parsed.protocol === "https:" || (localDevelopment && parsed.protocol === "http:"));
+  } catch {
+    return false;
+  }
+}
+
 export function buildSignInMessage({ address, nonce, issuedAt, expiresAt }) {
   return [
     "PPC Portfolio Clarity — Cloud Sync Sign-In",
@@ -156,6 +170,9 @@ export function createCloudSyncApiHandler({
     if (!["GET", "POST", "DELETE"].includes(method)) {
       res.setHeader("allow", "GET, POST, DELETE, OPTIONS");
       return send(res, 405, { error: "Method not allowed" });
+    }
+    if (method !== "GET" && !isTrustedMutationOrigin(req)) {
+      return send(res, 403, { error: "Cloud Sync rejected a cross-origin or unverified mutation request." });
     }
 
     const config = getWorkerConfig(env);
