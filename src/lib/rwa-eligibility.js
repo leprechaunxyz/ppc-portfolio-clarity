@@ -8,6 +8,12 @@ function parseCountryList(value) {
   return [...new Set(value.map((entry) => String(entry || "").trim().toUpperCase()).filter((entry) => /^[A-Z]{2}$/.test(entry)))];
 }
 
+function parseCountryCodes(value) {
+  const entries = String(value || "").split(",").map((entry) => entry.trim().toUpperCase()).filter(Boolean);
+  if (!entries.every((entry) => /^[A-Z]{2}$/.test(entry))) return null;
+  return [...new Set(entries)];
+}
+
 function isCountryArray(value, allowEmpty = true) {
   return Array.isArray(value) && (allowEmpty || value.length > 0) && value.every((entry) => /^[A-Z]{2}$/.test(String(entry || "").trim().toUpperCase()));
 }
@@ -29,12 +35,18 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
     return { allowed: false, code: "GEOLOCATION_UNAVAILABLE", reason: "Your jurisdiction could not be verified. RWA access is unavailable." };
   }
 
-  const operatorBlockedCountries = parseCountryList(String(env.RWA_BLOCKED_COUNTRIES || "").split(","));
+  const operatorBlockedCountries = parseCountryCodes(env.RWA_BLOCKED_COUNTRIES);
+  if (operatorBlockedCountries === null) {
+    return { allowed: false, code: "BLOCKLIST_POLICY_INVALID", reason: "RWA access is disabled because the operator jurisdiction blocklist is invalid." };
+  }
   if (country === "US" || COMPREHENSIVELY_RESTRICTED_COUNTRIES.has(country) || operatorBlockedCountries.includes(country)) {
     return { allowed: false, code: "RESTRICTED_JURISDICTION", reason: "RWA access is unavailable in this jurisdiction." };
   }
 
-  const platformCountries = parseCountryList(String(env.RWA_ALLOWED_COUNTRIES || "").split(","));
+  const platformCountries = parseCountryCodes(env.RWA_ALLOWED_COUNTRIES);
+  if (platformCountries === null) {
+    return { allowed: false, code: "PLATFORM_POLICY_INVALID", reason: "RWA access is disabled because the platform jurisdiction allowlist is invalid." };
+  }
   if (!platformCountries.length) {
     return { allowed: false, code: "PLATFORM_POLICY_NOT_CONFIGURED", reason: "RWA access is disabled until the platform jurisdiction policy is configured." };
   }
