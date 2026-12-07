@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install dependencies and run validation
+        run: npm install --no-audit --no-fund && npm run check && npm test
+
       - name: Initialize vinext for Cloudflare and run compatibility scan
         run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
 
