@@ -81,6 +81,7 @@ export default function PortfolioPage() {
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
   useEffect(() => {
     let active = true;
+    let firstLoad = true;
     if (!data || demoMode) {
       setMarketQuotes({});
       setMarketError("");
@@ -93,30 +94,36 @@ export default function PortfolioPage() {
       setMarketLoading(false);
       return () => { active = false; };
     }
-    setMarketLoading(true);
-    setMarketError("");
     const batches = [];
     for (let index = 0; index < addresses.length; index += 30) batches.push(addresses.slice(index, index + 30));
-    Promise.all(batches.map(async batch => {
-      const response = await fetch("/api/market?addresses=" + encodeURIComponent(batch.join(",")), { cache: "no-store" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "Live market quotes are unavailable.");
-      return Array.isArray(payload.pairs) ? payload.pairs : [];
-    })).then(groups => {
-      if (!active) return;
-      const next = {};
-      for (const pair of groups.flat()) {
-        const key = String(pair.address || "").toLowerCase();
-        if (!key) continue;
-        if (!next[key] || Number(pair.liquidityUsd || 0) > Number(next[key].liquidityUsd || 0)) next[key] = pair;
+    const loadQuotes = async () => {
+      if (firstLoad) setMarketLoading(true);
+      setMarketError("");
+      try {
+        const groups = await Promise.all(batches.map(async batch => {
+          const response = await fetch("/api/market?addresses=" + encodeURIComponent(batch.join(",")), { cache: "no-store" });
+          const payload = await response.json();
+          if (!response.ok) throw new Error(payload.error || "Live market quotes are unavailable.");
+          return Array.isArray(payload.pairs) ? payload.pairs : [];
+        }));
+        if (!active) return;
+        const next = {};
+        for (const pair of groups.flat()) {
+          const key = String(pair.address || "").toLowerCase();
+          if (!key) continue;
+          if (!next[key] || Number(pair.liquidityUsd || 0) > Number(next[key].liquidityUsd || 0)) next[key] = pair;
+        }
+        setMarketQuotes(next);
+      } catch (cause) {
+        if (active) setMarketError(cause.message || "Live market quotes could not be loaded.");
+      } finally {
+        if (active && firstLoad) setMarketLoading(false);
+        firstLoad = false;
       }
-      setMarketQuotes(next);
-    }).catch(cause => {
-      if (active) setMarketError(cause.message || "Live market quotes could not be loaded.");
-    }).finally(() => {
-      if (active) setMarketLoading(false);
-    });
-    return () => { active = false; };
+    };
+    loadQuotes();
+    const timer = window.setInterval(loadQuotes, 60_000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [data, demoMode]);
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
   const hasPricedHolding=holdings.some(h=>h.referenceValue!==null&&h.referenceValue!==undefined);
