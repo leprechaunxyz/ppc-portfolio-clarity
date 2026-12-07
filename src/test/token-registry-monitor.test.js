@@ -50,3 +50,35 @@ test("does not interpret missing market data as a 100 percent liquidity or price
   const current = { liquidityUsd:null, marketPriceUsd:null };
   assert.deepEqual(compareTokenRegistrySnapshots(previous, current), []);
 });
+
+
+test("preserves unknown issuer pause and multiplier metadata instead of treating it as clear or one", () => {
+  const unknown = normalizeTokenRegistrySnapshot({
+    address: token.address,
+    symbol: token.symbol,
+    total_supply: token.total_supply,
+  });
+  assert.equal(unknown.pausedFeatures, null);
+  assert.equal(unknown.multiplier, null);
+
+  const changes = compareTokenRegistrySnapshots(
+    { paused_features: "[\\"transfer\\"]", multiplier: "2" },
+    { pausedFeatures: unknown.pausedFeatures, multiplier: unknown.multiplier },
+  );
+  assert.equal(changes.some(item => item.type === "Issuer control change"), false);
+  assert.equal(changes.some(item => item.type === "Asset multiplier change"), false);
+});
+
+test("only reports pause clearance when the current issuer pause list is explicitly known", () => {
+  const unknownChanges = compareTokenRegistrySnapshots(
+    { paused_features: "[\\"transfer\\"]" },
+    { pausedFeatures: null },
+  );
+  assert.equal(unknownChanges.some(item => item.type === "Issuer control change"), false);
+
+  const knownClearance = compareTokenRegistrySnapshots(
+    { paused_features: "[\\"transfer\\"]" },
+    { pausedFeatures: [] },
+  );
+  assert.ok(knownClearance.some(item => item.type === "Issuer control change" && item.priority === "Standard review"));
+});
