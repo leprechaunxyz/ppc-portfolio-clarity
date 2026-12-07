@@ -233,7 +233,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11}}>Base Mainnet · Read-only</div></article>
         </div>
         <p style={{color:"#64748b",fontSize:11}}>Saved companies and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
-        <button onClick={clearLocalData} style={{...btn,background:"#2a1716",color:"#ed8d86",borderColor:"#7d3e39"}}>Clear browser workspace data</button>
+        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"#b93845",borderColor:"#efc5ca"}}>Clear browser workspace data</button>
         {settingsMessage&&<p role="status" style={{color:"#245bd6",fontSize:11}}>{settingsMessage}</p>}
       </section>}
 
