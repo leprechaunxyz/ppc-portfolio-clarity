@@ -34,6 +34,13 @@ async function readBaseContract(to, data) {
   throw new Error("Base Mainnet contract verification failed: " + (lastError?.message || "RPC unavailable"));
 }
 
+function formatWad(value) {
+  const scale = 10n ** 18n;
+  const whole = value / scale;
+  const fraction = (value % scale).toString().padStart(18, "0").replace(/0+$/, "");
+  return fraction ? whole.toString() + "." + fraction : whole.toString();
+}
+
 async function loadToken(address) {
   const tokens = [];
   let pageToken = null;
@@ -57,18 +64,21 @@ async function loadToken(address) {
   }
   const pausedFeatures = Array.isArray(token.paused_features) ? token.paused_features : [];
   if (pausedFeatures.length) throw new Error("This token has an issuer-reported paused feature. Trading is disabled until its status is reviewed.");
-  const [supplyResult, decimalsResult] = await Promise.all([
+  const [supplyResult, decimalsResult, multiplierResult] = await Promise.all([
     readBaseContract(token.contract_address, "0x18160ddd"),
     readBaseContract(token.contract_address, "0x313ce567"),
+    readBaseContract(token.contract_address, "0x1b3ed722"),
   ]);
-  if (!/^0x[0-9a-f]{64}$/i.test(supplyResult) || !/^0x[0-9a-f]{64}$/i.test(decimalsResult)) {
+  if (!/^0x[0-9a-f]{64}$/i.test(supplyResult) || !/^0x[0-9a-f]{64}$/i.test(decimalsResult) || !/^0x[0-9a-f]{64}$/i.test(multiplierResult)) {
     throw new Error("Onchain token metadata could not be verified; trading is disabled.");
   }
   const supply = BigInt(supplyResult);
   const onchainDecimals = Number(BigInt(decimalsResult));
+  const onchainMultiplier = BigInt(multiplierResult);
   if (supply <= 0n) throw new Error("This registered token has no verified positive onchain supply and is not tradeable.");
   if (onchainDecimals !== Number(token.decimals)) throw new Error("Registry and onchain token decimals do not match. Trading is disabled.");
-  return token;
+  if (onchainMultiplier <= 0n) throw new Error("The B20 share multiplier could not be verified. Trading is disabled.");
+  return { ...token, multiplier: formatWad(onchainMultiplier) };
 }
 
 export default async function handler(req, res) {
@@ -131,7 +141,7 @@ export default async function handler(req, res) {
     return res.status(200).json({
       chainId: 8453,
       side,
-      asset: { address: token.contract_address, symbol: token.symbol, name: token.name, decimals: Number(token.decimals) },
+      asset: { address: token.contract_address, symbol: token.symbol, name: token.name, decimals: Number(token.decimals), multiplier: token.multiplier },
       quote: {
         sellToken: payload.sellToken,
         buyToken: payload.buyToken,
