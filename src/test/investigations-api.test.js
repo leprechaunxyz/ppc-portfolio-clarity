@@ -135,7 +135,7 @@ test("AI research fails closed when durable usage protection is unavailable", as
     await handler({
       method: "POST",
       url: "https://ppc.example/api/investigations",
-      headers: { host: "ppc.example", "x-forwarded-proto": "https", "cf-connecting-ip": "203.0.113.5" },
+      headers: { host: "ppc.example", "x-forwarded-host": "ppc.example", "x-forwarded-proto": "https", origin: "https://ppc.example", "cf-connecting-ip": "203.0.113.5" },
       body: { company: "Example issuer", question: "What should I verify?" },
     }, res);
     assert.equal(res.statusCode, 503);
