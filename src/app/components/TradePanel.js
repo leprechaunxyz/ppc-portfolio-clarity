@@ -29,6 +29,7 @@ function money(value) {
 
 export default function TradePanel({ asset, marketQuote }) {
   const [demoMode, setDemoMode] = useState(true);
+  const [eligibility, setEligibility] = useState({ loading: true, allowed: false, message: "Checking RWA eligibility…" });
   const [kit, setKit] = useState(null);
   const [walletProvider, setWalletProvider] = useState(null);
   const [walletAddress, setWalletAddress] = useState("");
@@ -73,6 +74,27 @@ export default function TradePanel({ asset, marketQuote }) {
       if (typeof unsubscribeProviders === "function") unsubscribeProviders();
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    if (demoMode) {
+      setEligibility({ loading: false, allowed: true, message: "Demo simulations do not route RWA trades." });
+      return () => { active = false; };
+    }
+    if (!asset?.address) {
+      setEligibility({ loading: false, allowed: false, message: "Select a verified asset to check eligibility." });
+      return () => { active = false; };
+    }
+    setEligibility({ loading: true, allowed: false, message: "Checking RWA eligibility…" });
+    fetch("/api/rwa-eligibility?asset=" + encodeURIComponent(asset.address), { cache: "no-store" })
+      .then(async response => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Eligibility could not be verified.");
+        if (active) setEligibility({ loading: false, allowed: payload.allowed === true, message: payload.message || "RWA eligibility could not be verified." });
+      })
+      .catch(cause => active && setEligibility({ loading: false, allowed: false, message: cause.message || "Eligibility could not be verified. Live routing is disabled." }));
+    return () => { active = false; };
+  }, [asset?.address, demoMode]);
 
   useEffect(() => {
     setQuote(null);
@@ -125,6 +147,7 @@ export default function TradePanel({ asset, marketQuote }) {
     setQuote(null);
     setDemoPreview(null);
     if (!amount.trim()) { setError("Enter an amount first."); return; }
+    if (!demoMode && (eligibility.loading || !eligibility.allowed)) { setError(eligibility.message || "RWA routing is not available in your jurisdiction."); return; }
     if (demoMode) {
       const entered = Number(amount);
       const observedPrice = Number(marketQuote?.priceUsd);
@@ -210,6 +233,7 @@ export default function TradePanel({ asset, marketQuote }) {
       <button type="button" className={styles.closeTrade} onClick={() => window.dispatchEvent(new CustomEvent("ppc:close-trade-panel"))}>Close</button>
     </div>
     {demoMode && <p className={styles.demoWarning}>Demo Mode is ON. Simulations use the latest observed DEX pool price. They do not change balances, request approvals, connect a wallet or submit transactions.</p>}
+    {!demoMode && !eligibility.allowed && <p className={styles.demoWarning} role="alert">{eligibility.loading ? "Checking RWA eligibility…" : eligibility.message + " Live trading is disabled."}</p>}
     <div className={styles.tradeModes}>
       <button type="button" className={side === "buy" ? styles.modeActive : ""} onClick={() => setSide("buy")}>Buy</button>
       <button type="button" className={side === "sell" ? styles.modeActive : ""} onClick={() => setSide("sell")}>Sell</button>
@@ -222,7 +246,7 @@ export default function TradePanel({ asset, marketQuote }) {
         <span>Wallet: {walletAddress ? walletAddress.slice(0, 6) + "…" + walletAddress.slice(-4) : "Not connected"}</span>
       </div>
       {walletAddress && <div className={styles.tradeMeta}><span>Network: {chainId === 8453 ? "Base Mainnet" : chainId ? "Wrong network" : "Checking…"}</span><span>Execution: user-signed only</span></div>}
-      <button type="button" className={styles.quoteButton} onClick={requestQuote} disabled={loading || submitting || (demoMode ? !marketQuote?.priceUsd : !walletAddress || chainId !== 8453)}>{demoMode ? "Simulate " + side : loading ? "Requesting firm quote…" : "Get firm quote"}</button>
+      <button type="button" className={styles.quoteButton} onClick={requestQuote} disabled={loading || submitting || (demoMode ? !marketQuote?.priceUsd : eligibility.loading || !eligibility.allowed || !walletAddress || chainId !== 8453)}>{demoMode ? "Simulate " + side : loading ? "Requesting firm quote…" : "Get firm quote"}</button>
       {!walletAddress && !demoMode && <button type="button" className={styles.walletButton} onClick={openWallet}>Connect wallet</button>}
     </div>
 
