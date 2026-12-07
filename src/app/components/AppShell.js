@@ -48,6 +48,9 @@ export default function AppShell({ title, children }) {
     rememberedSidebarScroll = restoreTo;
   }, [isWorkspace]);
   useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
+  useEffect(() => {
     const content = document.querySelector(".content");
     if (!content) return;
     const targets = content.querySelectorAll(":scope > *, .metric, .panel, .status, .overviewgrid > *, .intelitem");
