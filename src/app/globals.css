@@ -2679,3 +2679,7 @@ html[data-theme="light"] .navitem:before{transition:background .28s cubic-bezier
 .navicon-svg{display:block;width:17px;height:17px}
 .mobile-nav-icon .navicon-svg{width:18px;height:18px}
 .mobile-nav-card.active .mobile-nav-icon{background:#245bd6;color:#fff}
+
+
+html[data-theme="light"] .headmeta{text-align:left!important;align-self:flex-start!important}
+html[data-theme="light"] .pagehead{align-items:flex-start}
