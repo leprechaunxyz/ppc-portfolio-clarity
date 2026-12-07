@@ -4,7 +4,7 @@ import { normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-qu
 
 const sellToken = "0x0000000000000000000000000000000000000001";
 const buyToken = "0x0000000000000000000000000000000000000002";
-const spender = "0x0000000000000000000000000000000000000003";
+const spender = "0x0000000000001ff3684f28c67538d4d072c22734";
 const payload = {
   liquidityAvailable: true,
   allowanceTarget: spender,
@@ -60,6 +60,12 @@ test("rejects a minimum output greater than the quoted output", () => {
 
 test("rejects an allowance target that does not match the provider spender", () => {
   assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{ ...payload.issues, allowance:{ actual:"0", spender:buyToken } } }, { sellToken, buyToken }), /does not match/);
+});
+
+test("rejects any approval spender other than the official Base AllowanceHolder", () => {
+  const untrusted = "0x0000000000000000000000000000000000000003";
+  assert.throws(() => normalizeZeroExPrice({ ...payload, allowanceTarget:untrusted, issues:{...payload.issues,allowance:{actual:"0",spender:untrusted}} }, {sellToken,buyToken}), /unrecognized Base AllowanceHolder/);
+  assert.throws(() => normalizeZeroExFirmQuote({ ...payload, allowanceTarget:untrusted, issues:{...payload.issues,allowance:null}, zid:"z", transaction:{to:untrusted,data:"0x1234",value:"0",gas:"180000",gasPrice:"1000000"} }, {sellToken,buyToken,sellAmount:"1000000"}), /unrecognized Base AllowanceHolder|valid AllowanceHolder/);
 });
 
 test("normalizes a firm quote only when it is validated and ready for user signature", () => {
