@@ -17,7 +17,7 @@ test("ordinary research, advice questions and negated instructions never become 
 });
 
 test("explicit buy instruction becomes a non-executable trade proposal", () => {
-  const intent = classifyAgentIntent("Buy $200 worth of NVIDIA for me using the best route and USDC");
+  const intent = classifyAgentIntent("Buy $200 worth of NVIDIA for me using USDC via the best route");
   assert.equal(intent.kind, "prepare_trade");
   assert.equal(intent.side, "buy");
   assert.deepEqual(intent.amount, { value: "200", denomination: "USD" });
