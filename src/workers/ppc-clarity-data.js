@@ -177,7 +177,10 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
   else if(addresses.length>1)console.warn("PPC Base transfer monitoring skipped ambiguous token identity",symbol);
  }
  if(!env.BASE_RPC_URL){
-  for(const token of tracked)await setTransferMonitorState(env,token.address,token.symbol,0,checkedAt,"not_configured","BASE_RPC_URL is not configured");
+  for(const token of tracked){
+   const state=await env.DB.prepare("SELECT last_scanned_block FROM token_transfer_monitor_state WHERE address=?").bind(token.address).first();
+   await setTransferMonitorState(env,token.address,token.symbol,Number(state?.last_scanned_block)||0,checkedAt,"not_configured","BASE_RPC_URL is not configured");
+  }
   return;
  }
  if(!tracked.length)return;
@@ -192,7 +195,7 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
    const wallets=[...new Set(subscriptions.map(item=>String(item.userId||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
    if(!wallets.length)continue;
    const state=await env.DB.prepare("SELECT last_scanned_block,status FROM token_transfer_monitor_state WHERE address=?").bind(token.address).first();
-   if(!state||state.status==="not_configured"){
+   if(!state||((state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0)){
     await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"baseline",null);
     continue;
    }
