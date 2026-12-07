@@ -127,12 +127,12 @@ export default function MarketsPage() {
         if (!response.ok) throw new Error(payload.error || "Market data is temporarily unavailable.");
         return payload;
       }));
-      const merged = mergeMarketBatchResults(results);
+      const merged = mergeMarketBatchResults(results, {}, batches);
       if (!merged.successfulCount) {
         const firstFailure = results.find(result => result.status === "rejected");
         throw new Error(firstFailure?.reason?.message || "Market data is temporarily unavailable.");
       }
-      setMarket(merged.market);
+      setMarket(current => mergeMarketBatchResults(results, current, batches).market);
       setUpdatedAt(merged.fetchedAt || new Date().toISOString());
       if (merged.failedCount) setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing.");
     } catch (cause) {
