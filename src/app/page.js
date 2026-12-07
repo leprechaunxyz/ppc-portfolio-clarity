@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "./landing.module.css";
 import BaseMark from "./components/BaseMark";
@@ -19,6 +19,14 @@ const ranges = {
 
 export default function HomePage() {
  const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
+ useEffect(() => {
+  const targets = document.querySelectorAll("main > .hero .copy, main > .hero .demoWrap, main > .proof > div, main > .sectionIntro, main > .features > article, main > .processHeading, main > .steps > article, main > .methodCopy, main > .methodList > article, main > .final");
+  const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+   if (entry.isIntersecting) { entry.target.classList.add(styles.revealed); observer.unobserve(entry.target); }
+  }), { threshold: 0.14, rootMargin: "0px 0px -44px 0px" });
+  targets.forEach((target,index) => { target.classList.add(styles.reveal); target.style.setProperty("--reveal-delay", String(Math.min(index % 4,3)*75)+"ms"); observer.observe(target); });
+  return () => observer.disconnect();
+ }, []);
  const sample=tabs[tab],movement=ranges[range];
  return <main className={styles.home}>
   <header className={styles.nav}>
