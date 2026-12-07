@@ -1,4 +1,5 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
+import { buildTransferLogFilters, decodeTransferLog, formatTokenAmount, splitBlockRange } from "../lib/base-transfer-monitor.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -146,6 +147,108 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
   }
  }
 }
+async function ensureBaseTransferTables(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_transfer_monitor_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,last_scanned_block INTEGER NOT NULL DEFAULT 0,last_checked_at TEXT,status TEXT NOT NULL DEFAULT 'not_configured',error TEXT)").run();
+}
+async function baseRpcRequest(endpoint,method,params=[]){
+ let url;
+ try{url=new URL(endpoint)}catch{throw new Error("BASE_RPC_URL is not a valid URL")}
+ if(url.protocol!=="https:"||url.username||url.password)throw new Error("BASE_RPC_URL must be HTTPS and must not embed credentials");
+ const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+ if(!response.ok)throw new Error("Base RPC returned HTTP "+response.status);
+ const payload=await response.json();
+ if(payload.error)throw new Error("Base RPC "+method+" failed: "+String(payload.error.message||"unknown RPC error").slice(0,180));
+ return payload.result;
+}
+async function setTransferMonitorState(env,address,symbol,lastBlock,checkedAt,status,error=null){
+ await env.DB.prepare("INSERT INTO token_transfer_monitor_state(address,symbol,last_scanned_block,last_checked_at,status,error) VALUES(?,?,?,?,?,?) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,last_scanned_block=excluded.last_scanned_block,last_checked_at=excluded.last_checked_at,status=excluded.status,error=excluded.error")
+  .bind(address,symbol,lastBlock,checkedAt,status,error).run();
+}
+async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt){
+ await ensureBaseTransferTables(env);
+ if(!symbols.length)return;
+ const tracked=[];
+ for(const symbol of symbols){
+  const {results=[]}=await env.DB.prepare("SELECT address FROM token_monitoring_state WHERE symbol=?").bind(symbol).all();
+  const addresses=[...new Set(results.map(row=>String(row.address||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
+  if(addresses.length===1)tracked.push({address:addresses[0],symbol});
+  else if(addresses.length>1)console.warn("PPC Base transfer monitoring skipped ambiguous token identity",symbol);
+ }
+ if(!env.BASE_RPC_URL){
+  for(const token of tracked)await setTransferMonitorState(env,token.address,token.symbol,0,checkedAt,"not_configured","BASE_RPC_URL is not configured");
+  return;
+ }
+ if(!tracked.length)return;
+ try{
+  const chainId=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[])));
+  if(chainId!==8453)throw new Error("Configured Base RPC endpoint returned chain ID "+chainId+", expected 8453");
+  const head=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_blockNumber",[])));
+  if(!Number.isSafeInteger(head)||head<0)throw new Error("Base RPC returned an invalid block height");
+  const maxBlocksPerRun=2500;
+  for(const token of tracked){
+   const subscriptions=bySymbol.get(token.symbol)||[];
+   const wallets=[...new Set(subscriptions.map(item=>String(item.userId||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
+   if(!wallets.length)continue;
+   const state=await env.DB.prepare("SELECT last_scanned_block,status FROM token_transfer_monitor_state WHERE address=?").bind(token.address).first();
+   if(!state||state.status==="not_configured"){
+    await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"baseline",null);
+    continue;
+   }
+   const fromBlock=Number(state.last_scanned_block)+1;
+   if(!Number.isSafeInteger(fromBlock)||fromBlock<0)throw new Error("Stored Base transfer cursor is invalid for "+token.symbol);
+   if(fromBlock>head){
+    await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"success",null);
+    continue;
+   }
+   const toBlock=Math.min(head,fromBlock+maxBlocksPerRun-1);
+   const walletSubscriptions=new Map(subscriptions.map(item=>[String(item.userId||"").toLowerCase(),item]));
+   const seenLogs=new Map();
+   try{
+    const ranges=splitBlockRange(fromBlock,toBlock,250);
+    for(const range of ranges){
+     for(let offset=0;offset<wallets.length;offset+=50){
+      const walletBatch=wallets.slice(offset,offset+50);
+      const filters=buildTransferLogFilters({tokenAddress:token.address,wallets:walletBatch,fromBlock:range.fromBlock,toBlock:range.toBlock});
+      for(const filter of filters){
+       const logs=await baseRpcRequest(env.BASE_RPC_URL,"eth_getLogs",[filter]);
+       if(!Array.isArray(logs))throw new Error("Base RPC returned malformed eth_getLogs data");
+       for(const log of logs){
+        const decoded=decodeTransferLog(log);
+        seenLogs.set(decoded.transactionHash+":"+decoded.logIndex,decoded);
+       }
+      }
+     }
+    }
+    for(const decoded of seenLogs.values()){
+     const decimals=Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null;
+     for(const wallet of [decoded.from,decoded.to]){
+      const subscription=walletSubscriptions.get(wallet);
+      if(!subscription)continue;
+      const direction=decoded.from===wallet&&decoded.to===wallet?"moved tokens within":decoded.from===wallet?"sent":"received";
+      const amount=formatTokenAmount(decoded.amountRaw,decimals);
+      const title="Base recorded a token transfer involving your monitored wallet: "+direction+" "+amount+" "+token.symbol+". This is a transfer event, not proof of a buy or sell.";
+      const eventKey=await eventKeyFor("base-transfer",token.address+":"+decoded.transactionHash+":"+decoded.logIndex+":"+wallet);
+      await publishScheduledAlert(env,subscription,token.symbol,eventKey,"Base token transfer",title,"https://basescan.org/tx/"+decoded.transactionHash,null,"Standard review",checkedAt);
+      if(decoded.from===decoded.to)break;
+     }
+    }
+    const status=toBlock<head?"catching_up":"success";
+    await setTransferMonitorState(env,token.address,token.symbol,toBlock,checkedAt,status,null);
+   }catch(error){
+    await setTransferMonitorState(env,token.address,token.symbol,Number(state.last_scanned_block)||0,checkedAt,"error",String(error?.message||error).slice(0,240));
+    console.warn("PPC Base transfer scan failed",token.symbol,String(error?.message||error).slice(0,180));
+   }
+  }
+ }catch(error){
+  const message=String(error?.message||error).slice(0,240);
+  for(const token of tracked){
+   const state=await env.DB.prepare("SELECT last_scanned_block FROM token_transfer_monitor_state WHERE address=?").bind(token.address).first();
+   await setTransferMonitorState(env,token.address,token.symbol,Number(state?.last_scanned_block)||0,checkedAt,"error",message);
+  }
+  console.warn("PPC Base transfer monitoring unavailable",message);
+ }
+}
+
 export default {
  async fetch(request, env) {
   const headers={"content-type":"application/json","cache-control":"no-store"};
@@ -291,7 +394,7 @@ export default {
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
     await ensureTokenMonitoringTable(env);
-    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
+    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at,x.last_checked_at AS transfer_last_checked_at,x.status AS transfer_status,x.error AS transfer_error FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol LEFT JOIN token_transfer_monitor_state x ON x.address=t.address WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
     return json({monitoring:results,intervalHours:1});
    }
    if(path==="/reviews"&&request.method==="GET"){
@@ -351,6 +454,7 @@ export default {
    }
   }
   try{await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));try{await ensureTokenMonitoringTable(env);for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run()}catch{}}
+  try{await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200))}
   }
   await deliverQueuedEmails(env);
  }
