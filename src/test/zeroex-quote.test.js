@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
@@ -77,6 +78,12 @@ test("rejects any approval spender other than the official Base AllowanceHolder"
   const untrusted = "0x0000000000000000000000000000000000000003";
   assert.throws(() => normalizeZeroExPrice({ ...payload, allowanceTarget:untrusted, issues:{...payload.issues,allowance:{actual:"0",spender:untrusted}} }, {sellToken,buyToken}), /unrecognized Base AllowanceHolder/);
   assert.throws(() => normalizeZeroExFirmQuote({ ...payload, allowanceTarget:untrusted, issues:{...payload.issues,allowance:null}, zid:"z", transaction:{to:untrusted,data:"0x1234",value:"0",gas:"180000",gasPrice:"1000000"} }, {sellToken,buyToken,sellAmount:"1000000"}), /unrecognized Base AllowanceHolder|valid AllowanceHolder/);
+});
+
+test("the firm-quote approval-required response is pinned to the official Base AllowanceHolder", () => {
+  const source = readFileSync(new URL("../api/trade-quote.js", import.meta.url), "utf8");
+  assert.match(source, /spender !== target \|\| target !== BASE_ALLOWANCE_HOLDER/);
+  assert.match(source, /official Base AllowanceHolder/);
 });
 
 test("normalizes a firm quote only when it is validated and ready for user signature", () => {
