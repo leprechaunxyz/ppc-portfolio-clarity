@@ -22,5 +22,5 @@ export const metadata = {
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#f7f9fc" };
 
 export default function RootLayout({ children }) {
-  return <html lang="en" data-theme="light"><body><AppShell>{children}</AppShell></body></html>;
+  return <html lang="en" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:`try{document.documentElement.dataset.theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"}catch(e){document.documentElement.dataset.theme="light"}`}} /></head><body><AppShell>{children}</AppShell></body></html>;
 }
