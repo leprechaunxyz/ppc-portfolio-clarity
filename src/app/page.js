@@ -28,7 +28,7 @@ export default function HomePage() {
    try { next=localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch {}
    setTheme(next);
    document.documentElement.dataset.theme=next;
-   import("./appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
+   import("../appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
   };
   applyTheme();
   window.addEventListener("storage",applyTheme);
@@ -40,7 +40,7 @@ export default function HomePage() {
   setTheme(next);
   document.documentElement.dataset.theme=next;
   try { localStorage.setItem("ppc:theme",next); } catch {}
-  import("./appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
+  import("../appkit.js").then(({appKit})=>appKit.setThemeMode?.(next)).catch(()=>{});
   window.dispatchEvent(new Event("ppc:theme-changed"));
  }
  useEffect(() => {
