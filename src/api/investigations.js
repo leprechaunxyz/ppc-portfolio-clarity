@@ -9,6 +9,7 @@ export default async function handler(req, res) {
   const company = String(req.body?.company || symbol).trim().slice(0, 120);
   const address = String(req.body?.tokenAddress || "").trim();
   const question = String(req.body?.question || "Collate recent company news, identify material developments and explain what should be verified next.").trim().slice(0, 2000);
+  const history = (Array.isArray(req.body?.history) ? req.body.history : []).slice(-10).map(item => ({ role: item?.role === "assistant" ? "assistant" : "user", content: String(item?.content || "").trim().slice(0, 2000) })).filter(item => item.content);
   if (!/^[A-Z0-9.]{1,12}$/.test(symbol) || !company || !/^0x[a-fA-F0-9]{40}$/.test(address)) {
     return res.status(400).json({ error: "Select a tracked company with a valid Base token contract before starting an investigation." });
   }
@@ -43,7 +44,7 @@ export default async function handler(req, res) {
       "Prioritize materiality, likely transmission channels, risks, counter-evidence, confidence and the next verification steps.",
       "Cite source records inline by their exact URL. Flag missing, stale or incomplete source coverage. Do not provide buy/sell recommendations."
     ].join(" ");
-    const userInput = JSON.stringify({ company, symbol, tokenContract: address, question, sourceCoverage: feed.diagnostics || null, publisherArticles: sources, secFilings: filings });
+    const userInput = JSON.stringify({ company, symbol, tokenContract: address, conversationHistory: history, currentQuestion: question, sourceCoverage: feed.diagnostics || null, publisherArticles: sources, secFilings: filings });
     const aiResponse = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { authorization: "Bearer " + process.env.OPENAI_API_KEY, "content-type": "application/json" },
