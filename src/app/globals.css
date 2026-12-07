@@ -2884,3 +2884,9 @@ html[data-theme="light"] .pagehead{align-items:flex-start}
 }
 /* Section labels use the same blue hierarchy throughout the workspace. */
 .sectiontitle,.panelhead .sectiontitle,.tablehead .sectiontitle{color:#245bd6!important}
+
+
+@media(max-width:720px){
+  .mobile-nav-backdrop.show{touch-action:pan-y!important;overscroll-behavior:none!important}
+  .mobile-nav-panel{touch-action:pan-y!important;overscroll-behavior:contain!important}
+}
