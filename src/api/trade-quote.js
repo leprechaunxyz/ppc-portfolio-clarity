@@ -62,22 +62,23 @@ async function loadToken(address) {
   if (!Number.isInteger(Number(token.decimals)) || Number(token.decimals) < 0 || Number(token.decimals) > 36) {
     throw new Error("The token has unsupported decimal metadata.");
   }
-  const pausedFeatures = Array.isArray(token.paused_features) ? token.paused_features : [];
-  if (pausedFeatures.length) throw new Error("This token has an issuer-reported paused feature. Trading is disabled until its status is reviewed.");
-  const [supplyResult, decimalsResult, multiplierResult] = await Promise.all([
+  const [supplyResult, decimalsResult, multiplierResult, transferPausedResult] = await Promise.all([
     readBaseContract(token.contract_address, "0x18160ddd"),
     readBaseContract(token.contract_address, "0x313ce567"),
     readBaseContract(token.contract_address, "0x1b3ed722"),
+    readBaseContract(token.contract_address, "0x165c44bc" + "0".repeat(64)),
   ]);
-  if (!/^0x[0-9a-f]{64}$/i.test(supplyResult) || !/^0x[0-9a-f]{64}$/i.test(decimalsResult) || !/^0x[0-9a-f]{64}$/i.test(multiplierResult)) {
+  if (!/^0x[0-9a-f]{64}$/i.test(supplyResult) || !/^0x[0-9a-f]{64}$/i.test(decimalsResult) || !/^0x[0-9a-f]{64}$/i.test(multiplierResult) || !/^0x[0-9a-f]{64}$/i.test(transferPausedResult)) {
     throw new Error("Onchain token metadata could not be verified; trading is disabled.");
   }
   const supply = BigInt(supplyResult);
   const onchainDecimals = Number(BigInt(decimalsResult));
   const onchainMultiplier = BigInt(multiplierResult);
+  const transferPaused = BigInt(transferPausedResult) !== 0n;
   if (supply <= 0n) throw new Error("This registered token has no verified positive onchain supply and is not tradeable.");
   if (onchainDecimals !== Number(token.decimals)) throw new Error("Registry and onchain token decimals do not match. Trading is disabled.");
   if (onchainMultiplier <= 0n) throw new Error("The B20 share multiplier could not be verified. Trading is disabled.");
+  if (transferPaused) throw new Error("Transfers are paused by the issuer for this token. Trading is disabled.");
   return { ...token, multiplier: formatWad(onchainMultiplier) };
 }
 
