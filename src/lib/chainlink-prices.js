@@ -2,7 +2,6 @@ const BASE_RPCS = ["https://mainnet.base.org","https://base-rpc.publicnode.com"]
 const ETH_USD_DEFAULT = "0x71041dddad3595f9ced3dccfbe3d1f4b0a16bb70";
 const USDC_USD_DEFAULT = "0x7e860098f58bbfc8648a4311b374b1d669a2bc6b";
 const ADDRESS = /^0x[a-f0-9]{40}$/;
-const WORD = (value) => "0x" + BigInt(value).toString(16).padStart(64,"0");
 
 async function rpcCall(fetchImpl,url,to,data) {
   const response=await fetchImpl(url,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"eth_call",params:[{to,data},"latest"]})});
@@ -25,7 +24,8 @@ async function readFeed(fetchImpl,feed,maxAgeSeconds,nowSeconds,rpcUrls) {
       if(roundData.length<2+64*5)throw new Error("Chainlink latestRoundData response is truncated.");
       const words=Array.from({length:5},(_,i)=>roundData.slice(2+i*64,2+(i+1)*64));
       const roundId=BigInt("0x"+words[0]);
-      const answer=BigInt("0x"+words[1]);
+      const unsignedAnswer=BigInt("0x"+words[1]);
+      const answer=unsignedAnswer >= (1n<<255n) ? unsignedAnswer-(1n<<256n) : unsignedAnswer;
       const updatedAt=BigInt("0x"+words[3]);
       const answeredInRound=BigInt("0x"+words[4]);
       const decimals=Number(BigInt(decimalsData));
