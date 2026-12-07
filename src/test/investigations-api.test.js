@@ -150,3 +150,32 @@ test("AI research fails closed when durable usage protection is unavailable", as
     else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
   }
 });
+
+
+test("AI readiness status requires both the model key and durable usage protection", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousWorkerUrl = process.env.PPC_DATA_WORKER_URL;
+  const previousWorkerSecret = process.env.PPC_DATA_WORKER_SECRET;
+  process.env.OPENAI_API_KEY = "test-only-openai-key";
+  process.env.PPC_DATA_WORKER_URL = "https://worker.example";
+  process.env.PPC_DATA_WORKER_SECRET = "test-only-worker-secret";
+  try {
+    const ready = mockResponse();
+    await handler({ method: "GET", headers: {} }, ready);
+    assert.equal(ready.payload.configured, true);
+    assert.equal(ready.payload.usageProtectionConfigured, true);
+
+    delete process.env.PPC_DATA_WORKER_URL;
+    const blocked = mockResponse();
+    await handler({ method: "GET", headers: {} }, blocked);
+    assert.equal(blocked.payload.configured, false);
+    assert.equal(blocked.payload.usageProtectionConfigured, false);
+  } finally {
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousWorkerUrl === undefined) delete process.env.PPC_DATA_WORKER_URL;
+    else process.env.PPC_DATA_WORKER_URL = previousWorkerUrl;
+    if (previousWorkerSecret === undefined) delete process.env.PPC_DATA_WORKER_SECRET;
+    else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
+  }
+});
