@@ -55,6 +55,17 @@ test("a clarification can replace an explicitly unsupported payment token", () =
   assert.equal(intent.spendTokenSymbol, "USDC");
 });
 
+test("server-side asset clarifications can be resolved without falling back to the selected company", () => {
+  const history = [
+    { role: "user", content: "Buy $200 of Apple using USDC" },
+    { role: "assistant", content: "I couldn't match that asset to the verified registry.", intentKind: "clarify", intentMissingFields: ["asset"] }
+  ];
+  const intent = classifyAgentIntentWithHistory("AAPL", history, { selectedAsset: { name: "NVIDIA Corporation", symbol: "NVDA" } });
+  assert.equal(intent.kind, "prepare_trade");
+  assert.equal(intent.assetQuery, "AAPL");
+  assert.equal(intent.spendTokenSymbol, "USDC");
+});
+
 test("follow-up replies resolve a missing amount and a percentage sale", () => {
   const buyHistory = [
     { role: "user", content: "Buy NVIDIA for me" },
