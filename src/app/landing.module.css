@@ -26,3 +26,36 @@
 @media(max-width:1000px){.features{grid-template-columns:repeat(2,1fr)}.process{grid-template-columns:1fr;gap:30px}.method{gap:35px}.proof{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:720px){.home{padding-inline:18px}.nav{min-height:72px;gap:12px}.nav nav{display:none}.launch{padding:11px 12px;font-size:9px;gap:8px}.mark{width:34px;height:34px}.brand b{font-size:9px}.brand small{font-size:7px}.hero{padding:72px 0 54px;gap:35px}.copy h1{font-size:clamp(43px,11vw,62px);letter-spacing:-.06em}.lede{font-size:13px}.assurance{font-size:8px;gap:7px}.demo{padding:13px;border-radius:16px}.demoTop{align-items:flex-start}.demoTop b{font-size:12px}.stats{grid-template-columns:1fr 1fr}.stats .primaryStat{grid-column:span 2}.stats article{padding:12px}.stats strong{font-size:18px}.demoLower{grid-template-columns:1fr}.chartBox,.signalBox{padding:12px}.chartBox svg{height:105px}.proof{gap:18px;padding:22px 0}.proof span{font-size:9px}.section{padding:78px 0 50px}.sectionIntro{margin-bottom:30px}.features{grid-template-columns:1fr}.features article{min-height:230px;padding:22px}.features h3{margin:22px 0 10px}.process{padding:72px 0}.steps{grid-template-columns:1fr;gap:22px}.steps article{padding-left:15px}.steps h3{margin:14px 0 6px}.method{grid-template-columns:1fr;gap:28px;padding:75px 0}.methodList article{padding:14px 0}.final{padding:72px 10px}.footer{display:grid;grid-template-columns:1fr;gap:14px}.footer .brand{margin:0}}
 @media(prefers-reduced-motion:no-preference){.copy,.demoWrap,.proof div,.features article,.processHeading,.steps article,.methodCopy,.methodList article,.final{animation:riseIn .65s cubic-bezier(.16,1,.3,1) both}.demoWrap{animation-delay:.08s}.proof div:nth-child(2){animation-delay:.05s}.proof div:nth-child(3){animation-delay:.1s}.proof div:nth-child(4){animation-delay:.15s}@keyframes riseIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}}
+
+/* Landing page: centered composition and the same single light design system */
+.home{--bg:#f5f7fa;--surface:#fff;--line:#e3e8ef;--line2:#d2dbe6;--text:#172235;--muted:#64748b;--dim:#8794a6;--lime:#245bd6;background:#f5f7fa;color:#172235}
+.brand{color:#172235}.brand small{color:#8794a6}
+.mark{background:#245bd6;color:#fff}
+.nav{border-color:#e3e8ef}.nav nav a,.baseLabel{color:#64748b}
+.nav nav a:hover,.secondary:hover,.textLink:hover{color:#245bd6}
+.baseLabel i,.live i,.demoFoot i{background:#245bd6;box-shadow:0 0 10px #245bd633}
+.launch,.primary{background:#245bd6;color:#fff;border-color:#245bd6}
+.copy h1 em,.sectionIntro h2 em,.processHeading h2 em,.methodCopy h2 em,.final h2 em{color:#245bd6}
+.eyebrow,.proof b,.featureBottom,.steps article>div{color:#245bd6}
+.hero{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}
+.copy{margin-inline:auto;text-align:center;align-items:center}
+.demo{background:linear-gradient(145deg,#fff,#f7f9fc);border-color:#dce4ee;box-shadow:0 24px 70px #24365312}
+.windowbar,.demoTop,.cardTitle,.demoFoot{border-color:#e3e8ef}
+.windowbar,.demoTop small,.cardTitle,.demoFoot,.chartAxis{color:#8794a6}
+.demoTop b,.cardTitle b,.feed article b,.stats strong{color:#172235}
+.miniMark{border-color:#d5deea;color:#245bd6}
+.sampleChip{border-color:#d5deea;color:#64748b}
+.tabs{border-color:#e3e8ef}.tabs button,.ranges button{color:#64748b}
+.tabs button.selected,.ranges button.selected{background:#eaf0fc;border-color:#c9d8f5;color:#174bbd}
+.stats,.features{background:#e3e8ef;border-color:#e3e8ef}
+.stats article,.features article{background:#fff}
+.stats small,.feed article small{color:#8794a6}
+.stats span,.features p,.sectionIntro p,.processHeading p,.methodCopy p,.methodList p,.steps p,.proof span{color:#64748b}
+.stats .primaryStat{background:#f0f5ff}.primaryStat strong{color:#245bd6}
+.chartBox,.signalBox{background:#fff;border-color:#e3e8ef}
+.chartAxis,.demoFoot{border-color:#e3e8ef}
+.featureTop,.featureBottom,.featureTop b{color:#8794a6}
+.featureTop b{color:#b5c0cf}.methodList article{border-color:#e3e8ef}
+.final{background:radial-gradient(ellipse at 50% 45%,#245bd60b,transparent 60%);border-color:#e3e8ef}
+.footer{border-color:#e3e8ef;color:#8794a6}
+@media(max-width:720px){.home{padding-inline:18px}.hero{padding-top:70px}}
