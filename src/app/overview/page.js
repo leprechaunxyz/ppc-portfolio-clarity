@@ -49,7 +49,31 @@ export default function OverviewPage() {
       if (active) setStatus(error.message || "Some data sources are unavailable.");
     });
 
-    return () => {
+    useEffect(() => {
+    let active = true;
+    const addresses = [...new Set(saved.map(item => String(item.address || "").toLowerCase()).filter(value => /^0x[a-f0-9]{40}$/.test(value)))];
+    if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Save companies to see their live market coverage"); return () => { active = false; }; }
+    const batches = [];
+    for (let i=0;i<addresses.length;i+=30) batches.push(addresses.slice(i,i+30));
+    Promise.all(batches.map(async batch => {
+      const response = await fetch("/api/market?addresses="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Market observations unavailable");
+      return Array.isArray(payload.pairs) ? payload.pairs : [];
+    })).then(groups => {
+      if (!active) return;
+      const next = {};
+      groups.flat().forEach(pair => { const key=String(pair.address||"").toLowerCase(); if(key && (!next[key] || Number(pair.liquidityUsd||0)>Number(next[key].liquidityUsd||0))) next[key]=pair; });
+      setMarketQuotes(next);
+      setMarketStatus("Observed DEX prices · refresh when returning to Overview");
+    }).catch(error => { if(active) setMarketStatus(error.message || "Market observations unavailable"); });
+    return () => { active = false; };
+  }, [saved]);
+  const marketCoverage = saved.filter(item => Number(marketQuotes[String(item.address||"").toLowerCase()]?.priceUsd)>0).length;
+  const marketCoveragePct = saved.length ? marketCoverage/saved.length*100 : 0;
+  const trackedQuotes = saved.map(item=>({ ...item, quote:marketQuotes[String(item.address||"").toLowerCase()] })).filter(item=>Number(item.quote?.priceUsd)>0).slice(0,5);
+
+  return () => {
       active = false;
       window.removeEventListener("storage", sync);
       window.removeEventListener("ppc:watchlist-updated", sync);
