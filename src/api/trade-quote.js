@@ -85,8 +85,6 @@ async function loadToken(address) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET,OPTIONS");
   res.setHeader("Cache-Control", "no-store");
   if (req.method === "OPTIONS") return res.status(204).end();
   if (req.method !== "GET") return res.status(405).json({ error: "Method not allowed" });
@@ -184,6 +182,7 @@ export default async function handler(req, res) {
       allowanceTarget: payload.issues?.allowance?.spender || payload.allowanceTarget || null,
       provider: "0x Swap API v2 · Base Mainnet",
       fetchedAt: new Date().toISOString(),
+      expiresAt: Date.now() + 30_000,
       executionNote: "This is a firm unsigned quote. No approval or swap has been submitted. The wallet owner must review and sign each transaction.",
     });
   } catch (error) {
