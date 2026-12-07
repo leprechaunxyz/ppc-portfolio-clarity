@@ -16,6 +16,17 @@ function money(value, digits = 2) {
   if (!Number.isFinite(number)) return "—";
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits }).format(number);
 }
+function marketFreshness(quote) {
+  if (!quote) return { label:"No pool observation", tone:"unavailable", title:"No Base DEX pool observation was returned for this asset." };
+  const timestamp = Date.parse(quote.retrievedAt || quote.observedAt || "");
+  if (!Number.isFinite(timestamp) || timestamp > Date.now()) return { label:"Timestamp unavailable", tone:"unavailable", title:"The market-data retrieval timestamp is missing or invalid." };
+  const age = Math.max(0, Date.now() - timestamp);
+  const minutes = Math.floor(age / 60000);
+  const label = minutes < 1 ? "Retrieved just now" : "Retrieved " + minutes + "m ago";
+  const tone = age <= 120000 ? "fresh" : age <= 300000 ? "stale" : "unavailable";
+  return { label: tone === "fresh" ? label : tone === "stale" ? "Stale · " + label : "Outdated · " + label, tone, title:"Market data retrieval time: " + new Date(timestamp).toLocaleString() };
+}
+
 function readWatchlist() {
   try {
     const parsed = JSON.parse(localStorage.getItem(WATCHLIST_KEY) || "[]");
@@ -200,7 +211,7 @@ export default function MarketsPage() {
           <thead><tr>
             {[
               ["name", "Asset"], ["priceUsd", "Market price"], ["priceChange24h", "24h change"],
-              ["liquidityUsd", "Liquidity"], ["volume24h", "24h volume"], ["dexId", "Observed venue"]
+              ["liquidityUsd", "Liquidity"], ["volume24h", "24h volume"], ["dexId", "Observed venue"], ["freshness", "Data freshness"]
             ].map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
               <button type="button" className={styles.sortButton} onClick={() => changeSort(key)} title={sortLabel(key)}>
                 {label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : " ↕"}</span>
@@ -219,6 +230,7 @@ export default function MarketsPage() {
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
               <td>{quote?.volume24h != null ? money(quote.volume24h, 0) : "—"}</td>
               <td>{quote?.dexId || "—"}</td>
+              <td><span className={styles[marketFreshness(quote).tone]} title={marketFreshness(quote).title}>{marketFreshness(quote).label}</span></td>
             </tr>;
           })}</tbody>
         </table>
