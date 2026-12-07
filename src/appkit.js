@@ -28,12 +28,12 @@ const appKit = createAppKit({
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
-  themeMode: "dark",
+  themeMode: "light",
   themeVariables: {
-    "--w3m-accent": "#c5f27b",
-    "--w3m-color-mix": "#0b0e0d",
-    "--w3m-color-mix-strength": 24,
-    "--w3m-border-radius-master": "0px",
+    "--w3m-accent": "#245bd6",
+    "--w3m-color-mix": "#f5f7fa",
+    "--w3m-color-mix-strength": 10,
+    "--w3m-border-radius-master": "8px",
   },
   features: { analytics: false, email: false, socials: [] },
 });
