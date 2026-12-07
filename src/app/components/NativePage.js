@@ -52,6 +52,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     syncSaved(); syncNotes();
     window.addEventListener("storage", syncSaved);
     window.addEventListener("ppc:watchlist-updated", syncSaved);
+    window.addEventListener("ppc:watchlist-reconciled", syncSaved);
     window.addEventListener("storage", syncNotes);
     if(["signals","research","dossiers","evidence"].includes(mode)) {
       const tracked=readJSON(KEY,[]);
@@ -66,6 +67,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     return () => {
       window.removeEventListener("storage",syncSaved);
       window.removeEventListener("ppc:watchlist-updated",syncSaved);
+      window.removeEventListener("ppc:watchlist-reconciled",syncSaved);
       window.removeEventListener("storage",syncNotes);
     };
   },[mode]);
