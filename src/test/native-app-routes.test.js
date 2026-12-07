@@ -102,3 +102,14 @@ test("Research receives wallet-scoped scheduled agent findings from Cloud Sync",
   assert.match(worker, /INSERT INTO alert_monitoring_state/);
   assert.match(worker, /INSERT INTO alert_events/);
 });
+
+
+test("asset logo matching prefers verified contract addresses and avoids ambiguous ticker matches", () => {
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const overview = readFileSync(resolve(root, "app", "overview", "page.js"), "utf8");
+  const portfolio = readFileSync(resolve(root, "app", "portfolio", "page.js"), "utf8");
+  assert.match(nativePage, /byAddress=assetRegistry\.find/);
+  assert.match(nativePage, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
+  assert.match(overview, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
+  assert.match(portfolio, /assetIcons\[String\(h\.address\|\|""\)\.toLowerCase\(\)\]/);
+});
