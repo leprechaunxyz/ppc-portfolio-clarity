@@ -179,3 +179,37 @@ test("AI readiness status requires both the model key and durable usage protecti
     else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
   }
 });
+
+
+test("AI research relays durable usage quota responses without calling news or OpenAI", async () => {
+  const previousKey = process.env.OPENAI_API_KEY;
+  const previousWorkerUrl = process.env.PPC_DATA_WORKER_URL;
+  const previousWorkerSecret = process.env.PPC_DATA_WORKER_SECRET;
+  const previousFetch = globalThis.fetch;
+  process.env.OPENAI_API_KEY = "test-only-openai-key";
+  process.env.PPC_DATA_WORKER_URL = "https://worker.example";
+  process.env.PPC_DATA_WORKER_SECRET = "test-only-worker-secret";
+  globalThis.fetch = async (url) => {
+    if (String(url) === "https://worker.example/ai-usage") return Response.json({ allowed: false }, { status: 429 });
+    throw new Error("News and OpenAI must not be called after the quota is reached.");
+  };
+  try {
+    const res = mockResponse();
+    await handler({
+      method: "POST",
+      url: "https://ppc.example/api/investigations",
+      headers: { host: "ppc.example", "x-forwarded-host": "ppc.example", "x-forwarded-proto": "https", origin: "https://ppc.example", "cf-connecting-ip": "203.0.113.6" },
+      body: { company: "Example issuer", question: "What should I verify?" },
+    }, res);
+    assert.equal(res.statusCode, 429);
+    assert.match(res.payload.error, /usage limit reached/);
+  } finally {
+    globalThis.fetch = previousFetch;
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+    if (previousWorkerUrl === undefined) delete process.env.PPC_DATA_WORKER_URL;
+    else process.env.PPC_DATA_WORKER_URL = previousWorkerUrl;
+    if (previousWorkerSecret === undefined) delete process.env.PPC_DATA_WORKER_SECRET;
+    else process.env.PPC_DATA_WORKER_SECRET = previousWorkerSecret;
+  }
+});
