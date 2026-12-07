@@ -24,3 +24,11 @@ test("landing hero remains centered and shares the workspace blue accent", () =>
   assert.match(landing, /\.copy\{[^}]*align-items:center/);
   assert.match(globalStyles, /--brand:#245bd6/);
 });
+
+test("desktop sidebar, mobile navigation and per-route page scroll positions are restored", () => {
+  assert.match(shell, /rememberedPageScroll = new Map\(\)/);
+  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
+  assert.match(shell, /writeSidebarScroll\(sidebarRef\.current\)/);
+  assert.match(shell, /mobileMenuScroll\.current = mobilePanelRef\.current\.scrollTop/);
+  assert.match(shell, /mobilePanelRef\.current\.scrollTop=mobileMenuScroll\.current/);
+});
