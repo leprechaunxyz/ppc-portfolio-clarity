@@ -63,13 +63,17 @@ test("portfolio context is optional, time-bounded and excludes wallet/balance fi
   const research = read("../app/components/NativePage.js");
   assert.ok(portfolio.includes('localStorage.setItem("ppc:agent-portfolio-context"'));
   assert.ok(portfolio.includes("scanComplete:true"));
-  assert.ok(portfolio.includes("symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)"));
+  assert.ok(portfolio.includes("contractAddress=String(item.address||item.tokenAddress||\"\").toLowerCase()"));
+  assert.ok(portfolio.includes("registryComplete:true"));
+  assert.ok(portfolio.includes("ppc:portfolio-context-updated"));
   assert.ok(research.includes("age<=30*60*1000"));
   assert.ok(research.includes("{source.id} · {source.kind}"));
   assert.ok(research.includes("· support: {note.interpretation.supportingEvidenceIds.join"));
   assert.ok(research.includes("· contrary: {note.interpretation.contraryEvidenceIds.join"));
   assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
-  assert.ok(research.includes("No wallet address or balances are sent."));
+  assert.ok(research.includes("stored?.registryComplete===true"));
+  assert.ok(research.includes("contractAddress=String(item?.contractAddress||\"\").toLowerCase()"));
+  assert.ok(research.includes("No wallet address, balances or quantities are sent."));
 });
 
 
