@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence } from "../lib/agent-readonly-tools.js";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
@@ -216,4 +216,75 @@ test("reports no pool without inventing a price or quote", async () => {
   });
   assert.deepEqual(result.tools, { registry: "success", market: "no_base_pool" });
   assert.equal(result.evidence.length, 1);
+});
+
+
+test("reads exact-address scheduled monitor state as bounded evidence", async () => {
+  const queries = [];
+  const row = {
+    address: ADDRESS,
+    symbol: "EXMC",
+    total_supply: "1250000",
+    paused_features: '["transfers"]',
+    nav_price: "100.25",
+    nav_updated_at: "2026-12-08T16:59:00.000Z",
+    multiplier: "1",
+    market_price_usd: "101.5",
+    liquidity_usd: "250000",
+    market_observed_at: "2026-12-08T16:58:00.000Z",
+    last_checked_at: new Date(NOW - 5 * 60 * 1000).toISOString(),
+    status: "success",
+    error: null,
+  };
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return {
+        bind(address) {
+          assert.equal(address, ADDRESS);
+          return { first: async () => row };
+        },
+      };
+    },
+  };
+  const result = await collectAgentMonitoringEvidence({ db, asset: ASSET, now: NOW });
+  assert.equal(result.status, "fresh");
+  assert.deepEqual(result.evidence.map(item => item.id), ["TMON1", "TMON2"]);
+  assert.match(result.evidence[0].excerpt, /Issuer NAV\/reference value: 100\.25/);
+  assert.match(result.evidence[0].excerpt, /Paused features: transfers/);
+  assert.match(result.evidence[1].excerpt, /Observed market USD price: \$101\.5/);
+  assert.match(result.evidence[1].url, new RegExp(ADDRESS));
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /^SELECT /);
+  assert.match(queries[0], /WHERE address=\? LIMIT 1$/);
+});
+
+test("does not expose cached issuer or market values from stale or failed monitor rows", async () => {
+  for (const status of ["success", "error"]) {
+    const db = {
+      prepare(sql) {
+        assert.match(sql, /^SELECT /);
+        return { bind: () => ({ first: async () => ({
+          address: ADDRESS, symbol: "EXMC", total_supply: "1250000",
+          paused_features: '["transfers"]', nav_price: "100.25",
+          market_price_usd: "101.5", liquidity_usd: "250000",
+          last_checked_at: new Date(NOW - 3 * 60 * 60 * 1000).toISOString(),
+          status, error: status === "error" ? "provider unavailable" : null,
+        }) }) };
+      },
+    };
+    const result = await collectAgentMonitoringEvidence({ db, asset: ASSET, now: NOW });
+    assert.equal(result.status, status === "error" ? "error" : "stale");
+    assert.equal(result.evidence.length, 1);
+    assert.match(result.evidence[0].excerpt, /Cached issuer values are omitted/);
+    assert.doesNotMatch(result.evidence[0].excerpt, /100\.25|101\.5|1250000|transfers/);
+  }
+});
+
+test("skips monitor queries for invalid or non-Base asset identity", async () => {
+  let calls = 0;
+  const db = { prepare: () => { calls++; throw new Error("must not query"); } };
+  const result = await collectAgentMonitoringEvidence({ db, asset: { ...ASSET, chainId: 1 }, now: NOW });
+  assert.equal(result.status, "skipped_invalid_asset");
+  assert.equal(calls, 0);
 });
