@@ -124,6 +124,7 @@ test("Trade, Research and Cloud Sync action controls use semantic theme contrast
   assert.match(trade, /border:"1px solid var\(--line\)"/);
   assert.match(trade, /border:"1px solid var\(--line2\)"/);
   assert.match(trade, /color:"var\(--brand-contrast, #fff\)"/);
+  assert.match(trade, /background:quote\.quote\?\.providerId===route\.providerId\?"color-mix\(in srgb,var\(--brand\) 8%,var\(--surface\)\)":"var\(--surface\)"/);
   assert.match(research, /color:"var\(--brand-contrast, #fff\)"/);
   assert.match(cloudSync, /color:sync\.authenticated\?"var\(--brand\)":"var\(--brand-contrast, #fff\)"/);
   assert.doesNotMatch(trade, /border:"1px solid #[0-9a-fA-F]{6}"/);
