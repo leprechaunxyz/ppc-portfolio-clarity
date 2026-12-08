@@ -32,7 +32,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [targetWallet,setTargetWallet] = useState("");
   const [cloudReviews,setCloudReviews] = useState([]);
-  const [agentState,setAgentState] = useState({authenticated:false,alertEvents:[],monitoringStatus:[],monitoringIntervalHours:1});
+  const [agentState,setAgentState] = useState({authenticated:false,alertEvents:[],monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [reviewSource,setReviewSource] = useState(null);
   const [reviewStatus,setReviewStatus] = useState("unresolved");
   const [reviewRationale,setReviewRationale] = useState("");
@@ -268,7 +268,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <span style={{fontSize:10,color:agentState.authenticated?"var(--positive, #16805d)":"var(--muted)"}}>{agentState.authenticated?"WALLET SYNC ACTIVE":"CLOUD SYNC REQUIRED"}</span>
         </div>
         {!agentState.authenticated?<p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"10px 0 0"}}>Enable Cloud Sync to view wallet-scoped scheduled findings and monitoring health. Portfolio holdings are enrolled only after a complete scan and a unique contract match in the complete Base registry. Raw transfer alerts require an exact contract-bound subscription and a configured Base RPC endpoint.</p>:<>
-          <p style={{fontSize:10,color:"var(--muted)",margin:"9px 0"}}>Scheduled checks every {agentState.monitoringIntervalHours} hour(s) · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
+          <p style={{fontSize:10,color:"var(--muted)",margin:"9px 0"}}>Company/news and token registry every {agentState.monitoringIntervalHours} hour(s) · Base wallet transfers every {agentState.transferMonitoringIntervalMinutes} minutes · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
           {agentState.monitoringStatus.length>0&&<div style={{display:"grid",gap:7}}>
             {agentState.monitoringStatus.map(item=>{
               const asset={symbol:item.symbol};
