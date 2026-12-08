@@ -1,4 +1,5 @@
-export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),env=process.env}={}){\n return async function agentAnalysisHandler(req,res){
+export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),env=process.env}={}){
+ return async function agentAnalysisHandler(req,res){
  res.setHeader("Cache-Control","private, no-store, max-age=0");
  res.setHeader("Vary","Origin");
  if(String(req.method||"GET").toUpperCase()!=="POST"){
