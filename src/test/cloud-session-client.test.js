@@ -227,3 +227,39 @@ test("removing a locally saved company deletes its authenticated remote watchlis
   assert.deepEqual(local,[]);
   assert.equal(calls.some(call=>call.url==="/api/reviews?action=watchlist"&&call.method==="POST"),false);
 });
+
+
+test("explicit Cloud Sync sign-out clears authenticated account data and revokes the server cookie", async () => {
+  const calls = [];
+  const client = createClient(async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    return payloadFor(url, options.method);
+  });
+  await client.setAccount(A);
+  await client.signIn();
+  assert.equal(client.getState().authenticated, true);
+
+  await client.signOut();
+
+  assert.equal(client.getState().authenticated, false);
+  assert.equal(client.getState().account, A);
+  assert.deepEqual(client.getState().cloudReviews, {});
+  assert.ok(calls.some(call => call.url === "/api/reviews?action=logout" && call.method === "POST"));
+});
+
+test("disconnecting the connected wallet clears the server-side Cloud Sync session", async () => {
+  const calls = [];
+  const client = createClient(async (url, options = {}) => {
+    calls.push({ url, method: options.method || "GET" });
+    return payloadFor(url, options.method);
+  });
+  await client.setAccount(A);
+  await client.signIn();
+  assert.equal(client.getState().authenticated, true);
+
+  await client.setAccount(null);
+
+  assert.equal(client.getState().account, null);
+  assert.equal(client.getState().authenticated, false);
+  assert.ok(calls.some(call => call.url === "/api/reviews?action=logout" && call.method === "POST"));
+});
