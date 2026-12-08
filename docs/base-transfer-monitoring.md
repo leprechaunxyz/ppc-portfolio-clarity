@@ -37,9 +37,11 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 
 ## Acceptance still required
 
-- Configure `BASE_RPC_URL` on the preview Worker after the separate preview configuration approval.
-- Verify chain ID 8453, first-run baseline, cursor advancement, retry behavior, duplicate-log handling and wallet-scoped alert delivery on the live Worker/D1 environment.
-- Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
+- [x] Configure `BASE_RPC_URL` as an encrypted secret on the preview data Worker only; production remains untouched.
+- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and established the first-run baseline on preview Worker/D1.
+- [ ] Verify the next scheduled run advances the cursor and completes a forward Transfer-log range; also verify retry behavior and duplicate-log idempotency.
+- [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
+- [ ] Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
 
 ## Exact contract-bound subscriptions
 
@@ -49,3 +51,14 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - Raw transfer monitoring only scans when the subscription's stored contract address exactly matches the registry contract being monitored.
 - Legacy/manual ticker-only subscriptions continue to receive supported company/registry alerts but do not receive raw token-transfer alerts until the Portfolio flow re-enrolls them with an exact contract address.
 - If a ticker is ambiguous, the registry is incomplete, or the contract address changes, raw transfer monitoring fails closed rather than silently following a different contract.
+
+
+## Preview runtime checkpoint — 8 Dec 2026
+
+- Preview data Worker: `ppc-clarity-data-preview`; Cron: `0 * * * *`.
+- `BASE_RPC_URL` is present as a `secret_text` binding; the secret value is never read or exposed. No production Worker was changed.
+- AAPLC registry monitor succeeded at `2026-12-08T08:00:24.115Z`, with exact Base contract identity and 8 decimals. The enabled alert subscription stores the same exact token address.
+- The transfer monitor recorded its first successful baseline at block `67,632,260`, `2026-12-08T08:00:27.435Z`, status `baseline`, error `null`. Because the Worker only records this baseline after `eth_chainId === 8453` and a valid `eth_blockNumber`, this confirms the chain guard passed.
+- The baseline intentionally does not backfill history. The next hourly run must scan from block `67,632,261` onward and advance the cursor after all requested ranges and alert writes complete.
+- As of `08:53 UTC`, no subsequent scheduled scan had occurred. D1 checks were read-only (`changed_db=false`, `rows_written=0`); no manual scan or deployment was performed.
+- Push/email delivery is not verified; there are currently no configured push subscriptions or email provider delivery.
