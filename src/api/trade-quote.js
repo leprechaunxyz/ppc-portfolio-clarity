@@ -1,6 +1,7 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRegistryAssetForTrade } from "../lib/asset-trade-eligibility.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
+import { getRwaCounterpartyScreeningStatus } from "../lib/rwa-counterparty-screening.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
@@ -19,7 +20,8 @@ function policyStatus() {
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
   const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
   const executionAdapters = listExecutionAdapters(process.env);
-  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, tradingEnabled:routingConfigured && eligibilityPolicyConfigured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
+  const counterpartyScreening = getRwaCounterpartyScreeningStatus();
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, tradingEnabled:routingConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
 }
 
 export default async function handler(req, res) {
@@ -54,6 +56,10 @@ export default async function handler(req, res) {
   }
   if (body.nonUsPersonAttested !== true) {
     return res.status(403).json({ error: "The issuer requires eligible non-U.S.-person status. Confirm the required eligibility attestation before requesting a trade route." });
+  }
+  if (mode === "firm") {
+    const screening = getRwaCounterpartyScreeningStatus();
+    if (!screening.configured) return res.status(403).json({ error: screening.reason, code: screening.code, requiredChecks: screening.requiredChecks });
   }
 
   try {
