@@ -47,15 +47,27 @@ test("Watchlist exposes independent wallet-scoped alert controls for each saved 
 });
 
 
-test("Research composes authenticated ticker-matched monitoring findings into agent evidence", () => {
+test("Research includes monitor events only when the ticker maps to one exact complete-registry contract", () => {
   const research = read("../app/components/NativePage.js");
-  assert.ok(research.includes("agentState.authenticated?agentState.alertEvents.filter"));
+  assert.ok(research.includes("function monitorEventsForAsset(asset=searchedAsset)"));
+  assert.ok(research.includes("assetRegistryComplete"));
+  assert.ok(research.includes("symbolMatches.length!==1"));
+  assert.ok(research.includes("monitorEventsForAsset(searchedAsset).map"));
   assert.ok(research.includes('kind:"monitoring"'));
   assert.ok(research.includes('source:"PPC Base Monitor · "'));
   assert.ok(research.includes("agentState.authenticated,agentState.alertEvents"));
   assert.ok(research.includes("filings.slice(0,4)"));
   assert.ok(research.includes("items.slice(0,4)"));
-  assert.ok(research.includes("alertEvents.filter(item=>String(item.symbol||\"\").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4)"));
+});
+
+test("Research refreshes opt-in portfolio context after Portfolio scans and clears it for Demo mode", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const research = read("../app/components/NativePage.js");
+  assert.ok(portfolio.includes("ppc:portfolio-context-updated"));
+  assert.ok(portfolio.includes("registryComplete:true"));
+  assert.ok(research.includes('window.addEventListener("ppc:portfolio-context-updated",syncPortfolioContext)'));
+  assert.ok(research.includes("stored?.registryComplete===true"));
+  assert.ok(research.includes("No wallet address, balances or quantities are sent."));
 });
 
 test("portfolio context is optional, time-bounded and excludes wallet/balance fields", () => {
@@ -63,13 +75,14 @@ test("portfolio context is optional, time-bounded and excludes wallet/balance fi
   const research = read("../app/components/NativePage.js");
   assert.ok(portfolio.includes('localStorage.setItem("ppc:agent-portfolio-context"'));
   assert.ok(portfolio.includes("scanComplete:true"));
-  assert.ok(portfolio.includes("symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)"));
+  assert.ok(portfolio.includes("contractAddress=String(item.address||item.tokenAddress||\"\").toLowerCase()"));
+  assert.ok(portfolio.includes("registryComplete:true"));
   assert.ok(research.includes("age<=30*60*1000"));
   assert.ok(research.includes("{source.id} · {source.kind}"));
   assert.ok(research.includes("· support: {note.interpretation.supportingEvidenceIds.join"));
   assert.ok(research.includes("· contrary: {note.interpretation.contraryEvidenceIds.join"));
   assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
-  assert.ok(research.includes("No wallet address or balances are sent."));
+  assert.ok(research.includes("No wallet address, balances or quantities are sent."));
 });
 
 
