@@ -27,7 +27,12 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
   ].filter(item => item.title && item.url).slice(0, 12);
   const modelEvidence = Array.isArray(agentAnalysis?.evidence) ? agentAnalysis.evidence : [];
   const localEvidenceById = new Map(evidence.map(item => [item.id, item]));
-  const persistedEvidence = [...modelEvidence.slice(0, 8), ...evidence].map(item => {
+  const localEvidencePriority = [...evidence].sort((a, b) => {
+    const rank = (item) => ({ F:0, N:1, M:2 }[String(item.id).charAt(0)] ?? 3);
+    const sequence = (item) => Number(String(item.id).slice(1)) || 0;
+    return sequence(a) - sequence(b) || rank(a) - rank(b);
+  });
+  const persistedEvidence = [...modelEvidence.slice(0, 8), ...localEvidencePriority].map(item => {
     const id = clean(item.id, 40);
     const local = localEvidenceById.get(id);
     if (local) return local;
