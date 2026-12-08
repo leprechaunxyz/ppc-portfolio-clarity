@@ -404,6 +404,10 @@ export default {
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
     const toolRun=await collectAgentReadOnlyEvidence({asset});
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
+    const verifiedContracts=new Set(toolRun.verifiedContracts||[]);
+    const verifiedPortfolio={positions:toolRun.tools.registry==="success"
+     ? portfolio.positions.filter(position=>verifiedContracts.has(position.contractAddress))
+     : []};
     const enrichedEvidence=[
      ...allowedEvidence.slice(0,8),
      ...toolRun.evidence,
@@ -422,7 +426,7 @@ export default {
     }
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
     return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt});
    }
 
