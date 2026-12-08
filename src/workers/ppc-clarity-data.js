@@ -1,5 +1,5 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
-import { buildTokenTransferLogFilter, decodeTransferLog, formatTokenAmount, formatBaseRpcHttpError, splitBlockRange } from "../lib/base-transfer-monitor.js";
+import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
@@ -156,6 +156,9 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
 }
 async function ensureBaseTransferTables(env){
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_transfer_monitor_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,last_scanned_block INTEGER NOT NULL DEFAULT 0,last_checked_at TEXT,status TEXT NOT NULL DEFAULT 'not_configured',error TEXT)").run();
+ for(const column of ["pending_from_block INTEGER","pending_to_block INTEGER","page_key TEXT","page_key_updated_at TEXT"]){
+  try{await env.DB.prepare("ALTER TABLE token_transfer_monitor_state ADD COLUMN "+column).run()}catch{}
+ }
 }
 async function baseRpcRequest(endpoint,method,params=[]){
  let url;
@@ -174,7 +177,7 @@ async function setTransferMonitorState(env,address,symbol,lastBlock,checkedAt,st
  await env.DB.prepare("INSERT INTO token_transfer_monitor_state(address,symbol,last_scanned_block,last_checked_at,status,error) VALUES(?,?,?,?,?,?) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,last_scanned_block=excluded.last_scanned_block,last_checked_at=excluded.last_checked_at,status=excluded.status,error=excluded.error")
   .bind(address,symbol,lastBlock,checkedAt,status,error).run();
 }
-async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxLogCalls=9){
+async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxPages=20){
  await ensureBaseTransferTables(env);
  if(!symbols.length)return;
  const tracked=[];
@@ -192,7 +195,7 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxLogCa
   const walletSubscriptions=new Map(subscriptions.map(item=>[String(item.userId||"").toLowerCase(),item]));
   const wallets=[...walletSubscriptions.keys()].filter(wallet=>/^0x[a-f0-9]{40}$/.test(wallet));
   if(!wallets.length)continue;
-  const state=await env.DB.prepare("SELECT last_scanned_block,last_checked_at,status FROM token_transfer_monitor_state WHERE address=?").bind(address).first();
+  const state=await env.DB.prepare("SELECT last_scanned_block,last_checked_at,status,pending_from_block,pending_to_block,page_key,page_key_updated_at FROM token_transfer_monitor_state WHERE address=?").bind(address).first();
   tracked.push({
    address,symbol,
    decimals:fresh.find(row=>String(row.address||"").toLowerCase()===address)?.decimals??null,
@@ -213,36 +216,51 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxLogCa
   if(chainId!==8453)throw new Error("Configured Base RPC endpoint returned chain ID "+chainId+", expected 8453");
   const head=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_blockNumber",[])));
   if(!Number.isSafeInteger(head)||head<0)throw new Error("Base RPC returned an invalid block height");
-  const requestBudget=Math.max(1,Math.min(9,Number.isSafeInteger(maxLogCalls)?maxLogCalls:9));
+  const safeHead=Math.max(0,head-1500);
+  const pageBudget=Math.max(1,Math.min(20,Number.isSafeInteger(maxPages)?maxPages:20));
   tracked.sort((a,b)=>Date.parse(a.state?.last_checked_at||"1970-01-01T00:00:00.000Z")-Date.parse(b.state?.last_checked_at||"1970-01-01T00:00:00.000Z"));
-  let logCalls=0;
-  for(let index=0;index<tracked.length&&logCalls<requestBudget;index++){
+  let pageCalls=0;
+  for(let index=0;index<tracked.length&&pageCalls<pageBudget;index++){
    const token=tracked[index];
    const remainingTokens=tracked.length-index;
-   const tokenBudget=Math.max(1,Math.floor((requestBudget-logCalls)/remainingTokens));
+   const tokenPageBudget=Math.min(5,Math.max(1,Math.floor((pageBudget-pageCalls)/remainingTokens)));
    const state=token.state;
    if(!state||((state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0)){
     await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"baseline",null);
     continue;
    }
-   let cursor=Number(state.last_scanned_block);
+   const cursor=Number(state.last_scanned_block);
    if(!Number.isSafeInteger(cursor)||cursor<0)throw new Error("Stored Base transfer cursor is invalid for "+token.symbol);
-   const fromBlock=cursor+1;
-   if(fromBlock>head){
-    await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"success",null);
+   const pendingUpdatedAt=Date.parse(state.page_key_updated_at||"");
+   const pendingExpired=state.page_key&&(!Number.isFinite(pendingUpdatedAt)||Date.now()-pendingUpdatedAt>8*60*1000);
+   if(pendingExpired){
+    await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
+   }
+   let scanFrom=state.page_key&&!pendingExpired?Number(state.pending_from_block):cursor+1;
+   let scanTo=state.page_key&&!pendingExpired?Number(state.pending_to_block):Math.min(safeHead,cursor+3000);
+   let pageKey=state.page_key&&!pendingExpired?String(state.page_key):null;
+   if(!Number.isSafeInteger(scanFrom)||!Number.isSafeInteger(scanTo)||scanFrom<0||scanTo<scanFrom){
+    await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"error","Stored Alchemy transfer pagination state is invalid");
     continue;
    }
-   const toBlock=Math.min(head,fromBlock+tokenBudget*10-1);
-   const ranges=splitBlockRange(fromBlock,toBlock,10);
+   if(scanFrom>safeHead||scanFrom>scanTo)continue;
    try{
-    for(const range of ranges){
-     if(logCalls>=requestBudget)break;
-     const filter=buildTokenTransferLogFilter({tokenAddress:token.address,fromBlock:range.fromBlock,toBlock:range.toBlock});
-     const logs=await baseRpcRequest(env.BASE_RPC_URL,"eth_getLogs",[filter]);
-     logCalls++;
-     if(!Array.isArray(logs))throw new Error("Base RPC returned malformed eth_getLogs data");
-     for(const log of logs){
-      const decoded=decodeTransferLog(log,{tokenAddress:token.address,fromBlock:range.fromBlock,toBlock:range.toBlock});
+    let completed=false;
+    for(let page=0;page<tokenPageBudget&&pageCalls<pageBudget;page++){
+     const params={
+      fromBlock:"0x"+scanFrom.toString(16),
+      toBlock:"0x"+scanTo.toString(16),
+      contractAddresses:[token.address],
+      category:["erc20"],
+      excludeZeroValue:false,
+      maxCount:"0x3e8",
+      ...(pageKey?{pageKey}:{}),
+     };
+     const result=await baseRpcRequest(env.BASE_RPC_URL,"alchemy_getAssetTransfers",[params]);
+     pageCalls++;
+     if(!result||!Array.isArray(result.transfers))throw new Error("Alchemy Transfers API returned malformed transfer data");
+     for(const transfer of result.transfers){
+      const decoded=normalizeAlchemyAssetTransfer(transfer,{tokenAddress:token.address,fromBlock:scanFrom,toBlock:scanTo});
       const involved=[decoded.from,decoded.to].filter((wallet,index,list)=>token.wallets.has(wallet)&&list.indexOf(wallet)===index);
       for(const wallet of involved){
        const subscription=token.walletSubscriptions.get(wallet);
@@ -254,11 +272,20 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxLogCa
        await publishScheduledAlert(env,subscription,token.symbol,eventKey,"Base token transfer",title,"https://basescan.org/tx/"+decoded.transactionHash,null,"Standard review",checkedAt);
       }
      }
-     cursor=range.toBlock;
-     const status=cursor<head?"catching_up":"success";
-     await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,status,null);
+     pageKey=String(result.pageKey||"")||null;
+     if(pageKey){
+      await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=?,pending_to_block=?,page_key=?,page_key_updated_at=? WHERE address=?").bind(scanFrom,scanTo,pageKey,checkedAt,token.address).run();
+      await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"catching_up",null);
+     }else{
+      await setTransferMonitorState(env,token.address,token.symbol,scanTo,checkedAt,scanTo<safeHead?"catching_up":"success",null);
+      await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
+      completed=true;
+      break;
+     }
     }
-    if(cursor<head)await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"catching_up",null);
+    if(!completed&&pageKey){
+     await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"catching_up",null);
+    }
    }catch(error){
     await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"error",String(error?.message||error).slice(0,240));
     console.warn("PPC Base transfer scan failed",token.symbol,String(error?.message||error).slice(0,180));
