@@ -35,8 +35,9 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Acceptance still required
 
 - [x] Configure `BASE_RPC_URL` as an encrypted secret on the preview data Worker only; production remains untouched.
-- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and established the first-run baseline on preview Worker/D1.
-- [ ] Verify the next scheduled run advances the cursor and completes a forward Transfer-log range; also verify retry behavior and duplicate-log idempotency.
+- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed three consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
+- [ ] Exercise the retry path under a controlled provider failure and verify duplicate alert idempotency; no failure was injected into the live preview.
+
 - [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
 - [ ] Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
 
@@ -78,3 +79,16 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - The scanner uses a 1,500-block indexing buffer, 3,000-block per-token range cap, and a global page budget of 20 requests per five-minute run (15 during the hourly refresh). Page keys older than eight minutes are discarded and the uncommitted range is safely retried from the committed cursor.
 - Source-level tests cover Alchemy transfer normalization, exact contract/range validation, raw integer amounts and pagination-related bounds. Live acceptance still requires activating the five-minute preview Cron and deploying this source to `ppc-clarity-data-preview`, then observing cursor progression, provider indexer completeness, and duplicate-alert idempotency.
 - Production Worker, production Cron, and production RPC configuration remain untouched.
+
+
+## Alchemy Free-tier preview runtime — 8 Dec 2026
+
+- Preview data Worker `ppc-clarity-data-preview` runs on Cron `*/5 * * * *`; news and token-registry refresh remain hourly at UTC minute 0.
+- The first three scheduled Transfers API runs completed at 11:15:23, 11:20:23, and 11:25:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
+- Cursor checkpoints:
+  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260`; status `catching_up` while it processes its older backlog.
+  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242`; status `success` at each observed checkpoint.
+- The 11:25 UTC run used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
+- Read-only D1 checks found no persisted `Base token transfer` alert events in these scanned ranges. This is not a claim that no transfers occurred elsewhere; no wallet identifiers were selected and no manual scan or D1 write was performed.
+- Active preview deployment: `62a336bc-2563-43c0-8ab6-79222671df56`, version `c101addb-d688-4ba5-96af-b9a2c2620ec6`, 100% traffic. Existing D1 and secret binding names and the five-minute Cron were preserved.
+- Production Worker, Cron, D1 and RPC configuration remain untouched. Remaining acceptance: controlled failure/retry and duplicate-alert idempotency, wallet-scoped notification delivery after a matching event, and representative transfer comparison against Base receipts.
