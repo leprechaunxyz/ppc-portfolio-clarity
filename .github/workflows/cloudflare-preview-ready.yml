@@ -78,7 +78,11 @@ jobs:
             echo "PASS retired /api/$endpoint remains unavailable"
           done
 
-          curl --retry 3 --retry-delay 2 --fail-with-body "$PREVIEW_URL/api/reviews?action=session" -o /tmp/ppc-cloud-session.json
+          session_status=$(curl --retry 3 --retry-delay 2 --retry-all-errors -sS -o /tmp/ppc-cloud-session.json -w "%{http_code}" "$PREVIEW_URL/api/reviews?action=session")
+          session_bytes=$(wc -c < /tmp/ppc-cloud-session.json)
+          echo "Cloud Sync session probe: HTTP $session_status, $session_bytes response bytes"
+          test "$session_status" = "200"
+          test "$session_bytes" -gt 0
           node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-cloud-session.json","utf8")); if(p.authenticated!==false) process.exit(1); console.log("PASS Cloud Sync session endpoint is configured and safely unauthenticated");'
           challenge_status=$(curl -sS -o /tmp/ppc-cloud-challenge.json -w "%{http_code}" -X POST -H "Origin: $PREVIEW_URL" -H "Content-Type: application/json" --data '{"address":"0x0000000000000000000000000000000000000001"}' "$PREVIEW_URL/api/reviews?action=challenge")
           test "$challenge_status" = "200"
