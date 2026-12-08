@@ -73,6 +73,8 @@ test("snapshot persists exact registry and DEX tool evidence with retrieval prov
   });
   assert.deepEqual(snapshot.evidence.map(item => item.id), ["F1", "TREG1", "TDEX1"]);
   assert.equal(snapshot.evidence[1].retrievedAt, "2026-12-08T17:00:00.000Z");
+  assert.match(snapshot.evidence[1].excerpt, /Retrieved at/);
   assert.equal(snapshot.evidence[2].source, "DexScreener");
+  assert.match(snapshot.evidence[2].excerpt, /market observation/);
   assert.deepEqual(snapshot.interpretation.supportingEvidenceIds, ["F1", "TREG1", "TDEX1"]);
 });
