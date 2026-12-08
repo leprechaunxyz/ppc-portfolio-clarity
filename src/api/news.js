@@ -30,9 +30,14 @@ async function loadNewsDiscovery(companies, symbols, query) {
   const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
   const batches = await Promise.allSettled(unique.map(async (search) => {
     const params = new URLSearchParams({ q: search.query, hl: "en-US", gl: "US", ceid: "US:en" });
-    const response = await fetch("https://news.google.com/rss/search?" + params.toString(), {
-      headers: { "user-agent": "PPC Portfolio Clarity/1.0 (+research discovery)", accept: "application/rss+xml, application/xml, text/xml" },
-    });
+    const url = "https://news.google.com/rss/search?" + params.toString();
+    const headers = { "user-agent": "PPC Portfolio Clarity/1.0 (+research discovery)", accept: "application/rss+xml, application/xml, text/xml" };
+    let response = await fetch(url, { headers });
+    // Google News occasionally returns transient 503s to edge egress; retry once, without hiding persistent failures.
+    if (response.status === 503) {
+      await new Promise((resolve) => setTimeout(resolve, 750));
+      response = await fetch(url, { headers });
+    }
     if (!response.ok) throw new Error("News RSS returned HTTP " + response.status);
     return parseNewsRss(await response.text(), search.symbol, 12);
   }));
