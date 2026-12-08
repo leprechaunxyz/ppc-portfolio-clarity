@@ -55,7 +55,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
       const age=Date.now()-Date.parse(stored?.fetchedAt||"");
       const valid=stored?.chainId===8453&&stored?.scanComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
-      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))});
+      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:/^0x[0-9a-f]{40}$/i.test(String(item?.contractAddress||""))?String(item.contractAddress).toLowerCase():"",chainId:item?.chainId===8453?8453:null})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&item.contractAddress&&item.chainId===8453)});
       setPortfolioContextEnabled(valid&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
     } catch {}
     setPortfolioContextLoaded(true);
@@ -405,7 +405,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
         <label style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"8px 0"}}><input type="checkbox" checked={portfolioContextEnabled} disabled={!portfolioContext.positions.length} onChange={event=>{setPortfolioContextEnabled(event.target.checked);try{localStorage.setItem("ppc:agent-portfolio-context-enabled",event.target.checked?"true":"false");}catch{}}}/> Include my latest portfolio context in research</label>
-        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" verified positions · ticker and asset name only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address or balances are sent.": "Run a complete, non-demo Portfolio scan to make optional ticker-only context available (valid for 30 minutes)."}</p>
+        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" exact-contract verified positions · ticker and asset name only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address or balances are sent.": "Run a complete, non-demo Portfolio scan to make optional exact-contract context available (valid for 30 minutes)."}</p>
         {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
         {agentAnalysis?.status!=="complete"&&agentAnalysis?.readOnlyTools&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:12,margin:"8px 0 14px",background:"var(--surface2)"}}>
           <b style={{fontSize:10,letterSpacing:".08em"}}>READ-ONLY RESEARCH TOOLS</b>
