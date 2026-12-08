@@ -103,6 +103,7 @@ test("only returns affected positions with an exact verified contract match", as
     whyItMatters: "The impact remains uncertain.",
     affectedPositions: [
       { symbol: "EXM", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", reason: "This exact contract is in the supplied portfolio." },
+      { symbol: "EXM", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", reason: "Duplicate exact-contract claim." },
       { symbol: "EXM", contractAddress: "0xcccccccccccccccccccccccccccccccccccccccc", reason: "This ticker-only collision is not the supplied contract." },
       { symbol: "FAKE", contractAddress: "0xdddddddddddddddddddddddddddddddddddddddd", reason: "This position was invented by the model." },
     ],
