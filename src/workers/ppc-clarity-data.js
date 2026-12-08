@@ -423,7 +423,7 @@ export default {
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
     const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
-    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
+    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt});
    }
 
 
