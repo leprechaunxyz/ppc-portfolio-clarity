@@ -31,7 +31,7 @@ function envFor({enabled=true,quota=true,aiRun}={}){
 function request(body,secret="test-service-secret"){
   return new Request("https://data.example/agent-analysis",{method:"POST",headers:{"content-type":"application/json","x-ppc-service":secret},body:JSON.stringify(body)});
 }
-const payload={asset:{name:"Example Corp",symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111},evidence:[{id:"F1",kind:"filing",title:"Example Corp 8-K",source:"SEC EDGAR",url:"https://www.sec.gov/example",excerpt:"The issuer describes a contract update."}]};
+const payload={asset:{name:"Example Corp",symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{id:"F1",kind:"filing",title:"Example Corp 8-K",source:"SEC EDGAR",url:"https://www.sec.gov/example",excerpt:"The issuer describes a contract update."}]};
 
 test("data Worker rejects agent inference without its service credential",async()=>{
   const response=await worker.fetch(request(payload,"wrong-secret"),envFor());
