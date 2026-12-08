@@ -19,7 +19,7 @@ export default defineConfig({
 test("Cloudflare config enables same-account Worker fetch and retains fail-closed RWA bindings", () => {
   const patched = patchCloudflareConfig(generatedConfig);
   assert.match(patched, /compatibilityFlags: \["global_fetch_strictly_public"\]/);
-  assert.match(patched, /PPC_DATA_WORKER_URL: bindings\\.text/);
+  assert.ok(patched.includes("PPC_DATA_WORKER_URL: bindings.text"));
   assert.match(patched, /RWA_ALLOWED_COUNTRIES: bindings\.text/);
   assert.match(patched, /RWA_BLOCKED_COUNTRIES: bindings\.text/);
   assert.match(patched, /RWA_ASSET_RULES: bindings\.text/);
