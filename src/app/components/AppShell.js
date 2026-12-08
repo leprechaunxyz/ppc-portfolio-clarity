@@ -220,14 +220,14 @@ export default function AppShell({ title, children }) {
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
       <div className="topbar">
+        <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} onClick={toggleMenu}>
+        <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
+      </button>
         <Link className="topbrand" href="/" scroll={false} aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content" key={pathname}>{children}</div>
     </main>
-    <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} onClick={toggleMenu}>
-      <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
-    </button>
     <div className={`mobile-nav-backdrop${menuOpen?" show":""}`} aria-hidden={!menuOpen} onClick={()=>setMenuOpen(false)}>
       <section ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div></div>

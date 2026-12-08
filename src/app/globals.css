@@ -3383,3 +3383,28 @@ html[data-theme="dark"] .topbar .topactions>button[aria-pressed]:hover{backgroun
 html[data-theme="dark"] .sidebar>.sidebarbottom{background:#111c2c!important;border-color:#33445d!important}
 html[data-theme="dark"] .sidebar>.sidebarbottom .networktag{color:#c3d0e2!important}
 html[data-theme="dark"] .sidebar>.sidebarbottom .sidehint{color:#9eafc5!important}
+
+
+/* Keep the mobile workspace launcher in the fixed command bar, never over content rows. */
+@media(max-width:720px){
+  .main>.topbar{justify-content:flex-start!important;gap:8px!important}
+  .main>.topbar>.mobile-nav-fab{
+    position:relative!important;inset:auto!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;
+    display:grid!important;place-items:center!important;flex:0 0 36px!important;
+    width:36px!important;height:36px!important;margin:0!important;padding:0!important;
+    transform:none!important;border:1px solid #174bbd!important;border-radius:11px!important;
+    background:#245bd6!important;color:#fff!important;
+    box-shadow:0 3px 10px rgba(23,75,189,.18)!important;z-index:121!important;
+  }
+  .main>.topbar>.mobile-nav-fab:active{transform:scale(.94)!important}
+  .main>.topbar>.mobile-nav-fab .hamburger-lines{width:18px!important;height:16px!important}
+  .main>.topbar>.mobile-nav-fab .hamburger-lines i{width:18px!important}
+  .main>.topbar>.mobile-nav-fab .hamburger-lines i:nth-child(1){top:1px!important}
+  .main>.topbar>.mobile-nav-fab .hamburger-lines i:nth-child(2){top:7px!important}
+  .main>.topbar>.mobile-nav-fab .hamburger-lines i:nth-child(3){top:13px!important}
+  .main>.topbar>.mobile-nav-fab.is-open .hamburger-lines i:nth-child(1),
+  .main>.topbar>.mobile-nav-fab.is-open .hamburger-lines i:nth-child(3){top:7px!important}
+  .main>.topbar>.topbrand{margin:0 2px 0 0!important}
+  .main>.topbar>.topactions{margin-left:auto!important}
+}
+@media(min-width:721px){.main>.topbar>.mobile-nav-fab{display:none!important}}

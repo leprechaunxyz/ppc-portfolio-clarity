@@ -37,3 +37,15 @@ test("mobile landing assurance points wrap into a centered static group", () => 
   assert.match(styles, /\.assuranceTrack\{width:100%;max-width:100%;flex-wrap:wrap;justify-content:center;gap:6px 9px;animation:none;transform:none\}/);
   assert.match(styles, /\.assuranceTrack>span:nth-child\(n\+6\)\{display:none\}/);
 });
+
+
+test("mobile workspace launcher is inside the fixed top command bar instead of overlaying content", () => {
+  const shell = read("../app/components/AppShell.js");
+  const styles = read("../app/globals.css");
+  const topbar = shell.indexOf('<div className="topbar">');
+  const launcher = shell.indexOf('className={`mobile-nav-fab');
+  const actions = shell.indexOf('<div className="topactions">', topbar);
+  assert.ok(launcher > topbar && launcher < actions, "launcher belongs in the mobile topbar before account controls");
+  assert.match(styles, /\.main>\.topbar>\.mobile-nav-fab\{[\s\S]*?position:relative!important[\s\S]*?flex:0 0 36px!important/);
+  assert.match(styles, /@media\(min-width:721px\)\{\.main>\.topbar>\.mobile-nav-fab\{display:none!important\}\}/);
+});
