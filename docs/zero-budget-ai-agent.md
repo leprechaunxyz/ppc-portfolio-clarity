@@ -20,6 +20,16 @@ PPC already has deterministic research synthesis, SEC/news evidence classificati
 
 The model is not enabled by this source change. The endpoint is fail-closed until the data Worker has an AI binding and `PPC_AI_ENABLED=true`. The mocked binding tests validate the contract, not live inference.
 
+## Current scope versus the full agent goal
+
+This branch delivers a source-grounded, single-pass LLM interpretation path. It does **not yet** complete the full agentic product: the current Research request does not send wallet-scoped position/exposure context, and the model does not yet run a multi-step tool-calling loop across issuer research, portfolio state and monitoring events. Keep those as explicit follow-on milestones rather than describing this slice as a fully autonomous or portfolio-personalized agent.
+
+Next product milestones after live preview inference is approved and accepted:
+- [ ] Add an explicit, privacy-reviewed portfolio-context contract using only the minimum necessary position symbols/exposure data; never send wallet addresses or credentials to the model.
+- [ ] Add bounded multi-step orchestration over approved read-only tools (issuer filings, publisher sources, asset registry, market observations and transfer-monitor events), with tool allowlists and a hard step budget.
+- [ ] Persist evidence-linked findings and agent decisions with provenance, freshness and uncertainty; deterministic event monitoring remains the trigger and source of truth.
+- [ ] Validate end-to-end alert generation and user-reviewed trade preparation without allowing the model to execute or sign.
+
 ## Safety boundaries
 
 - LLM output is interpretation, never a source of truth. The original source cards and links remain visible.
