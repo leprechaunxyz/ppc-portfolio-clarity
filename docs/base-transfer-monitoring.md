@@ -40,7 +40,8 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - [x] Verify wallet-scoped alert isolation and assert that a generic ERC-20 transfer alert explicitly does not claim a buy or sell.
 
 - [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
-- [ ] Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
+- [ ] Verify a representative Alchemy Transfers API record against the raw Base `eth_getTransactionReceipt` response for the same transaction and confirm that no trade classification is inferred from a generic Transfer log.
+- Event-level reference found (not counted as raw-receipt acceptance): [Bitquery Base transaction `0xfe38b24cd962454b351c3c86f818bcce91b41c3cf9f910acf9109f7cf06fe4ce`](https://explorer.bitquery.io/base/tx/0xfe38b24cd962454b351c3c86f818bcce91b41c3cf9f910acf9109f7cf06fe4ce/events), block `66,639,075`. Its event view lists an SNDKc `Transfer` emitted by `0xb200000000000000000000397293cb8cda9a10c5`, from pool `0x2836e062a3fe75943a7f4a552e2365b98e414e75` to `0x7c8779bd5535f9c10a1ff3da066d58df8b8e4868`, raw amount `68,385,260` (0.68385260 SNDKc at 8 decimals), alongside the pool's `Swap` event in the same transaction. This illustrates why the scanner labels a transfer as a transfer rather than inferring a buy/sell. The independent explorer event listing is not a substitute for fetching and matching the raw RPC receipt and Alchemy record.
 
 ## Exact contract-bound subscriptions
 
