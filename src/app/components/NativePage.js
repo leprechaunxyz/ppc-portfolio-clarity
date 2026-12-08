@@ -420,6 +420,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             {agentAnalysis.analysis.supportingEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"s"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>Supporting: {source.title||id} ↗</a>:null;})}
             {agentAnalysis.analysis.contraryEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"c"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--muted)"}}>Counter-evidence: {source.title||id} ↗</a>:null;})}
           </div>
+          {agentAnalysis.evidence?.filter(item=>item.id==="TREG1"||item.id==="TDEX1").map(source=>source.url?.startsWith("https://")&&<p key={source.id} style={{fontSize:9,color:"var(--muted)",lineHeight:1.5,margin:"5px 0"}}>Read-only tool source · <a href={source.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{source.title||source.id} ↗</a> · retrieved {source.retrievedAt||"time unavailable"}</p>)}
           <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.55,margin:"10px 0 0"}}>{agentAnalysis.analysis.caveat}</p>
         </article>}
 
