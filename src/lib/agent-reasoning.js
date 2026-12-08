@@ -7,7 +7,16 @@ function cleanText(value, limit = 500) {
   return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
-function safeHttpsUrl(value) {\n  try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.toString().slice(0, 500) : ""; }\n  catch { return ""; }\n}\n\nfunction compactEvidence(items) {
+function safeHttpsUrl(value) {
+  try {
+    const url = new URL(String(value || ""));
+    return url.protocol === "https:" ? url.toString().slice(0, 500) : "";
+  } catch {
+    return "";
+  }
+}
+
+function compactEvidence(items) {
   return (Array.isArray(items) ? items : []).filter(Boolean).slice(0, MAX_EVIDENCE_ITEMS).map((item, index) => ({
     id: cleanText(item.id || `E${index + 1}`, 40),
     kind: cleanText(item.kind || item.type || "source", 40),
@@ -50,8 +59,9 @@ function stringList(value, limit = 5) {
   return (Array.isArray(value) ? value : []).map(item => cleanText(item, 320)).filter(Boolean).slice(0, limit);
 }
 
-function normalizeAnalysis(value, evidence) {
+function normalizeAnalysis(value, evidence, portfolio) {
   const allowedIds = new Set(evidence.map(item => item.id));
+  const allowedSymbols = new Set(compactPortfolio(portfolio).positions.map(item => item.symbol).filter(Boolean));
   const ids = key => (Array.isArray(value?.[key]) ? value[key] : [])
     .map(item => cleanText(item, 40)).filter(id => allowedIds.has(id)).slice(0, 8);
   const nextStep = ["monitor", "investigate", "human_review"].includes(value?.nextStep) ? value.nextStep : "investigate";
