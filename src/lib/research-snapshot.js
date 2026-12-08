@@ -25,8 +25,25 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
       excerpt: clean([item.event_type, item.priority].filter(Boolean).join(" · "), 500),
     })),
   ].filter(item => item.title && item.url).slice(0, 12);
+  const modelEvidence = agentAnalysis?.status === "complete" && Array.isArray(agentAnalysis.evidence) ? agentAnalysis.evidence : [];
+  const localEvidenceById = new Map(evidence.map(item => [item.id, item]));
+  const persistedEvidence = (modelEvidence.length ? modelEvidence : evidence).map(item => {
+    const id = clean(item.id, 40);
+    const local = localEvidenceById.get(id);
+    if (local) return local;
+    return {
+      id,
+      kind: clean(item.kind || "Agent research tool", 80),
+      title: clean(item.title, 240),
+      source: clean(item.publisher || item.source, 120),
+      publishedAt: clean(item.publishedAt, 60),
+      retrievedAt: clean(item.retrievedAt, 60),
+      url: safeHttpsUrl(item.url),
+      excerpt: "",
+    };
+  }).filter(item => item.title && item.url).slice(0, 12);
   const modelAnalysis = agentAnalysis?.status === "complete" && agentAnalysis.analysis ? agentAnalysis.analysis : null;
-  const evidenceIds = new Set(evidence.map(item => item.id));
+  const evidenceIds = new Set(persistedEvidence.map(item => item.id));
   const interpretation = modelAnalysis ? {
     model: clean(agentAnalysis.model, 80),
     summary: clean(modelAnalysis.summary, 1200),
@@ -51,6 +68,6 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
     address: /^0x[0-9a-f]{40}$/.test(address) ? address : "",
     body: clean(brief.summary || "Research snapshot saved without a generated summary.", 1800),
     createdAt: now, freshness: clean(brief.freshness, 80), sourceFetchedAt: clean(fetchedAt, 60),
-    partial: partial === true, evidence, interpretation, scenarios, limitation: clean(brief.limitation, 500),
+    partial: partial === true, evidence: persistedEvidence, interpretation, scenarios, limitation: clean(brief.limitation, 500),
   };
 }
