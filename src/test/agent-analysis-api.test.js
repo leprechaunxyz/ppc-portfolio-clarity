@@ -1,0 +1,64 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAgentAnalysisHandler } from "../api/agent-analysis.js";
+
+function responseRecorder(){
+  return {
+    statusCode:200,headers:{},body:null,
+    setHeader(name,value){this.headers[name]=value;return this;},
+    status(code){this.statusCode=code;return this;},
+    json(body){this.body=body;return this;},
+  };
+}
+const request=(body,origin="https://ppc.example")=>({method:"POST",url:"/api/agent-analysis",headers:{host:"ppc.example",origin},body});
+
+test("proxies a bounded research payload to the service worker without exposing the secret to the browser",async()=>{
+  let forwarded;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"server-only-secret"},
+    fetchImpl:async(url,options)=>{
+      forwarded={url,options};
+      return new Response(JSON.stringify({status:"complete",mode:"workers_ai",analysis:{summary:"Evidence summary"}}),{status:200});
+    },
+  });
+  const res=responseRecorder();
+  await handler(request({asset:{symbol:"EXM"},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
+  assert.equal(res.statusCode,200);
+  assert.equal(res.body.status,"complete");
+  assert.equal(forwarded.url,"https://data.example/agent-analysis");
+  assert.equal(forwarded.options.headers["x-ppc-service"],"server-only-secret");
+  assert.equal(forwarded.options.body.includes("server-only-secret"),false);
+});
+
+test("rejects cross-origin requests before contacting the data worker",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{called=true;return new Response("{}",{status:200});},
+  });
+  const res=responseRecorder();
+  await handler(request({evidence:[{title:"Filing"}]},"https://attacker.example"),res);
+  assert.equal(res.statusCode,403);
+  assert.equal(called,false);
+});
+
+test("keeps AI disabled when the server-side worker configuration is absent",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({env:{},fetchImpl:async()=>{called=true;}});
+  const res=responseRecorder();
+  await handler(request({evidence:[{title:"Filing"}]}),res);
+  assert.equal(res.statusCode,503);
+  assert.equal(res.body.mode,"deterministic_fallback");
+  assert.equal(called,false);
+});
+
+test("propagates the worker's daily quota response without attempting a paid fallback",async()=>{
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>new Response(JSON.stringify({status:"quota_exhausted",mode:"deterministic_fallback"}),{status:429}),
+  });
+  const res=responseRecorder();
+  await handler(request({evidence:[{title:"Filing"}]}),res);
+  assert.equal(res.statusCode,429);
+  assert.equal(res.body.status,"quota_exhausted");
+});
