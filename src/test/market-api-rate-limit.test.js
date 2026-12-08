@@ -29,6 +29,7 @@ test("market API exposes upstream 429 as an explicit retryable rate-limit state"
 
   assert.equal(res.statusCode, 503);
   assert.equal(res.headers["retry-after"], "45");
+  assert.equal(res.headers["cache-control"], "no-store");
   assert.equal(res.body.code, "UPSTREAM_RATE_LIMITED");
   assert.equal(res.body.retryAfterSeconds, 45);
   assert.match(res.body.error, /rate-limiting/);
@@ -45,5 +46,6 @@ test("market API preserves generic upstream failure classification for non-429 r
 
   assert.equal(res.statusCode, 502);
   assert.equal(res.body.code, "UPSTREAM_UNAVAILABLE");
+  assert.equal(res.headers["cache-control"], "no-store");
   assert.equal(res.body.retryAfterSeconds, undefined);
 });
