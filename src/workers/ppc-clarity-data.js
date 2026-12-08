@@ -458,44 +458,67 @@ export default {
  },
  async scheduled(controller,env,ctx){
   const base="https://ppc-portfolio-clarity.vercel.app";
+  const scheduledAt=Number(controller?.scheduledTime);
+  const hourly=Number.isFinite(scheduledAt)&&new Date(scheduledAt).getUTCMinutes()===0;
+  const checkedAt=new Date().toISOString();
   await ensureAlertSubscriptionAddressColumn(env);
   const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.token_address,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
-  if(subs.length){
+  if(!subs.length){
+   if(hourly)await deliverQueuedEmails(env);
+   return;
+  }
   const bySymbol=new Map();
-  for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,tokenAddress:String(row.token_address||"").toLowerCase()||null,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
+  for(const row of subs){
+   const symbol=String(row.symbol||"").toUpperCase();
+   if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;
+   if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);
+   bySymbol.get(symbol).push({userId:row.user_id,tokenAddress:String(row.token_address||"").toLowerCase()||null,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard});
+  }
   const symbols=[...bySymbol.keys()];
-  for(let i=0;i<symbols.length;i+=8){
-   const batch=symbols.slice(i,i+8),checkedAt=new Date().toISOString();
-   try{
-    const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
-    if(!response.ok)throw new Error("News source returned HTTP "+response.status);
-    const payload=await response.json(),items=payload.items||[];
-    for(const symbol of batch){
-     const count=items.filter(item=>String(item.symbol||"").replace(/c$/i,"").toUpperCase()===symbol).length;
-     await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'success',NULL,?) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='success',error=NULL,items_seen=excluded.items_seen").bind(symbol,checkedAt,count).run();
-    }
-    for(const item of items){
-     const symbol=String(item.symbol||"").replace(/c$/i,"").toUpperCase();
-     if(!bySymbol.has(symbol)||!item.title||!item.url)continue;
-     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(item.url)));
-     const eventKey="cron-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
-     const priority=item.assessment?.reviewPriority==="Elevated review focus"?"Elevated review focus":"Standard review";
-     for(const subscription of bySymbol.get(symbol)){
-      if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
-      if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
-      if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
-      await publishScheduledAlert(env,subscription,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,checkedAt);
+  if(hourly){
+   for(let i=0;i<symbols.length;i+=8){
+    const batch=symbols.slice(i,i+8),batchCheckedAt=new Date().toISOString();
+    try{
+     const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+     if(!response.ok)throw new Error("News source returned HTTP "+response.status);
+     const payload=await response.json(),items=payload.items||[];
+     for(const symbol of batch){
+      const count=items.filter(item=>String(item.symbol||"").replace(/c$/i,"").toUpperCase()===symbol).length;
+      await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'success',NULL,?) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='success',error=NULL,items_seen=excluded.items_seen").bind(symbol,batchCheckedAt,count).run();
      }
+     for(const item of items){
+      const symbol=String(item.symbol||"").replace(/c$/i,"").toUpperCase();
+      if(!bySymbol.has(symbol)||!item.title||!item.url)continue;
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(item.url)));
+      const eventKey="cron-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+      const priority=item.assessment?.reviewPriority==="Elevated review focus"?"Elevated review focus":"Standard review";
+      for(const subscription of bySymbol.get(symbol)){
+       if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
+       if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
+       if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
+       await publishScheduledAlert(env,subscription,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,batchCheckedAt);
+      }
+     }
+    }catch(error){
+     const message=String(error?.message||error).slice(0,240);
+     for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,batchCheckedAt,message).run();
     }
+   }
+   try{
+    await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString());
    }catch(error){
-    const message=String(error?.message||error).slice(0,240);
-    for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,checkedAt,message).run();
+    console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));
+    try{
+     await ensureTokenMonitoringTable(env);
+     for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run();
+    }catch{}
    }
   }
-  let tokenRegistryReady=false;
-  try{await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString());tokenRegistryReady=true}catch(error){console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));try{await ensureTokenMonitoringTable(env);for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run()}catch{}}
-  if(tokenRegistryReady){try{await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString())}catch(error){console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200))}}
+  try{
+   await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString(),hourly?7:9);
+  }catch(error){
+   console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
-  await deliverQueuedEmails(env);
+  if(hourly)await deliverQueuedEmails(env);
  }
 };
