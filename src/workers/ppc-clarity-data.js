@@ -391,7 +391,7 @@ export default {
     };
     if(!Number.isInteger(asset.chainId)||asset.chainId!==8453||!/^0x[0-9a-f]{40}$/i.test(asset.contractAddress))return json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"},400);
     const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
-    const portfolio={positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))};
+    const portfolio={chainId:8453,positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:String(item?.contractAddress||"").toLowerCase()})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&/^0x[0-9a-f]{40}$/.test(item.contractAddress))};
     const allowedEvidence=evidence.map(item=>({
      id:String(item?.id||"").slice(0,40),
      kind:String(item?.kind||"source").slice(0,40),
