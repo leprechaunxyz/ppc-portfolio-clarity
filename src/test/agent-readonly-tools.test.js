@@ -187,7 +187,7 @@ test("does not rank an array-coerced liquidity value above a valid numeric pool"
         ]),
   });
   assert.match(result.evidence[1].url, /6666666666666666666666666666666666666666$/);
-  assert.match(result.evidence[1].excerpt, /Reported pool liquidity: \\$250/);
+  assert.ok(result.evidence[1].excerpt.includes("Reported pool liquidity: $250"));
 });
 
 test("does not mislabel the DEX base-token USD price when the researched asset is the quote token", async () => {
