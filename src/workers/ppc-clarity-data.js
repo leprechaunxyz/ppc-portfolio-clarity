@@ -259,7 +259,7 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
       contractAddresses:[token.address],
       category:["erc20"],
       excludeZeroValue:false,
-      maxCount:"0x3e8",
+      maxCount:"0x64",
       ...(pageKey?{pageKey}:{}),
      };
      pageCalls++;
