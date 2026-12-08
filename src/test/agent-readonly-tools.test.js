@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
+
+const ADDRESS = "0x1111111111111111111111111111111111111111";
+const OTHER = "0x2222222222222222222222222222222222222222";
+const PAIR = "0x3333333333333333333333333333333333333333";
+const ASSET = { name: "Example Corp", symbol: "EXMc", chainId: 8453, contractAddress: ADDRESS };
+const NOW = Date.parse("2026-12-08T17:00:00.000Z");
+
+function registryResponse(tokens = [{ contract_address: ADDRESS, symbol: "EXMc", name: "Example Corp", decimals: 18, multiplier: 1, nav_price: 100, nav_price_updated_at: "2026-12-08T16:59:00.000Z" }]) {
+  return new Response(JSON.stringify({ tokens }), { status: 200, headers: { "content-type": "application/json" } });
+}
+function dexResponse(pairs) {
+  return new Response(JSON.stringify({ pairs }), { status: 200, headers: { "content-type": "application/json" } });
+}
+function pair({ address = ADDRESS, chainId = "base", liquidity = 1000, pairAddress = PAIR } = {}) {
+  return {
+    chainId, dexId: "example-dex", pairAddress,
+    baseToken: { address, symbol: "EXMc" },
+    quoteToken: { address: OTHER, symbol: "USDC" },
+    priceUsd: "100.25",
+    liquidity: { usd: liquidity },
+    volume: { h24: 5000 },
+    priceChange: { h24: 1.5 },
+  };
+}
+
+test("resolves the exact Base registry contract before querying its DEX observations", async () => {
+  const calls = [];
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET, now: NOW,
+    fetchImpl: async (url) => {
+      calls.push(String(url));
+      if (String(url).includes("tokenized-stocks")) return registryResponse();
+      if (String(url).includes("dexscreener")) return dexResponse([pair()]);
+      throw new Error("unexpected tool");
+    },
+  });
+  assert.equal(calls.length, 2);
+  assert.match(calls[0], /api\.coinbase\.com\/v1\/tokenized-stocks/);
+  assert.match(calls[1], new RegExp("dexscreener.*" + ADDRESS));
+  assert.deepEqual(result.tools, { registry: "success", market: "success" });
+  assert.equal(result.evidence.length, 2);
+  assert.equal(result.evidence[0].id, "TREG1");
+  assert.equal(result.evidence[1].id, "TDEX1");
+  assert.equal(result.evidence[0].retrievedAt, "2026-12-08T17:00:00.000Z");
+  assert.match(result.evidence[0].excerpt, /not a DEX price or executable quote/);
+  assert.match(result.evidence[1].excerpt, /not an executable quote or issuer NAV/);
+  assert.equal(result.evidence[1].url, "https://dexscreener.com/base/" + PAIR);
+});
+
+test("does not query market data when the exact contract is absent from the issuer registry", async () => {
+  let marketCalls = 0;
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => {
+      if (String(url).includes("tokenized-stocks")) return registryResponse([{ contract_address: OTHER, symbol: "OTHER" }]);
+      marketCalls++;
+      return dexResponse([pair()]);
+    },
+  });
+  assert.equal(marketCalls, 0);
+  assert.deepEqual(result.tools, { registry: "asset_not_found", market: "skipped_asset_not_found" });
+  assert.deepEqual(result.evidence, []);
+});
+
+test("rejects non-Base or malformed asset identity before making any tool call", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls++; throw new Error("must not call"); };
+  const nonBase = await collectAgentReadOnlyEvidence({ asset: { ...ASSET, chainId: 1 }, fetchImpl });
+  const missingChain = await collectAgentReadOnlyEvidence({ asset: { name: ASSET.name, contractAddress: ADDRESS }, fetchImpl });
+  const malformed = await collectAgentReadOnlyEvidence({ asset: { ...ASSET, contractAddress: "AAPL" }, fetchImpl });
+  assert.equal(calls, 0);
+  assert.equal(nonBase.tools.registry, "skipped_invalid_asset");
+  assert.equal(missingChain.tools.registry, "skipped_invalid_asset");
+  assert.equal(malformed.tools.registry, "skipped_invalid_asset");
+});
+
+test("stops the sequence if registry retrieval fails or is incomplete", async () => {
+  let calls = 0;
+  const failed = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async () => { calls++; throw new Error("private provider detail"); },
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(failed.tools, { registry: "unavailable", market: "skipped_registry_unavailable" });
+  const incomplete = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async () => new Response(JSON.stringify({ tokens: [], next_page_token: "unfinished" }), { status: 200 }),
+  });
+  assert.equal(incomplete.tools.registry, "unavailable");
+  assert.equal(incomplete.evidence.length, 0);
+});
+
+test("retains verified registry evidence when market observations fail", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => {
+      if (String(url).includes("tokenized-stocks")) return registryResponse();
+      return new Response("unavailable", { status: 503 });
+    },
+  });
+  assert.deepEqual(result.tools, { registry: "success", market: "unavailable" });
+  assert.equal(result.evidence.length, 1);
+  assert.equal(result.evidence[0].id, "TREG1");
+});
+
+test("filters DEX results to Base pools for the exact contract and chooses the deepest pool", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([
+          pair({ chainId: "ethereum", liquidity: 999999 }),
+          pair({ address: OTHER, liquidity: 888888 }),
+          pair({ liquidity: 100 }),
+          pair({ liquidity: 5000, pairAddress: "0x4444444444444444444444444444444444444444" }),
+        ]),
+  });
+  assert.equal(result.tools.market, "success");
+  assert.equal(result.evidence.length, 2);
+  assert.match(result.evidence[1].url, /4444444444444444444444444444444444444444$/);
+  assert.match(result.evidence[1].excerpt, /Reported pool liquidity: \$5,000/);
+});
+
+test("reports no pool without inventing a price or quote", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks") ? registryResponse() : dexResponse([pair({ chainId: "ethereum" })]),
+  });
+  assert.deepEqual(result.tools, { registry: "success", market: "no_base_pool" });
+  assert.equal(result.evidence.length, 1);
+});
