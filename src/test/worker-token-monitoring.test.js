@@ -71,3 +71,17 @@ test("consumes Cloud Sync sign-in challenges atomically to prevent concurrent no
   assert.match(worker, /DELETE FROM auth_challenges WHERE nonce=\? AND address=\? AND expires_at>\? RETURNING nonce/);
   assert.doesNotMatch(worker, /SELECT nonce FROM auth_challenges WHERE nonce=\? AND address=\? AND expires_at>\?/);
 });
+
+
+test("Base transfer schema migration checks D1 columns before issuing ALTER statements", () => {
+  assert.match(worker, /PRAGMA table_info\(token_transfer_monitor_state\)/);
+  assert.match(worker, /if\(!existing\.has\(name\)\)await env\.DB\.prepare\("ALTER TABLE token_transfer_monitor_state ADD COLUMN /);
+});
+
+test("Base transfer request budget counts failed Alchemy page attempts", () => {
+  assert.ok(worker.indexOf("pageCalls++;\n     const result=await baseRpcRequest") > -1);
+});
+
+test("monitoring status reports the five-minute transfer scan cadence separately", () => {
+  assert.ok(worker.includes("intervalHours:1,transferIntervalMinutes:5"));
+});
