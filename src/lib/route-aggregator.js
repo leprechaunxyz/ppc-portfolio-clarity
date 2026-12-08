@@ -109,6 +109,7 @@ function ceilDiv(a,b){return (a+b-1n)/b;}
 function usdAnswer18(feed){
   if(!feed||String(feed.answer||"").length>78||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
   const answer=BigInt(feed.answer);
+  if(answer<=0n)return null;
   return feed.decimals<=18?answer*(10n**BigInt(18-feed.decimals)):answer/(10n**BigInt(feed.decimals-18));
 }
 export function applyNetOutputEconomics(quote,reference) {
@@ -122,7 +123,7 @@ export function applyNetOutputEconomics(quote,reference) {
     if(ethUsd18===null)return unavailable("A fresh Chainlink ETH/USD reference is unavailable.");
     gasUsd18=ceilDiv(BigInt(base.networkFee.amount)*ethUsd18,10n**18n);
   }
-  if(gasUsd18===null||gasUsd18<0n)return unavailable("A valid network gas cost is unavailable.");
+  if(gasUsd18===null||gasUsd18<=0n)return unavailable("A positive, valid network gas cost is unavailable.");
   let outputUsd18=null;
   let priceSource="";
   let priceUpdatedAt=null;
