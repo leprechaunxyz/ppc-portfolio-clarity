@@ -86,7 +86,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     }).catch(error=>{
       if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
     });
-    return ()=>controller.abort();
+    return ()=>{controller.abort();if(agentAnalysisKey.current===requestKey)agentAnalysisKey.current="";};
   },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt]);
 
   useEffect(() => {
