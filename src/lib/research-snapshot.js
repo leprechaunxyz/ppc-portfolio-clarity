@@ -1,0 +1,33 @@
+function clean(value, limit = 500) {
+  return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
+}
+function safeHttpsUrl(value) {
+  try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.toString().slice(0, 500) : ""; }
+  catch { return ""; }
+}
+export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], items = [], fetchedAt = null, partial = false, now = new Date().toISOString() } = {}) {
+  const symbol = clean(asset.symbol, 20).toUpperCase();
+  const address = String(asset.address || asset.contractAddress || "").toLowerCase();
+  const evidence = [
+    ...(Array.isArray(filings) ? filings : []).slice(0, 6).map((item, index) => ({
+      id: "F" + (index + 1), kind: "SEC filing", title: clean(item.title || ((item.company || item.ticker || symbol || "Issuer") + " · " + (item.form || "SEC filing")), 240),
+      source: "SEC EDGAR", publishedAt: clean(item.filedAt || item.filingDate, 60), url: safeHttpsUrl(item.url), excerpt: clean(item.description, 1000),
+    })),
+    ...(Array.isArray(items) ? items : []).slice(0, 6).map((item, index) => ({
+      id: "N" + (index + 1), kind: "Publisher discovery lead", title: clean(item.title || "Publisher item", 240),
+      source: clean(item.source || item.publisher || "Publisher", 100), publishedAt: clean(item.publishedAt, 60),
+      url: safeHttpsUrl(item.url), excerpt: clean(item.description || item.excerpt, 1000),
+    })),
+  ].filter(item => item.title && item.url).slice(0, 12);
+  const scenarios = (Array.isArray(brief.scenarios) ? brief.scenarios : []).slice(0, 3).map(item => ({
+    label: clean(item.label, 60), condition: clean(item.condition, 500), verify: clean(item.verify, 500),
+  }));
+  return {
+    id: "research-" + String(now) + "-" + (symbol || "general"),
+    type: "research_snapshot", name: clean(asset.name || symbol || "General research", 100), symbol,
+    address: /^0x[0-9a-f]{40}$/.test(address) ? address : "",
+    body: clean(brief.summary || "Research snapshot saved without a generated summary.", 1800),
+    createdAt: now, freshness: clean(brief.freshness, 80), sourceFetchedAt: clean(fetchedAt, 60),
+    partial: partial === true, evidence, scenarios, limitation: clean(brief.limitation, 500),
+  };
+}
