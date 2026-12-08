@@ -84,3 +84,11 @@ test("rejects non-Base context before reserving AI budget",async()=>{
   assert.equal(response.status,400);
   assert.equal(called,false);
 });
+
+test("rejects missing chain identity before reserving AI budget",async()=>{
+  let called=false;
+  const invalid={...payload,asset:{name:"Example Corp",symbol:"EXM"}};
+  const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+  assert.equal(response.status,400);
+  assert.equal(called,false);
+});
