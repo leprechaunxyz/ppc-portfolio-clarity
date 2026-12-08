@@ -156,6 +156,25 @@ test("does not rank a pool with negative liquidity above a valid lower-liquidity
   assert.match(result.evidence[1].url, /6666666666666666666666666666666666666666$/);
 });
 
+test("does not mislabel the DEX base-token USD price when the researched asset is the quote token", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([{
+          ...pair({ address: OTHER }),
+          baseToken: { address: OTHER, symbol: "OTHER" },
+          quoteToken: { address: ADDRESS, symbol: "EXMc" },
+          priceUsd: "42.50",
+        }]),
+  });
+  const excerpt = result.evidence[1].excerpt;
+  assert.doesNotMatch(excerpt, /Observed base-token USD price/);
+  assert.match(result.evidence[1].title, /EXMc\/OTHER/);
+  assert.match(excerpt, /Reported pool liquidity/);
+  assert.match(excerpt, /Reported 24-hour pool volume/);
+});
+
 test("reports no pool without inventing a price or quote", async () => {
   const result = await collectAgentReadOnlyEvidence({
     asset: ASSET,
