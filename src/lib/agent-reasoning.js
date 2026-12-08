@@ -78,7 +78,7 @@ function normalizeAnalysis(value, evidence, portfolio) {
     summary: cleanText(value?.summary, 700),
     whatChanged: cleanText(value?.whatChanged, 900),
     whyItMatters: cleanText(value?.whyItMatters, 900),
-    affectedPositions: (Array.isArray(value?.affectedPositions) ? value[key] : []).slice(0, 8).map(item => {
+    affectedPositions: (Array.isArray(value?.affectedPositions) ? value.affectedPositions : []).slice(0, 8).map(item => {
       const contractAddress = String(item?.contractAddress || "").toLowerCase();
       const position = allowedPositions.get(contractAddress);
       return position ? {
