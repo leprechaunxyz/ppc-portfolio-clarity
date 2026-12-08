@@ -53,3 +53,6 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  }
  };
 }
+
+const agentAnalysisHandler=createAgentAnalysisHandler();
+export default agentAnalysisHandler;
