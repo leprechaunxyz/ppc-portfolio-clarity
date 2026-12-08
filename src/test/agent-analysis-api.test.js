@@ -22,7 +22,7 @@ test("proxies a bounded research payload to the service worker without exposing 
     },
   });
   const res=responseRecorder();
-  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},portfolio:{walletAddress:"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",balance:"999"},{symbol:"INVALID SYMBOL",name:"Ignored",contractAddress:"0xdddddddddddddddddddddddddddddddddddddddd"}]},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
+  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},portfolio:{walletAddress:"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",balance:"999"},{symbol:"AAPL",name:"Ticker-only duplicate",walletAddress:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",balance:"888"},{symbol:"INVALID SYMBOL",name:"Ignored",contractAddress:"0xdddddddddddddddddddddddddddddddddddddddd"}]},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
   assert.equal(res.statusCode,200);
   assert.equal(res.body.status,"complete");
   assert.equal(forwarded.url,"https://data.example/agent-analysis");
