@@ -244,7 +244,7 @@ export default function CloudSync({ compact = false }) {
   return <>{compact&&<button type="button" className="cloudsync-trigger" onClick={()=>setExpanded(value=>!value)} aria-label="Open Cloud Sync" aria-expanded={expanded}>☁ <span>Cloud Sync</span></button>}<section style={{display:compact&&!expanded?"none":"block",...(compact?{position:"fixed",top:72,right:18,zIndex:10020,width:"min(520px,calc(100vw - 28px))",maxHeight:"calc(100vh - 90px)",overflowY:"auto",background:"var(--surface)",border:"1px solid var(--line)",borderRadius:12,padding:14,boxShadow:"0 18px 55px rgba(23,34,53,.16)",marginTop:0}:{border:"1px solid var(--line)",background:"var(--surface)",padding:14,marginTop:12})}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>{compact&&<button type="button" onClick={()=>setExpanded(false)} aria-label="Close Cloud Sync" style={{position:"absolute",top:9,right:12,border:0,background:"transparent",fontSize:20,color:"var(--muted)"}}>×</button>}
       <div><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
-      <span style={{color:sync.authenticated?"#245bd6":"#526174",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
+      <span style={{color:sync.authenticated?"var(--brand)":"var(--muted)",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
     </div>
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
@@ -290,7 +290,7 @@ export default function CloudSync({ compact = false }) {
           </div>
           {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid var(--line)"}}>
             <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Company sources checked "+new Date(item.last_checked_at).toLocaleString():"Company check pending"} · {Number(item.items_seen||0)} source items</small><small style={{display:"block",...muted}}>Token registry / DEX: {item.token_status==="success"?"checked":item.token_status==="error"?"error":"pending"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{display:"block",...muted}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"error":"pending"}{Number.isSafeInteger(Number(item.transfer_last_scanned_block))&&item.transfer_last_scanned_block!==null?" · through block "+Number(item.transfer_last_scanned_block).toLocaleString():""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{display:"block",...muted,color:"var(--amber)"}}>{item.transfer_error}</small>}</div>
-            <span style={{fontSize:10,fontWeight:700,color:item.status==="success"?"#16805d":"#b45309"}}>{item.status==="success"?"Checked":"Needs review"}</span>
+            <span style={{fontSize:10,fontWeight:700,color:item.status==="success"?"var(--positive, #16805d)":"var(--amber)"}}>{item.status==="success"?"Checked":"Needs review"}</span>
           </article>):<p style={muted}>The agent has not completed its first scheduled check for these assets yet.</p>}
         </section>
         <section style={{borderTop:"1px solid var(--line)",paddingTop:12}}>
@@ -317,7 +317,7 @@ export default function CloudSync({ compact = false }) {
         <div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / WALLET AUTHENTICATION</div>
         <h2 id="cloud-sync-consent-title" style={{fontSize:22,margin:"10px 0"}}>One message signature required</h2>
         <p style={{color:"var(--text)",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to sign a one-time authentication message to prove you control this address and enable private account sync.</p>
-        <div style={{borderTop:"1px solid var(--line)",borderBottom:"1px solid #e3e8ef",padding:"12px 0",margin:"14px 0",fontSize:11,color:"var(--muted)"}}>
+        <div style={{borderTop:"1px solid var(--line)",borderBottom:"1px solid var(--line)",padding:"12px 0",margin:"14px 0",fontSize:11,color:"var(--muted)"}}>
           <p><b style={{color:"var(--text)"}}>What it does:</b> authenticates your wallet for private Cloud Sync.</p>
           <p><b style={{color:"var(--text)"}}>What it does not do:</b> no transaction, no gas fee, no token approval, and no transfer of funds.</p>
         </div>
