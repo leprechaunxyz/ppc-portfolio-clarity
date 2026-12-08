@@ -10,7 +10,7 @@ const evidence = [
 test("builds a bounded evidence-only prompt and excludes wallet identifiers", () => {
   const prepared = buildAgentReasoningMessages({
     asset: { name: "Example Corp", symbol: "EXM", address: "0x1111111111111111111111111111111111111111", chainId: 8453 },
-    portfolio: { walletAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", positions: [{ symbol: "EXM", exposurePct: 12.5 }] },
+    portfolio: { walletAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", positions: [{ symbol: "EXM", name: "Example Corp", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453, exposurePct: 12.5 }] },
     evidence,
   });
   const prompt = prepared.messages.map(message => message.content).join("\n");
@@ -18,7 +18,7 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.match(prompt, /F1/);
   assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
   assert.doesNotMatch(prompt, /12\.5/);
-  assert.match(prompt,/Optional portfolio context contains only asset symbols and names/);
+  assert.match(prompt,/Optional portfolio context contains only exact registry-verified Base contract addresses/);
   assert.equal(prepared.evidence.length, 2);
 });
 
@@ -81,7 +81,7 @@ test("only returns affected positions that exist in supplied portfolio context",
     whatChanged: "A supplied filing describes a contract update.",
     whyItMatters: "The impact remains uncertain.",
     affectedPositions: [
-      { symbol: "EXM", reason: "This position is in the supplied portfolio." },
+      { symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", reason: "This position is in the supplied portfolio." },
       { symbol: "FAKE", reason: "This position was invented by the model." },
     ],
     supportingEvidenceIds: ["F1"],
@@ -92,9 +92,13 @@ test("only returns affected positions that exist in supplied portfolio context",
   }) }) };
   const result = await analyzeEvidenceWithWorkersAI({
     ai, asset: { symbol: "EXM" }, evidence,
-    portfolio: { positions: [{ symbol: "EXM", exposurePct: 8 }] },
+    portfolio: { positions: [{ symbol: "EXM", name: "Example Corp", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453, exposurePct: 8 }] },
   });
-  assert.deepEqual(result.analysis.affectedPositions.map(item => item.symbol), ["EXM"]);
+  assert.deepEqual(result.analysis.affectedPositions, [{
+    symbol: "EXM",
+    contractAddress: "0x1111111111111111111111111111111111111111",
+    reason: "This position is in the supplied portfolio.",
+  }]);
 });
 
 test("excludes evidence without a safe HTTPS source URL from model context", () => {
@@ -121,7 +125,7 @@ test("deduplicates evidence identifiers before constructing the model prompt", (
 test("enforces the serialized prompt character budget with oversized evidence and portfolio context",()=>{
   const prepared=buildAgentReasoningMessages({
     asset:{name:"Example Corp",symbol:"EXM",contractAddress:"0x1111111111111111111111111111111111111111",chainId:8453},
-    portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),exposurePct:index+0.5}))},
+    portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),contractAddress:"0x"+String(index+1).padStart(40,"0"),chainId:8453,exposurePct:index+0.5}))},
     evidence:Array.from({length:12},(_,index)=>({id:"E"+index,kind:"filing",title:"Long filing title ".repeat(20),publisher:"Long publisher ".repeat(10),publishedAt:"2026-12-08T10:00:00.000Z",url:"https://www.sec.gov/"+"x".repeat(500),excerpt:"Material disclosure ".repeat(100)})),
   });
   const serializedText=prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\n\n".length);
