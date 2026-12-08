@@ -9,6 +9,7 @@ test("research snapshot preserves source provenance, timestamps, scenarios and B
     filings:[{title:"8-K filing",filedAt:"2026-12-08",url:"https://sec.gov/filing",description:"Material filing"}],
     items:[{title:"Publisher lead",publishedAt:"2026-12-07",url:"https://publisher.example/news",source:"Publisher"}],
     monitoringFindings:[{title:"Supply changed",event_type:"Token supply change",created_at:"2026-12-08T11:00:00.000Z",source_url:"https://basescan.org/tx/1",priority:"Standard review"}],
+    agentAnalysis:{status:"complete",model:"test-model",analysis:{summary:"Evidence supports review.",whatChanged:"A filing changed.",whyItMatters:"Potential exposure.",supportingEvidenceIds:["F1","M1","BAD"],contraryEvidenceIds:["N1"],uncertainties:["Impact unquantified."],invalidationConditions:["Issuer clarification."],nextStep:"investigate",caveat:"Not a trade instruction."}},
     fetchedAt:"2026-12-08T12:00:00.000Z",partial:true,now:"2026-12-08T12:01:00.000Z",
   });
   assert.equal(snapshot.type,"research_snapshot");
