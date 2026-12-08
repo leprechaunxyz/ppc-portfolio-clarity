@@ -62,3 +62,13 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - The baseline intentionally does not backfill history. The next hourly run must scan from block `67,632,261` onward and advance the cursor after all requested ranges and alert writes complete.
 - As of `08:53 UTC`, no subsequent scheduled scan had occurred. D1 checks were read-only (`changed_db=false`, `rows_written=0`); no manual scan or deployment was performed.
 - Push/email delivery is not verified; there are currently no configured push subscriptions or email provider delivery.
+
+
+## Scheduled scan failure and diagnostic follow-up — 8 Dec 2026
+
+- The 09:00 UTC scheduled AAPLC run recorded `status=error`, `error=Base RPC returned HTTP 400` at `2026-12-08T09:00:27.010Z`.
+- The cursor remained at `67,632,260`; the unsuccessful range was not marked complete and no false transfer alert was emitted.
+- The deployed Worker currently persists only the HTTP status for this failure, so the exact RPC method and provider error detail are not available from D1 or the current Observability event query.
+- The source branch now includes a diagnostic-only change that records the RPC method and sanitized JSON error message. URLs, long credential-like tokens and non-JSON raw response bodies are not persisted. Regression tests cover detail capture and redaction.
+- This diagnostic code has passed Next.js CI (282/282 tests, production build, 20 native routes) and Cloudflare compatibility/no-deploy validation. It is not yet active on the preview data Worker; deploying it requires explicit approval.
+- No manual scan, secret change, D1 write, Worker deployment or production action was performed.
