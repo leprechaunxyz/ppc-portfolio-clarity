@@ -63,7 +63,7 @@ export default function PortfolioPage() {
   },[]);
   async function runScan(wallet) {
     setError(""); setData(null);
-    try { localStorage.removeItem("ppc:agent-portfolio-context"); } catch {}
+    try { localStorage.removeItem("ppc:agent-portfolio-context"); window.dispatchEvent(new Event("ppc:portfolio-context-updated")); } catch {}
     if(demoMode){
       setAddress(wallet || DEMO_WALLET);
       setData(DEMO_RESULT);
@@ -84,7 +84,7 @@ export default function PortfolioPage() {
           if(!/^0x[0-9a-f]{40}$/.test(contractAddress)||!/^[A-Z0-9.]{1,12}$/.test(symbol))return null;
           return [contractAddress,{symbol,name:String(item.name||item.symbol).trim().slice(0,100),contractAddress}];
         }).filter(Boolean))].map(([,position])=>position).slice(0,20);
-        try { localStorage.setItem("ppc:agent-portfolio-context",JSON.stringify({chainId:8453,scanComplete:true,fetchedAt:payload.fetchedAt||new Date().toISOString(),positions})); } catch {}
+        try { localStorage.setItem("ppc:agent-portfolio-context",JSON.stringify({chainId:8453,scanComplete:true,registryComplete:true,fetchedAt:payload.fetchedAt||new Date().toISOString(),positions})); window.dispatchEvent(new Event("ppc:portfolio-context-updated")); } catch {}
       }
     } catch(cause){setError(cause.message || "Could not read this wallet.");}
     finally{setLoading(false);}
