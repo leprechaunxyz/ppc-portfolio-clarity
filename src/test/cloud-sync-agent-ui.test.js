@@ -75,7 +75,7 @@ test("portfolio context is optional, time-bounded and excludes wallet/balance fi
   const research = read("../app/components/NativePage.js");
   assert.ok(portfolio.includes('localStorage.setItem("ppc:agent-portfolio-context"'));
   assert.ok(portfolio.includes("scanComplete:true"));
-  assert.ok(portfolio.includes("contractAddress=String(item.address||item.tokenAddress||\"\").toLowerCase()"));
+  assert.ok(portfolio.includes("contractAddress=String(item.address||item.tokenAddress).toLowerCase()"));
   assert.ok(portfolio.includes("registryComplete:true"));
   assert.ok(research.includes("age<=30*60*1000"));
   assert.ok(research.includes("{source.id} · {source.kind}"));
