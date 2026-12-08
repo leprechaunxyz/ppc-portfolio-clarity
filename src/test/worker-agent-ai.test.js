@@ -110,3 +110,15 @@ test("rejects malformed token contract identity before reserving AI budget",asyn
   }
   assert.equal(called,false);
 });
+
+test("rejects malformed and oversized raw request bodies before reserving AI budget",async()=>{
+  let called=false;
+  const env=envFor({aiRun:async()=>{called=true;return {response:"{}"};}});
+  const malformed=new Request("https://data.example/agent-analysis",{method:"POST",headers:{"x-ppc-service":"test-service-secret","content-type":"application/json"},body:"{"});
+  const malformedResponse=await worker.fetch(malformed,env);
+  assert.equal(malformedResponse.status,400);
+  const oversized=new Request("https://data.example/agent-analysis",{method:"POST",headers:{"x-ppc-service":"test-service-secret","content-type":"application/json"},body:" ".repeat(24001)});
+  const oversizedResponse=await worker.fetch(oversized,env);
+  assert.equal(oversizedResponse.status,413);
+  assert.equal(called,false);
+});
