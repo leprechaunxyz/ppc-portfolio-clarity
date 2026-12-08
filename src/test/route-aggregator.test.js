@@ -82,14 +82,19 @@ test("Uniswap adapter keeps its API key server-side and requests Base-only indic
 
 
 test("Uniswap indicative quote requests are bounded by an abort timeout", async () => {
-  await assert.rejects(() => fetchUniswapIndicativeQuote({
-    request,
-    apiKey: "server-secret-test",
-    timeoutMs: 10,
-    fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
-      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
-    }),
-  }), /timeout/i);
+  const keepAlive = setTimeout(() => {}, 100);
+  try {
+    await assert.rejects(() => fetchUniswapIndicativeQuote({
+      request,
+      apiKey: "server-secret-test",
+      timeoutMs: 10,
+      fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+      }),
+    }), /timeout/i);
+  } finally {
+    clearTimeout(keepAlive);
+  }
 });
 
 test("route economics preserves native network fees, USD estimates and token-denominated provider fees without mixing units",()=>{
