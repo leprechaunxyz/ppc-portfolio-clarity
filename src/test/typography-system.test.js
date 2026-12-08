@@ -84,14 +84,6 @@ test("Markets partial-data warning uses theme-aware surface and status tokens", 
   assert.match(source, /color:"var\(--amber\)",background:"var\(--surface2\)",border:"1px solid var\(--line2\)"/);
 });
 
-test("Overview market coverage and quote indicators inherit active theme colors", () => {
-  const source = read("../app/overview/page.js");
-  assert.match(source, /conic-gradient\(var\(--brand\) .*var\(--line\) 0\)/);
-  assert.match(source, /background:"var\(--surface\)"/);
-  assert.match(source, /var\(--positive, #16834a\)/);
-  assert.match(source, /var\(--negative, #c34b58\)/);
-});
-
 test("Overview coverage chart and tracked quote rows inherit Light/Dark theme tokens", () => {
   const source = read("../app/overview/page.js");
   assert.match(source, /conic-gradient\(var\(--brand\) \+marketCoveragePct\+ "%",var\(--line\) 0\)/);
