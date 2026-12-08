@@ -23,6 +23,7 @@ function compactEvidence(items) {
     title: cleanText(item.title, 240),
     publisher: cleanText(item.publisher || item.source, 100),
     publishedAt: cleanText(item.publishedAt || item.date, 60),
+    retrievedAt: cleanText(item.retrievedAt, 60),
     url: safeHttpsUrl(item.url),
     excerpt: cleanText(item.excerpt || item.description || item.summary, MAX_EVIDENCE_TEXT),
   })).filter(item => item.title || item.excerpt);
@@ -100,6 +101,7 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
       title: item.title.slice(0, 160),
       publisher: item.publisher.slice(0, 60),
       publishedAt: item.publishedAt.slice(0, 40),
+      retrievedAt: item.retrievedAt.slice(0, 40),
       url: item.url.slice(0, 300),
       excerpt: item.excerpt.slice(0, 400),
     }));
@@ -116,6 +118,7 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
     "Optional portfolio context contains only asset symbols and names; use it only to match potentially affected positions. Never infer balances, quantities, exposure, wallet identity or ownership rights from it.",
     "Do not invent events, citations, issuer statements, ownership rights, market prices, probabilities or price targets.",
     "A publisher headline is a discovery lead unless supported by a primary source.",
+    "Coinbase registry records establish token identity and issuer reference metadata; NAV is not a DEX price or executable quote. DexScreener records are market observations, not executable quotes. Distinguish source publication time from retrievedAt collection time.",
     "Do not recommend buying or selling, execute trades, or imply that a token necessarily grants shareholder rights.",
     "Return one valid JSON object only, with keys: summary, whatChanged, whyItMatters, affectedPositions (array of {symbol,reason}), supportingEvidenceIds (array), contraryEvidenceIds (array), uncertainties (array), invalidationConditions (array), nextStep (monitor|investigate|human_review).",
     "Only cite evidence IDs present in the supplied evidence. If evidence is insufficient, say so and choose investigate.",
@@ -153,7 +156,7 @@ export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], p
       model,
       analysis,
       evidenceCount: prepared.evidence.length,
-      evidence: prepared.evidence.map(({ id, title, publisher, publishedAt, url, kind }) => ({ id, title, publisher, publishedAt, url, kind })),
+      evidence: prepared.evidence.map(({ id, title, publisher, publishedAt, retrievedAt, url, kind }) => ({ id, title, publisher, publishedAt, retrievedAt, url, kind })),
     };
   } catch (error) {
     return {
