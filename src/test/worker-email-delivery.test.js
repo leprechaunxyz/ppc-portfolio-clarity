@@ -66,6 +66,7 @@ test("the five-minute scheduled run delivers due email without waiting for the h
   globalThis.fetch = async (url, options) => {
     assert.equal(url, "https://api.resend.com/emails");
     assert.equal(options.headers.Authorization, "Bearer test-resend-key");
+    assert.ok(options.signal instanceof AbortSignal, "email delivery request must have a bounded abort signal");
     requests++;
     return new Response(JSON.stringify({ id: "resend-1" }), { status: 200 });
   };
