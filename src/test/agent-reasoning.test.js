@@ -109,7 +109,7 @@ test("enforces the serialized prompt character budget with oversized evidence an
     portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),exposurePct:index+0.5}))},
     evidence:Array.from({length:12},(_,index)=>({id:"E"+index,kind:"filing",title:"Long filing title ".repeat(20),publisher:"Long publisher ".repeat(10),publishedAt:"2026-12-08T10:00:00.000Z",url:"https://www.sec.gov/"+"x".repeat(500),excerpt:"Material disclosure ".repeat(100)})),
   });
-  const serialized=JSON.parse(prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\\n\\n".length));
+  const serialized=JSON.parse(prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\n\n".length));
   assert.ok(serialized.length<=12000);
   assert.ok(prepared.evidence.length<=12);
 });
