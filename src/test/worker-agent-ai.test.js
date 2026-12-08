@@ -54,7 +54,7 @@ test("enforces the daily AI request budget before model invocation",async()=>{
   assert.equal(body.status,"quota_exhausted");
 });
 
-test("runs source-grounded analysis only for Base evidence and returns validated structured output",async()=>{
+test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
   let model="",input;
   const env=envFor({aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
     summary:"The issuer filed a current report.",
@@ -68,18 +68,43 @@ test("runs source-grounded analysis only for Base evidence and returns validated
     nextStep:"investigate"
   })};}});
   const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-  const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",walletAddress:privateWallet,balance:"999"}]}}),env);
-  const body=await response.json();
-  assert.equal(response.status,200);
-  assert.equal(body.status,"complete");
-  assert.equal(body.mode,"workers_ai");
-  assert.equal(body.analysis.supportingEvidenceIds.length,1);
-  assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-  assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
-  const prompt=input.messages.map(message=>message.content).join("\\n");
-  assert.match(prompt,/"symbol":"AAPL"/);
-  assert.equal(prompt.includes(privateWallet),false);
-  assert.equal(prompt.includes("999"),false);
+  const originalFetch=global.fetch;
+  const toolCalls=[];
+  global.fetch=async url=>{
+    const target=String(url);
+    toolCalls.push(target);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",walletAddress:privateWallet,balance:"999"}]}}),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.status,"complete");
+    assert.equal(body.mode,"workers_ai");
+    assert.equal(body.analysis.supportingEvidenceIds.length,1);
+    assert.equal(model,"@cf/zai-org/glm-4.7-flash");
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.equal(toolCalls.length,2);
+    assert.match(toolCalls[0],/api\\.coinbase\\.com\\/v1\\/tokenized-stocks/);
+    assert.match(toolCalls[1],/api\\.dexscreener\\.com\\/latest\\/dex\\/tokens/);
+    assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
+    const prompt=input.messages.map(message=>message.content).join("\\n");
+    assert.match(prompt,/TREG1/);
+    assert.match(prompt,/TDEX1/);
+    assert.match(prompt,/"symbol":"AAPL"/);
+    assert.equal(prompt.includes(privateWallet),false);
+    assert.equal(prompt.includes("999"),false);
+  }finally{
+    global.fetch=originalFetch;
+  }
 });
 
 test("rejects non-Base context before reserving AI budget",async()=>{
