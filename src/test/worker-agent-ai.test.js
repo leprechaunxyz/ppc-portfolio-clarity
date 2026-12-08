@@ -163,7 +163,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.match(prompt,/"contractAddress":"0xcccccccccccccccccccccccccccccccccccccccc"/);
     assert.equal(prompt.includes("0xdddddddddddddddddddddddddddddddddddddddd"),false);
     assert.equal(prompt.includes("Spoofed ticker"),false);
-    assert.equal(prompt.includes("\\\"symbol\\\":\\\"NVDA\\\""),false);
+    assert.equal(prompt.includes('"symbol":"NVDA"'),false);
     assert.equal(prompt.includes(privateWallet),false);
     assert.equal(prompt.includes("999"),false);
   }finally{
