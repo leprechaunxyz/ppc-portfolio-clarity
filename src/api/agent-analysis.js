@@ -1,4 +1,4 @@
-export default async function agentAnalysisHandler(req,res){
+export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),env=process.env}={}){\n return async function agentAnalysisHandler(req,res){
  res.setHeader("Cache-Control","private, no-store, max-age=0");
  res.setHeader("Vary","Origin");
  if(String(req.method||"GET").toUpperCase()!=="POST"){
@@ -11,8 +11,8 @@ export default async function agentAnalysisHandler(req,res){
   try{if(new URL(origin).host!==host)return res.status(403).json({error:"Cross-origin agent request rejected"});}
   catch{return res.status(403).json({error:"Invalid request origin"});}
  }
- const base=String(process.env.PPC_DATA_WORKER_URL||"").replace(/\/$/,"");
- const secret=String(process.env.PPC_DATA_WORKER_SECRET||"");
+ const base=String(env.PPC_DATA_WORKER_URL||"").replace(/\/$/,"");
+ const secret=String(env.PPC_DATA_WORKER_SECRET||"");
  if(!base||!secret)return res.status(503).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service is not configured"});
  let parsed;
  try{parsed=new URL(base);}catch{return res.status(503).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service URL is invalid"});}
@@ -38,7 +38,7 @@ export default async function agentAnalysisHandler(req,res){
   }))
  };
  try{
-  const response=await fetch(base+"/agent-analysis",{
+  const response=await fetchImpl(base+"/agent-analysis",{
    method:"POST",
    headers:{"accept":"application/json","content-type":"application/json","x-ppc-service":secret},
    body:JSON.stringify(payload),
