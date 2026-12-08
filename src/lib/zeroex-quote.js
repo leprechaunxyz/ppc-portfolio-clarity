@@ -41,13 +41,25 @@ function normalizeRoute(payload, requested) {
   if (BigInt(payload.minBuyAmount) > BigInt(payload.buyAmount)) throw new Error("The routing provider returned a minimum output above its quoted output.");
   if (!Array.isArray(payload.route?.fills) || !payload.route.fills.length) throw new Error("The routing provider returned no route details.");
 
-  const fills = payload.route.fills.map((fill) => ({
-    from: String(fill.from || "").toLowerCase(),
-    to: String(fill.to || "").toLowerCase(),
-    source: String(fill.source || "Unknown source").slice(0, 80),
-    proportionBps: String(fill.proportionBps || "0"),
-  })).filter((fill) => ADDRESS.test(fill.from) && ADDRESS.test(fill.to));
-  if (!fills.length) throw new Error("The routing provider returned malformed route details.");
+  const fills = payload.route.fills.map((fill) => {
+    const proportionBps = String(fill?.proportionBps ?? "");
+    if (!fill || typeof fill !== "object" || Array.isArray(fill) ||
+        !ADDRESS.test(String(fill.from || "")) || !ADDRESS.test(String(fill.to || "")) ||
+        typeof fill.source !== "string" || !fill.source.trim() ||
+        !INTEGER.test(proportionBps) || proportionBps.length > 5 ||
+        Number(proportionBps) < 1 || Number(proportionBps) > 10000) {
+      throw new Error("The routing provider returned malformed route details.");
+    }
+    return {
+      from: String(fill.from).toLowerCase(),
+      to: String(fill.to).toLowerCase(),
+      source: fill.source.slice(0, 80),
+      proportionBps,
+    };
+  });
+  if (!fills.length || fills.reduce((total, fill) => total + Number(fill.proportionBps), 0) !== 10000) {
+    throw new Error("The routing provider returned incomplete route proportions.");
+  }
 
   const allowanceTarget = ADDRESS.test(String(payload.allowanceTarget || "")) ? String(payload.allowanceTarget).toLowerCase() : null;
   const allowanceIssue = payload.issues?.allowance || null;
