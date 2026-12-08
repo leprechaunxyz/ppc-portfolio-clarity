@@ -409,6 +409,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>AI-GENERATED INTERPRETATION</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||"Workers AI"}</span></div>
+          {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Read-only research tools · issuer registry: {agentAnalysis.readOnlyTools.registry||"not run"} · Base DEX observations: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
           <p style={{fontSize:12,lineHeight:1.65,margin:"9px 0"}}>{agentAnalysis.analysis.summary}</p>
           <b style={{fontSize:10}}>What changed</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whatChanged}</p>
           <b style={{fontSize:10}}>Why it may matter</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whyItMatters}</p>
