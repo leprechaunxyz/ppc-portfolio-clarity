@@ -62,3 +62,11 @@ test("narrow mobile command bar keeps navigation, demo, wallet and Cloud Sync co
   assert.match(styles, /\.topactions \.cloudsync-trigger span\{display:none!important\}/);
   assert.match(styles, /\.topactions \.wallet-connect-trigger\{display:block!important;max-width:96px!important/);
 });
+
+
+test("narrow mobile Base network-switch control remains visible beside a compact wallet account control", () => {
+  const styles = read("../app/globals.css");
+  assert.match(styles, /\.topactions \.wallet-connect-wrap>button:first-child:not\(\.wallet-connect-trigger\)\{display:grid!important;place-items:center!important;flex:0 0 34px!important;width:34px!important/);
+  assert.match(styles, /\.topactions \.wallet-connect-wrap>button:first-child:not\(\.wallet-connect-trigger\)::after\{content:"Base";font-size:8px/);
+  assert.match(styles, /\.topactions \.wallet-connect-trigger\{display:block!important;max-width:80px!important/);
+});
