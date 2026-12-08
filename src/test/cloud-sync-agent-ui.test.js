@@ -45,3 +45,23 @@ test("Watchlist exposes independent wallet-scoped alert controls for each saved 
   assert.match(styles, /\.alertToggle/);
   assert.match(styles, /\.alertHint/);
 });
+
+
+test("Research composes authenticated ticker-matched monitoring findings into agent evidence", () => {
+  const research = read("../app/components/NativePage.js");
+  assert.ok(research.includes("agentState.authenticated?agentState.alertEvents.filter"));
+  assert.ok(research.includes('kind:"monitoring"'));
+  assert.ok(research.includes('source:"PPC Base Monitor · "'));
+  assert.ok(research.includes("agentState.authenticated,agentState.alertEvents"));
+});
+
+test("portfolio context is optional, time-bounded and excludes wallet/balance fields", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const research = read("../app/components/NativePage.js");
+  assert.ok(portfolio.includes('localStorage.setItem("ppc:agent-portfolio-context"'));
+  assert.ok(portfolio.includes("scanComplete:true"));
+  assert.ok(portfolio.includes("symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)"));
+  assert.ok(research.includes("age<=30*60*1000"));
+  assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
+  assert.ok(research.includes("No wallet address or balances are sent."));
+});
