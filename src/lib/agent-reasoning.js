@@ -10,7 +10,7 @@ function cleanText(value, limit = 500) {
 function safeHttpsUrl(value) {
   try {
     const url = new URL(String(value || ""));
-    return url.protocol === "https:" ? url.toString().slice(0, 500) : "";
+    return url.protocol === "https:" && !url.username && !url.password ? url.toString().slice(0, 500) : "";
   } catch {
     return "";
   }
