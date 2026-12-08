@@ -46,6 +46,24 @@ test("research snapshot never stores an invalid asset address", () => {
 });
 
 
+test("snapshot retains local SEC, publisher and monitor evidence alongside agent tool evidence", () => {
+  const snapshot = createResearchSnapshot({
+    filings: [{ title: "SEC filing", filedAt: "2026-12-08", url: "https://sec.gov/filing" }],
+    items: [{ title: "Publisher report", publishedAt: "2026-12-08", url: "https://publisher.example/report" }],
+    monitoringFindings: [{ title: "Supply event", event_type: "supply_change", source_url: "https://basescan.org/tx/abc" }],
+    agentAnalysis: { status: "complete", evidence: [
+      { id: "F1", title: "SEC filing", kind: "filing", publisher: "SEC EDGAR", url: "https://sec.gov/filing" },
+      { id: "TREG1", title: "Registry record", kind: "issuer_registry", publisher: "Coinbase", url: "https://api.coinbase.com/v1/tokenized-stocks" },
+      { id: "TDEX1", title: "DEX observation", kind: "market_observation", publisher: "DexScreener", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333" },
+    ] },
+    now: "2026-12-08T20:30:00.000Z",
+  });
+  assert.deepEqual(snapshot.evidence.map(item => item.id), ["F1", "TREG1", "TDEX1", "N1", "M1"]);
+  assert.equal(snapshot.evidence.filter(item => item.id === "F1").length, 1);
+  assert.equal(snapshot.evidence.find(item => item.id === "N1").source, "Publisher");
+  assert.match(snapshot.evidence.find(item => item.id === "M1").source, /PPC Base Monitor/);
+});
+
 test("snapshot persists exact registry and DEX tool evidence with retrieval provenance and valid citations", () => {
   const snapshot = createResearchSnapshot({
     asset: { name: "Example Corp", symbol: "EXMc", address: "0x1111111111111111111111111111111111111111" },
