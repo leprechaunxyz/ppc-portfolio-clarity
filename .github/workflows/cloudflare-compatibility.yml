@@ -79,11 +79,13 @@ jobs:
             src/cloudflare-build-files.txt
             src/.next/
             src/.cloudflare/
+            src/.cloudflare/
             src/.vinext/
             src/.open-next/
             src/dist/
             src/cloudflare.config.ts
             src/vite.config.*
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
 
