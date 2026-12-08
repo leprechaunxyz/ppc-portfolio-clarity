@@ -15,6 +15,7 @@ export async function invokeLegacyApi(handler, request) {
   }
 
   let statusCode = 200;
+  let responseResult;
   const responseHeaders = new Headers();
   const response = {
     get statusCode() { return statusCode; },
@@ -23,11 +24,13 @@ export async function invokeLegacyApi(handler, request) {
     status(code) { statusCode = Number(code) || 200; return this; },
     json(payload) {
       if (!responseHeaders.has("content-type")) responseHeaders.set("content-type", "application/json; charset=utf-8");
-      return new Response(JSON.stringify(payload), { status: statusCode, headers: responseHeaders });
+      responseResult = new Response(JSON.stringify(payload), { status: statusCode, headers: responseHeaders });
+      return responseResult;
     },
     end(payload = "") {
       const content = payload === "" || payload === null || payload === undefined ? null : payload;
-      return new Response(content, { status: statusCode, headers: responseHeaders });
+      responseResult = new Response(content, { status: statusCode, headers: responseHeaders });
+      return responseResult;
     },
   };
 
@@ -35,6 +38,7 @@ export async function invokeLegacyApi(handler, request) {
   try {
     const result = await handler(req, response);
     if (result instanceof Response) return result;
+    if (responseResult instanceof Response) return responseResult;
     return new Response(null, { status: statusCode, headers: responseHeaders });
   } catch (error) {
     return Response.json({ error: "API request failed", detail: error instanceof Error ? error.message : "Unknown error" }, { status: 500 });

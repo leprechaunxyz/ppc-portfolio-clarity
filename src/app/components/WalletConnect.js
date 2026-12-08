@@ -2,19 +2,24 @@
 
 import { useEffect, useState } from "react";
 import { formatWalletConnectionError } from "../../lib/wallet-errors.js";
+import { base } from "@reown/appkit/networks";
 
 export default function WalletConnect() {
   const [kit,setKit]=useState(null);
   const [address,setAddress]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const [chainId,setChainId]=useState(null);
+  const [switching,setSwitching]=useState(false);
   useEffect(()=>{
     let unsubscribe;
     let unsubscribeEvents;
+    let unsubscribeNetwork;
     let active=true;
     import("../../appkit.js").then(({appKit})=>{
       if(!active)return;
       setKit(appKit);
+      try { unsubscribeNetwork=appKit.subscribeNetwork(state=>setChainId(Number(state?.chainId)||null)); } catch {}
       unsubscribeEvents=appKit.subscribeEvents?.(({data})=>{
         if(data?.event==="CONNECT_ERROR"){
           const detail=data?.properties?.message||data?.properties?.error||"Wallet connection could not be completed.";
@@ -28,7 +33,7 @@ export default function WalletConnect() {
         });
       } catch {}
     }).catch(()=>active&&setError("Wallet service could not initialize."));
-    return ()=>{active=false;if(typeof unsubscribe==="function")unsubscribe();if(typeof unsubscribeEvents==="function")unsubscribeEvents();};
+    return ()=>{active=false;if(typeof unsubscribe==="function")unsubscribe();if(typeof unsubscribeEvents==="function")unsubscribeEvents();if(typeof unsubscribeNetwork==="function")unsubscribeNetwork();};
   },[]);
   async function connect(){
     if(!kit){setError("Wallet service is still loading. Please try again.");return;}
@@ -37,12 +42,24 @@ export default function WalletConnect() {
     catch(e){setError(formatWalletConnectionError(e));}
     finally{setBusy(false);}
   }
-  async function disconnect(){
-    try{await kit?.disconnect();setAddress("");}catch(e){setError(formatWalletConnectionError(e));}
+  async function openAccount(){
+    if(!kit){setError("Wallet service is still loading. Please try again.");return;}
+    setError("");
+    try { await kit.open({view:"Account"}); }
+    catch(e){setError(formatWalletConnectionError(e));}
+  }
+  async function switchToBase(){
+    if(!kit)return;
+    setSwitching(true);setError("");
+    try { await kit.switchNetwork(base); }
+    catch(e){setError(formatWalletConnectionError(e)||"Base network switch was not completed. Confirm the request in your wallet.");}
+    finally{setSwitching(false);}
   }
   const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
-  return <div style={{display:"flex",alignItems:"center",gap:8}}>
-    <button type="button" onClick={address?disconnect:connect} disabled={busy} style={button}>{busy?"Opening…":address?address.slice(0,6)+"…"+address.slice(-4) :"Connect Wallet"}</button>
+  const label=address?address.slice(0,6)+"…"+address.slice(-4):"Connect Wallet";
+  return <div className="wallet-connect-wrap" style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
+    {address&&chainId!==null&&chainId!==8453&&<button type="button" onClick={switchToBase} disabled={switching} style={{border:"1px solid #d2b56d",background:"#fff8e6",color:"#775a16",fontWeight:750,padding:"8px 10px",borderRadius:8,fontSize:10,cursor:"pointer"}}>{switching?"Switching…":"Switch to Base"}</button>}
+    <button type="button" className="wallet-connect-trigger" onClick={address?openAccount:connect} disabled={busy} aria-label={address?"Open wallet account controls for "+label:"Connect wallet"} aria-haspopup="dialog" style={button}>{busy?"Opening…":label}</button>
     {error&&<span role="status" style={{color:"#c94b55",fontSize:10,maxWidth:240}}>{error}</span>}
   </div>;
 }

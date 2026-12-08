@@ -30,11 +30,12 @@ export async function fetchCoinbaseTokenRegistry(fetchImpl = fetch) {
       decimals: token.decimals,
       icon: token.icon_url ?? null,
       isin: token.isin ?? null,
-      multiplier: token.multiplier ?? 1,
+      multiplier: token.multiplier ?? null,
       navPrice: token.nav_price ?? null,
       navUpdatedAt: token.nav_price_updated_at ?? null,
       totalSupply: token.total_supply ?? null,
-      pausedFeatures: Array.isArray(token.paused_features) ? token.paused_features : [],
+      // Missing issuer pause metadata is unknown, never equivalent to an unpaused asset.
+      pausedFeatures: Array.isArray(token.paused_features) ? token.paused_features : null,
     }];
   })).values()].filter((token) => /^0x[a-f0-9]{40}$/.test(token.address) && token.symbol);
 

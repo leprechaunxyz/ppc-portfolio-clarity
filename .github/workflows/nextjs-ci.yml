@@ -5,12 +5,15 @@ on:
     branches:
       - main
       - migration/react-nextjs-foundation
+      - migration/intelligence-financial-product
+      - preview/cloudflare-workers-ready
     paths:
       - "src/**"
       - ".github/workflows/nextjs-ci.yml"
   pull_request:
     branches:
       - main
+      - preview/cloudflare-workers-ready
     paths:
       - "src/**"
       - ".github/workflows/nextjs-ci.yml"

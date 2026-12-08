@@ -1,3 +1,7 @@
+import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
+import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
+import { validateAssetSubscription } from "../lib/asset-subscription.js";
+
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
 const bytes=(s)=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"===".slice((s.length+3)%4)),c=>c.charCodeAt(0));
@@ -33,6 +37,43 @@ async function sendWebPush(env,sub,payload){
  return {sent:true};
 }
 
+export async function ensurePushQueueTable(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS alert_push_queue (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,event_key TEXT NOT NULL,endpoint TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,next_attempt_at TEXT NOT NULL,created_at TEXT NOT NULL,sent_at TEXT,last_error TEXT,UNIQUE(user_id,event_key,endpoint))").run();
+ await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_alert_push_queue_due ON alert_push_queue(status,next_attempt_at,created_at)").run();
+}
+export async function queuePushNotifications(env,userId,eventKey,payload,createdAt){
+ const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint FROM alert_push_subscriptions WHERE user_id=?").bind(userId).all();
+ for(const pushSub of pushSubs){
+  await env.DB.prepare("INSERT OR IGNORE INTO alert_push_queue(id,user_id,event_key,endpoint,payload,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,'queued',0,?,?)").bind(crypto.randomUUID(),userId,eventKey,pushSub.endpoint,JSON.stringify(payload),createdAt,createdAt).run();
+ }
+}
+export async function deliverQueuedPushes(env){
+ if(!env.PPC_VAPID_PRIVATE_KEY_TEXT)return;
+ const now=new Date().toISOString();
+ const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_push_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY created_at LIMIT 100").bind(now).all();
+ for(const item of due){
+  const subscription=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(item.user_id,item.endpoint).first();
+  if(!subscription){
+   await env.DB.prepare("UPDATE alert_push_queue SET status='cancelled',last_error=? WHERE id=?").bind("Push subscription no longer exists",item.id).run();
+   continue;
+  }
+  try{
+   const sent=await sendWebPush(env,subscription,JSON.parse(item.payload));
+   if(sent.expired){
+    await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(item.user_id,item.endpoint).run();
+    await env.DB.prepare("UPDATE alert_push_queue SET status='expired',last_error=? WHERE id=?").bind("Push endpoint returned HTTP 404 or 410",item.id).run();
+   }else{
+    await env.DB.prepare("UPDATE alert_push_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(new Date().toISOString(),item.id).run();
+   }
+  }catch(error){
+   const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry";
+   const next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();
+   await env.DB.prepare("UPDATE alert_push_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run();
+   console.warn("PPC push delivery failed",String(error?.message||error).slice(0,160));
+  }
+ }
+}
+
 async function queueAlertEmail(env,userId,eventKey,symbol,title,priority,sourceUrl,createdAt){
  const pref=await env.DB.prepare("SELECT email,enabled,cadence,last_digest_at FROM alert_email_preferences WHERE user_id=?").bind(userId).first();
  if(!pref||!pref.enabled||!/^\S+@\S+\.\S+$/.test(pref.email||""))return;
@@ -62,6 +103,240 @@ async function deliverQueuedEmails(env){
  }
 }
 
+async function ensureAlertSubscriptionAddressColumn(env){
+ try{await env.DB.prepare("ALTER TABLE alert_subscriptions ADD COLUMN token_address TEXT").run()}catch{}
+}
+async function ensureTokenMonitoringTable(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_monitoring_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,total_supply TEXT,paused_features TEXT NOT NULL DEFAULT '[]',nav_price TEXT,nav_updated_at TEXT,multiplier TEXT,decimals INTEGER,market_price_usd TEXT,liquidity_usd TEXT,market_observed_at TEXT,last_checked_at TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'success',error TEXT)").run();
+ try{await env.DB.prepare("ALTER TABLE token_monitoring_state ADD COLUMN decimals INTEGER").run()}catch{}
+}
+async function publishScheduledAlert(env,subscription,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt){
+ if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")return;
+ if(priority==="Elevated review focus"&&!subscription.notifyElevated)return;
+ if(priority!=="Elevated review focus"&&!subscription.notifyStandard)return;
+ const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt).run();
+ if(Number(inserted.meta?.changes||0)>0){
+  await queuePushNotifications(env,subscription.userId,eventKey,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"/intelligence?tab=research&q="+encodeURIComponent(symbol)},createdAt);
+  await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(title).slice(0,400),priority,String(sourceUrl||"").slice(0,1000),createdAt);
+ }
+}
+async function eventKeyFor(prefix,value){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(value)));
+ return prefix+"-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
+ await ensureTokenMonitoringTable(env);
+ const response=await fetch(base+"/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+ if(!response.ok)throw new Error("Token registry returned HTTP "+response.status);
+ const payload=await response.json();
+ if(payload.paginationComplete!==true)throw new Error("Token registry pagination is incomplete; transfer monitoring is paused");
+ const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
+ const tokensBySymbol=new Map();
+ for(const token of tokens){
+  const symbol=String(token.symbol||"").toUpperCase();
+  if(!symbol)continue;
+  if(!tokensBySymbol.has(symbol))tokensBySymbol.set(symbol,[]);
+  tokensBySymbol.get(symbol).push(token);
+ }
+ const tracked=symbols.map(symbol=>{
+  const matches=tokensBySymbol.get(symbol)||[];
+  return matches.length===1?matches[0]:null;
+ }).filter(token=>token&&/^0x[a-fA-F0-9]{40}$/.test(String(token.address||token.contract_address||"")));
+ const ambiguous=symbols.filter(symbol=>(tokensBySymbol.get(symbol)||[]).length>1);
+ if(ambiguous.length)console.warn("PPC token monitoring skipped ambiguous registry tickers",ambiguous.join(","));
+ const marketByAddress=new Map();
+ for(let index=0;index<tracked.length;index+=30){
+  const batch=tracked.slice(index,index+30),addresses=batch.map(token=>String(token.address||token.contract_address).toLowerCase());
+  try{
+   const marketResponse=await fetch(base+"/api/market?addresses="+encodeURIComponent(addresses.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+   if(!marketResponse.ok)throw new Error("Market observations returned HTTP "+marketResponse.status);
+   const marketPayload=await marketResponse.json();
+   for(const pair of Array.isArray(marketPayload.pairs)?marketPayload.pairs:[]){
+    const address=String(pair.address||"").toLowerCase();
+    if(!address)continue;
+    const existing=marketByAddress.get(address);
+    if(!existing||Number(pair.liquidityUsd||0)>Number(existing.liquidityUsd||0))marketByAddress.set(address,pair);
+   }
+  }catch(error){console.warn("PPC token market observation failed",String(error?.message||error).slice(0,160))}
+ }
+ for(const token of tracked){
+  const address=String(token.address||token.contract_address).toLowerCase();
+  const symbol=String(token.symbol||"").toUpperCase();
+  const current=normalizeTokenRegistrySnapshot({...token,address},marketByAddress.get(address),checkedAt);
+  const previous=await env.DB.prepare("SELECT * FROM token_monitoring_state WHERE address=?").bind(address).first();
+  const previousSnapshot=previous?{
+   totalSupply:previous.total_supply,
+   pausedFeatures:previous.paused_features,
+   navPrice:previous.nav_price,
+   multiplier:previous.multiplier,
+   marketPriceUsd:previous.market_price_usd,
+   liquidityUsd:previous.liquidity_usd,
+  }:null;
+  const changes=compareTokenRegistrySnapshots(previousSnapshot,current);
+  await env.DB.prepare("INSERT INTO token_monitoring_state(address,symbol,total_supply,paused_features,nav_price,nav_updated_at,multiplier,decimals,market_price_usd,liquidity_usd,market_observed_at,last_checked_at,status,error) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,'success',NULL) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,total_supply=COALESCE(excluded.total_supply,token_monitoring_state.total_supply),paused_features=CASE WHEN excluded.paused_features='null' THEN token_monitoring_state.paused_features ELSE excluded.paused_features END,nav_price=COALESCE(excluded.nav_price,token_monitoring_state.nav_price),nav_updated_at=COALESCE(excluded.nav_updated_at,token_monitoring_state.nav_updated_at),multiplier=COALESCE(excluded.multiplier,token_monitoring_state.multiplier),decimals=COALESCE(excluded.decimals,token_monitoring_state.decimals),market_price_usd=COALESCE(excluded.market_price_usd,token_monitoring_state.market_price_usd),liquidity_usd=COALESCE(excluded.liquidity_usd,token_monitoring_state.liquidity_usd),market_observed_at=COALESCE(excluded.market_observed_at,token_monitoring_state.market_observed_at),last_checked_at=excluded.last_checked_at,status='success',error=NULL")
+   .bind(address,symbol,current.totalSupply,JSON.stringify(current.pausedFeatures),current.navPrice,current.navUpdatedAt,current.multiplier,token.decimals!==null&&token.decimals!==undefined&&token.decimals!==''&&Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null,current.marketPriceUsd,current.liquidityUsd,current.marketObservedAt,checkedAt).run();
+  for(const change of changes){
+   const eventKey=await eventKeyFor("token",address+":"+change.type+":"+change.oldValue+":"+change.newValue+":"+checkedAt);
+   const sourceUrl=change.type.startsWith("DEX")?"https://api.dexscreener.com/latest/dex/tokens/"+address:"https://api.coinbase.com/v1/tokenized-stocks";
+   for(const subscription of bySymbol.get(symbol)||[]){
+    if(subscription.tokenAddress&&subscription.tokenAddress!==address)continue;
+    await publishScheduledAlert(env,subscription,symbol,eventKey,change.type,change.title,sourceUrl,current.navUpdatedAt||current.marketObservedAt||checkedAt,change.priority,checkedAt);
+   }
+  }
+ }
+}
+async function ensureBaseTransferTables(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_transfer_monitor_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,last_scanned_block INTEGER NOT NULL DEFAULT 0,last_checked_at TEXT,status TEXT NOT NULL DEFAULT 'not_configured',error TEXT)").run();
+ const {results:columns=[]}=await env.DB.prepare("PRAGMA table_info(token_transfer_monitor_state)").all();
+ const existing=new Set(columns.map(column=>column.name));
+ for(const [name,type] of [["pending_from_block","INTEGER"],["pending_to_block","INTEGER"],["page_key","TEXT"],["page_key_updated_at","TEXT"]]){
+  if(!existing.has(name))await env.DB.prepare("ALTER TABLE token_transfer_monitor_state ADD COLUMN "+name+" "+type).run();
+ }
+}
+async function baseRpcRequest(endpoint,method,params=[]){
+ let url;
+ try{url=new URL(endpoint)}catch{throw new Error("BASE_RPC_URL is not a valid URL")}
+ if(url.protocol!=="https:"||url.username||url.password)throw new Error("BASE_RPC_URL must be HTTPS and must not embed credentials");
+ const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+ const responseText=await response.text();
+ let payload=null;
+ try{payload=JSON.parse(responseText)}catch{}
+ if(!response.ok)throw new Error(formatBaseRpcHttpError(method,response.status,responseText));
+ if(!payload||typeof payload!=="object")throw new Error("Base RPC "+method+" returned invalid JSON");
+ if(payload.error)throw new Error("Base RPC "+method+" failed: "+String(payload.error.message||"unknown RPC error").replace(/https?:\/\/[^\s"'<>]+/gi,"[redacted URL]").replace(/\b[A-Za-z0-9_-]{24,}\b/g,"[redacted token]").slice(0,160));
+ return payload.result;
+}
+async function setTransferMonitorState(env,address,symbol,lastBlock,checkedAt,status,error=null){
+ await env.DB.prepare("INSERT INTO token_transfer_monitor_state(address,symbol,last_scanned_block,last_checked_at,status,error) VALUES(?,?,?,?,?,?) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,last_scanned_block=excluded.last_scanned_block,last_checked_at=excluded.last_checked_at,status=excluded.status,error=excluded.error")
+  .bind(address,symbol,lastBlock,checkedAt,status,error).run();
+}
+async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
+ await ensureBaseTransferTables(env);
+ if(!symbols.length)return;
+ const tracked=[];
+ const freshnessCutoff=Date.parse(checkedAt)-2*60*60*1000;
+ for(const symbol of symbols){
+  const {results=[]}=await env.DB.prepare("SELECT address,decimals,last_checked_at FROM token_monitoring_state WHERE symbol=? AND status='success'").bind(symbol).all();
+  const fresh=results.filter(row=>Date.parse(row.last_checked_at||"")>=freshnessCutoff);
+  const addresses=[...new Set(fresh.map(row=>String(row.address||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
+  if(addresses.length!==1){
+   if(addresses.length>1)console.warn("PPC Base transfer monitoring skipped ambiguous token identity",symbol);
+   continue;
+  }
+  const address=addresses[0];
+  const subscriptions=(bySymbol.get(symbol)||[]).filter(item=>item.tokenAddress===address);
+  const walletSubscriptions=new Map(subscriptions.map(item=>[String(item.userId||"").toLowerCase(),item]));
+  const wallets=[...walletSubscriptions.keys()].filter(wallet=>/^0x[a-f0-9]{40}$/.test(wallet));
+  if(!wallets.length)continue;
+  const state=await env.DB.prepare("SELECT last_scanned_block,last_checked_at,status,pending_from_block,pending_to_block,page_key,page_key_updated_at FROM token_transfer_monitor_state WHERE address=?").bind(address).first();
+  tracked.push({
+   address,symbol,
+   decimals:fresh.find(row=>String(row.address||"").toLowerCase()===address)?.decimals??null,
+   wallets:new Set(wallets),
+   walletSubscriptions,
+   state,
+  });
+ }
+ if(!env.BASE_RPC_URL){
+  for(const token of tracked){
+   await setTransferMonitorState(env,token.address,token.symbol,Number(token.state?.last_scanned_block)||0,checkedAt,"not_configured","BASE_RPC_URL is not configured");
+  }
+  return;
+ }
+ if(!tracked.length)return;
+ try{
+  const chainId=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[])));
+  if(chainId!==8453)throw new Error("Configured Base RPC endpoint returned chain ID "+chainId+", expected 8453");
+  const head=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_blockNumber",[])));
+  if(!Number.isSafeInteger(head)||head<0)throw new Error("Base RPC returned an invalid block height");
+  const safeHead=Math.max(0,head-1500);
+  const pageBudget=Math.max(1,Math.min(5,Number.isSafeInteger(maxPages)?maxPages:5));
+  tracked.sort((a,b)=>Date.parse(a.state?.last_checked_at||"1970-01-01T00:00:00.000Z")-Date.parse(b.state?.last_checked_at||"1970-01-01T00:00:00.000Z"));
+  let pageCalls=0;
+  for(let index=0;index<tracked.length&&pageCalls<pageBudget;index++){
+   const token=tracked[index];
+   const remainingTokens=tracked.length-index;
+   const tokenPageBudget=Math.min(5,Math.max(1,Math.floor((pageBudget-pageCalls)/remainingTokens)));
+   const state=token.state;
+   if(!state||((state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0)){
+    await setTransferMonitorState(env,token.address,token.symbol,head,checkedAt,"baseline",null);
+    continue;
+   }
+   const cursor=Number(state.last_scanned_block);
+   if(!Number.isSafeInteger(cursor)||cursor<0)throw new Error("Stored Base transfer cursor is invalid for "+token.symbol);
+   const pendingUpdatedAt=Date.parse(state.page_key_updated_at||"");
+   const pendingExpired=Boolean(state.page_key)&&(
+    state.pending_from_block===null||state.pending_from_block===undefined||
+    state.pending_to_block===null||state.pending_to_block===undefined||
+    !Number.isFinite(pendingUpdatedAt)||Date.now()-pendingUpdatedAt>8*60*1000
+   );
+   if(pendingExpired){
+    await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
+   }
+   const scanFrom=state.page_key&&!pendingExpired?Number(state.pending_from_block):cursor+1;
+   const scanTo=state.page_key&&!pendingExpired?Number(state.pending_to_block):Math.min(safeHead,cursor+3000);
+   let pageKey=state.page_key&&!pendingExpired?String(state.page_key):null;
+   if(!Number.isSafeInteger(scanFrom)||!Number.isSafeInteger(scanTo)||scanFrom<0||scanTo<scanFrom){
+    await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"error","Stored Alchemy transfer pagination state is invalid");
+    continue;
+   }
+   if(scanFrom>safeHead||scanFrom>scanTo)continue;
+   try{
+    let completed=false;
+    for(let page=0;page<tokenPageBudget&&pageCalls<pageBudget;page++){
+     const params={
+      fromBlock:"0x"+scanFrom.toString(16),
+      toBlock:"0x"+scanTo.toString(16),
+      contractAddresses:[token.address],
+      category:["erc20"],
+      excludeZeroValue:false,
+      maxCount:"0x64",
+      ...(pageKey?{pageKey}:{}),
+     };
+     pageCalls++;
+     const result=await baseRpcRequest(env.BASE_RPC_URL,"alchemy_getAssetTransfers",[params]);
+     if(!result||!Array.isArray(result.transfers))throw new Error("Alchemy Transfers API returned malformed transfer data");
+     for(const transfer of result.transfers){
+      const decoded=normalizeAlchemyAssetTransfer(transfer,{tokenAddress:token.address,fromBlock:scanFrom,toBlock:scanTo});
+      const involved=[decoded.from,decoded.to].filter((wallet,index,list)=>token.wallets.has(wallet)&&list.indexOf(wallet)===index);
+      for(const wallet of involved){
+       const subscription=token.walletSubscriptions.get(wallet);
+       if(!subscription)continue;
+       const direction=decoded.from===wallet&&decoded.to===wallet?"moved tokens within":decoded.from===wallet?"sent":"received";
+       const amount=formatTokenAmount(decoded.amountRaw,token.decimals!==null&&token.decimals!==undefined&&token.decimals!==""&&Number.isInteger(Number(token.decimals))&&Number(token.decimals)>=0&&Number(token.decimals)<=36?Number(token.decimals):null);
+       const title="Base recorded a token transfer involving your monitored wallet: "+direction+" "+amount+" "+token.symbol+". This is a transfer event, not proof of a buy or sell.";
+       const eventKey=await eventKeyFor("base-transfer",token.address+":"+decoded.transactionHash+":"+decoded.logIndex+":"+wallet);
+       await publishScheduledAlert(env,subscription,token.symbol,eventKey,"Base token transfer",title,"https://basescan.org/tx/"+decoded.transactionHash,null,"Standard review",checkedAt);
+      }
+     }
+     pageKey=String(result.pageKey||"")||null;
+     if(pageKey){
+      await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=?,pending_to_block=?,page_key=?,page_key_updated_at=? WHERE address=?").bind(scanFrom,scanTo,pageKey,checkedAt,token.address).run();
+      await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"catching_up",null);
+     }else{
+      await setTransferMonitorState(env,token.address,token.symbol,scanTo,checkedAt,scanTo<safeHead?"catching_up":"success",null);
+      await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
+      completed=true;
+      break;
+     }
+    }
+    if(!completed&&pageKey){
+     await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"catching_up",null);
+    }
+   }catch(error){
+    await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"error",String(error?.message||error).slice(0,240));
+    console.warn("PPC Base transfer scan failed",token.symbol,String(error?.message||error).slice(0,180));
+   }
+  }
+ }catch(error){
+  const message=String(error?.message||error).slice(0,240);
+  for(const token of tracked){
+   await setTransferMonitorState(env,token.address,token.symbol,Number(token.state?.last_scanned_block)||0,checkedAt,"error",message);
+  }
+  console.warn("PPC Base transfer monitoring unavailable",message);
+ }
+}
+
 export default {
  async fetch(request, env) {
   const headers={"content-type":"application/json","cache-control":"no-store"};
@@ -78,9 +353,10 @@ export default {
    }
    if(path==="/challenge/consume"&&request.method==="POST"){
     const {address,nonce}=await request.json();
-    const row=await env.DB.prepare("SELECT nonce FROM auth_challenges WHERE nonce=? AND address=? AND expires_at>?").bind(nonce,(address||"").toLowerCase(),Date.now()).first();
-    if(!row) return json({valid:false},401);
-    await env.DB.prepare("DELETE FROM auth_challenges WHERE nonce=?").bind(nonce).run();
+    // Consume the challenge in one atomic SQLite statement. A separate SELECT then
+    // DELETE permits two concurrent verification requests to both observe the nonce.
+    const consumed=await env.DB.prepare("DELETE FROM auth_challenges WHERE nonce=? AND address=? AND expires_at>? RETURNING nonce").bind(nonce,(address||"").toLowerCase(),Date.now()).first();
+    if(!consumed) return json({valid:false},401);
     return json({valid:true});
    }
    if(path==="/watchlist"&&request.method==="GET"){
@@ -106,16 +382,28 @@ export default {
    if(path==="/alerts"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address)) return json({error:"Invalid account"},400);
-    const {results=[]}=await env.DB.prepare("SELECT symbol,enabled,min_priority,created_at FROM alert_subscriptions WHERE user_id=? ORDER BY symbol").bind(address).all();
+    await ensureAlertSubscriptionAddressColumn(env);
+    const {results=[]}=await env.DB.prepare("SELECT symbol,enabled,min_priority,created_at,token_address AS tokenAddress FROM alert_subscriptions WHERE user_id=? ORDER BY symbol").bind(address).all();
     return json({subscriptions:results});
    }
    if(path==="/alerts"&&request.method==="POST"){
-    const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase(),enabled=d.enabled!==false;
-    if(!/^0x[0-9a-f]{40}$/.test(address)||!/^[A-Z0-9.]{1,12}$/.test(symbol))return json({error:"Invalid alert subscription"},400);
+    const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase(),enabled=d.enabled!==false,tokenAddress=String(d.tokenAddress||"").toLowerCase();
+    if(!/^0x[0-9a-f]{40}$/.test(address)||!/^[A-Z0-9.]{1,12}$/.test(symbol)||(tokenAddress&&!/^0x[0-9a-f]{40}$/.test(tokenAddress)))return json({error:"Invalid alert subscription"},400);
+    await ensureAlertSubscriptionAddressColumn(env);
+    if(tokenAddress){
+     const registryResponse=await fetch("https://ppc-portfolio-clarity.vercel.app/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+     if(!registryResponse.ok)return json({error:"Verified token registry is unavailable",code:"TOKEN_REGISTRY_UNAVAILABLE"},503);
+     const registryPayload=await registryResponse.json();
+     const verification=validateAssetSubscription({symbol,tokenAddress,registryPayload});
+     if(!verification.ok){
+      const status=verification.code==="TOKEN_REGISTRY_INCOMPLETE"?503:403;
+      return json({error:"Asset subscription does not match one unique verified Base contract",code:verification.code},status);
+     }
+    }
     const minPriority=d.minPriority==="elevated"?"elevated":"all";
     const now=new Date().toISOString();
-    await env.DB.prepare("INSERT INTO alert_subscriptions(id,user_id,symbol,enabled,created_at,min_priority) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,symbol) DO UPDATE SET enabled=excluded.enabled,min_priority=excluded.min_priority").bind(crypto.randomUUID(),address,symbol,enabled?1:0,now,minPriority).run();
-    return json({ok:true,symbol,enabled,minPriority});
+    await env.DB.prepare("INSERT INTO alert_subscriptions(id,user_id,symbol,enabled,created_at,min_priority,token_address) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,symbol) DO UPDATE SET enabled=excluded.enabled,min_priority=excluded.min_priority,token_address=COALESCE(excluded.token_address,alert_subscriptions.token_address)").bind(crypto.randomUUID(),address,symbol,enabled?1:0,now,minPriority,tokenAddress||null).run();
+    return json({ok:true,symbol,enabled,minPriority,tokenAddress:tokenAddress||null});
    }
    if(path==="/alerts"&&request.method==="DELETE"){
     const d=await request.json(),address=(d.address||"").toLowerCase(),symbol=String(d.symbol||"").toUpperCase();
@@ -206,8 +494,10 @@ export default {
    if(path==="/monitoring-status"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
-    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
-    return json({monitoring:results,intervalHours:1});
+    await ensureTokenMonitoringTable(env);
+    await ensureBaseTransferTables(env);
+    const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at,x.last_scanned_block AS transfer_last_scanned_block,x.last_checked_at AS transfer_last_checked_at,x.status AS transfer_status,x.error AS transfer_error FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol LEFT JOIN token_transfer_monitor_state x ON x.address=t.address WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
+    return json({monitoring:results,intervalHours:1,transferIntervalMinutes:5});
    }
    if(path==="/reviews"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
@@ -232,45 +522,70 @@ export default {
  },
  async scheduled(controller,env,ctx){
   const base="https://ppc-portfolio-clarity.vercel.app";
-  const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
-  if(subs.length){
+  const scheduledAt=Number(controller?.scheduledTime);
+  const hourly=Number.isFinite(scheduledAt)&&new Date(scheduledAt).getUTCMinutes()===0;
+  const checkedAt=new Date().toISOString();
+  await ensureAlertSubscriptionAddressColumn(env);
+  await ensurePushQueueTable(env);
+  const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.token_address,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
+  if(!subs.length){
+   await deliverQueuedPushes(env);
+   await deliverQueuedEmails(env);
+   return;
+  }
   const bySymbol=new Map();
-  for(const row of subs){const symbol=String(row.symbol||"").toUpperCase();if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);bySymbol.get(symbol).push({userId:row.user_id,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard})}
+  for(const row of subs){
+   const symbol=String(row.symbol||"").toUpperCase();
+   if(!/^[A-Z0-9.]{1,12}$/.test(symbol))continue;
+   if(!bySymbol.has(symbol))bySymbol.set(symbol,[]);
+   bySymbol.get(symbol).push({userId:row.user_id,tokenAddress:String(row.token_address||"").toLowerCase()||null,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard});
+  }
   const symbols=[...bySymbol.keys()];
-  for(let i=0;i<symbols.length;i+=8){
-   const batch=symbols.slice(i,i+8),checkedAt=new Date().toISOString();
-   try{
-    const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
-    if(!response.ok)throw new Error("News source returned HTTP "+response.status);
-    const payload=await response.json(),items=payload.items||[];
-    for(const symbol of batch){
-     const count=items.filter(item=>String(item.symbol||"").replace(/c$/i,"").toUpperCase()===symbol).length;
-     await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'success',NULL,?) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='success',error=NULL,items_seen=excluded.items_seen").bind(symbol,checkedAt,count).run();
-    }
-    for(const item of items){
-     const symbol=String(item.symbol||"").replace(/c$/i,"").toUpperCase();
-     if(!bySymbol.has(symbol)||!item.title||!item.url)continue;
-     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(item.url)));
-     const eventKey="cron-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
-     const priority=item.assessment?.reviewPriority==="Elevated review focus"?"Elevated review focus":"Standard review";
-     for(const subscription of bySymbol.get(symbol)){
-      if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
-      if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
-      if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
-      const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,checkedAt).run();
-      if(Number(inserted.meta?.changes||0)>0){
-       const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=?").bind(subscription.userId).all();
-       for(const pushSub of pushSubs){try{const sent=await sendWebPush(env,pushSub,{title:symbol+" · "+priority,body:String(item.title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/watchlist"});if(sent.expired)await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(subscription.userId,pushSub.endpoint).run()}catch(pushError){console.warn("PPC push delivery failed",String(pushError?.message||pushError).slice(0,160))}}
-       await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(item.title).slice(0,400),priority,String(item.url).slice(0,1000),checkedAt);
+  if(hourly){
+   for(let i=0;i<symbols.length;i+=8){
+    const batch=symbols.slice(i,i+8),batchCheckedAt=new Date().toISOString();
+    try{
+     const response=await fetch(base+"/api/news?symbols="+encodeURIComponent(batch.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+     if(!response.ok)throw new Error("News source returned HTTP "+response.status);
+     const payload=await response.json(),items=payload.items||[];
+     for(const symbol of batch){
+      const count=items.filter(item=>String(item.symbol||"").replace(/c$/i,"").toUpperCase()===symbol).length;
+      await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'success',NULL,?) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='success',error=NULL,items_seen=excluded.items_seen").bind(symbol,batchCheckedAt,count).run();
+     }
+     for(const item of items){
+      const symbol=String(item.symbol||"").replace(/c$/i,"").toUpperCase();
+      if(!bySymbol.has(symbol)||!item.title||!item.url)continue;
+      const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(String(item.url)));
+      const eventKey="cron-"+Array.from(new Uint8Array(digest).slice(0,16),b=>b.toString(16).padStart(2,"0")).join("");
+      const priority=item.assessment?.reviewPriority==="Elevated review focus"?"Elevated review focus":"Standard review";
+      for(const subscription of bySymbol.get(symbol)){
+       if(subscription.minPriority==="elevated"&&priority!=="Elevated review focus")continue;
+       if(priority==="Elevated review focus"&&!subscription.notifyElevated)continue;
+       if(priority!=="Elevated review focus"&&!subscription.notifyStandard)continue;
+       await publishScheduledAlert(env,subscription,symbol,eventKey,String(item.assessment?.eventType||"Company development").slice(0,80),String(item.title).slice(0,400),String(item.url).slice(0,1000),item.publishedAt||null,priority,batchCheckedAt);
       }
      }
+    }catch(error){
+     const message=String(error?.message||error).slice(0,240);
+     for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,batchCheckedAt,message).run();
     }
+   }
+   try{
+    await monitorTokenRegistry(env,base,symbols,bySymbol,new Date().toISOString());
    }catch(error){
-    const message=String(error?.message||error).slice(0,240);
-    for(const symbol of batch)await env.DB.prepare("INSERT INTO alert_monitoring_state(symbol,last_checked_at,status,error,items_seen) VALUES(?,?,'error',?,0) ON CONFLICT(symbol) DO UPDATE SET last_checked_at=excluded.last_checked_at,status='error',error=excluded.error").bind(symbol,checkedAt,message).run();
+    console.warn("PPC token registry monitoring failed",String(error?.message||error).slice(0,200));
+    try{
+     await ensureTokenMonitoringTable(env);
+     for(const symbol of symbols)await env.DB.prepare("UPDATE token_monitoring_state SET status='error',error=?,last_checked_at=? WHERE symbol=?").bind(String(error?.message||error).slice(0,240),new Date().toISOString(),symbol).run();
+    }catch{}
    }
   }
+  try{
+   await monitorBaseTransfers(env,symbols,bySymbol,checkedAt,hourly?4:5);
+  }catch(error){
+   console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
-  await deliverQueuedEmails(env);
+  await deliverQueuedPushes(env);
+   await deliverQueuedEmails(env);
  }
 };

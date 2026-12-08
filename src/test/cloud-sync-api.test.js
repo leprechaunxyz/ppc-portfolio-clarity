@@ -7,6 +7,7 @@ import {
   createSessionToken,
   readSession,
 } from "../lib/cloud-sync-api.js";
+import { invokeLegacyApi } from "../app/api/_legacy-adapter.js";
 
 const ENV = {
   PPC_DATA_WORKER_URL: "https://ppc-clarity-data.example.workers.dev",
@@ -293,4 +294,106 @@ test("private evidence reviews are saved under the authenticated account and ret
   assert.equal(forwarded.symbol, "RKT");
   assert.equal(forwarded.reviewKey, "source-sec-filing-123");
   assert.equal(forwarded.status, "challenged");
+});
+
+
+test("legacy route adapter preserves JSON bodies written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session")
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false, address: null });
+  assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  assert.ok((response.headers.get("content-type") || "").includes("application/json"));
+});
+
+test("legacy route adapter preserves empty 204 responses written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session", { method: "OPTIONS" })
+  );
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), "");
+});
+
+
+test("Cloud Sync reports status and content type when the data Worker returns non-JSON", async () => {
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async () => new Response("<html>not found</html>", {
+      status: 404,
+      headers: { "content-type": "text/html; charset=UTF-8" },
+    }),
+  });
+  const res = mockResponse();
+  await handler(request("POST", "/api/reviews?action=challenge", {
+    address: Wallet.createRandom().address,
+  }), res);
+  assert.equal(res.statusCode, 404);
+  assert.ok(parse(res).error.includes("HTTP 404, text/html; charset=UTF-8"));
+});
+
+
+test("logout clears the HttpOnly session cookie even if service configuration is unavailable", async () => {
+  const handler = createCloudSyncApiHandler({ env: {} });
+  const res = mockResponse();
+  await handler(request("POST", "/api/reviews?action=logout", {}), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(parse(res), { authenticated: false, address: null });
+  const cookie = res.headers["set-cookie"] || "";
+  assert.ok(cookie.startsWith("ppc_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"));
+  assert.ok(cookie.includes("Expires=Thu, 01 Jan 1970 00:00:00 GMT"));
+  assert.ok(cookie.includes("Secure"));
+});
+
+test("logout rejects cross-origin requests and only accepts POST", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const crossOrigin = mockResponse();
+  await handler(request("POST", "/api/reviews?action=logout", {}, undefined, "https://untrusted.example"), crossOrigin);
+  assert.equal(crossOrigin.statusCode, 403);
+  assert.equal(crossOrigin.headers["set-cookie"], undefined);
+
+  const wrongMethod = mockResponse();
+  await handler(request("GET", "/api/reviews?action=logout"), wrongMethod);
+  assert.equal(wrongMethod.statusCode, 405);
+  assert.equal(wrongMethod.headers["set-cookie"], undefined);
+});
+
+
+test("asset alert subscriptions forward exact contract identity and remain wallet scoped", async () => {
+  const owner = Wallet.createRandom();
+  const other = Wallet.createRandom();
+  const tokenAddress = "0x1111111111111111111111111111111111111111";
+  const cookie = "ppc_session=" + createSessionToken(owner.address, ENV.PPC_AUTH_SECRET);
+  const calls = [];
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return jsonResponse({ ok: true, symbol: "AAPL", enabled: options.method === "POST", minPriority: "all", tokenAddress });
+    },
+  });
+
+  const enable = mockResponse();
+  await handler(request("POST", "/api/reviews?action=alerts", {
+    address: other.address, symbol: "AAPL", tokenAddress, enabled: true, minPriority: "all",
+  }, cookie), enable);
+  assert.equal(enable.statusCode, 200);
+  assert.equal(calls[0].url, ENV.PPC_DATA_WORKER_URL + "/alerts");
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    address: owner.address.toLowerCase(), symbol: "AAPL", tokenAddress, enabled: true, minPriority: "all",
+  });
+
+  const disable = mockResponse();
+  await handler(request("DELETE", "/api/reviews?action=alerts", {
+    address: other.address, symbol: "AAPL", tokenAddress,
+  }, cookie), disable);
+  assert.equal(disable.statusCode, 200);
+  assert.equal(calls[1].options.method, "DELETE");
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    address: owner.address.toLowerCase(), symbol: "AAPL", tokenAddress,
+  });
 });

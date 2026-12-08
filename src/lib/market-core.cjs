@@ -18,6 +18,7 @@ function normalizeMarketPairs(pairList, requested, observedAt = new Date().toISO
       volume24h: numeric(pair.volume?.h24),
       fdv: numeric(pair.fdv),
       observedAt,
+      retrievedAt: observedAt,
     };
     if (wanted.has(baseAddress)) pairs.push({
       ...common, address: baseAddress, symbol: base.symbol || null,

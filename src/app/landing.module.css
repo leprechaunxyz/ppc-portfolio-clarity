@@ -196,3 +196,61 @@
 :global(html[data-theme="dark"]) .home .tabs button.selected,
 :global(html[data-theme="dark"]) .home .ranges button.selected{background:#243e67!important;color:#c7dcff!important;border-color:#6e94d2!important}
 :global(html[data-theme="dark"]) .home .final{background:radial-gradient(ellipse at 50% 45%,#245bd625,transparent 60%)!important}
+
+/* Global landing-page type scale and spacing corrections */
+.home{font-size:15px}
+.nav{min-height:96px}
+.brand{font-size:13px}
+.brand b{font-size:13px}
+.brand small{font-size:10px}
+.nav nav a,.baseLabel{font-size:14px}
+.launch,.primary{font-size:14px;padding:16px 24px}
+.hero{gap:42px;padding:clamp(56px,6vw,76px) 0 76px}
+.eyebrow{font-size:11px}
+.lede{font-size:17px;line-height:1.75}
+.secondary{font-size:14px}
+.assurance{font-size:11px}
+.windowbar{font-size:11px}
+.live{font-size:10px}
+.demoTop small{font-size:10px}
+.demoTop b{font-size:16px}
+.sampleChip{font-size:10px}
+.tabs button,.ranges button{font-size:11px}
+.stats small{font-size:10px}
+.stats span{font-size:11px}
+.cardTitle{font-size:11px}
+.cardTitle b{font-size:12px}
+.cardTitle>span{font-size:10px}
+.chartAxis{font-size:10px}
+@media(max-width:720px){
+  .nav{min-height:76px;gap:12px}
+  .nav nav{gap:14px}
+  .nav nav a,.baseLabel{font-size:12px}
+  .launch{font-size:12px;padding:12px 14px}
+  .hero{padding:54px 0 50px;gap:28px}
+  .lede{font-size:15px}
+}
+
+/* Scroll-triggered landing-page reveals, with reduced-motion support */
+.home [data-landing-reveal]{opacity:0;transform:translateY(24px);transition:opacity .72s cubic-bezier(.2,.75,.25,1),transform .72s cubic-bezier(.2,.75,.25,1)}
+.home [data-landing-reveal].is-visible{opacity:1;transform:translateY(0)}
+.home [data-landing-reveal].is-visible .steps article{animation:landingStepIn .62s cubic-bezier(.2,.75,.25,1) both}
+.home [data-landing-reveal].is-visible .steps article:nth-child(2){animation-delay:90ms}
+.home [data-landing-reveal].is-visible .steps article:nth-child(3){animation-delay:180ms}
+.home [data-landing-reveal].is-visible .methodList article{animation:landingStepIn .55s cubic-bezier(.2,.75,.25,1) both}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(2){animation-delay:70ms}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(3){animation-delay:140ms}
+.home [data-landing-reveal].is-visible .methodList article:nth-child(4){animation-delay:210ms}
+@keyframes landingStepIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){
+  .home [data-landing-reveal],.home [data-landing-reveal].is-visible{opacity:1;transform:none;transition:none}
+  .home [data-landing-reveal].is-visible .steps article,.home [data-landing-reveal].is-visible .methodList article{animation:none}
+}
+
+/* On phones, show the assurance points as a centered two-line group instead of clipping the ticker. */
+@media(max-width:560px){
+  .assurance{width:100%;overflow:visible;justify-content:center}
+  .assuranceTrack{width:100%;max-width:100%;flex-wrap:wrap;justify-content:center;gap:6px 9px;animation:none;transform:none}
+  .assuranceTrack>span{font-size:9px;line-height:1.5}
+  .assuranceTrack>span:nth-child(n+6){display:none}
+}

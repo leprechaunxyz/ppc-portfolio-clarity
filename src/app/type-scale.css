@@ -1,0 +1,56 @@
+/* PPC shared typography system — December 2026 */
+:root{
+  --type-display:clamp(3rem,6vw,5.25rem);
+  --type-h1:clamp(1.9rem,3vw,2.25rem);
+  --type-h2:1.55rem;
+  --type-h3:1.25rem;
+  --type-body:0.9375rem;
+  --type-small:0.8125rem;
+  --type-meta:0.75rem;
+  --type-label:0.6875rem;
+}
+body{font-size:var(--type-body);line-height:1.6}
+.brandname{font-size:15px}
+.brandtag{font-size:10px}
+.navlabel{font-size:11px}
+.navitem{font-size:14px}
+.networktag{font-size:11px}
+.sidehint{font-size:11px}
+.crumb{font-size:13px}
+.search input{font-size:13px}
+.walletbtn{font-size:13px;padding:10px 15px}
+.content{padding:36px clamp(22px,3vw,42px) 72px}
+.pagehead h1{font-size:var(--type-h1)}
+.pagehead p{font-size:var(--type-body);line-height:1.65}
+.overline{font-size:11px}
+.headmeta,.sectionmeta{font-size:12px}
+.sectiontitle{font-size:12px}
+.btn{font-size:12px;padding:10px 15px}
+.metriclabel{font-size:11px}
+.metricvalue{font-size:28px}
+.metricnote{font-size:12px}
+.intelitem b{font-size:13px}
+.intelitem p,.intelfoot{font-size:12px}
+.chartempty{font-size:13px}
+th{font-size:11px}
+td{font-size:13px}
+.emptyrow{font-size:13px}
+.emptytitle{font-size:14px}
+.badge{font-size:11px}
+@media(max-width:720px){
+  body{font-size:14px}
+  .content{padding:24px 16px 88px}
+  .pagehead h1{font-size:clamp(1.7rem,7vw,2rem)}
+  .metricvalue{font-size:24px}
+  th{font-size:10px}
+  td{font-size:12px}
+}
+
+/* Keep legacy inline-sized dashboard copy above the microtype floor. */
+.content small{font-size:11px!important;line-height:1.4}
+.content label{font-size:11px!important}
+.content input,.content select,.content textarea{font-size:13px!important}
+.content button{font-size:12px}
+.content .overline,.content .sectiontitle{font-size:11px!important}
+.content .sectionmeta,.content .headmeta,.content .intelfoot,.content .footnote{font-size:11px!important}
+.content .badge{font-size:11px!important}

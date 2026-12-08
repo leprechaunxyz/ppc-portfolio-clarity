@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
+import AssetIdentity from "../components/AssetIdentity";
+import { mergeMarketBatchResults } from "../../lib/market-batch-utils.js";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
@@ -15,6 +17,7 @@ function readSaved() {
 
 export default function OverviewPage() {
   const [saved, setSaved] = useState([]);
+  const [assetRegistry,setAssetRegistry]=useState([]);
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
   const [status, setStatus] = useState("Loading live data…");
@@ -43,6 +46,7 @@ export default function OverviewPage() {
       if (!active) return;
       const tokens = Array.isArray(assets.tokens) ? assets.tokens : Array.isArray(assets.assets) ? assets.assets : [];
       setRegistryCount(tokens.length);
+      setAssetRegistry(tokens);
       setNews((headlines.items || []).filter(item => item?.title && item?.url).slice(0, 8));
       setStatus("Data sources checked just now");
     }).catch(error => {
@@ -63,20 +67,33 @@ useEffect(() => {
     if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Save companies to see their live market coverage"); return () => { active = false; }; }
     const batches = [];
     for (let i=0;i<addresses.length;i+=30) batches.push(addresses.slice(i,i+30));
-    Promise.all(batches.map(async batch => {
+    Promise.allSettled(batches.map(async batch => {
       const response = await fetch("/api/market?addresses="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
-      const payload = await response.json();
+      const payload = await response.json().catch(()=>({}));
       if (!response.ok) throw new Error(payload.error || "Market observations unavailable");
-      return Array.isArray(payload.pairs) ? payload.pairs : [];
-    })).then(groups => {
+      return payload;
+    })).then(results => {
       if (!active) return;
-      const next = {};
-      groups.flat().forEach(pair => { const key=String(pair.address||"").toLowerCase(); if(key && (!next[key] || Number(pair.liquidityUsd||0)>Number(next[key].liquidityUsd||0))) next[key]=pair; });
-      setMarketQuotes(next);
-      setMarketStatus("Observed DEX prices · refresh when returning to Overview");
+      const merged=mergeMarketBatchResults(results);
+      if(!merged.successfulCount)throw new Error("Market observations are unavailable right now.");
+      setMarketQuotes(merged.market);
+      setMarketStatus(merged.failedCount
+        ? "Partial DEX observations · "+merged.failedCount+" batch request(s) failed"
+        : "Observed DEX prices · refresh when returning to Overview");
     }).catch(error => { if(active) setMarketStatus(error.message || "Market observations unavailable"); });
     return () => { active = false; };
   }, [saved]);
+  function assetForSymbol(symbol) {
+    const matches=assetRegistry.filter(token=>String(token.symbol||"").toUpperCase()===String(symbol||"").toUpperCase());
+    return matches.length===1?matches[0]:null;
+  }
+  function logoFor(asset) {
+    const address=String(asset?.address||"").toLowerCase();
+    const symbol=String(asset?.symbol||"").toUpperCase();
+    const byAddress=assetRegistry.find(token=>address&&String(token.address||token.contract_address||"").toLowerCase()===address);
+    const match=byAddress||(symbol?assetForSymbol(symbol):null);
+    return asset?.icon||asset?.icon_url||match?.icon||match?.icon_url||null;
+  }
   const marketCoverage = saved.filter(item => Number(marketQuotes[String(item.address||"").toLowerCase()]?.priceUsd)>0).length;
   const marketCoveragePct = saved.length ? marketCoverage/saved.length*100 : 0;
   const trackedQuotes = saved.map(item=>({ ...item, quote:marketQuotes[String(item.address||"").toLowerCase()] })).filter(item=>Number(item.quote?.priceUsd)>0).slice(0,5);
@@ -95,7 +112,7 @@ useEffect(() => {
           </div>
 
           <section className="metricgrid overview-summary-metrics" aria-label="Portfolio summary">
-            <article className="metric"><div className="metriclabel">Saved companies</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
+            <article className="metric"><div className="metriclabel">Watchlist assets</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
             <article className="metric"><div className="metriclabel">DEX price coverage</div><div className="metricvalue">{marketCoverage}</div><div className="metricnote">{marketCoveragePct.toFixed(0)}% of tracked assets</div></article>
             <article className="metric"><div className="metriclabel">Supported assets</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Verified registry records</div></article>
             <article className="metric"><div className="metriclabel">Issuer updates</div><div className="metricvalue">{news.length}</div><div className="metricnote">Latest discovery feed items</div></article>
@@ -105,17 +122,17 @@ useEffect(() => {
 
           <section className="overviewgrid">
             <article className="panel chartpanel">
-              <div className="panelhead"><div><div className="sectiontitle">Tracked market coverage</div><div className="sectionmeta">Saved companies with observed DEX quotes</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
+              <div className="panelhead"><div><div className="sectiontitle">Tracked market coverage</div><div className="sectionmeta">Watchlist assets with observed DEX quotes</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
               <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
                 <div style={{display:"grid",justifyItems:"center",gap:10}}>
-                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" saved companies have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(#245bd6 "+marketCoveragePct+"%,#e8edf5 0)",display:"grid",placeItems:"center",position:"relative"}}>
-                    <div style={{width:104,height:104,borderRadius:"50%",background:"#fff",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"#718096"}}>priced tracked</small></div>
+                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Watchlist assets have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(var(--brand) "+marketCoveragePct+"%,var(--line) 0)",display:"grid",placeItems:"center",position:"relative"}}>
+                    <div style={{width:104,height:104,borderRadius:"50%",background:"var(--surface)",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"var(--dim)"}}>priced tracked</small></div>
                   </div>
-                  <small style={{color:"#718096",fontSize:9,textAlign:"center"}}>DEX pool coverage · not wallet allocation</small>
+                  <small style={{color:"var(--dim)",fontSize:9,textAlign:"center"}}>DEX pool coverage · not wallet allocation</small>
                 </div>
                 <div>
-                  {trackedQuotes.length ? trackedQuotes.map(item=><div key={item.address} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",padding:"9px 0",borderBottom:"1px solid #e3e8ef"}}><div><b style={{fontSize:11}}>{item.name||item.symbol}</b><small style={{display:"block",fontSize:9,color:"#718096"}}>{item.symbol} · {item.quote.dexId||"Base DEX"}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:11}}>{Number(item.quote.priceUsd).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:4})}</b><small style={{display:"block",fontSize:9,color:Number(item.quote.priceChange24h)>0?"#16834a":Number(item.quote.priceChange24h)<0?"#c34b58":"#718096"}}>{Number.isFinite(Number(item.quote.priceChange24h))?(Number(item.quote.priceChange24h)>0?"+":"")+Number(item.quote.priceChange24h).toFixed(2)+"% · 24h":"24h change n/a"}</small></div></div>):<div className="emptybox">Add companies to Watchlist to build a live market coverage view. This does not imply wallet ownership.</div>}
-                  <p style={{fontSize:9,color:"#718096",margin:"10px 0 0"}}>{marketStatus}</p>
+                  {trackedQuotes.length ? trackedQuotes.map(item=><div key={item.address} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",padding:"9px 0",borderBottom:"1px solid var(--line)"}}><div><AssetIdentity name={item.name||item.symbol} symbol={item.symbol} logoUrl={logoFor(item)} size={30}/><small style={{display:"block",fontSize:9,color:"var(--dim)"}}>{item.symbol} · {item.quote.dexId||"Base DEX"}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:11}}>{Number(item.quote.priceUsd).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:4})}</b><small style={{display:"block",fontSize:9,color:Number(item.quote.priceChange24h)>0?"var(--positive, #16834a)":Number(item.quote.priceChange24h)<0?"var(--negative, #c34b58)":"var(--dim)"}}>{Number.isFinite(Number(item.quote.priceChange24h))?(Number(item.quote.priceChange24h)>0?"+":"")+Number(item.quote.priceChange24h).toFixed(2)+"% · 24h":"24h change n/a"}</small></div></div>):<div className="emptybox">Add companies to Watchlist to build a live market coverage view. This does not imply wallet ownership.</div>}
+                  <p style={{fontSize:9,color:"var(--dim)",margin:"10px 0 0"}}>{marketStatus}</p>
                 </div>
               </div>
               <div className="intelfoot">Tracked-company market observations · No wallet balance is inferred</div>
@@ -125,7 +142,7 @@ useEffect(() => {
               {news.length ? news.slice((newsPage-1)*5,newsPage*5).map((item,index) => (
                 <div className="intelitem" key={item.url || index}>
                   <i className="priority" />
-                  <div><a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--text)",textDecoration:"none"}}><b>{item.title}</b></a><p>{item.source || item.publisher || "External source"} · {item.publishedAt || "Date unavailable"}</p></div>
+                  <div>{item.symbol&&<AssetIdentity name={assetForSymbol(item.symbol)?.name||item.symbol} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--text)",textDecoration:"none"}}><b>{item.title}</b></a><p>{item.source || item.publisher || "External source"} · {item.publishedAt || "Date unavailable"}</p></div>
                 </div>
               )) : <div className="emptybox"><b>No issuer headlines returned.</b>Publisher availability varies. Add companies to Watchlist to focus research on tracked issuers.</div>}
               <Pagination total={news.length} page={newsPage} pageSize={5} onChange={setNewsPage}/>
@@ -134,12 +151,12 @@ useEffect(() => {
           </section>
 
           <section className="panel tablepanel">
-            <div className="tablehead"><div><div className="sectiontitle">Your tracking</div><div className="sectionmeta">Saved companies and Money Train universe</div></div><a href="/watchlist" className="btn primary">Explore companies ↗</a></div>
+            <div className="tablehead"><div><div className="sectiontitle">Your tracking</div><div className="sectionmeta">Companies you follow</div></div><a href="/watchlist" className="btn primary">Explore companies ↗</a></div>
             <div className="tablewrap">
               <table>
                 <thead><tr><th>Company</th><th>Ticker</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td>{company.name || company.symbol}</td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>Inspect token ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in Money Train automatically.</td></tr>}
+                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>Inspect token ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in your agent monitoring settings.</td></tr>}
                 </tbody>
               </table>
             </div>

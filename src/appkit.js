@@ -28,7 +28,7 @@ const appKit = createAppKit({
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
-  // Keep the wallet modal visually consistent with the app’s light-only workspace.
+  // Light is the initial modal theme; AppShell synchronizes Reown with the selected app theme.
   themeMode: "light",
   themeVariables: {
     "--w3m-accent": "#245bd6",

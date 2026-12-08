@@ -109,11 +109,16 @@ export function readSession(req, secret, now = Date.now()) {
 }
 
 function send(res, status, data, headers = {}) {
-  res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.setHeader("cache-control", "private, no-store, max-age=0");
   for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
-  res.end(status === 204 ? "" : JSON.stringify(data));
+  if (typeof res.status === "function") {
+    const response = res.status(status);
+    if (status === 204) return response.end();
+    if (typeof response.json === "function") return response.json(data);
+  }
+  res.statusCode = status;
+  return res.end(status === 204 ? "" : JSON.stringify(data));
 }
 
 function getWorkerConfig(env) {
@@ -142,7 +147,17 @@ async function callWorker(fetchImpl, config, path, method, data, addressInQuery 
     options.body = JSON.stringify(data || {});
   }
   const response = await fetchImpl(url.toString(), options);
-  const payload = await response.json().catch(() => ({ error: "Cloud Sync storage returned an invalid response." }));
+  const rawPayload = await response.text();
+  let payload;
+  try {
+    payload = rawPayload ? JSON.parse(rawPayload) : null;
+  } catch {
+    payload = null;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    const contentType = response.headers.get("content-type") || "unknown content type";
+    payload = { error: "Cloud Sync storage returned an invalid response (HTTP " + response.status + ", " + contentType + ")." };
+  }
   return { status: response.status, payload };
 }
 
@@ -174,6 +189,14 @@ export function createCloudSyncApiHandler({
     }
     if (method !== "GET" && !isTrustedMutationOrigin(req)) {
       return send(res, 403, { error: "Cloud Sync rejected a cross-origin or unverified mutation request." });
+    }
+
+    if (action === "logout") {
+      if (method !== "POST") return send(res, 405, { error: "Method not allowed" });
+      const requestUrl = new URL(req.url || "/api/reviews", "https://" + String(req.headers?.host || "ppc.invalid"));
+      const secure = requestUrl.protocol === "https:" ? "; Secure" : "";
+      const expiredCookie = COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT" + secure;
+      return send(res, 200, { authenticated: false, address: null }, { "set-cookie": expiredCookie });
     }
 
     const config = getWorkerConfig(env);

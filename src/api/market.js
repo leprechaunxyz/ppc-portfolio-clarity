@@ -1,4 +1,5 @@
 import marketCore from "../lib/market-core.cjs";
+import { getMarketUpstreamFailure } from "../lib/market-upstream-error.js";
 const { normalizeMarketPairs } = marketCore;
 
 export default async function handler(req, res) {
@@ -19,8 +20,13 @@ export default async function handler(req, res) {
   });
 
   try {
-    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","));
-    if (!response.ok) throw new Error("DexScreener returned HTTP " + response.status);
+    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","), { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) {
+      const error = new Error("DexScreener returned HTTP " + response.status);
+      error.upstreamStatus = response.status;
+      error.retryAfter = response.headers.get("retry-after");
+      throw error;
+    }
     const payload = await response.json();
     const fetchedAt = new Date().toISOString();
     const pairs = normalizeMarketPairs(payload.pairs || [], requested, fetchedAt);
@@ -29,9 +35,13 @@ export default async function handler(req, res) {
       note: "DEX prices and liquidity are market observations, not issuer NAV or executable quotes. Quote-side price changes are withheld when they cannot be derived reliably.",
     });
   } catch (error) {
-    return res.status(502).json({
+    res.setHeader("Cache-Control", "no-store");
+    const failure = getMarketUpstreamFailure(error?.upstreamStatus, error?.retryAfter);
+    if (failure.retryAfterSeconds != null) res.setHeader("Retry-After", String(failure.retryAfterSeconds));
+    return res.status(failure.status).json({
       fetchedAt: new Date().toISOString(), requestedAddresses: requested, pairs: [],
-      source: "DexScreener", error: "Market data is temporarily unavailable",
+      source: "DexScreener", code: failure.code, error: failure.error,
+      ...(failure.retryAfterSeconds == null ? {} : { retryAfterSeconds: failure.retryAfterSeconds }),
       detail: error instanceof Error ? error.message : "Unknown upstream error",
     });
   }

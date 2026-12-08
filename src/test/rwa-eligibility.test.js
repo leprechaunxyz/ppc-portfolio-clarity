@@ -17,6 +17,26 @@ test("allows a country only when platform and issuer both explicitly allow it", 
   assert.equal(result.code, "ELIGIBLE");
 });
 
+test("the United States remains blocked even if platform and asset rules allow it", () => {
+  const permissiveEnv = {
+    RWA_ALLOWED_COUNTRIES: "US,GB",
+    RWA_BLOCKED_COUNTRIES: "",
+    RWA_ASSET_RULES: JSON.stringify({
+      [TOKEN]: { allowedCountries: ["US", "GB"], excludedCountries: [] },
+    }),
+  };
+  const result = evaluateRwaEligibility({ countryHeader: "US", assetAddress: TOKEN, env: permissiveEnv });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "RESTRICTED_JURISDICTION");
+});
+
+test("issuer country rules are bound to exact token contract addresses", () => {
+  const otherToken = "0x2222222222222222222222222222222222222222";
+  const result = evaluateRwaEligibility({ countryHeader: "GB", assetAddress: otherToken, env: validEnv });
+  assert.equal(result.allowed, false);
+  assert.equal(result.code, "ASSET_RULES_MISSING");
+});
+
 test("blocks the United States and comprehensively restricted country blocks", () => {
   for (const country of ["US", "CU", "IR", "KP"]) {
     const result = evaluateRwaEligibility({ countryHeader: country, assetAddress: TOKEN, env: validEnv });

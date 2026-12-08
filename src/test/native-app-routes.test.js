@@ -6,22 +6,33 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const routes = [
-  "overview", "watchlist", "portfolio", "research", "signals",
+  "overview", "watchlist", "portfolio", "intelligence", "research", "signals",
   "investigations", "dossiers", "connections", "evidence",
   "saved-companies", "money-train", "settings"
 ];
 
 test("all required product sections have native Next.js route entry points", () => {
-  for (const route of routes) {
-    assert.ok(existsSync(resolve(root, "app", route, "page.js")), "missing native route: " + route);
-  }
+  for (const route of routes) assert.ok(existsSync(resolve(root, "app", route, "page.js")), "missing native route: " + route);
 });
 
 test("the legacy bundle-mounting route is not part of the native app", () => {
   assert.equal(existsSync(resolve(root, "app", "legacy", "page.js")), false);
 });
 
-test("Watchlist and native saved-company views share one storage key and update event", () => {
+test("legacy intelligence destinations redirect into the unified tabbed workspace", () => {
+  for (const [route, tab] of [["research", "research"], ["dossiers", "dossiers"], ["connections", "connections"], ["evidence", "evidence"], ["signals", "signals"]]) {
+    const source = readFileSync(resolve(root, "app", route, "page.js"), "utf8");
+    assert.ok(source.includes('/intelligence?tab=' + tab));
+  }
+  for (const route of ["saved-companies", "money-train"]) {
+    const source = readFileSync(resolve(root, "app", route, "page.js"), "utf8");
+    assert.match(source, /redirect\("\/watchlist"\)/);
+  }
+  const apiRoute = readFileSync(resolve(root, "app", "api", "[...path]", "route.js"), "utf8");
+  assert.doesNotMatch(apiRoute, /investigationsHandler|api\/investigations/);
+});
+
+test("Watchlist is independent from Intelligence and the local investigation notebook", () => {
   const watchlist = readFileSync(resolve(root, "app", "watchlist", "page.js"), "utf8");
   const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
   assert.match(watchlist, /ppc-watchlist/);
@@ -36,4 +47,85 @@ test("Watchlist and native saved-company views share one storage key and update 
   assert.match(cloudSync, /if\(!payload\)return/);
   assert.match(nativePage, /ppc:watchlist-updated/);
   assert.match(nativePage, /storage/);
+  assert.match(nativePage, /searchIndependently/);
+  assert.match(nativePage, /No Watchlist entry required/);
+  assert.match(nativePage, /mode==="investigations"/);
+  assert.match(nativePage, /function saveNote/);
+  assert.match(nativePage, /General investigation/);
+  const intelligence = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
+  for (const tab of ["Research", "Dossiers", "Connections", "Evidence", "Signals"]) assert.ok(intelligence.includes(tab));
+  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
+  assert.ok(shell.includes('["Intelligence","/intelligence"'));
+  assert.doesNotMatch(shell, /\["Trade","\/trade"/);
+  assert.doesNotMatch(shell, /Money Train|Saved Companies/);
+  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
+  assert.match(shell, /readPageScroll\(pathname\)/);
+  assert.match(shell, /scrollRestoration="manual"/);
+  assert.doesNotMatch(shell, /window\.scrollTo\(\{top:0/);
+  assert.match(shell, /title:"Overview",items:NAV\.slice\(0,1\)/);
+  assert.match(shell, /title:"Portfolio",items:NAV\.slice\(1,4\)/);
+  assert.match(shell, /title:"Research",items:NAV\.slice\(4,5\)/);
+  assert.match(shell, /title:"Workspace",items:NAV\.slice\(5,6\)/);
+});
+
+
+test("Markets hands verified assets into Research and contextual route preparation", () => {
+  const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
+  const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
+  const workspace = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const tradePage = readFileSync(resolve(root, "app", "trade", "page.js"), "utf8");
+  assert.doesNotMatch(markets, /Open Trade workspace/);
+  assert.match(markets, /\/intelligence\?tab=research&q=/);
+  assert.match(intelligencePage, /params\?\.q/);
+  assert.match(workspace, /initialSearchQuery/);
+  assert.match(nativePage, /searchIndependently\(\{preventDefault\(\)\{\}\},query\)/);
+  assert.match(nativePage, /Prepare buy route/);
+  assert.match(nativePage, /Prepare sell route/);
+  assert.match(nativePage, /\/trade\?assetAddress=/);
+  assert.match(tradePage, /params\.get\("assetAddress"\)/);
+  assert.match(tradePage, /params\.get\("side"\)/);
+  assert.match(tradePage, /AssetIdentity name=\{asset\.name\}/);
+});
+
+
+test("Research receives wallet-scoped scheduled agent findings from Cloud Sync", () => {
+  const cloudSync = readFileSync(resolve(root, "app", "components", "CloudSync.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const worker = readFileSync(resolve(root, "workers", "ppc-clarity-data.js"), "utf8");
+  assert.match(cloudSync, /ppc:agent-monitoring-updated/);
+  assert.match(nativePage, /addEventListener\("ppc:agent-monitoring-updated"/);
+  assert.match(nativePage, /Background stock intelligence agent/);
+  assert.match(nativePage, /agentState\.monitoringStatus/);
+  assert.match(nativePage, /agentState\.alertEvents/);
+  assert.match(worker, /async scheduled\(controller,env,ctx\)/);
+  assert.match(worker, /INSERT INTO alert_monitoring_state/);
+  assert.match(worker, /INSERT INTO alert_events/);
+});
+
+
+test("asset logo matching prefers verified contract addresses and avoids ambiguous ticker matches", () => {
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  const overview = readFileSync(resolve(root, "app", "overview", "page.js"), "utf8");
+  const portfolio = readFileSync(resolve(root, "app", "portfolio", "page.js"), "utf8");
+  assert.match(nativePage, /byAddress=assetRegistry\.find/);
+  assert.match(nativePage, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
+  assert.match(overview, /function assetForSymbol\(symbol\)/);
+  assert.match(overview, /matches\.length===1\?matches\[0\]:null/);
+  assert.match(portfolio, /assetIcons\[String\(h\.address\|\|""\)\.toLowerCase\(\)\]/);
+});
+
+
+test("Research surfaces scheduled token-registry and DEX monitoring separately from company news", () => {
+  const worker = readFileSync(resolve(root, "workers", "ppc-clarity-data.js"), "utf8");
+  const nativePage = readFileSync(resolve(root, "app", "components", "NativePage.js"), "utf8");
+  assert.match(worker, /async function monitorTokenRegistry/);
+  assert.match(worker, /compareTokenRegistrySnapshots/);
+  assert.match(worker, /token_monitoring_state/);
+  assert.match(worker, /token_last_checked_at/);
+  assert.match(worker, /market_price_usd/);
+  assert.match(nativePage, /Token registry:/);
+  assert.match(nativePage, /Issuer NAV:/);
+  assert.match(nativePage, /DEX liquidity:/);
+  assert.match(nativePage, /Paused features:/);
 });

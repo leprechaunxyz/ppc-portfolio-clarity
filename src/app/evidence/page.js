@@ -1,5 +1,2 @@
-import NativePage from "../components/NativePage";
-
-export default function Page(){
-  return <NativePage title="Evidence" eyebrow="SOURCE REGISTER" description="Review source material and issuer developments. External headlines are leads, not verified conclusions." mode="evidence" />;
-}
+import { redirect } from "next/navigation";
+export default function Page() { redirect("/intelligence?tab=evidence"); }

@@ -60,8 +60,9 @@ function normalizeRoute(payload, requested) {
   const gas = positiveInteger(String(payload.gas || "")) ? String(payload.gas) : null;
   const totalNetworkFee = positiveInteger(String(payload.totalNetworkFee || "")) ? String(payload.totalNetworkFee) : null;
   const tokenMetadata = payload.tokenMetadata && typeof payload.tokenMetadata === "object" ? {
-    buyTaxBps: String(payload.tokenMetadata.buyToken?.buyTaxBps ?? "0"),
-    sellTaxBps: String(payload.tokenMetadata.sellToken?.sellTaxBps ?? "0"),
+    // Missing tax data is unknown, not proof of a zero-tax token.
+    buyTaxBps: payload.tokenMetadata.buyToken?.buyTaxBps == null ? null : String(payload.tokenMetadata.buyToken.buyTaxBps),
+    sellTaxBps: payload.tokenMetadata.sellToken?.sellTaxBps == null ? null : String(payload.tokenMetadata.sellToken.sellTaxBps),
   } : null;
 
   return {
@@ -78,6 +79,7 @@ function normalizeRoute(payload, requested) {
     gasPriceWei: positiveInteger(String(payload.gasPrice || "")) ? String(payload.gasPrice) : null,
     totalNetworkFeeWei: totalNetworkFee,
     fees: payload.fees && typeof payload.fees === "object" ? payload.fees : {},
+    providerFees: payload.fees && typeof payload.fees === "object" ? payload.fees : {},
     route: { sources, fills },
     liquidityAvailable: true,
     balanceCheck,
@@ -103,9 +105,9 @@ export function normalizeZeroExFirmQuote(payload, requested) {
   if (indicative.balanceCheck?.sufficient !== true) throw new Error("The wallet balance could not be verified as sufficient for this trade.");
   if (indicative.simulationIncomplete) throw new Error("The provider could not complete transaction simulation.");
   if (!indicative.tokenMetadata) throw new Error("Token transfer-tax metadata is unavailable.");
-  const buyTax = Number(indicative.tokenMetadata.buyTaxBps);
-  const sellTax = Number(indicative.tokenMetadata.sellTaxBps);
-  if (!Number.isInteger(buyTax) || !Number.isInteger(sellTax) || buyTax !== 0 || sellTax !== 0) {
+  const buyTax = indicative.tokenMetadata.buyTaxBps;
+  const sellTax = indicative.tokenMetadata.sellTaxBps;
+  if (!INTEGER.test(String(buyTax ?? "")) || !INTEGER.test(String(sellTax ?? "")) || buyTax !== "0" || sellTax !== "0") {
     throw new Error("Non-zero or invalid token transfer-tax metadata is not supported in the initial trading flow.");
   }
 
@@ -131,7 +133,9 @@ export function normalizeZeroExFirmQuote(payload, requested) {
     quoteId: String(payload.zid).slice(0, 100),
     allowanceTarget,
     transaction: { to, data, value, gas, gasPrice },
+    issuedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 30000).toISOString(),
+    validityBasis: "PPC local freshness cap; provider response does not expose a verified expiry timestamp.",
     requiresUserSignature: true,
     notSubmitted: true,
     notExecutableByAgent: true,

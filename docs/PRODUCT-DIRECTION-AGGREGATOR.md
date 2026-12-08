@@ -72,6 +72,10 @@ PPC is a Base-first tokenized-equity discovery, DEX aggregation, non-custodial t
 - Surface liquidity depth, price impact, slippage tolerance and minimum received.
 - Issuer NAV/reference prices are separate from market execution prices.
 
+## Current PPC routing architecture (7 Dec 2026)
+
+PPC owns a provider-independent route aggregation engine. 0x is one provider adapter, not the product. A second adapter for Uniswap Trading API has been implemented for Base V2/V3/V4 indicative quotes. Configured providers are queried concurrently; quotes are normalized and source coverage is reported. Uniswap is comparison-only at this stage. 0x is still the sole firm-quote and wallet-execution adapter. The current ranking compares quoted output before cross-provider gas/fee normalization and must not be described as best execution. The live Uniswap adapter requires the server-side UNISWAP_API_KEY Worker secret, which has not been configured.
+
 ## Initial implementation order
 1. Replace the obsolete read-only product policy and update acceptance criteria.
 2. Build the AI agent's typed intent/action planner with strict schemas, ambiguity handling and a no-execution proposal state.

@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { buildPortfolioMonitoringPlan } from "../../lib/portfolio-monitoring.js";
 import styles from "./portfolio.module.css";
 import Pagination from "../components/Pagination";
+import AssetIdentity from "../components/AssetIdentity";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const DEMO_WALLET = "0x1111111111111111111111111111111111111111";
 const DEMO_RESULT = {
@@ -33,6 +35,32 @@ export default function PortfolioPage() {
   const [marketQuotes,setMarketQuotes]=useState({});
   const [marketLoading,setMarketLoading]=useState(false);
   const [marketError,setMarketError]=useState("");
+  const [assetIcons,setAssetIcons]=useState({});
+  const [registryAssets,setRegistryAssets]=useState([]);
+  const [registryComplete,setRegistryComplete]=useState(false);
+  const [monitoringEnrollment,setMonitoringEnrollment]=useState(null);
+  const [monitoringRetry,setMonitoringRetry]=useState(0);
+  const monitoringAttemptRef=useRef("");
+  useEffect(()=>{
+    let active=true;
+    fetch("/api/assets",{cache:"no-store"})
+      .then(response=>response.ok?response.json():Promise.reject(new Error("Asset logos unavailable")))
+      .then(payload=>{
+        if(!active)return;
+        const next={};
+        const tokens=Array.isArray(payload.tokens)?payload.tokens:Array.isArray(payload.assets)?payload.assets:[];
+        setRegistryComplete(payload.paginationComplete===true);
+        setRegistryAssets(payload.paginationComplete===true?tokens:[]);
+        for(const token of tokens){
+          const icon=token?.icon||token?.icon_url;
+          if(!icon)continue;
+          if(token?.address)next[String(token.address).toLowerCase()]=icon;
+          if(token?.symbol)next[String(token.symbol).toUpperCase()]=icon;
+        }
+        setAssetIcons(next);
+      }).catch(()=>{});
+    return ()=>{active=false;};
+  },[]);
   async function runScan(wallet) {
     setError(""); setData(null);
     if(demoMode){
@@ -71,6 +99,15 @@ export default function PortfolioPage() {
     };
     syncDemoMode();
     window.addEventListener("ppc:demo-mode-changed", syncDemoMode);
+    const refreshAfterTrade = event => {
+      const wallet = String(event?.detail?.walletAddress || "").toLowerCase();
+      let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
+      if (!demoEnabled && ADDRESS.test(wallet)) {
+        setAddress(wallet);
+        runScan(wallet);
+      }
+    };
+    window.addEventListener("ppc:portfolio-refresh", refreshAfterTrade);
     const params = new URLSearchParams(window.location.search);
     const tokenAddress = params.get("tokenAddress") || "";
     const symbol = params.get("symbol") || "";
@@ -78,9 +115,66 @@ export default function PortfolioPage() {
     const wallet = params.get("address") || "";
     let demoEnabled = true; try { demoEnabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
     if (ADDRESS.test(wallet) && !demoEnabled) { setAddress(wallet); runScan(wallet); }
-    return () => window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
+    return () => {
+      window.removeEventListener("ppc:demo-mode-changed", syncDemoMode);
+      window.removeEventListener("ppc:portfolio-refresh", refreshAfterTrade);
+    };
   }, []);
   const holdings=Array.isArray(data?.holdings)?data.holdings:[];
+  useEffect(()=>{
+    if(!data||demoMode)return;
+    const wallet=String(address||"").trim().toLowerCase();
+    const fingerprint=wallet+"|registry:"+registryAssets.map(item=>String(item.address||item.contract_address||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",")+"|"+holdings.map(item=>String(item.address||item.tokenAddress||"").toLowerCase()+":"+String(item.symbol||"").toUpperCase()).sort().join(",");
+    if(monitoringAttemptRef.current===fingerprint+"|"+monitoringRetry)return;
+    monitoringAttemptRef.current=fingerprint+"|"+monitoringRetry;
+    let active=true;
+    if(data.scanComplete!==true){
+      setMonitoringEnrollment({status:"blocked",message:"Monitoring was not auto-enabled because this portfolio scan is incomplete. Complete the scan before enrolling holdings."});
+      return ()=>{active=false;};
+    }
+    if(!holdings.length){
+      setMonitoringEnrollment({status:"empty",message:"No supported holdings were found to enroll in background monitoring."});
+      return ()=>{active=false;};
+    }
+    setMonitoringEnrollment({status:"checking",message:"Checking the signed Cloud Sync wallet before enrolling portfolio holdings…"});
+    (async()=>{
+      try{
+        const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
+        const session=await sessionResponse.json().catch(()=>({}));
+        if(!sessionResponse.ok)throw new Error(session.error||"Cloud Sync session is unavailable.");
+        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,registryComplete,scanComplete:data.scanComplete,demoMode:false});
+        if(!plan.eligible){
+          const messages={
+            "cloud-sync-not-authenticated":"Connect Cloud Sync with this wallet to enable automatic monitoring for its portfolio holdings.",
+            "wallet-session-mismatch":"The scanned portfolio address does not match the wallet signed into Cloud Sync. No monitoring subscriptions were created.",
+            "no-verified-registry-holdings":"No holding could be matched to one unique verified registry contract. No ticker-only monitoring subscription was created.",
+            "registry-incomplete":"The token registry could not be verified as complete. No holdings were enrolled in monitoring."
+          };
+          if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
+          return;
+        }
+        const results=await Promise.allSettled(plan.assets.map(async asset=>{
+          const response=await fetch("/api/reviews?action=alerts",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({symbol:asset.symbol,tokenAddress:asset.address,enabled:true,minPriority:"all"})});
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok)throw new Error(payload.error||"Could not enroll "+asset.symbol);
+          return asset.symbol;
+        }));
+        const enrolled=results.filter(item=>item.status==="fulfilled").map(item=>item.value);
+        const failed=results.filter(item=>item.status==="rejected").length;
+        if(active)setMonitoringEnrollment({
+          status:failed?"partial":"success",
+          enrolled:enrolled.length,
+          total:plan.symbols.length,
+          message:failed
+            ? enrolled.length+" of "+plan.symbols.length+" portfolio assets enrolled. "+failed+" subscription(s) failed; retry after Cloud Sync is healthy."
+            : enrolled.length+" portfolio asset(s) are now enrolled in wallet-scoped background monitoring."
+        });
+      }catch(error){
+        if(active)setMonitoringEnrollment({status:"unavailable",message:error?.message||"Cloud Sync could not enroll these portfolio holdings."});
+      }
+    })();
+    return ()=>{active=false;};
+  },[data,demoMode,address,holdings,registryAssets,registryComplete,monitoringRetry]);
   useEffect(() => {
     let active = true;
     let firstLoad = true;
@@ -171,14 +265,19 @@ export default function PortfolioPage() {
   return <>
 
     <section className={styles.heading}><div className={styles.kicker}>WALLET PORTFOLIO MONITORING</div><h1>Portfolio</h1><p>Inspect supported tokenized-stock holdings on Base, then use your portfolio context to research assets and prepare trades. Balance scanning only reads onchain data; any transaction requires your wallet authorization.</p></section>
-    {demoMode && <div role="status" style={{border:"1px solid #b9cff7",background:"#edf4ff",color:"#174bbd",borderRadius:10,padding:"12px 14px",margin:"0 0 16px",fontSize:12,lineHeight:1.55}}><b>DEMO MODE · SIMULATED DATA</b><br/>These sample holdings and values are fictional examples for interface testing. No wallet is connected, no funds are used and no blockchain transaction is performed.</div>}
+    {monitoringEnrollment&&<div role="status" style={{border:"1px solid "+(monitoringEnrollment.status==="success"?"var(--line2)":monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial"?"var(--line2)":"var(--line)"),background:monitoringEnrollment.status==="success"?"color-mix(in srgb,var(--positive) 10%,var(--surface))":monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial"?"color-mix(in srgb,var(--amber) 10%,var(--surface))":"var(--surface2)",color:"var(--text)",borderRadius:9,padding:"10px 12px",margin:"0 0 14px",fontSize:11,lineHeight:1.55}}>
+      <b>Stock Intelligence Agent · Portfolio enrollment</b>
+      <div>{monitoringEnrollment.message}</div>
+      {(monitoringEnrollment.status==="unavailable"||monitoringEnrollment.status==="partial")&&<button type="button" onClick={()=>setMonitoringRetry(value=>value+1)} style={{marginTop:7,border:"1px solid var(--line2)",borderRadius:6,padding:"6px 9px",background:"var(--surface)",color:"var(--text)",fontSize:10,fontWeight:700}}>Retry enrollment</button>}
+    </div>}
+    {demoMode && <div role="status" style={{border:"1px solid var(--line2)",background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",color:"var(--brand)",borderRadius:10,padding:"12px 14px",margin:"0 0 16px",fontSize:12,lineHeight:1.55}}><b>DEMO MODE · SIMULATED DATA</b><br/>These sample holdings and values are fictional examples for interface testing. No wallet is connected, no funds are used and no blockchain transaction is performed.</div>}
     {inspectMessage&&<p className={styles.notice||styles.empty} role="status">{inspectMessage}</p>}
     <form className={styles.form} onSubmit={scan}><label htmlFor="wallet-address">{demoMode?"Sample wallet address":"Base wallet address"}</label><div><input id="wallet-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="0x…" spellCheck="false" autoComplete="off" readOnly={demoMode}/><button disabled={loading}>{loading?"Scanning…":demoMode?"Reload sample →":"Scan wallet →"}</button></div><small>{demoMode?"A placeholder address is shown for demonstration only. Switch Demo Mode off in the top bar to scan a real public address.":"Paste a public wallet address. No private key or signature required."}</small></form>
     {error&&<p className={styles.error} role="alert">{error}</p>}
     {data&&<section className={styles.panel}><div className={styles.panelHead}><h2>Scan results</h2><span>{demoMode?"SIMULATED SAMPLE":scanLabel}</span></div>
       <div className={styles.summary}><div><small>Supported holdings</small><b>{holdings.length}</b></div><div><small>Wallet</small><b className={styles.address}>{address.slice(0,8)}…{address.slice(-6)}</b></div><div><small>Portfolio value</small><b>{portfolioValueLabel}</b><span className={styles.metricNote}>{portfolioValueNote}</span></div></div>
-      {holdings.length>0&&<section className={styles.allocation} aria-label="Portfolio allocation visualization"><div className={styles.allocationHead}><div><b>Portfolio allocation</b><small>Largest supported positions by available reference value</small></div><span>{allocationRows.length} priced positions</span></div>{allocationRows.length?<div className={styles.allocationBody}><div className={styles.allocationBars}>{allocationRows.slice(0,8).map((h,i)=><div className={styles.allocationRow} key={h.address||h.symbol||i}><div className={styles.allocationLabel}><b>{h.name||h.symbol}</b><span>{allocationTotal>0?(h.chartValue/allocationTotal*100).toFixed(1):"0.0"}%</span></div><div className={styles.allocationTrack}><i style={{width:(h.chartValue/allocationTotal*100)+"%"}}/></div><small>{money(h.chartValue)} · {h.chartSource}</small></div>)}</div><div className={styles.allocationTotal}><small>Displayed allocation total</small><b>{money(allocationTotal)}</b><span>DEX value where available; otherwise issuer NAV reference. Mixed-source totals are not performance.</span></div></div>:<p className={styles.empty}>No positive reference values are available to chart yet.</p>}</section>}
-      {holdings.length? <><div className={styles.tableTools}><label className={styles.searchBox}><span aria-hidden="true">⌕</span><input type="search" value={holdingSearch} onChange={e=>setHoldingSearch(e.target.value)} placeholder="Search holdings…" aria-label="Search portfolio holdings"/></label><span className={styles.resultCount}>{displayedHoldings.length} of {holdings.length} holdings</span></div><div className={styles.tableWrap}><table><thead><tr>{[["name","Asset"],["balance","B20 tokens"],["shares","Share-equivalent"],["priceUsd","DEX price / token"],["priceChange24h","24h"],["marketValue","Market value"],["navPrice","Issuer NAV / share"]].map(([key,label])=><th key={key} aria-sort={holdingSort.key===key?(holdingSort.direction==="asc"?"ascending":"descending"):"none"}><button type="button" className={styles.sortButton} onClick={()=>changeHoldingSort(key)}>{label}<span aria-hidden="true">{holdingSort.key===key?(holdingSort.direction==="asc"?" ↑":" ↓"):" ↕"}</span></button></th>)}</tr></thead><tbody>{displayedHoldings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=>{const quote=marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()];const price=Number(quote?.priceUsd);const value=price>0?Number(h.balance||0)*price:null;const change=Number(quote?.priceChange24h);return <tr key={h.address||h.symbol||i}><td><b>{h.name||h.symbol||"Unknown asset"}</b><small>{h.symbol||"—"}</small></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{Number(h.shares ?? h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{price>0?money(price):"Unavailable"}</td><td>{Number.isFinite(change)?<span className={change>0?styles.positive:change<0?styles.negative:""}>{change>0?"+":""}{change.toFixed(2)}%</span>:"—"}</td><td>{value!==null?money(value):"Unavailable"}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}<small>Reference: {h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"—"}</small></td></tr>})}</tbody></table></div><Pagination total={displayedHoldings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
+      {holdings.length>0&&<section className={styles.allocation} aria-label="Portfolio allocation visualization"><div className={styles.allocationHead}><div><b>Portfolio allocation</b><small>Largest supported positions by available reference value</small></div><span>{allocationRows.length} priced positions</span></div>{allocationRows.length?<div className={styles.allocationBody}><div className={styles.allocationBars}>{allocationRows.slice(0,8).map((h,i)=><div className={styles.allocationRow} key={h.address||h.symbol||i}><div className={styles.allocationLabel}><AssetIdentity name={h.name||h.symbol} symbol={h.symbol} logoUrl={h.icon||assetIcons[String(h.address||"").toLowerCase()]} size={30}/><span>{allocationTotal>0?(h.chartValue/allocationTotal*100).toFixed(1):"0.0"}%</span></div><div className={styles.allocationTrack}><i style={{width:(h.chartValue/allocationTotal*100)+"%"}}/></div><small>{money(h.chartValue)} · {h.chartSource}</small></div>)}</div><div className={styles.allocationTotal}><small>Displayed allocation total</small><b>{money(allocationTotal)}</b><span>DEX value where available; otherwise issuer NAV reference. Mixed-source totals are not performance.</span></div></div>:<p className={styles.empty}>No positive reference values are available to chart yet.</p>}</section>}
+      {holdings.length? <><div className={styles.tableTools}><label className={styles.searchBox}><span aria-hidden="true">⌕</span><input type="search" value={holdingSearch} onChange={e=>setHoldingSearch(e.target.value)} placeholder="Search holdings…" aria-label="Search portfolio holdings"/></label><span className={styles.resultCount}>{displayedHoldings.length} of {holdings.length} holdings</span></div><div className={styles.tableWrap}><table><thead><tr>{[["name","Asset"],["balance","B20 tokens"],["shares","Share-equivalent"],["priceUsd","DEX price / token"],["priceChange24h","24h"],["marketValue","Market value"],["navPrice","Issuer NAV / share"],["actions","Action"]].map(([key,label])=><th key={key} aria-sort={holdingSort.key===key?(holdingSort.direction==="asc"?"ascending":"descending"):"none"}><button type="button" className={styles.sortButton} onClick={()=>changeHoldingSort(key)}>{label}<span aria-hidden="true">{holdingSort.key===key?(holdingSort.direction==="asc"?" ↑":" ↓"):" ↕"}</span></button></th>)}</tr></thead><tbody>{displayedHoldings.slice((holdingsPage-1)*5,holdingsPage*5).map((h,i)=>{const tokenAddress=String(h.address||h.tokenAddress||"");const quote=marketQuotes[tokenAddress.toLowerCase()];const price=Number(quote?.priceUsd);const value=price>0?Number(h.balance||0)*price:null;const change=Number(quote?.priceChange24h);return <tr key={h.address||h.symbol||i}><td><AssetIdentity name={h.name||h.symbol||"Unknown asset"} symbol={h.symbol||"—"} logoUrl={h.icon||assetIcons[tokenAddress.toLowerCase()]||assetIcons[String(h.symbol||"").toUpperCase()]} size={32}/></td><td>{Number(h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{Number(h.shares ?? h.balance ?? 0).toLocaleString("en-US",{maximumFractionDigits:8})}</td><td>{price>0?money(price):"Unavailable"}</td><td>{Number.isFinite(change)?<span className={change>0?styles.positive:change<0?styles.negative:""}>{change>0?"+":""}{change.toFixed(2)}%</span>:"—"}</td><td>{value!==null?money(value):"Unavailable"}</td><td>{h.navPrice!==null&&h.navPrice!==undefined?money(h.navPrice):"Unavailable"}<small>Reference: {h.referenceValue!==null&&h.referenceValue!==undefined?money(h.referenceValue):"—"}</small></td><td>{ADDRESS.test(tokenAddress)?<div style={{display:"flex",gap:6,flexWrap:"wrap"}}><a href={"/trade?assetAddress="+encodeURIComponent(tokenAddress)+"&side=buy"} style={{color:"var(--brand)",fontSize:10,fontWeight:700}}>Buy</a><a href={"/trade?assetAddress="+encodeURIComponent(tokenAddress)+"&side=sell"} style={{color:"var(--muted)",fontSize:10,fontWeight:700}}>Sell</a></div>:"—"}</td></tr>})}</tbody></table></div><Pagination total={displayedHoldings.length} page={holdingsPage} pageSize={5} onChange={setHoldingsPage}/></>:<p className={styles.empty}>No supported tokenized-stock holdings were returned for this address. This does not imply the wallet contains no other assets.</p>}
       {(!data.scanComplete || data.failures?.length>0) && <p className={styles.warning}>This scan is incomplete. {data.scanStats?.failedReads ?? data.failures?.length ?? 0} token reads failed; do not interpret missing holdings as zero exposure. Review the scan diagnostics before relying on this result.</p>}{marketError&&<p className={styles.warning}>Live DEX prices could not be loaded: {marketError}. Issuer NAV references remain separate and are not executable quotes.</p>}<p className={styles.empty}>{demoMode?"The demo portfolio uses fictional sample holdings without real token contract addresses.":"Market value is B20 token balance × observed DEX price per token. Share-equivalent balance is shown separately because the B20 multiplier adjusts share entitlements after corporate actions. Issuer NAV is a separate per-share reference; DEX pool prices may be thin or unavailable and are not guaranteed execution prices."}</p>
     </section>}
     <footer>Portfolio data is read-only and may be incomplete when RPC or registry sources are unavailable. Not investment advice.</footer>

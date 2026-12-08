@@ -9,9 +9,9 @@ test("scheduled company monitoring calls the canonical production API", () => {
   assert.doesNotMatch(worker, /ppc-portfolio-clarity-[a-z0-9]+-leprechaunxyz-3113\.vercel\.app/);
 });
 
-test("scheduled push notifications target the native Watchlist route", () => {
-  assert.match(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/watchlist"/);
-  assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/#\/watchlist"/);
+test("scheduled push notifications target the native Research route with the asset preselected", () => {
+  assert.match(worker, /url:"\/intelligence\?tab=research&q="/);
+  assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/intelligence/);
 });
 
 test("Cloud Sync email delivery accepts normal addresses and formats message bodies", () => {
@@ -19,4 +19,20 @@ test("Cloud Sync email delivery accepts normal addresses and formats message bod
   assert.doesNotMatch(worker, /!\/\^\\\\S\+@/);
   assert.match(worker, /join\("\\n\\n────────────\\n\\n"\)/);
   assert.doesNotMatch(worker, /join\("\\\\n/);
+});
+
+
+test("transfer monitoring is five-minute scheduled while news and registry work stay hourly", () => {
+  assert.ok(worker.includes("getUTCMinutes()===0"));
+  assert.ok(worker.includes("hourly?4:5"));
+  assert.ok(worker.includes("monitorBaseTransfers(env,symbols,bySymbol,checkedAt,hourly?4:5)"));
+});
+
+
+test("Base transfer monitoring uses the Free-tier Transfers API with bounded pagination", () => {
+  assert.match(worker, /alchemy_getAssetTransfers/);
+  assert.match(worker, /maxCount:"0x64"/);
+  assert.match(worker, /Date\.now\(\)-pendingUpdatedAt>8\*60\*1000/);
+  assert.match(worker, /head-1500/);
+  assert.doesNotMatch(worker, /baseRpcRequest\(env\.BASE_RPC_URL,"eth_getLogs"/);
 });
