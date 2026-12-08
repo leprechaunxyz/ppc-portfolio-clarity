@@ -70,5 +70,6 @@ test("market API logs sanitized provider diagnostics without token addresses", a
   assert.equal(diagnostic.details.code, "UPSTREAM_RATE_LIMITED");
   assert.equal(diagnostic.details.upstreamStatus, 429);
   assert.equal(diagnostic.details.requestedCount, 1);
+  assert.equal(diagnostic.details.detail, "Upstream returned HTTP 429");
   assert.equal(JSON.stringify(diagnostic).includes(address), false);
 });
