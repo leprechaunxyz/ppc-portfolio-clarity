@@ -19,7 +19,7 @@ function payloadFor(url, method = "GET") {
   if (url === "/api/reviews?action=alerts") return ok({ subscriptions:[{symbol:"RKT",enabled:1,min_priority:"all"}] });
   if (url === "/api/reviews?action=alert-events") return ok({ events:[{event_key:"alert-1"}] });
   if (url === "/api/reviews?action=notification-preferences") return ok({ preferences:{notifyElevated:false,notifyStandard:true} });
-  if (url === "/api/reviews?action=monitoring-status") return ok({ monitoring:[{symbol:"RKT"}],intervalHours:6 });
+  if (url === "/api/reviews?action=monitoring-status") return ok({ monitoring:[{symbol:"RKT"}],intervalHours:6,transferIntervalMinutes:5 });
   if (url === "/api/reviews?action=email-preferences") return ok({ preferences:{email:"test@example.com",enabled:true,cadence:"daily"},providerConfigured:true });
   if (url === "/api/reviews?action=email-delivery-status") return ok({ counts:{queued:1,retry:0,sent:2,failed:0},providerConfigured:true });
   return ok({});
@@ -38,6 +38,8 @@ test("wallet account changes clear every account-scoped Cloud Sync field", async
   assert.equal(client.getState().alertEvents.length,1);
   assert.equal(client.getState().emailPreferences.email,"test@example.com");
   assert.equal(client.getState().monitoringStatus.length,1);
+  assert.equal(client.getState().monitoringIntervalHours,6);
+  assert.equal(client.getState().transferMonitoringIntervalMinutes,5);
   await client.setAccount(B);
   const state=client.getState();
   assert.equal(state.account,B);
@@ -47,6 +49,8 @@ test("wallet account changes clear every account-scoped Cloud Sync field", async
   assert.deepEqual(state.alertEvents,[]);
   assert.deepEqual(state.emailPreferences,{email:"",enabled:false,cadence:"immediate",providerConfigured:false,counts:{queued:0,retry:0,sent:0,failed:0}});
   assert.deepEqual(state.monitoringStatus,[]);
+  assert.equal(state.monitoringIntervalHours,1);
+  assert.equal(state.transferMonitoringIntervalMinutes,5);
   assert.equal(state.pushEnabled,false);
 });
 
