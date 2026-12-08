@@ -84,11 +84,11 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Alchemy Free-tier preview runtime — 8 Dec 2026
 
 - Preview data Worker `ppc-clarity-data-preview` runs on Cron `*/5 * * * *`; news and token-registry refresh remain hourly at UTC minute 0.
-- Four consecutive scheduled Transfers API runs completed at 11:15:23, 11:20:23, 11:25:23, and 11:30:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
+- Five consecutive scheduled Transfers API runs completed at 11:15:23, 11:20:23, 11:25:23, 11:30:23, and 11:35:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
 - Cursor checkpoints:
-  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260 → 67,644,260`; status `catching_up` while it processes its older backlog.
-  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242 → 67,693,745`; status `success` at each observed checkpoint.
-- The 11:25 and 11:30 UTC runs used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
+  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260 → 67,644,260 → 67,647,260`; status `catching_up` while it processes its older backlog.
+  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242 → 67,693,745 → 67,695,247`; status `success` at each observed checkpoint.
+- The 11:25, 11:30, and 11:35 UTC runs used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
 - Read-only D1 checks found no persisted `Base token transfer` alert events in these scanned ranges. This is not a claim that no transfers occurred elsewhere; no wallet identifiers were selected and no manual scan or D1 write was performed.
 - Active preview deployment: `62a336bc-2563-43c0-8ab6-79222671df56`, version `c101addb-d688-4ba5-96af-b9a2c2620ec6`, 100% traffic. Existing D1 and secret binding names and the five-minute Cron were preserved.
 - Production Worker, Cron, D1 and RPC configuration remain untouched. Remaining acceptance: controlled failure/retry and duplicate-alert idempotency, wallet-scoped notification delivery after a matching event, and representative transfer comparison against Base receipts.
