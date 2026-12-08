@@ -66,3 +66,8 @@ test("monitoring subscriptions persist and enforce the exact verified token cont
   assert.match(worker, /subscription\.tokenAddress&&subscription\.tokenAddress!==address/);
   assert.match(worker, /validateAssetSubscription/);
 });
+
+test("consumes Cloud Sync sign-in challenges atomically to prevent concurrent nonce replay", () => {
+  assert.match(worker, /DELETE FROM auth_challenges WHERE nonce=\? AND address=\? AND expires_at>\? RETURNING nonce/);
+  assert.doesNotMatch(worker, /SELECT nonce FROM auth_challenges WHERE nonce=\? AND address=\? AND expires_at>\?/);
+});
