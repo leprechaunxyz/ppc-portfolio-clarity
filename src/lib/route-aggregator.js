@@ -40,7 +40,7 @@ export function normalizeRouteEconomics(quote, options = {}) {
 
 export function compareIndicativeRoutes(quotes) {
   const valid = (Array.isArray(quotes) ? quotes : [])
-    .filter((quote) => quote && quote.quoteType === "indicative" && /^\d+$/.test(String(quote.buyAmount || "")) && /^\d+$/.test(String(quote.minBuyAmount || "")) && BigInt(quote.buyAmount) > 0n && BigInt(quote.minBuyAmount) > 0n && BigInt(quote.minBuyAmount) <= BigInt(quote.buyAmount))
+    .filter((quote) => quote && quote.quoteType === "indicative" && validUint256(quote.buyAmount) && validUint256(quote.minBuyAmount) && BigInt(quote.minBuyAmount) <= BigInt(quote.buyAmount))
     .slice(0, 10);
   if (valid.length > 1) {
     const first = valid[0];
