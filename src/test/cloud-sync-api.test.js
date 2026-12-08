@@ -23,6 +23,14 @@ function mockResponse() {
     end(value) { this.body = value; },
   };
 }
+function nextStyleResponse() {
+  return {
+    headers: {}, statusCode: 200, body: undefined,
+    setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
+    status(code) { this.statusCode = code; return this; },
+    json(value) { this.body = JSON.stringify(value); return this; },
+  };
+}
 function request(method, url, body, cookie, origin = "https://ppc.example") {
   const headers = { host: "ppc.example" };
   if (origin) headers.origin = origin;
@@ -197,6 +205,15 @@ test("tampered and expired session cookies are rejected", () => {
   const valid = createSessionToken(wallet.address, ENV.PPC_AUTH_SECRET, now);
   const tampered = valid.slice(0, -1) + (valid.endsWith("a") ? "b" : "a");
   assert.equal(readSession({ headers: { cookie: "ppc_session=" + tampered } }, ENV.PPC_AUTH_SECRET, now), null);
+});
+
+test("Cloud Sync JSON responses use the Next.js/Vinext response adapter", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const res = nextStyleResponse();
+  await handler(request("GET", "/api/reviews?action=session"), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(JSON.parse(res.body), { authenticated: false, address: null });
+  assert.equal(res.headers["cache-control"], "private, no-store, max-age=0");
 });
 
 test("missing Worker or signing secrets fail closed without exposing private data", async () => {
