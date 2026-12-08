@@ -382,10 +382,6 @@ export default {
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
-    if(aiEnabled){
-     const allowed=await reserveAgentAiRequest(env);
-     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    }
     const toolRun=await collectAgentReadOnlyEvidence({asset});
     const enrichedEvidence=toolRun.evidence.length
      ? [...allowedEvidence.slice(0,10),...toolRun.evidence].slice(0,12)
@@ -400,6 +396,8 @@ export default {
     if(!enrichedEvidence.length){
      return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
     }
+    const allowed=await reserveAgentAiRequest(env);
+    if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
     const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
     return json({...result,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
    }
