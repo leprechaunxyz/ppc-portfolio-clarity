@@ -4,10 +4,10 @@ import {
   BASE_CHAIN_ID,
   ERC20_TRANSFER_TOPIC,
   buildTransferLogFilters,
-  buildTokenTransferLogFilter,
   decodeTransferLog,
   formatTokenAmount,
   normalizeWalletTopic,
+  normalizeAlchemyAssetTransfer,
   splitBlockRange,
 } from "../lib/base-transfer-monitor.js";
 
@@ -118,20 +118,49 @@ test("does not echo non-JSON RPC error bodies", async () => {
 });
 
 
-test("builds a single token-wide Transfer filter for an Alchemy Free-tier range", () => {
-  const filter = buildTokenTransferLogFilter({ tokenAddress: token, fromBlock: 100, toBlock: 109 });
-  assert.deepEqual(filter, {
-    address: token,
-    fromBlock: "0x64",
-    toBlock: "0x6d",
-    topics: [ERC20_TRANSFER_TOPIC],
+test("normalizes Alchemy ERC-20 transfer pages without floating-point amounts", () => {
+  const hash = "0x" + "c".repeat(64);
+  const transfer = {
+    category: "erc20",
+    uniqueId: hash + ":log:2",
+    hash,
+    blockNum: "0x100",
+    from: wallet,
+    to: external,
+    rawContract: {
+      address: token,
+      value: "0x1312d0",
+      decimal: "0x6",
+    },
+  };
+  const decoded = normalizeAlchemyAssetTransfer(transfer, {
+    tokenAddress: token,
+    fromBlock: 255,
+    toBlock: 256,
   });
-  assert.throws(
-    () => buildTokenTransferLogFilter({ tokenAddress: token, fromBlock: 100, toBlock: 110 }),
-    /cannot exceed 10 blocks/,
-  );
-  assert.throws(
-    () => buildTokenTransferLogFilter({ tokenAddress: "invalid", fromBlock: 100, toBlock: 109 }),
-    /verified token contract/,
-  );
+  assert.deepEqual(decoded, {
+    address: token,
+    from: wallet,
+    to: external,
+    amountRaw: "1250000",
+    transactionHash: hash,
+    logIndex: "0x2",
+    blockNumber: 256,
+  });
+});
+
+test("rejects malformed or out-of-range Alchemy transfer records", () => {
+  const hash = "0x" + "d".repeat(64);
+  const transfer = {
+    category: "erc20",
+    uniqueId: hash + ":log:0",
+    hash,
+    blockNum: "0x100",
+    from: wallet,
+    to: external,
+    rawContract: { address: token, value: "0x1", decimal: "0x6" },
+  };
+  assert.throws(() => normalizeAlchemyAssetTransfer(transfer, { tokenAddress: external }), /expected token contract/);
+  assert.throws(() => normalizeAlchemyAssetTransfer(transfer, { fromBlock: 257, toBlock: 300 }), /before the requested block range/);
+  assert.throws(() => normalizeAlchemyAssetTransfer({ ...transfer, uniqueId: hash + ":external" }), /Malformed Alchemy/);
 });
