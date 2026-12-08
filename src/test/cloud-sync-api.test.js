@@ -323,7 +323,7 @@ test("legacy route adapter preserves JSON bodies written through res.end", async
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { authenticated: false, address: null });
   assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
-  assert.match(response.headers.get("content-type") || "", /application\\/json/i);
+  assert.ok((response.headers.get("content-type") || "").includes("application/json"));
 });
 
 test("legacy route adapter preserves empty 204 responses written through res.end", async () => {
