@@ -298,7 +298,7 @@ test("rejects oversized provider and oracle numeric strings before BigInt conver
     ethUsd:{answer:huge,decimals:8},
   });
   assert.equal(oracle.netOutputComparable,false);
-  assert.match(oracle.netOutputReason,/fresh Chainlink ETH\\/USD reference is unavailable/);
+  assert.ok(oracle.netOutputReason.includes("fresh Chainlink ETH/USD reference is unavailable"));
 });
 
 
@@ -333,5 +333,5 @@ test("does not claim comparable net output when gas or oracle prices are zero", 
     ethUsd:{answer:"0",decimals:8},
   });
   assert.equal(oracleResult.netOutputComparable,false);
-  assert.match(oracleResult.netOutputReason,/fresh Chainlink ETH\\/USD reference is unavailable/);
+  assert.ok(oracleResult.netOutputReason.includes("fresh Chainlink ETH/USD reference is unavailable"));
 });
