@@ -279,7 +279,7 @@ export default function CloudSync({ compact = false }) {
           <p style={muted}>Choose which tracked assets the background agent should monitor for company developments.</p>
           {watchlist.length?watchlist.slice((watchlistPage-1)*5,watchlistPage*5).map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"#34445c"}}>
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
-            {item.name} · {item.symbol}
+            <span style={{minWidth:0,display:"flex",alignItems:"center"}}><AssetIdentity name={item.name||item.symbol} symbol={item.symbol} logoUrl={item.icon} size={26}/></span>
           </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
           <Pagination total={watchlist.length} page={watchlistPage} pageSize={5} onChange={setWatchlistPage}/>
         </section>
