@@ -181,3 +181,31 @@ test("queued email is cancelled when the saved destination changes before delive
     assert.match(mock.queue[0].last_error, /destination changed/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("an ambiguous email send retries with the same Resend idempotency key and identical payload", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-idempotent")]);
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (_url, options) => {
+    requests.push({
+      key: options.headers["Idempotency-Key"],
+      body: options.body,
+    });
+    if (requests.length === 1) throw new Error("connection closed after upstream acceptance");
+    return new Response(JSON.stringify({ id: "resend-idempotent" }), { status: 200 });
+  };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(mock.queue[0].status, "retry");
+    mock.queue[0].next_attempt_at = new Date(Date.now() - 1000).toISOString();
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests.length, 2);
+    assert.ok(requests[0].key);
+    assert.ok(requests[0].key.length <= 256);
+    assert.equal(requests[1].key, requests[0].key);
+    assert.equal(requests[1].body, requests[0].body);
+    assert.equal(mock.queue[0].status, "sent");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
