@@ -243,7 +243,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function saveResearchSnapshot() {
     const snapshot=createResearchSnapshot({
       asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol,address:selectedAddress},
-      brief:researchBrief,filings,items,fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
+      brief:researchBrief,filings,items,monitoringFindings:agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4):[],fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
     });
     if(!snapshot.evidence.length){setSnapshotMessage("No source-linked records are available to save yet.");return;}
     const next=[snapshot,...notes].slice(0,200);
