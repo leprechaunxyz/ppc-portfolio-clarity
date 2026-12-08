@@ -512,7 +512,7 @@ export default function TradePage() {
           <input value="Native USDC on Base" readOnly style={{...input,background:"var(--surface2)",color:"var(--muted)"}}/>
         </label>
         <div style={{display:"flex",alignItems:"end"}}>
-          <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"var(--brand)":"var(--dim)",color:"#fff",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
+          <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"var(--brand)":"var(--dim)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
         </div>
         <label style={{gridColumn:"1 / -1",display:"flex",gap:9,alignItems:"flex-start",fontSize:10,lineHeight:1.65,color:"var(--muted)"}}>
           <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{marginTop:2}}/>
@@ -531,8 +531,8 @@ export default function TradePage() {
           <li>Execution: user wallet confirmation required; PPC never takes custody.</li>
         </ul>
       </div>}
-      {paused&&<p role="alert" style={{fontSize:10,color:"#a33c3c",marginTop:12}}>Issuer pause flags are present for this token. Route requests are disabled.</p>}
-      {error&&<p role="alert" style={{fontSize:10,color:"var(--red)",background:"var(--surface2)",border:"1px solid #f0c5c8",padding:10,borderRadius:7,marginTop:12}}>{error}</p>}
+      {paused&&<p role="alert" style={{fontSize:10,color:"var(--red)",marginTop:12}}>Issuer pause flags are present for this token. Route requests are disabled.</p>}
+      {error&&<p role="alert" style={{fontSize:10,color:"var(--red)",background:"var(--surface2)",border:"1px solid var(--line2)",padding:10,borderRadius:7,marginTop:12}}>{error}</p>}
     </section>
 
     {quote?.providerQuotes?.length>0&&<section style={shell}>
@@ -554,7 +554,7 @@ export default function TradePage() {
     {quote&&<section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>SELECTED PROVIDER ROUTE · INDICATIVE</div><h2 style={{fontSize:17,margin:"5px 0"}}>{formatUnits(quote.quote.buyAmount,outputDecimals)} {outputSymbol}</h2></div>
-        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:"var(--surface2)",color:"var(--amber)",border:"1px solid #f0dfbd"}}>Not executable</span>
+        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:"var(--surface2)",color:"var(--amber)",border:"1px solid var(--line2)"}}>Not executable</span>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginTop:14}}>
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Minimum received</small><b style={{display:"block",marginTop:5,fontSize:12}}>{formatUnits(quote.quote.minBuyAmount,outputDecimals)} {outputSymbol}</b></div>
@@ -569,15 +569,15 @@ export default function TradePage() {
       {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum output implies more than the 1% slippage limit. Firm quote is disabled.</p>}
       {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; firm quote and execution remain disabled.</p>}
       {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
-      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid #f0dfbd",borderRadius:8}}>
+      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Token allowance required</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will request an allowance for exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not request an unlimited approval.</p>
-        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"#fff",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
+        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
       </div>}
       {quote.quote.providerId!=="0x"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only. PPC has not yet integrated its approval and execution flow, so it cannot be selected for wallet execution.</p>}
       {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
-      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"#fff",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
-      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid #e3e8ef",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best execution: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
+      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
+      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best execution: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
     </section>}
 
     {firmQuote&&<section style={{...shell,borderColor:"var(--line2)"}}>
@@ -587,7 +587,7 @@ export default function TradePage() {
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
       <p style={{fontSize:10,color:"var(--amber)"}}>PPC local quote freshness cap ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh quote if the cap is reached.</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
-      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
+      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
       <p style={{fontSize:9,color:"var(--dim)",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
     </section>}
 
@@ -613,7 +613,7 @@ export default function TradePage() {
       {activityError&&<p role="status" style={{fontSize:10,color:"var(--amber)"}}>{activityError}</p>}
       {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>No approval or swap transactions recorded for this wallet in this browser yet.</p>}
       {walletAddress&&activity.length>0&&<div style={{display:"grid",gap:9,marginTop:12}}>
-        {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid #e8edf3",paddingTop:10}}>
+        {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid var(--line)",paddingTop:10}}>
           <div style={{minWidth:0}}>
             <b style={{fontSize:10,color:"var(--text)"}}>{item.summary || (item.type==="approval"?"Token allowance":"Stock swap")}</b>
             <div style={{fontSize:9,color:"var(--dim)",marginTop:4}}>{item.type==="approval"?"Approval":"Swap"} · {new Date(item.createdAt).toLocaleString()} · {shortAddress(item.hash)}</div>
