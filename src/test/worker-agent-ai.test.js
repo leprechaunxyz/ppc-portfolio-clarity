@@ -45,7 +45,8 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   global.fetch=async url=>{
     const target=String(url);
     if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
-      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z",
+      {contract_address:"0xcccccccccccccccccccccccccccccccccccccccc",symbol:"AAPL",name:"Apple",decimals:18,multiplier:1,nav_price:200}
     }]}),{status:200,headers:{"content-type":"application/json"}});
     if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
       chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
@@ -143,7 +144,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:privateWallet,balance:"999"}]}}),env);
+    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:privateWallet,balance:"999"},{symbol:"FAKE",name:"Unregistered",contractAddress:"0xdddddddddddddddddddddddddddddddddddddddd",balance:"888"}]}}),env);
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
@@ -160,6 +161,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.match(prompt,/TDEX1/);
     assert.match(prompt,/"symbol":"AAPL"/);
     assert.match(prompt,/"contractAddress":"0xcccccccccccccccccccccccccccccccccccccccc"/);
+    assert.equal(prompt.includes("0xdddddddddddddddddddddddddddddddddddddddd"),false);
     assert.equal(prompt.includes(privateWallet),false);
     assert.equal(prompt.includes("999"),false);
   }finally{
