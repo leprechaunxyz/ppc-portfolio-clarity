@@ -24,13 +24,13 @@ for (const declaration of declarations) {
 }
 
 if (!source.includes(workerFetchFlag)) {
-  const existingFlags = source.match(/compatibilityFlags:\\s*\\[([^\\]]*)\\]/);
+  const existingFlags = source.match(/compatibilityFlags:\s*\[([^\]]*)\]/);
   if (existingFlags) {
     const entries = existingFlags[1].trim();
     const nextEntries = entries ? entries + ', "' + workerFetchFlag + '"' : '"' + workerFetchFlag + '"';
     source = source.replace(existingFlags[0], 'compatibilityFlags: [' + nextEntries + ']');
   } else {
-    const dateProperty = source.match(/compatibilityDate:\\s*["'][^"']+["'],?/);
+    const dateProperty = source.match(/compatibilityDate:\s*["'][^"']+["'],?/);
     if (!dateProperty) {
       throw new Error("Could not locate compatibilityDate in generated cloudflare.config.ts; refusing to patch an unknown config.");
     }
