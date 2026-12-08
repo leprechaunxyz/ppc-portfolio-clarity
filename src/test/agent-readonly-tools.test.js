@@ -124,6 +124,38 @@ test("filters DEX results to Base pools for the exact contract and chooses the d
   assert.match(result.evidence[1].excerpt, /Reported pool liquidity: \$5,000/);
 });
 
+test("rejects non-positive DEX price, liquidity and volume while preserving signed price change", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([{
+          ...pair({ liquidity: -5000 }),
+          priceUsd: "-100.25",
+          volume: { h24: -9000 },
+          priceChange: { h24: -2.5 },
+        }]),
+  });
+  const excerpt = result.evidence[1].excerpt;
+  assert.doesNotMatch(excerpt, /Observed USD price/);
+  assert.doesNotMatch(excerpt, /Reported pool liquidity/);
+  assert.doesNotMatch(excerpt, /Reported 24-hour pool volume/);
+  assert.match(excerpt, /Reported 24-hour price change: -2.5%/);
+});
+
+test("does not rank a pool with negative liquidity above a valid lower-liquidity pool", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([
+          pair({ liquidity: -999999, pairAddress: "0x5555555555555555555555555555555555555555" }),
+          pair({ liquidity: 250, pairAddress: "0x6666666666666666666666666666666666666666" }),
+        ]),
+  });
+  assert.match(result.evidence[1].url, /6666666666666666666666666666666666666666$/);
+});
+
 test("reports no pool without inventing a price or quote", async () => {
   const result = await collectAgentReadOnlyEvidence({
     asset: ASSET,
