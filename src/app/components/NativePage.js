@@ -5,6 +5,7 @@ import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
 import { buildResearchBrief } from "../../lib/research-brief.js";
+import { createResearchSnapshot } from "../../lib/research-snapshot.js";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -28,6 +29,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
   const [noteDraft,setNoteDraft] = useState("");
+  const [snapshotMessage,setSnapshotMessage] = useState("");
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
@@ -238,6 +240,17 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function remove(address) {
     persistSaved(saved.filter(x=>String(x.address).toLowerCase()!==String(address).toLowerCase()));
   }
+  function saveResearchSnapshot() {
+    const snapshot=createResearchSnapshot({
+      asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol,address:selectedAddress},
+      brief:researchBrief,filings,items,fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
+    });
+    if(!snapshot.evidence.length){setSnapshotMessage("No source-linked records are available to save yet.");return;}
+    const next=[snapshot,...notes].slice(0,200);
+    setNotes(next);
+    try { localStorage.setItem(NOTES_KEY,JSON.stringify(next));setSnapshotMessage("Evidence-linked research snapshot saved in this browser."); }
+    catch { setSnapshotMessage("Could not save this snapshot in browser storage."); }
+  }
   function saveNote(event) {
     event.preventDefault();
     const company=saved.find(x=>x.address===selectedAddress);
@@ -436,6 +449,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>What to verify next</h3>
         <ul style={{margin:0,paddingLeft:18,color:"var(--muted)",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
         <p style={{fontSize:10,color:"var(--dim)",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:12}}>
+          <button type="button" onClick={saveResearchSnapshot} disabled={!items.length&&!filings.length} style={{...btn,opacity:items.length||filings.length?1:.5}}>Save evidence-linked snapshot</button>
+          <span role="status" style={{fontSize:10,color:"var(--muted)"}}>{snapshotMessage}</span>
+          <span style={{fontSize:9,color:"var(--dim)"}}>Stored locally in this browser with source links and retrieval freshness.</span>
+        </div>
       </section>}
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"var(--brand)",fontSize:10}}>{items.length} source items</span></div>
@@ -480,6 +498,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
               <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
             </div>
             <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
+            {note.type==="research_snapshot"&&<div style={{marginTop:9}}>
+              <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Evidence-linked snapshot · {note.partial?"Partial retrieval":"Retrieval complete"}{note.freshness?" · "+note.freshness:""}{note.sourceFetchedAt?" · source check "+new Date(note.sourceFetchedAt).toLocaleString():""}</p>
+              {note.evidence?.map(source=><div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
+                <span style={{fontSize:9,color:"var(--dim)"}}>{source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
+                <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
+              </div>)}
+              {note.scenarios?.length>0&&<p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p>}
+            </div>
           </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
           <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
         </div>
