@@ -20,7 +20,6 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  const body=req.body&&typeof req.body==="object"?req.body:{};
  if(JSON.stringify(body).length>24000)return res.status(413).json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"});
  const evidence=Array.isArray(body.evidence)?body.evidence.slice(0,12):[];
- if(!evidence.length)return res.status(200).json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
  const chainId=Number(body.asset?.chainId);
  const contractAddress=String(body.asset?.contractAddress||"").toLowerCase();
  if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress))return res.status(400).json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"});
