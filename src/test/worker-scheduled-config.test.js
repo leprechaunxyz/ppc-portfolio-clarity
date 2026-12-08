@@ -27,3 +27,12 @@ test("transfer monitoring is five-minute scheduled while news and registry work 
   assert.match(worker, /hourly\?7:9/);
   assert.match(worker, /monitorBaseTransfers\(env,base,symbols,bySymbol,new Date\(\)\.toISOString\(\),hourly\?7:9\)/);
 });
+
+
+test("Base transfer monitoring uses the Free-tier Transfers API with bounded pagination", () => {
+  assert.match(worker, /alchemy_getAssetTransfers/);
+  assert.match(worker, /maxCount:"0x3e8"/);
+  assert.match(worker, /Date\.now\(\)-pendingUpdatedAt>8\*60\*1000/);
+  assert.match(worker, /head-1500/);
+  assert.doesNotMatch(worker, /baseRpcRequest\(env\.BASE_RPC_URL,"eth_getLogs"/);
+});
