@@ -239,7 +239,7 @@ export default function CloudSync({ compact = false }) {
     finally{setPreferenceBusy(false);}
   }
 
-  const button={border:"1px solid var(--line2)",background:sync.authenticated?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--brand)",color:sync.authenticated?"var(--brand)":"#ffffff",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
+  const button={border:"1px solid var(--line2)",background:sync.authenticated?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--brand)",color:sync.authenticated?"var(--brand)":"var(--brand-contrast, #fff)",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
   const muted={color:"var(--muted)",fontSize:10};
   return <>{compact&&<button type="button" className="cloudsync-trigger" onClick={()=>setExpanded(value=>!value)} aria-label="Open Cloud Sync" aria-expanded={expanded}>☁ <span>Cloud Sync</span></button>}<section style={{display:compact&&!expanded?"none":"block",...(compact?{position:"fixed",top:72,right:18,zIndex:10020,width:"min(520px,calc(100vw - 28px))",maxHeight:"calc(100vh - 90px)",overflowY:"auto",background:"var(--surface)",border:"1px solid var(--line)",borderRadius:12,padding:14,boxShadow:"0 18px 55px rgba(23,34,53,.16)",marginTop:0}:{border:"1px solid var(--line)",background:"var(--surface)",padding:14,marginTop:12})}}>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>{compact&&<button type="button" onClick={()=>setExpanded(false)} aria-label="Close Cloud Sync" style={{position:"absolute",top:9,right:12,border:0,background:"transparent",fontSize:20,color:"var(--muted)"}}>×</button>}
