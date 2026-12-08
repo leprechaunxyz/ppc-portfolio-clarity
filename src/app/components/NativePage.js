@@ -69,7 +69,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       ...items.slice(0,6).map((item,index)=>({
         id:"N"+(index+1),kind:"news",title:item.title||"Publisher item",source:item.source||item.publisher||"Publisher",
         publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
-      }))
+      })),
+      ...(agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4).map((item,index)=>({
+        id:"M"+(index+1),kind:"monitoring",title:item.title||item.event_type||"Scheduled monitoring finding",
+        source:"PPC Base Monitor · "+String(item.event_type||"Scheduled finding").slice(0,80),
+        publishedAt:item.published_at||item.created_at||"",url:item.source_url||"",
+        excerpt:[item.event_type,item.priority].filter(Boolean).join(" · ")
+      })):[])
     ];
     if(!evidence.length){agentAnalysisKey.current="";setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
     const contractAddress=String(searchedAsset?.address||"").toLowerCase();
@@ -109,7 +115,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
     });
     return ()=>{controller.abort();if(agentAnalysisKey.current===requestKey)agentAnalysisKey.current="";};
-  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext]);
+  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext,agentState.authenticated,agentState.alertEvents]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
