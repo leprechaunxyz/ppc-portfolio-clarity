@@ -20,3 +20,12 @@ test("landing hero retains centered composition and enlarged navigation/CTA", ()
   assert.match(styles, /\.nav nav a,\.baseLabel\{font-size:14px\}/);
   assert.match(styles, /\.launch,\.primary\{font-size:14px/);
 });
+
+test("theme persistence supports both Light and Dark instead of enforcing Light-only mode", () => {
+  const shell = read("../app/components/AppShell.js");
+  const globalStyles = read("../app/globals.css");
+  assert.match(shell, /localStorage\.getItem\("ppc:theme"\)==="dark"\?"dark":"light"/);
+  assert.match(shell, /document\.documentElement\.dataset\.theme=theme/);
+  assert.match(globalStyles, /html\[data-theme="light"\]/);
+  assert.match(globalStyles, /html\[data-theme="dark"\]/);
+});
