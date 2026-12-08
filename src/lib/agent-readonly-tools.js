@@ -32,7 +32,7 @@ function marketEvidence(pair, address, retrievedAt, index) {
   const details = [
     "Retrieved at " + retrievedAt + ".",
     "DEX market observation only; not an executable quote or issuer NAV.",
-    positiveMetric(pair.priceUsd) != null ? "Observed USD price: $" + metric(positiveMetric(pair.priceUsd), 8) + "." : "",
+    baseIsAsset && positiveMetric(pair.priceUsd) != null ? "Observed base-token USD price: $" + metric(positiveMetric(pair.priceUsd), 8) + "." : "",
     positiveMetric(pair.liquidity?.usd) != null ? "Reported pool liquidity: $" + metric(positiveMetric(pair.liquidity.usd), 2) + "." : "",
     positiveMetric(pair.volume?.h24) != null ? "Reported 24-hour pool volume: $" + metric(positiveMetric(pair.volume.h24), 2) + "." : "",
     finiteNumber(pair.priceChange?.h24) != null ? "Reported 24-hour price change: " + metric(pair.priceChange.h24, 2) + "%." : "",
