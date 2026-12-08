@@ -35,8 +35,9 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Acceptance still required
 
 - [x] Configure `BASE_RPC_URL` as an encrypted secret on the preview data Worker only; production remains untouched.
-- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed four consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
+- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed five consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
 - [x] Exercise the retry path in an isolated Worker test harness: simulate an Alchemy HTTP 429, verify the cursor remains unchanged and the same range is retried, then replay a transfer across a page-key retry and verify only one wallet alert is inserted. No failure was injected into the live preview.
+- [x] Verify wallet-scoped alert isolation and assert that a generic ERC-20 transfer alert explicitly does not claim a buy or sell.
 
 - [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
 - [ ] Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
@@ -74,9 +75,9 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 
 ## Alchemy Free-tier Transfers API migration — preview active, first live validation
 
-- The data Worker source now uses Base-supported `alchemy_getAssetTransfers` with exact contract filtering, wallet-local matching, 1,000-record pages, and persisted page-key pagination.
+- The initial Transfers API deployment used 1,000-record pages; after measuring the Cloudflare Workers Free CPU budget, the active preview source was tightened to 100 records per page and five page requests per five-minute invocation. Exact contract filtering, wallet-local matching, and persisted page-key pagination are unchanged.
 - The preview data Worker Cron is now `*/5 * * * *`; news and token-registry refreshes remain hourly at UTC minute 0.
-- The scanner uses a 1,500-block indexing buffer, 3,000-block per-token range cap, and a global page budget of 20 requests per five-minute run (15 during the hourly refresh). Page keys older than eight minutes are discarded and the uncommitted range is safely retried from the committed cursor.
+- The scanner uses a 1,500-block indexing buffer, 3,000-block per-token range cap, and the current global page budget of five requests per five-minute run (four during the hourly refresh). Page keys older than eight minutes are discarded and the uncommitted range is safely retried from the committed cursor.
 - Source-level tests cover Alchemy transfer normalization, exact contract/range validation, raw integer amounts and pagination-related bounds. The active preview deployment is version `c101addb-d688-4ba5-96af-b9a2c2620ec6` (deployment `62a336bc-2563-43c0-8ab6-79222671df56`, 100% traffic), and its main module matches PR #9 head `14a60bc3fa553d520171208a3b5fb2eed0affdc2` byte-for-byte. The first run after this deployment completed at 11:25:23 UTC: AAPLC advanced to block `67,641,260` (`catching_up`); SNDKC advanced to `67,692,242` (`success`). Both errors are null, no page key is pending, no new Base transfer alerts were created in the checked range, and duplicate `(user_id,event_key)` count is zero. Further scheduled runs are still needed to complete AAPLC catch-up and build confidence in Transfers API indexing completeness.
 - Production Worker, production Cron, and production RPC configuration remain untouched.
 
