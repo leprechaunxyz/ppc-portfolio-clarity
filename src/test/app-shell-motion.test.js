@@ -9,7 +9,7 @@ test("workspace restores page and sidebar scroll positions across internal navig
   assert.match(shell, /ppc:page-scroll:/);
   assert.match(shell, /ppc:sidebar-scroll/);
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
-  assert.match(shell, /window\.scrollTo\(\{top:target,left:0,behavior:"instant"\}\)/);
+  assert.match(shell, /window\.scrollTo\(\{top:pending\.top,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /mobileMenuScroll\.current=event\.currentTarget\.scrollTop/);
 });
 
