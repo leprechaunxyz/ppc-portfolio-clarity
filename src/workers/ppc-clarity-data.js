@@ -85,6 +85,13 @@ async function queueAlertEmail(env,userId,eventKey,symbol,title,priority,sourceU
  const body=title+"\n\n"+(sourceUrl||"")+(sourceUrl?"\n\n":"")+"PPC Portfolio Clarity · "+symbol+" · "+priority;
  await env.DB.prepare("INSERT INTO alert_email_queue(id,user_id,event_key,to_email,subject,body,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,?,'queued',0,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),userId,eventKey,pref.email,subject,body,due,createdAt).run();
 }
+async function emailDeliveryIdempotencyKey(userId,items){
+ const identities=items.map(item=>String(item.id||"")).sort();
+ const input=new TextEncoder().encode(String(userId)+"\n"+identities.join("\n"));
+ const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",input));
+ const fingerprint=Array.from(digest,value=>value.toString(16).padStart(2,"0")).join("");
+ return "ppc-email-"+fingerprint;
+}
 async function deliverQueuedEmails(env){
  if(!env.RESEND_API_KEY||!env.PPC_EMAIL_FROM)return;
  const now=new Date().toISOString();
@@ -105,13 +112,15 @@ async function deliverQueuedEmails(env){
   const daily=pref.cadence==="daily";
   const batches=daily?[eligible]:eligible.map(x=>[x]);
   for(const batch of batches){
-   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
+   const stableBatch=[...batch].sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.id||"").localeCompare(String(b.id||"")));
+   const first=stableBatch[0],body=daily?stableBatch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
-    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body}),signal:AbortSignal.timeout(10000)});
+    const idempotencyKey=await emailDeliveryIdempotencyKey(userId,stableBatch);
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":idempotencyKey},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body}),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+(await response.text()).slice(0,180));
-    const sentAt=new Date().toISOString();for(const item of batch)await env.DB.prepare("UPDATE alert_email_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(sentAt,item.id).run();
+    const sentAt=new Date().toISOString();for(const item of stableBatch)await env.DB.prepare("UPDATE alert_email_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(sentAt,item.id).run();
     if(daily)await env.DB.prepare("UPDATE alert_email_preferences SET last_digest_at=? WHERE user_id=?").bind(sentAt,userId).run();
-   }catch(error){for(const item of batch){const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry",next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();await env.DB.prepare("UPDATE alert_email_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run()}}
+   }catch(error){for(const item of stableBatch){const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry",next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();await env.DB.prepare("UPDATE alert_email_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run()}}
   }
  }
 }
