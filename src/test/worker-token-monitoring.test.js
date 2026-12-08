@@ -38,7 +38,7 @@ test("Base transfer alerts use verified token decimals and fail closed when deci
   assert.match(worker, /formatTokenAmount\(decoded\.amountRaw,token\.decimals!==null/);
 });
 
-test("Base transfer RPC logs are decoded against the exact token and requested block window", () => {
+test("Base transfer API records are normalized against the exact token and requested block window", () => {
   assert.match(worker, /normalizeAlchemyAssetTransfer\(transfer,\{tokenAddress:token\.address,fromBlock:scanFrom,toBlock:scanTo\}\)/);
 });
 
