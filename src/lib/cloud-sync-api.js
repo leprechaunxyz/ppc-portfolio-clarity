@@ -191,6 +191,14 @@ export function createCloudSyncApiHandler({
       return send(res, 403, { error: "Cloud Sync rejected a cross-origin or unverified mutation request." });
     }
 
+    if (action === "logout") {
+      if (method !== "POST") return send(res, 405, { error: "Method not allowed" });
+      const requestUrl = new URL(req.url || "/api/reviews", "https://" + String(req.headers?.host || "ppc.invalid"));
+      const secure = requestUrl.protocol === "https:" ? "; Secure" : "";
+      const expiredCookie = COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT" + secure;
+      return send(res, 200, { authenticated: false, address: null }, { "set-cookie": expiredCookie });
+    }
+
     const config = getWorkerConfig(env);
     if (!config) return send(res, 503, { error: "Cloud Sync service is not configured." });
 
