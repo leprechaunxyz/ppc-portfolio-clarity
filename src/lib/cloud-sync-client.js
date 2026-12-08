@@ -177,16 +177,42 @@ export function createCloudSyncClient({
   function setAccount(nextAccount) {
     const normalized = normalizeAddress(nextAccount);
     if (normalized === account) return Promise.resolve(false);
+    const previousAccount = account;
     account = normalized;
     generation += 1;
     const token = generation;
     state = { ...EMPTY_STATE, account: normalized };
     publish();
-    if (!normalized) return Promise.resolve(false);
+    if (!normalized) {
+      if (!previousAccount) return Promise.resolve(false);
+      return requestJSON("/api/reviews?action=logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      }).then(() => false).catch(error => {
+        onError(error);
+        return false;
+      });
+    }
     return restoreSession(normalized, token).catch(error => {
       if (current(normalized, token)) onError(error);
       return false;
     });
+  }
+
+  async function signOut() {
+    const address = account;
+    const token = generation;
+    if (!address) return false;
+    await requestJSON("/api/reviews?action=logout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    if (!current(address, token)) return false;
+    state = { ...EMPTY_STATE, account: address };
+    publish();
+    return true;
   }
 
   async function signIn() {
@@ -236,5 +262,5 @@ export function createCloudSyncClient({
     publish();
   }
 
-  return { setAccount, signIn, refresh, syncWatchlistFromLocal, destroy, getState: snapshot };
+  return { setAccount, signIn, signOut, refresh, syncWatchlistFromLocal, destroy, getState: snapshot };
 }

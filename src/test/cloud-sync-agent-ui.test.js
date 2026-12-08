@@ -9,6 +9,8 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   const worker = read("../workers/ppc-clarity-data.js");
   const research = read("../app/components/NativePage.js");
   assert.match(component, /Recent agent findings/);
+  assert.match(component, /Disconnect Cloud Sync/);
+  assert.match(component, /clientRef\.current\.signOut\(\)/);
   assert.match(component, /Background monitoring health/);
   assert.match(component, /sync\.monitoringStatus/);
   assert.match(component, /Stock Intelligence Agent/);
