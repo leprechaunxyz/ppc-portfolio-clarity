@@ -51,19 +51,28 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
 
   useEffect(()=>{
-    try {
-      const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
-      const age=Date.now()-Date.parse(stored?.fetchedAt||"");
-      const valid=stored?.chainId===8453&&stored?.scanComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
-      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:[...new Map(stored.positions.slice(0,20).map(item=>{
-        const symbol=String(item?.symbol||"").trim().toUpperCase();
-        const contractAddress=String(item?.contractAddress||"").toLowerCase();
-        if(!/^[A-Z0-9.]{1,12}$/.test(symbol)||!/^0x[0-9a-f]{40}$/.test(contractAddress))return null;
-        return [contractAddress,{symbol,name:String(item?.name||"").trim().slice(0,100),contractAddress}];
-      }).filter(Boolean))].map(([,position])=>position)});
-      setPortfolioContextEnabled(valid&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
-    } catch {}
-    setPortfolioContextLoaded(true);
+    const syncPortfolioContext=()=>{
+      try {
+        const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
+        const age=Date.now()-Date.parse(stored?.fetchedAt||"");
+        const valid=stored?.chainId===8453&&stored?.scanComplete===true&&stored?.registryComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
+        const positions=valid?[...new Map(stored.positions.slice(0,20).map(item=>{
+          const symbol=String(item?.symbol||"").trim().toUpperCase();
+          const contractAddress=String(item?.contractAddress||"").toLowerCase();
+          if(!/^[A-Z0-9.]{1,12}$/.test(symbol)||!/^0x[0-9a-f]{40}$/.test(contractAddress))return null;
+          return [contractAddress,{symbol,name:String(item?.name||"").trim().slice(0,100),contractAddress}];
+        }).filter(Boolean))].map(([,position])=>position):[];
+        setPortfolioContext({fetchedAt:positions.length?stored.fetchedAt:null,positions});
+        setPortfolioContextEnabled(valid&&positions.length>0&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
+      } catch {
+        setPortfolioContext({positions:[],fetchedAt:null});
+        setPortfolioContextEnabled(false);
+      }
+      setPortfolioContextLoaded(true);
+    };
+    syncPortfolioContext();
+    window.addEventListener("ppc:portfolio-context-updated",syncPortfolioContext);
+    return ()=>window.removeEventListener("ppc:portfolio-context-updated",syncPortfolioContext);
   },[]);
 
   useEffect(()=>{
