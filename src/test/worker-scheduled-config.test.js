@@ -20,3 +20,10 @@ test("Cloud Sync email delivery accepts normal addresses and formats message bod
   assert.match(worker, /join\("\\n\\n────────────\\n\\n"\)/);
   assert.doesNotMatch(worker, /join\("\\\\n/);
 });
+
+
+test("transfer monitoring is minute-scheduled while news and registry work stay hourly", () => {
+  assert.match(worker, /getUTCMinutes\(\)===0/);
+  assert.match(worker, /hourly\?7:9/);
+  assert.match(worker, /monitorBaseTransfers\(env,base,symbols,bySymbol,new Date\(\)\.toISOString\(\),hourly\?7:9\)/);
+});
