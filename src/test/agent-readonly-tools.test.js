@@ -288,3 +288,27 @@ test("skips monitor queries for invalid or non-Base asset identity", async () =>
   assert.equal(result.status, "skipped_invalid_asset");
   assert.equal(calls, 0);
 });
+
+
+test("matches optional portfolio context only by exact verified Base contract and symbol", async () => {
+  const portfolio = { positions: [
+    { symbol: "EXMC", name: "User supplied name", contractAddress: ADDRESS, chainId: 8453 },
+    { symbol: "EXMC", name: "Ticker spoof", contractAddress: OTHER, chainId: 8453 },
+    { symbol: "WRONG", name: "Wrong symbol", contractAddress: ADDRESS, chainId: 8453 },
+    { symbol: "EXMC", name: "Wrong chain", contractAddress: ADDRESS, chainId: 1 },
+    { symbol: "EXMC", name: "Ticker only" },
+  ] };
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    portfolio,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([]),
+  });
+  assert.deepEqual(result.verifiedPortfolio, [{
+    symbol: "EXMC",
+    name: "Example Corp",
+    contractAddress: ADDRESS,
+    chainId: 8453,
+  }]);
+});
