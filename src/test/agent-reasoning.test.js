@@ -35,7 +35,7 @@ test("keeps only unique positions with exact Base contract identities in model c
     evidence,
   });
   const prompt = prepared.messages[1].content;
-  const serialized = JSON.parse(prompt.slice("Analyze this evidence and return the required JSON object.\\n\\n".length));
+  const serialized = JSON.parse(prompt.slice(prompt.indexOf("\n\n") + 2));
   assert.deepEqual(serialized.portfolio.positions, [{
     symbol: "EXM",
     name: "Example Corp",
