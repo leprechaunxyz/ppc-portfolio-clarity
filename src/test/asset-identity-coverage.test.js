@@ -33,3 +33,10 @@ test("Cloud Sync monitored-asset selector includes registry logo and accessible 
   const source = readFileSync(new URL("../app/components/CloudSync.js", import.meta.url), "utf8");
   assert.match(source, /<AssetIdentity name=\{item\.name\|\|item\.symbol\} symbol=\{item\.symbol\} logoUrl=\{item\.icon\} size=\{26\}\/>/);
 });
+
+test("AssetIdentity truncates long labels and scales spacing for dense mobile rows", () => {
+  const source = readFileSync(new URL("../app/components/AssetIdentity.js", import.meta.url), "utf8");
+  assert.match(source, /gap:Math\.max\(6,Math\.round\(dimension\*\.25\)\)/);
+  assert.match(source, /maxWidth:"100%"/);
+  assert.match(source, /textOverflow:"ellipsis",whiteSpace:"nowrap"/);
+});
