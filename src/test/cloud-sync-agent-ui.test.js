@@ -71,3 +71,11 @@ test("portfolio context is optional, time-bounded and excludes wallet/balance fi
   assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
   assert.ok(research.includes("No wallet address or balances are sent."));
 });
+
+
+test("Research discloses read-only registry and DEX tool status with retrieval time", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.ok(source.includes("agentAnalysis.readOnlyTools"));
+  assert.ok(source.includes("agentAnalysis.toolsRetrievedAt"));
+  assert.ok(source.includes("Base DEX observations"));
+});
