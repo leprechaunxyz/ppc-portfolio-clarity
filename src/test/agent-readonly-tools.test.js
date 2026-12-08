@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence } from "../lib/agent-readonly-tools.js";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
