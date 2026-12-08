@@ -7,14 +7,14 @@ function cleanText(value, limit = 500) {
   return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 
-function compactEvidence(items) {
+function safeHttpsUrl(value) {\n  try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.toString().slice(0, 500) : ""; }\n  catch { return ""; }\n}\n\nfunction compactEvidence(items) {
   return (Array.isArray(items) ? items : []).filter(Boolean).slice(0, MAX_EVIDENCE_ITEMS).map((item, index) => ({
     id: cleanText(item.id || `E${index + 1}`, 40),
     kind: cleanText(item.kind || item.type || "source", 40),
     title: cleanText(item.title, 240),
     publisher: cleanText(item.publisher || item.source, 100),
     publishedAt: cleanText(item.publishedAt || item.date, 60),
-    url: cleanText(item.url, 500),
+    url: safeHttpsUrl(item.url),
     excerpt: cleanText(item.excerpt || item.description || item.summary, MAX_EVIDENCE_TEXT),
   })).filter(item => item.title || item.excerpt);
 }
@@ -62,7 +62,7 @@ function normalizeAnalysis(value, evidence) {
     affectedPositions: (Array.isArray(value?.affectedPositions) ? value.affectedPositions : []).slice(0, 8).map(item => ({
       symbol: cleanText(item?.symbol, 20).toUpperCase(),
       reason: cleanText(item?.reason, 300),
-    })).filter(item => item.symbol && item.reason),
+    })).filter(item => item.symbol && item.reason && allowedSymbols.has(item.symbol)),
     supportingEvidenceIds: ids("supportingEvidenceIds"),
     contraryEvidenceIds: ids("contraryEvidenceIds"),
     uncertainties: stringList(value?.uncertainties, 6),
@@ -124,7 +124,7 @@ export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], p
     });
     const raw = extractModelText(result);
     const parsed = parseModelJson(raw);
-    const analysis = normalizeAnalysis(parsed, prepared.evidence);
+    const analysis = normalizeAnalysis(parsed, prepared.evidence, portfolio);
     if (!analysis.summary || !analysis.whatChanged) throw new Error("AI response omitted required analysis fields");
     return {
       status: "complete",
