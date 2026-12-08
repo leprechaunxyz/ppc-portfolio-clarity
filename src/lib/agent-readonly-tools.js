@@ -105,7 +105,7 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
     const issuerDetails = [
       "Scheduled monitor status: " + status + ".",
       "Last checked: " + checkedLabel + " (" + ageLabel + " ago).",
-      fresh && row.total_supply ? "Reported token supply: " + String(row.total_supply).slice(0, 80) + "." : "",
+      fresh && safeStoredMetric(row.total_supply) ? "Reported token supply: " + safeStoredMetric(row.total_supply) + "." : "",
       fresh ? "Paused features: " + (paused.length ? paused.join(", ") : "none reported") + "." : "",
       fresh && safeStoredMetric(row.multiplier) ? "Token-to-share multiplier: " + safeStoredMetric(row.multiplier) + "." : "",
       fresh && safeStoredMetric(row.nav_price) ? "Issuer NAV/reference value: " + safeStoredMetric(row.nav_price) + (row.nav_updated_at ? " updated at " + String(row.nav_updated_at).slice(0, 60) : "") + "; not a DEX price or executable quote." : "",
@@ -127,7 +127,9 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
       const marketPrice = safeStoredMetric(row.market_price_usd);
       const liquidity = safeStoredMetric(row.liquidity_usd);
       const marketObservedAt = String(row.market_observed_at || "").slice(0, 60);
-      if (marketPrice || liquidity) {
+      const marketObservedMs = Date.parse(marketObservedAt);
+      const marketFresh = Number.isFinite(marketObservedMs) && now - marketObservedMs >= 0 && now - marketObservedMs <= 2 * 60 * 60 * 1000;
+      if (marketFresh && (marketPrice || liquidity)) {
         evidence.push({
           id: "TMON2",
           kind: "market_monitor_snapshot",
