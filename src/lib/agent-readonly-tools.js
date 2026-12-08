@@ -179,10 +179,14 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     return { evidence: [], verifiedContracts: [], tools: { registry: "incomplete", market: "skipped_registry_incomplete" }, retrievedAt };
   }
   const token = registry.tokens.find(item => String(item.address || "").toLowerCase() === address);
-  const verifiedContracts = registry.tokens
-    .map(item => String(item.address || item.contract_address || "").toLowerCase())
-    .filter(value => ADDRESS.test(value))
+  const verifiedAssets = registry.tokens.map(item => ({
+    address: String(item.address || item.contract_address || "").toLowerCase(),
+    symbol: String(item.symbol || "").trim().toUpperCase(),
+    name: String(item.name || item.symbol || "").trim().slice(0, 100),
+  })).filter(item => ADDRESS.test(item.address) && /^[A-Z0-9.]{1,12}$/.test(item.symbol))
+    .filter((item, index, list) => list.findIndex(candidate => candidate.address === item.address) === index)
     .slice(0, 5000);
+  const verifiedContracts = verifiedAssets.map(item => item.address);
   if (!token) {
     return { evidence: [], verifiedContracts, tools: { registry: "asset_not_found", market: "skipped_asset_not_found" }, retrievedAt };
   }
