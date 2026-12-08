@@ -144,7 +144,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:privateWallet,balance:"999"},{symbol:"FAKE",name:"Unregistered",contractAddress:"0xdddddddddddddddddddddddddddddddddddddddd",balance:"888"}]}}),env);
+    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",walletAddress:privateWallet,balance:"999"},{symbol:"NVDA",name:"Spoofed ticker",contractAddress:"0xcccccccccccccccccccccccccccccccccccccccc",balance:"777"},{symbol:"FAKE",name:"Unregistered",contractAddress:"0xdddddddddddddddddddddddddddddddddddddddd",balance:"888"}]}}),env);
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
@@ -162,6 +162,8 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.match(prompt,/"symbol":"AAPL"/);
     assert.match(prompt,/"contractAddress":"0xcccccccccccccccccccccccccccccccccccccccc"/);
     assert.equal(prompt.includes("0xdddddddddddddddddddddddddddddddddddddddd"),false);
+    assert.equal(prompt.includes("Spoofed ticker"),false);
+    assert.equal(prompt.includes("\\\"symbol\\\":\\\"NVDA\\\""),false);
     assert.equal(prompt.includes(privateWallet),false);
     assert.equal(prompt.includes("999"),false);
   }finally{
