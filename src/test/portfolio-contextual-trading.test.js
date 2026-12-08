@@ -14,3 +14,15 @@ test("Portfolio prepares buy and sell routes for verified holding contracts", ()
   assert.match(trade, /params\.get\(["']assetAddress["']\)/);
   assert.match(trade, /params\.get\(["']side["']\)/);
 });
+
+
+test("optional Research portfolio context persists contract identity without balances", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const research = read("../app/components/NativePage.js");
+  assert.match(portfolio, /contractAddress,chainId:8453/);
+  assert.match(portfolio, /return \[contractAddress,/);
+  assert.match(research, /contractAddress:\/\^0x\[0-9a-f\]\{40\}\$\/i\.test/);
+  assert.match(research, /chainId:item\?\.chainId===8453\?8453:null/);
+  assert.match(research, /exact-contract verified positions/);
+  assert.doesNotMatch(portfolio.slice(portfolio.indexOf("const positions="),portfolio.indexOf("try { localStorage.setItem")), /balance|walletAddress|exposure/);
+});
