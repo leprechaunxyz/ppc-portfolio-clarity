@@ -76,4 +76,6 @@ test("Cloud Sync nested wallet consent keeps its own modal focus scope", () => {
   assert.match(cloudSync, /aria-labelledby="cloud-sync-consent-title"/);
   assert.match(cloudSync, /consentRef\.current/);
   assert.match(cloudSync, /consentTriggerRef\.current\?\.focus/);
+  assert.match(cloudSync, /w3m-modal,appkit-modal,\[data-appkit-modal\]/);
+  assert.match(cloudSync, /if\(walletModalOpen\(\)\)return/);
 });
