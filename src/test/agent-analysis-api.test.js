@@ -22,12 +22,17 @@ test("proxies a bounded research payload to the service worker without exposing 
     },
   });
   const res=responseRecorder();
-  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
+  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},portfolio:{walletAddress:"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",positions:[{symbol:"AAPL",name:"Apple",walletAddress:"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",balance:"999"},{symbol:"INVALID SYMBOL",name:"Ignored"}]},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
   assert.equal(res.statusCode,200);
   assert.equal(res.body.status,"complete");
   assert.equal(forwarded.url,"https://data.example/agent-analysis");
   assert.equal(forwarded.options.headers["x-ppc-service"],"server-only-secret");
   assert.equal(forwarded.options.body.includes("server-only-secret"),false);
+  const forwardedBody=JSON.parse(forwarded.options.body);
+  assert.deepEqual(forwardedBody.portfolio,{positions:[{symbol:"AAPL",name:"Apple"}]});
+  assert.equal(forwarded.options.body.includes("0xaaaaaaaa"),false);
+  assert.equal(forwarded.options.body.includes("0xbbbbbb"),false);
+  assert.equal(forwarded.options.body.includes("999"),false);
 });
 
 test("rejects cross-origin requests before contacting the data worker",async()=>{
