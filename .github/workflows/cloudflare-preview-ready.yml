@@ -54,7 +54,9 @@ jobs:
 
       - name: Deploy isolated Cloudflare preview
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
-        run: npx cf deploy --prebuilt --force --no-provision
+        run: |
+          printf '{}' > /tmp/ppc-preview-secrets.json
+          npx cf deploy --prebuilt --force --no-provision --secrets-file /tmp/ppc-preview-secrets.json
 
       - name: Smoke-test isolated Cloudflare preview
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
