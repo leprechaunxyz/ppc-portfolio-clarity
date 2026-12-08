@@ -45,8 +45,7 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   global.fetch=async url=>{
     const target=String(url);
     if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
-      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z",
-      {contract_address:"0xcccccccccccccccccccccccccccccccccccccccc",symbol:"AAPL",name:"Apple",decimals:18,multiplier:1,nav_price:200}
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
     }]}),{status:200,headers:{"content-type":"application/json"}});
     if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
       chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
@@ -133,9 +132,10 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
   global.fetch=async url=>{
     const target=String(url);
     toolCalls.push(target);
-    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
-      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
-    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[
+      {contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"},
+      {contract_address:"0xcccccccccccccccccccccccccccccccccccccccc",symbol:"AAPL",name:"Apple",decimals:18,multiplier:1,nav_price:200}
+    ]}),{status:200,headers:{"content-type":"application/json"}});
     if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
       chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
       baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
