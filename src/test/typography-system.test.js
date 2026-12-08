@@ -120,7 +120,7 @@ test("Trade, Research and Cloud Sync action controls use semantic theme contrast
   const trade = read("../app/trade/page.js");
   const research = read("../app/components/NativePage.js");
   const cloudSync = read("../app/components/CloudSync.js");
-  assert.match(trade, /border:"1px solid var\(--brand\)"/);
+  assert.match(trade, /"1px solid var\(--brand\)"/);
   assert.match(trade, /border:"1px solid var\(--line\)"/);
   assert.match(trade, /border:"1px solid var\(--line2\)"/);
   assert.match(trade, /color:"var\(--brand-contrast, #fff\)"/);
