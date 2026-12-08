@@ -505,7 +505,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
                     <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Evidence-linked snapshot · {note.partial ? "Partial retrieval" : "Retrieval complete"}{note.freshness ? " · "+note.freshness : ""}{note.sourceFetchedAt ? " · source check "+new Date(note.sourceFetchedAt).toLocaleString() : ""}</p>
                     {note.evidence?.map(source => (
                       <div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
-                        <span style={{fontSize:9,color:"var(--dim)"}}>{source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
+                        <span style={{fontSize:9,color:"var(--dim)"}}>{source.id} · {source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
                         <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
                       </div>
                     ))}
@@ -516,7 +516,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
                         <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whatChanged}</p>
                         <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whyItMatters}</p>
                         {note.interpretation.affectedPositions?.map((position,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>{position.symbol}: {position.reason}</p>)}
-                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · cited sources: {[...note.interpretation.supportingEvidenceIds,...note.interpretation.contraryEvidenceIds].join(", ")||"none"}</p>
+                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · support: {note.interpretation.supportingEvidenceIds.join(", ")||"none"} · contrary: {note.interpretation.contraryEvidenceIds.join(", ")||"none"}</p>
                         {note.interpretation.uncertainties?.map((item,index)=><p key={"u"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Uncertainty: {item}</p>)}
                         {note.interpretation.invalidationConditions?.map((item,index)=><p key={"i"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Invalidation: {item}</p>)}
                         <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
