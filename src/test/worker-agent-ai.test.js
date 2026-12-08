@@ -93,8 +93,8 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
     assert.equal(toolCalls.length,2);
-    assert.match(toolCalls[0],/api\\.coinbase\\.com\\/v1\\/tokenized-stocks/);
-    assert.match(toolCalls[1],/api\\.dexscreener\\.com\\/latest\\/dex\\/tokens/);
+    assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
+    assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
     assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
     const prompt=input.messages.map(message=>message.content).join("\\n");
     assert.match(prompt,/TREG1/);
