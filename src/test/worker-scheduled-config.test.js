@@ -25,7 +25,7 @@ test("Cloud Sync email delivery accepts normal addresses and formats message bod
 test("transfer monitoring is five-minute scheduled while news and registry work stay hourly", () => {
   assert.ok(worker.includes("getUTCMinutes()===0"));
   assert.ok(worker.includes("hourly?15:20"));
-  assert.ok(worker.includes("monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString(),hourly?15:20)"));
+  assert.ok(worker.includes("monitorBaseTransfers(env,symbols,bySymbol,checkedAt,hourly?15:20)"));
 });
 
 
