@@ -49,3 +49,31 @@ test("dark sidebar footer retains theme surface and readable network copy", () =
   assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom\{background:#111c2c!important/);
   assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom \.sidehint\{color:#9eafc5!important/);
 });
+
+
+test("Cloud Sync HUD portals above the app and locks the background while open", () => {
+  const cloudSync = readFileSync(new URL("../app/components/CloudSync.js", import.meta.url), "utf8");
+  assert.match(cloudSync, /createPortal\(/);
+  assert.match(cloudSync, /appRoot\.inert=true/);
+  assert.match(cloudSync, /appRoot\.setAttribute\("aria-hidden","true"\)/);
+  assert.match(cloudSync, /document\.body\.style\.position="fixed"/);
+  assert.match(cloudSync, /document\.body\.style\.overflow="hidden"/);
+  assert.match(cloudSync, /backdropFilter:"blur\(10px\)"/);
+});
+
+test("Cloud Sync modal traps focus, handles Escape and restores scroll and focus", () => {
+  const cloudSync = readFileSync(new URL("../app/components/CloudSync.js", import.meta.url), "utf8");
+  assert.match(cloudSync, /event\.key==="Escape"/);
+  assert.match(cloudSync, /event\.key!=="Tab"/);
+  assert.match(cloudSync, /focusableSelector/);
+  assert.match(cloudSync, /window\.scrollTo\(0,scrollY\)/);
+  assert.match(cloudSync, /target\.focus\?\.\(\{preventScroll:true\}\)/);
+  assert.match(cloudSync, /data-cloud-sync-close/);
+});
+
+test("Cloud Sync nested wallet consent keeps its own modal focus scope", () => {
+  const cloudSync = readFileSync(new URL("../app/components/CloudSync.js", import.meta.url), "utf8");
+  assert.match(cloudSync, /aria-labelledby="cloud-sync-consent-title"/);
+  assert.match(cloudSync, /consentRef\.current/);
+  assert.match(cloudSync, /consentTriggerRef\.current\?\.focus/);
+});
