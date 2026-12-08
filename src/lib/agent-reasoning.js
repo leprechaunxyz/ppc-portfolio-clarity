@@ -28,7 +28,8 @@ function compactEvidence(items) {
     retrievedAt: cleanText(item.retrievedAt, 60),
     url: safeHttpsUrl(item.url),
     excerpt: cleanText(item.excerpt || item.description || item.summary, MAX_EVIDENCE_TEXT),
-  })).filter(item => item.url !== null && (item.title || item.excerpt));
+  })).filter(item => Boolean(item.url) && (item.title || item.excerpt))
+    .filter((item, index, list) => list.findIndex(candidate => candidate.id === item.id) === index);
 }
 
 function compactPortfolio(portfolio) {
