@@ -210,7 +210,7 @@ async function baseRpcRequest(endpoint,method,params=[]){
  let url;
  try{url=new URL(endpoint)}catch{throw new Error("BASE_RPC_URL is not a valid URL")}
  if(url.protocol!=="https:"||url.username||url.password)throw new Error("BASE_RPC_URL must be HTTPS and must not embed credentials");
- const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+ const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(10000)});
  const responseText=await response.text();
  let payload=null;
  try{payload=JSON.parse(responseText)}catch{}
