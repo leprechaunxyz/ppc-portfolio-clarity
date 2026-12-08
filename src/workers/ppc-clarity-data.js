@@ -232,7 +232,11 @@ async function monitorBaseTransfers(env,base,symbols,bySymbol,checkedAt,maxPages
    const cursor=Number(state.last_scanned_block);
    if(!Number.isSafeInteger(cursor)||cursor<0)throw new Error("Stored Base transfer cursor is invalid for "+token.symbol);
    const pendingUpdatedAt=Date.parse(state.page_key_updated_at||"");
-   const pendingExpired=state.page_key&&(!Number.isFinite(pendingUpdatedAt)||Date.now()-pendingUpdatedAt>8*60*1000);
+   const pendingExpired=Boolean(state.page_key)&&(
+    state.pending_from_block===null||state.pending_from_block===undefined||
+    state.pending_to_block===null||state.pending_to_block===undefined||
+    !Number.isFinite(pendingUpdatedAt)||Date.now()-pendingUpdatedAt>8*60*1000
+   );
    if(pendingExpired){
     await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
    }
