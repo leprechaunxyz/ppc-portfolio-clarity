@@ -25,7 +25,7 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - Subsequent runs scan from the last completed block plus one.
 - The Alchemy Free-tier Base `eth_getLogs` range is limited to 10 blocks, so the monitor uses Alchemy's Base-supported `alchemy_getAssetTransfers` endpoint instead. The Transfers API is included in Alchemy Free and is documented at 120 compute units (CUs) per request.
 - Each query is scoped to one exact verified token contract using `contractAddresses` and `category: ["erc20"]`; the Worker filters the returned transfer records against the exact subscribed wallet set before creating wallet-scoped alerts. Zero-value ERC-20 transfers are retained.
-- Transfers API pages are capped at 100 records (`maxCount: 0x64`) to stay within Cloudflare Workers Free's 10ms Cron CPU budget. The Worker persists the pending block range and Alchemy `pageKey` in D1, then resumes pagination on the next invocation. Alchemy documents a 10-minute page-key TTL; the Worker restarts the uncommitted range from its last committed cursor if a saved key is older than eight minutes.
+- The Worker persists the pending block range and Alchemy `pageKey` in D1, then resumes pagination on the next invocation. Alchemy documents a 10-minute page-key TTL; the Worker restarts the uncommitted range from its last committed cursor if a saved key is older than eight minutes.
 - The preview data Worker must run on a five-minute Cron (`*/5 * * * *`). News and token-registry refreshes remain hourly at UTC minute 0; intervening invocations run the transfer scanner only.
 - The scanner waits 1,500 Base blocks (five minutes at the current five-block-per-second canonical cadence) before querying, to allow the Transfers API indexer time to catch up. Each token scan window is capped at 3,000 blocks per invocation, so it can recover from a short backlog.
 - Each Transfers API page is capped at 100 records (`maxCount: 0x64`), and the global budget is at most 5 page requests per five-minute invocation (4 during the hourly refresh). This bounds response parsing to at most 500 transfer records per invocation under Cloudflare Workers Free's 10ms Cron CPU limit. The oldest cursors receive priority. Alchemy documents 120 CUs per page request: the hard ceiling, if continuously saturated, is approximately 5.1M CUs/month, below the Free allocation of 30M CUs/month. A token returning one page per invocation uses approximately 1.04M CUs/month. Actual usage should be lower when there is no backlog.
@@ -35,7 +35,7 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Acceptance still required
 
 - [x] Configure `BASE_RPC_URL` as an encrypted secret on the preview data Worker only; production remains untouched.
-- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed three consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
+- [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed four consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
 - [ ] Exercise the retry path under a controlled provider failure and verify duplicate alert idempotency; no failure was injected into the live preview.
 
 - [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
@@ -51,7 +51,7 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - If a ticker is ambiguous, the registry is incomplete, or the contract address changes, raw transfer monitoring fails closed rather than silently following a different contract.
 
 
-## Preview runtime checkpoint — 8 Dec 2026
+## Initial 08:00 UTC preview runtime checkpoint (historical)
 
 - Preview data Worker: `ppc-clarity-data-preview`; Cron: `0 * * * *`.
 - `BASE_RPC_URL` is present as a `secret_text` binding; the secret value is never read or exposed. No production Worker was changed.
@@ -84,11 +84,11 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Alchemy Free-tier preview runtime — 8 Dec 2026
 
 - Preview data Worker `ppc-clarity-data-preview` runs on Cron `*/5 * * * *`; news and token-registry refresh remain hourly at UTC minute 0.
-- The first three scheduled Transfers API runs completed at 11:15:23, 11:20:23, and 11:25:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
+- Four consecutive scheduled Transfers API runs completed at 11:15:23, 11:20:23, 11:25:23, and 11:30:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
 - Cursor checkpoints:
-  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260`; status `catching_up` while it processes its older backlog.
-  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242`; status `success` at each observed checkpoint.
-- The 11:25 UTC run used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
+  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260 → 67,644,260`; status `catching_up` while it processes its older backlog.
+  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242 → 67,693,745`; status `success` at each observed checkpoint.
+- The 11:25 and 11:30 UTC runs used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
 - Read-only D1 checks found no persisted `Base token transfer` alert events in these scanned ranges. This is not a claim that no transfers occurred elsewhere; no wallet identifiers were selected and no manual scan or D1 write was performed.
 - Active preview deployment: `62a336bc-2563-43c0-8ab6-79222671df56`, version `c101addb-d688-4ba5-96af-b9a2c2620ec6`, 100% traffic. Existing D1 and secret binding names and the five-minute Cron were preserved.
 - Production Worker, Cron, D1 and RPC configuration remain untouched. Remaining acceptance: controlled failure/retry and duplicate-alert idempotency, wallet-scoped notification delivery after a matching event, and representative transfer comparison against Base receipts.
