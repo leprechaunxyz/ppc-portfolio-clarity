@@ -45,13 +45,20 @@ test("AI inference remains disabled by default and performs no model call",async
   assert.equal(called,false);
 });
 
-test("enforces the daily AI request budget before model invocation",async()=>{
-  let called=false;
-  const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
-  assert.equal(response.status,429);
-  assert.equal(called,false);
-  const body=await response.json();
-  assert.equal(body.status,"quota_exhausted");
+test("enforces the daily AI request budget before model invocation or read-only tool calls",async()=>{
+  let called=false,fetchCalls=0;
+  const originalFetch=global.fetch;
+  global.fetch=async()=>{fetchCalls++;throw new Error("tool should not run after quota exhaustion");};
+  try{
+    const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,429);
+    assert.equal(called,false);
+    assert.equal(fetchCalls,0);
+    const body=await response.json();
+    assert.equal(body.status,"quota_exhausted");
+  }finally{
+    global.fetch=originalFetch;
+  }
 });
 
 test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
