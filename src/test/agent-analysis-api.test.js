@@ -92,3 +92,28 @@ test("rejects a missing Base chain ID or contract address before contacting the 
   }
   assert.equal(called,false);
 });
+
+test("requires a same-origin browser request and rejects missing Origin",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{called=true;return new Response("{}",{status:200});},
+  });
+  const req={method:"POST",url:"/api/agent-analysis",headers:{host:"ppc.example"},body:{asset:{chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{title:"Filing"}]}};
+  const res=responseRecorder();
+  await handler(req,res);
+  assert.equal(res.statusCode,403);
+  assert.equal(called,false);
+});
+
+test("rejects oversized proxy payloads before contacting the data worker",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{called=true;return new Response("{}",{status:200});},
+  });
+  const res=responseRecorder();
+  await handler(request({asset:{chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{excerpt:"x".repeat(25000)}]}),res);
+  assert.equal(res.statusCode,413);
+  assert.equal(called,false);
+});
