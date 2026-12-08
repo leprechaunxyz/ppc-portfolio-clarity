@@ -156,7 +156,7 @@ export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], p
       model,
       analysis,
       evidenceCount: prepared.evidence.length,
-      evidence: prepared.evidence.map(({ id, title, publisher, publishedAt, retrievedAt, url, kind }) => ({ id, title, publisher, publishedAt, retrievedAt, url, kind })),
+      evidence: prepared.evidence.map(({ id, title, publisher, publishedAt, retrievedAt, url, kind, excerpt }) => ({ id, title, publisher, publishedAt, retrievedAt, url, kind, excerpt })),
     };
   } catch (error) {
     return {
