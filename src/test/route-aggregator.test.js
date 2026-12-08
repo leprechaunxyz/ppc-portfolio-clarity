@@ -117,6 +117,15 @@ test("does not rank tokenized-stock net output when issuer multiplier is missing
   assert.match(result.netOutputReason,/NAV reference is missing/);
 });
 
+test("unknown provider fee denomination blocks net-output comparison",()=>{
+  const economics=normalizeRouteEconomics({providerId:"0x",buyToken,sellToken,buyAmount:"200",minBuyAmount:"198",totalNetworkFeeWei:"180000000",fees:{integratorFee:{amount:"25"}}});
+  assert.deepEqual(economics.providerFees,[{type:"integratorFee",amount:"25",token:null}]);
+  const quote={providerId:"0x",sellToken,buyToken,sellAmount:"100",buyAmount:"200",minBuyAmount:"198",routeEconomics:economics};
+  const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"1",assetNavUpdatedAt:new Date().toISOString(),outputDecimals:18,ethUsd:{answer:"300000000000",decimals:8}});
+  assert.equal(result.netOutputComparable,false);
+  assert.match(result.netOutputReason,/Provider fee treatment is not independently verified/);
+});
+
 test("does not double-count provider fees when fee inclusion semantics are unknown",()=>{
   const quote={...payload,providerId:"0x",routeEconomics:normalizeRouteEconomics({...payload,providerId:"0x",fees:{integratorFee:{amount:"1",token:buyToken}}})};
   const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"1",assetNavUpdatedAt:new Date().toISOString(),assetDecimals:18,outputDecimals:18,ethUsd:{answer:"300000000000",decimals:8}});
