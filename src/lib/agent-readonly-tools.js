@@ -163,7 +163,7 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
 export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fetch, now = Date.now() } = {}) {
   const address = String(asset.contractAddress || asset.address || "").toLowerCase();
   if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
-    return { evidence: [], verifiedContracts: [], tools: { registry: "skipped_invalid_asset", market: "skipped_invalid_asset" }, retrievedAt: new Date(now).toISOString() };
+    return { evidence: [], verifiedContracts: [], verifiedAssets: [], tools: { registry: "skipped_invalid_asset", market: "skipped_invalid_asset" }, retrievedAt: new Date(now).toISOString() };
   }
 
   const retrievedAt = new Date(now).toISOString();
@@ -172,11 +172,11 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
   try {
     registry = await fetchCoinbaseTokenRegistry(boundedFetch);
   } catch {
-    return { evidence: [], verifiedContracts: [], tools: { registry: "unavailable", market: "skipped_registry_unavailable" }, retrievedAt };
+    return { evidence: [], verifiedContracts: [], verifiedAssets: [], tools: { registry: "unavailable", market: "skipped_registry_unavailable" }, retrievedAt };
   }
 
   if (registry.paginationComplete !== true) {
-    return { evidence: [], verifiedContracts: [], tools: { registry: "incomplete", market: "skipped_registry_incomplete" }, retrievedAt };
+    return { evidence: [], verifiedContracts: [], verifiedAssets: [], tools: { registry: "incomplete", market: "skipped_registry_incomplete" }, retrievedAt };
   }
   const token = registry.tokens.find(item => String(item.address || "").toLowerCase() === address);
   const verifiedAssets = registry.tokens.map(item => ({
@@ -188,7 +188,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     .slice(0, 5000);
   const verifiedContracts = verifiedAssets.map(item => item.address);
   if (!token) {
-    return { evidence: [], verifiedContracts, tools: { registry: "asset_not_found", market: "skipped_asset_not_found" }, retrievedAt };
+    return { evidence: [], verifiedContracts, verifiedAssets, tools: { registry: "asset_not_found", market: "skipped_asset_not_found" }, retrievedAt };
   }
 
   const evidence = [{
@@ -213,7 +213,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const url = "https://api.dexscreener.com/latest/dex/tokens/" + address;
     const response = await boundedFetch(url, { cache: "no-store" });
     if (!response.ok) {
-      return { evidence, verifiedContracts, tools: { registry: "success", market: "unavailable" }, retrievedAt };
+      return { evidence, verifiedContracts, verifiedAssets, tools: { registry: "success", market: "unavailable" }, retrievedAt };
     }
     const payload = await response.json();
     const pairs = (Array.isArray(payload?.pairs) ? payload.pairs : [])
@@ -224,8 +224,8 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const bestPair = pairs[0];
     const market = bestPair ? marketEvidence(bestPair, address, retrievedAt, 1) : null;
     if (market) evidence.push(market);
-    return { evidence, verifiedContracts, tools: { registry: "success", market: market ? "success" : "no_base_pool" }, retrievedAt };
+    return { evidence, verifiedContracts, verifiedAssets, tools: { registry: "success", market: market ? "success" : "no_base_pool" }, retrievedAt };
   } catch {
-    return { evidence, verifiedContracts, tools: { registry: "success", market: "unavailable" }, retrievedAt };
+    return { evidence, verifiedContracts, verifiedAssets, tools: { registry: "success", market: "unavailable" }, retrievedAt };
   }
 }
