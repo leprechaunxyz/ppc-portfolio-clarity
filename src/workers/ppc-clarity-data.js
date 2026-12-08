@@ -37,6 +37,45 @@ async function sendWebPush(env,sub,payload){
  return {sent:true};
 }
 
+export async function ensurePushQueueTable(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS alert_push_queue (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,event_key TEXT NOT NULL,endpoint TEXT NOT NULL,payload TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'queued',attempts INTEGER NOT NULL DEFAULT 0,next_attempt_at TEXT NOT NULL,created_at TEXT NOT NULL,sent_at TEXT,last_error TEXT,UNIQUE(user_id,event_key,endpoint))").run();
+ await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_alert_push_queue_due ON alert_push_queue(status,next_attempt_at,created_at)").run();
+}
+export async function queuePushNotifications(env,userId,eventKey,payload,createdAt){
+ await ensurePushQueueTable(env);
+ const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint FROM alert_push_subscriptions WHERE user_id=?").bind(userId).all();
+ for(const pushSub of pushSubs){
+  await env.DB.prepare("INSERT OR IGNORE INTO alert_push_queue(id,user_id,event_key,endpoint,payload,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,'queued',0,?,?)").bind(crypto.randomUUID(),userId,eventKey,pushSub.endpoint,JSON.stringify(payload),createdAt,createdAt).run();
+ }
+}
+export async function deliverQueuedPushes(env){
+ if(!env.PPC_VAPID_PRIVATE_KEY_TEXT)return;
+ await ensurePushQueueTable(env);
+ const now=new Date().toISOString();
+ const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_push_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY created_at LIMIT 100").bind(now).all();
+ for(const item of due){
+  const subscription=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(item.user_id,item.endpoint).first();
+  if(!subscription){
+   await env.DB.prepare("UPDATE alert_push_queue SET status='cancelled',last_error=? WHERE id=?").bind("Push subscription no longer exists",item.id).run();
+   continue;
+  }
+  try{
+   const sent=await sendWebPush(env,subscription,JSON.parse(item.payload));
+   if(sent.expired){
+    await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(item.user_id,item.endpoint).run();
+    await env.DB.prepare("UPDATE alert_push_queue SET status='expired',last_error=? WHERE id=?").bind("Push endpoint returned HTTP 404 or 410",item.id).run();
+   }else{
+    await env.DB.prepare("UPDATE alert_push_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(new Date().toISOString(),item.id).run();
+   }
+  }catch(error){
+   const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry";
+   const next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();
+   await env.DB.prepare("UPDATE alert_push_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run();
+   console.warn("PPC push delivery failed",String(error?.message||error).slice(0,160));
+  }
+ }
+}
+
 async function queueAlertEmail(env,userId,eventKey,symbol,title,priority,sourceUrl,createdAt){
  const pref=await env.DB.prepare("SELECT email,enabled,cadence,last_digest_at FROM alert_email_preferences WHERE user_id=?").bind(userId).first();
  if(!pref||!pref.enabled||!/^\S+@\S+\.\S+$/.test(pref.email||""))return;
@@ -79,13 +118,7 @@ async function publishScheduledAlert(env,subscription,symbol,eventKey,eventType,
  if(priority!=="Elevated review focus"&&!subscription.notifyStandard)return;
  const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt).run();
  if(Number(inserted.meta?.changes||0)>0){
-  const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint,p256dh,auth FROM alert_push_subscriptions WHERE user_id=?").bind(subscription.userId).all();
-  for(const pushSub of pushSubs){
-   try{
-    const sent=await sendWebPush(env,pushSub,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/intelligence?tab=research&q="+encodeURIComponent(symbol)});
-    if(sent.expired)await env.DB.prepare("DELETE FROM alert_push_subscriptions WHERE user_id=? AND endpoint=?").bind(subscription.userId,pushSub.endpoint).run();
-   }catch(pushError){console.warn("PPC push delivery failed",String(pushError?.message||pushError).slice(0,160))}
-  }
+  await queuePushNotifications(env,subscription.userId,eventKey,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/intelligence?tab=research&q="+encodeURIComponent(symbol)},createdAt);
   await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(title).slice(0,400),priority,String(sourceUrl||"").slice(0,1000),createdAt);
  }
 }
@@ -495,8 +528,10 @@ export default {
   const hourly=Number.isFinite(scheduledAt)&&new Date(scheduledAt).getUTCMinutes()===0;
   const checkedAt=new Date().toISOString();
   await ensureAlertSubscriptionAddressColumn(env);
+  await ensurePushQueueTable(env);
   const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.token_address,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
   if(!subs.length){
+   await deliverQueuedPushes(env);
    await deliverQueuedEmails(env);
    return;
   }
@@ -552,6 +587,7 @@ export default {
   }catch(error){
    console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
-  await deliverQueuedEmails(env);
+  await deliverQueuedPushes(env);
+   await deliverQueuedEmails(env);
  }
 };
