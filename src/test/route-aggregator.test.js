@@ -192,3 +192,10 @@ test("trade route comparison discloses unavailable cross-provider price impact i
   assert.match(source, /current provider APIs do not expose a comparable price-impact field/);
   assert.match(source, /does not infer one from issuer NAV or gross quote output/);
 });
+
+test("trade route valuation identifies issuer NAV as a reference, not a DEX market price",()=>{
+  const api=readFileSync(new URL("../api/trade-quote.js",import.meta.url),"utf8");
+  const ui=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
+  assert.match(api,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
+  assert.match(ui,/Issuer NAV × multiplier is a valuation reference, not a DEX market price or guaranteed execution value/);
+});
