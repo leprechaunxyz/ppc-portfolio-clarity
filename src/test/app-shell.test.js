@@ -32,3 +32,15 @@ test("desktop sidebar, mobile navigation and per-route page scroll positions are
   assert.match(shell, /mobileMenuScroll\.current = mobilePanelRef\.current\.scrollTop/);
   assert.match(shell, /mobilePanelRef\.current\.scrollTop=mobileMenuScroll\.current/);
 });
+
+test("workspace navigation disables Next.js automatic scroll and restores after layout growth", () => {
+  assert.equal((shell.match(/scroll=\{false\}/g) || []).length, 4);
+  assert.match(shell, /pendingPageRestore\.current=\{pathname,top:target\}/);
+  assert.match(shell, /new ResizeObserver\(restore\)/);
+  assert.match(shell, /if\(pending\?\.pathname===pathname\)/);
+});
+
+test("dark sidebar footer retains theme surface and readable network copy", () => {
+  assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom\{background:#111c2c!important/);
+  assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom \.sidehint\{color:#9eafc5!important/);
+});

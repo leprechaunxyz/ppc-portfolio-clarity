@@ -3378,3 +3378,8 @@ html[data-theme="dark"] .topbar .topactions>button[aria-pressed]{
 }
 html[data-theme="dark"] .topbar .topactions>button[aria-pressed]:hover{background:#243b60!important}
 
+
+/* Dark sidebar footer must follow the active surface tokens, including late legacy overrides. */
+html[data-theme="dark"] .sidebar>.sidebarbottom{background:#111c2c!important;border-color:#33445d!important}
+html[data-theme="dark"] .sidebar>.sidebarbottom .networktag{color:#c3d0e2!important}
+html[data-theme="dark"] .sidebar>.sidebarbottom .sidehint{color:#9eafc5!important}

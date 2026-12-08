@@ -26,3 +26,9 @@ test("Markets restores each scope's previous window scroll position after switch
   assert.match(markets, /onClick=\{\(\) => changeScope\("watchlist"\)\}/);
   assert.match(markets, /onClick=\{\(\) => changeScope\("all"\)\}/);
 });
+
+test("mobile Markets asset column stays readable while the table can scroll horizontally", () => {
+  const styles = readFileSync(new URL("../app/markets/markets.module.css", import.meta.url), "utf8");
+  assert.match(styles, /@media\(max-width:560px\)\{\.tableWrap th:first-child,\.tableWrap td:first-child\{min-width:190px\}/);
+  assert.match(styles, /\.tableWrap table\{min-width:900px\}/);
+});

@@ -78,6 +78,7 @@ export default function AppShell({ title, children }) {
   const mobilePanelRef = useRef(null);
   const mobileMenuScroll = useRef(0);
   const previousPath = useRef(pathname);
+  const pendingPageRestore = useRef(null);
   useLayoutEffect(() => {
     if (!isWorkspace || !sidebarRef.current) return;
     const sidebar=sidebarRef.current;
@@ -120,7 +121,14 @@ export default function AppShell({ title, children }) {
     return ()=>{window.history.scrollRestoration=previousRestoration;};
   },[]);
   useEffect(()=>{
-    const saveScroll=()=>writePageScroll(pathname,window.scrollY);
+    const saveScroll=()=>{
+      const pending=pendingPageRestore.current;
+      if(pending?.pathname===pathname){
+        if(window.scrollY>=pending.top-2) pendingPageRestore.current=null;
+        else return;
+      }
+      writePageScroll(pathname,window.scrollY);
+    };
     saveScroll();
     window.addEventListener("scroll",saveScroll,{passive:true});
     return ()=>window.removeEventListener("scroll",saveScroll);
@@ -130,10 +138,35 @@ export default function AppShell({ title, children }) {
     const previous=previousPath.current;
     const carried=readPageScroll(previous);
     const destination=readPageScroll(pathname);
-    const target=destination===null?(carried===null?window.scrollY:carried):destination;
+    const target=destination===null?(carried===null?0:carried):destination;
     previousPath.current=pathname;
+    pendingPageRestore.current={pathname,top:target};
     setMenuOpen(false);
-    window.scrollTo({top:target,left:0,behavior:"instant"});
+    let frame=0;
+    let observer;
+    const restore=()=>{
+      const pending=pendingPageRestore.current;
+      if(!pending||pending.pathname!==pathname)return;
+      window.scrollTo({top:pending.top,left:0,behavior:"instant"});
+      if(window.scrollY>=pending.top-2){
+        pendingPageRestore.current=null;
+        observer?.disconnect();
+        window.removeEventListener("resize",restore);
+      }
+    };
+    frame=window.requestAnimationFrame(restore);
+    if("ResizeObserver" in window){
+      observer=new ResizeObserver(restore);
+      const content=document.querySelector(".content");
+      if(content)observer.observe(content);
+      observer.observe(document.documentElement);
+    }
+    window.addEventListener("resize",restore);
+    return ()=>{
+      window.cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener("resize",restore);
+    };
   },[pathname]);
   useLayoutEffect(()=>{
     if(menuOpen && mobilePanelRef.current) mobilePanelRef.current.scrollTop=mobileMenuScroll.current;
@@ -176,18 +209,18 @@ export default function AppShell({ title, children }) {
   if(!isWorkspace)return children;
   return <div className="app">
     <aside ref={sidebarRef} className="sidebar desktop-sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
-      <Link className="brand home-link" href="/" aria-label="PPC home" onClick={rememberNavPosition}>
+      <Link className="brand home-link" href="/" scroll={false} aria-label="PPC home" onClick={rememberNavPosition}>
         <span className="mark">PPC</span><span className="brandname">PORTFOLIO CLARITY</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · DEX AGGREGATION</div><div className="sidehint">Non-custodial trading. You review and authorize every transaction in your wallet.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
       <div className="topbar">
-        <Link className="topbrand" href="/" aria-label="PPC home"><span className="mark">PPC</span></Link>
+        <Link className="topbrand" href="/" scroll={false} aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content" key={pathname}>{children}</div>
@@ -203,7 +236,7 @@ export default function AppShell({ title, children }) {
           {title:"Portfolio",items:NAV.slice(1,4)},
           {title:"Research",items:NAV.slice(4,5)},
           {title:"Workspace",items:NAV.slice(5,6)}
-        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
+        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} scroll={false} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>
   </div>;
