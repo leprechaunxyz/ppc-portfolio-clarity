@@ -92,12 +92,23 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
       chainId: Number(asset.chainId || 8453),
     },
     portfolio: compactPortfolio(portfolio),
-    evidence: compacted,
+    evidence: context.evidence,
   };
   let serialized = JSON.stringify(context);
   if (serialized.length > MAX_PROMPT_CHARS) {
-    context.evidence = context.evidence.map(item => ({ ...item, excerpt: item.excerpt.slice(0, 400) }));
+    context.evidence = context.evidence.map(item => ({
+      ...item,
+      title: item.title.slice(0, 160),
+      publisher: item.publisher.slice(0, 60),
+      publishedAt: item.publishedAt.slice(0, 40),
+      url: item.url.slice(0, 300),
+      excerpt: item.excerpt.slice(0, 400),
+    }));
     serialized = JSON.stringify(context);
+    while (serialized.length > MAX_PROMPT_CHARS && context.evidence.length > 1) {
+      context.evidence.pop();
+      serialized = JSON.stringify(context);
+    }
   }
   const system = [
     "You are PPC, an evidence-grounded stock-intelligence analyst for tokenized stocks on Base.",
