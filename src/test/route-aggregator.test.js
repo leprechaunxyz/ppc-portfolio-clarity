@@ -179,3 +179,9 @@ test("firm quote binding pins provider, Base request, wallet, and verified Allow
   assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote:{...quote,transaction:{...quote.transaction,to:buyToken}},providerId:"0x",request,env:{ZERO_EX_API_KEY:"configured"}}),/verified execution adapter/);
   assert.throws(()=>bindFirmQuoteToExecutionAdapter({quote,providerId:"0x",request,env:{}}),/No configured, verified execution adapter/);
 });
+
+test("trade route comparison discloses unavailable cross-provider price impact instead of inferring it from issuer NAV", () => {
+  const source = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
+  assert.match(source, /current provider APIs do not expose a comparable price-impact field/);
+  assert.match(source, /does not infer one from issuer NAV or gross quote output/);
+});
