@@ -94,6 +94,7 @@ export default function PortfolioPage() {
       try { enabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
       setDemoMode(enabled);
       if (enabled) {
+        try { localStorage.removeItem("ppc:agent-portfolio-context"); } catch {}
         setAddress(DEMO_WALLET);
         setData(DEMO_RESULT);
         setError("");
