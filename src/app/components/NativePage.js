@@ -515,7 +515,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
                 <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
               </article>}
               {note.scenarios?.length>0&&<p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p>}
-            </div>
+            </div>}
           </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
           <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
         </div>
