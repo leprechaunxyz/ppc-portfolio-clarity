@@ -70,3 +70,11 @@ test("narrow mobile Base network-switch control remains visible beside a compact
   assert.match(styles, /\.topactions \.wallet-connect-wrap>button:first-child:not\(\.wallet-connect-trigger\)::after\{content:"Base";font-size:8px/);
   assert.match(styles, /\.topactions \.wallet-connect-trigger\{display:block!important;max-width:80px!important/);
 });
+
+
+test("mobile workspace dialog has explicit accessible launcher relationship and close control", () => {
+  const shell = read("../app/components/AppShell.js");
+  assert.match(shell, /aria-haspopup="dialog" aria-controls="mobile-workspace-navigation"/);
+  assert.match(shell, /<section id="mobile-workspace-navigation"[^>]*role="dialog"/);
+  assert.match(shell, /aria-label="Close workspace navigation" onClick=\{\(\)=>setMenuOpen\(false\)\}/);
+});
