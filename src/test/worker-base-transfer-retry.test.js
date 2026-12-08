@@ -130,6 +130,7 @@ test("a failed Transfers API request preserves the cursor and the next scheduled
   let failTransfersOnce = true;
   const requests = [];
   globalThis.fetch = async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal, "Base RPC requests must have a bounded abort signal");
     const body = JSON.parse(options.body);
     requests.push(body);
     if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
