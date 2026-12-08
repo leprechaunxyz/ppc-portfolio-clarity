@@ -85,3 +85,10 @@ test("Base transfer request budget counts failed Alchemy page attempts", () => {
 test("monitoring status reports the five-minute transfer scan cadence separately", () => {
   assert.ok(worker.includes("intervalHours:1,transferIntervalMinutes:5"));
 });
+
+
+test("queued immediate email delivery runs on every five-minute schedule, even without active subscriptions", () => {
+  assert.match(worker, /if\(!subs\.length\)\{\s*await deliverQueuedEmails\(env\);\s*return;/);
+  assert.match(worker, /await monitorBaseTransfers\(env,symbols,bySymbol,checkedAt,hourly\?4:5\);[\s\S]*?await deliverQueuedEmails\(env\);/);
+  assert.doesNotMatch(worker, /if\(hourly\)await deliverQueuedEmails\(env\)/);
+});

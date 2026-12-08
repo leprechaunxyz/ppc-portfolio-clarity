@@ -497,7 +497,7 @@ export default {
   await ensureAlertSubscriptionAddressColumn(env);
   const {results:subs=[]}=await env.DB.prepare("SELECT s.user_id,s.symbol,s.token_address,s.min_priority,COALESCE(p.notify_elevated,1) AS notify_elevated,COALESCE(p.notify_standard,1) AS notify_standard FROM alert_subscriptions s LEFT JOIN alert_preferences p ON p.user_id=s.user_id WHERE s.enabled=1").all();
   if(!subs.length){
-   if(hourly)await deliverQueuedEmails(env);
+   await deliverQueuedEmails(env);
    return;
   }
   const bySymbol=new Map();
@@ -552,6 +552,6 @@ export default {
   }catch(error){
    console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
-  if(hourly)await deliverQueuedEmails(env);
+  await deliverQueuedEmails(env);
  }
 };
