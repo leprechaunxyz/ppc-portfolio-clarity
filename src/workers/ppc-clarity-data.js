@@ -179,7 +179,7 @@ async function setTransferMonitorState(env,address,symbol,lastBlock,checkedAt,st
  await env.DB.prepare("INSERT INTO token_transfer_monitor_state(address,symbol,last_scanned_block,last_checked_at,status,error) VALUES(?,?,?,?,?,?) ON CONFLICT(address) DO UPDATE SET symbol=excluded.symbol,last_scanned_block=excluded.last_scanned_block,last_checked_at=excluded.last_checked_at,status=excluded.status,error=excluded.error")
   .bind(address,symbol,lastBlock,checkedAt,status,error).run();
 }
-async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=20){
+async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
  await ensureBaseTransferTables(env);
  if(!symbols.length)return;
  const tracked=[];
