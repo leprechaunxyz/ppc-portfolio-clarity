@@ -66,7 +66,7 @@ jobs:
             echo "Commit: ${GITHUB_SHA}"
             echo "Run: ${GITHUB_RUN_ID}"
             echo "Generated files (excluding node_modules):"
-            find . -path './node_modules' -prune -o -type f \\( -name '*.js' -o -name '*.mjs' -o -name '*.map' -o -name '*manifest*.json' -o -name 'vite.config.*' -o -name 'wrangler.jsonc' \\) -printf '%p\t%s bytes\n' | sort
+            find . -path './node_modules' -prune -o -type f -print | sort
           } > cloudflare-build-files.txt
 
       - name: Retain Cloudflare build diagnostics (no deployment)
