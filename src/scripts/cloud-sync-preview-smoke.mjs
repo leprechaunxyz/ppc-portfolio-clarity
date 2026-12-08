@@ -114,3 +114,15 @@ assert.equal(removed.payload.ok, true);
 assert.equal((await getWatchlist(sessionA.cookie)).length, 0);
 assert.equal((await getWatchlist(sessionB.cookie)).length, 0);
 console.log("PASS watchlist deletion and cross-wallet isolation after cleanup");
+
+for (const session of [sessionA, sessionB]) {
+  const logout = await request("logout", { method: "POST", cookie: session.cookie, body: {} });
+  assert.equal(logout.response.status, 200, "logout must clear the server session");
+  const expiredCookie = logout.response.headers.get("set-cookie") || "";
+  assert.ok(expiredCookie.startsWith("ppc_session=;"), "logout must expire the HttpOnly session cookie");
+}
+const loggedOut = await request("session");
+assert.equal(loggedOut.response.status, 200);
+assert.equal(loggedOut.payload.authenticated, false);
+assert.equal(loggedOut.payload.address, null);
+console.log("PASS explicit logout and server-side session-cookie clearing");
