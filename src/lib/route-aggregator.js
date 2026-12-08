@@ -100,7 +100,7 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
 // Reference directories: https://docs.chain.link/data-feeds/price-feeds/addresses?network=base
 function decimalToScaled(value,scale=18) {
   const text=String(value??"").trim();
-  if(!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))return null;
+  if(text.length>80||!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))return null;
   const [whole,fraction=""]=text.split(".");
   if(fraction.length>scale)return null;
   return BigInt(whole)*(10n**BigInt(scale))+BigInt((fraction+"0".repeat(scale)).slice(0,scale)||"0");
