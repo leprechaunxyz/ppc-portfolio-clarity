@@ -3,12 +3,20 @@ const INTEGER = /^[0-9]+$/;
 const HEX_DATA = /^0x(?:[a-fA-F0-9]{2})+$/;
 export const BASE_ALLOWANCE_HOLDER = "0x0000000000001ff3684f28c67538d4d072c22734";
 
+const MAX_UINT256 = (1n << 256n) - 1n;
+
+function validUint256(value, allowZero = false) {
+  if (typeof value !== "string" || value.length > 78 || !INTEGER.test(value)) return false;
+  const parsed = BigInt(value);
+  return parsed <= MAX_UINT256 && (allowZero || parsed > 0n);
+}
+
 function positiveInteger(value) {
-  return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
+  return validUint256(value);
 }
 
 function normalizeBalanceIssue(issue) {
-  if (!issue || typeof issue !== "object" || !positiveInteger(String(issue.expected || "")) || !INTEGER.test(String(issue.actual ?? ""))) return null;
+  if (!issue || typeof issue !== "object" || !positiveInteger(String(issue.expected || "")) || !validUint256(String(issue.actual ?? ""), true)) return null;
   const actual = String(issue.actual);
   const expected = String(issue.expected);
   return {
@@ -123,7 +131,7 @@ export function normalizeZeroExFirmQuote(payload, requested) {
   const gasPrice = String(transaction.gasPrice || "");
   if (to !== allowanceTarget) throw new Error("The firm quote transaction target does not match the API-indicated AllowanceHolder.");
   if (!HEX_DATA.test(data) || data.length > 120000) throw new Error("The firm quote contains invalid transaction data.");
-  if (!INTEGER.test(value) || BigInt(value) !== 0n) throw new Error("Native-token value transfers are not supported in the initial USDC trading flow.");
+  if (!validUint256(value, true) || BigInt(value) !== 0n) throw new Error("Native-token value transfers are not supported in the initial USDC trading flow.");
   if (!positiveInteger(gas) || !positiveInteger(gasPrice)) throw new Error("The firm quote is missing valid gas parameters.");
   if (!payload.zid || typeof payload.zid !== "string") throw new Error("The provider did not return a firm quote identifier.");
 
