@@ -15,7 +15,7 @@ function envFor({enabled=true,quota=true,aiRun}={}){
     PPC_SERVICE_SECRET:"test-service-secret",
     PPC_AI_ENABLED:enabled?"true":"false",
     PPC_AI_DAILY_LIMIT:"3",
-    AI:{run:aiRun||async()=>({response:JSON.stringify({
+    AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
       whatChanged:"The supplied filing describes a contract update.",
       whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
@@ -25,7 +25,7 @@ function envFor({enabled=true,quota=true,aiRun}={}){
       uncertainties:["The financial effect is not quantified."],
       invalidationConditions:["A later filing contradicts this interpretation."],
       nextStep:"investigate"
-    })})}
+    })}))}
   };
 }
 function request(body,secret="test-service-secret"){
