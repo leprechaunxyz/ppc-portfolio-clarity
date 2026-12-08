@@ -93,3 +93,25 @@ test("binds decoded transfer logs to the queried token and inclusive block range
   assert.throws(() => decodeTransferLog(log, { tokenAddress: token, fromBlock: 257, toBlock: 300 }));
   assert.throws(() => decodeTransferLog(log, { tokenAddress: token, fromBlock: 1, toBlock: 255 }));
 });
+
+
+test("formats Base RPC HTTP errors with method and safe provider detail", async () => {
+  const { formatBaseRpcHttpError } = await import("../lib/base-transfer-monitor.js");
+  const error = formatBaseRpcHttpError("eth_getLogs", 400, JSON.stringify({error:{message:"Invalid params: block range is too large"}}));
+  assert.equal(error, "Base RPC eth_getLogs returned HTTP 400: Invalid params: block range is too large");
+});
+
+test("redacts URLs and long credentials from Base RPC error details", async () => {
+  const { formatBaseRpcHttpError } = await import("../lib/base-transfer-monitor.js");
+  const secret = "A".repeat(32);
+  const error = formatBaseRpcHttpError("eth_getLogs", 400, JSON.stringify({error:{message:"Request rejected https://base-mainnet.example/v2/"+secret}}));
+  assert.match(error, /Base RPC eth_getLogs returned HTTP 400/);
+  assert.match(error, /\[redacted URL\]/);
+  assert.doesNotMatch(error, new RegExp(secret));
+});
+
+test("does not echo non-JSON RPC error bodies", async () => {
+  const { formatBaseRpcHttpError } = await import("../lib/base-transfer-monitor.js");
+  const error = formatBaseRpcHttpError("eth_getLogs", 400, "sensitive raw response");
+  assert.equal(error, "Base RPC eth_getLogs returned HTTP 400");
+});
