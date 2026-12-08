@@ -26,3 +26,19 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   assert.match(worker, /async scheduled\(controller,env,ctx\)/);
   assert.match(worker, /\/api\/news\?symbols=/);
 });
+
+
+test("Watchlist exposes independent wallet-scoped alert controls for each saved verified asset", () => {
+  const page = read("../app/watchlist/page.js");
+  const styles = read("../app/watchlist/watchlist.module.css");
+  assert.match(page, /aria-label=\{"Enable alerts for " \+ company\.name\}/);
+  assert.match(page, /checked=\{alertsEnabled\}/);
+  assert.match(page, /onChange=\{event => toggleAssetAlert\(company, event\.target\.checked\)\}/);
+  assert.match(page, /method: enabled \? "POST" : "DELETE"/);
+  assert.match(page, /tokenAddress: company\.address/);
+  assert.match(page, /credentials: "include"/);
+  assert.match(page, /Enable Cloud Sync to turn on alerts/);
+  assert.match(page, /className=\{styles\.remove\}/);
+  assert.match(styles, /\.alertToggle/);
+  assert.match(styles, /\.alertHint/);
+});
