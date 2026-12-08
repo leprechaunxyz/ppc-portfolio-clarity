@@ -64,11 +64,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   useEffect(()=>{
     if(mode!=="research"||!portfolioContextLoaded)return;
     const evidence=[
-      ...filings.slice(0,6).map((item,index)=>({
+      ...filings.slice(0,4).map((item,index)=>({
         id:"F"+(index+1),kind:"filing",title:item.title||((item.company||item.ticker||"Issuer")+" · "+(item.form||"SEC filing")),
         source:"SEC EDGAR",publishedAt:item.filedAt||item.filingDate||"",url:item.url||"",excerpt:item.description||""
       })),
-      ...items.slice(0,6).map((item,index)=>({
+      ...items.slice(0,4).map((item,index)=>({
         id:"N"+(index+1),kind:"news",title:item.title||"Publisher item",source:item.source||item.publisher||"Publisher",
         publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
       })),
