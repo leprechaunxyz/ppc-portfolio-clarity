@@ -4,7 +4,7 @@ import { analyzeEvidenceWithWorkersAI, buildAgentReasoningMessages, DEFAULT_AGEN
 
 const evidence = [
   { id: "F1", kind: "filing", title: "Issuer files a current report", source: "SEC EDGAR", publishedAt: "2026-12-08T10:00:00Z", url: "https://www.sec.gov/Archives/example", excerpt: "The issuer reports a material contract update." },
-  { id: "N1", kind: "news", title: "Publisher reports product launch", source: "Publisher", excerpt: "A headline says the issuer launched a product." },
+  { id: "N1", kind: "news", title: "Publisher reports product launch", source: "Publisher", url: "https://publisher.example/item", excerpt: "A headline says the issuer launched a product." },
 ];
 
 test("builds a bounded evidence-only prompt and excludes wallet identifiers", () => {
@@ -97,12 +97,25 @@ test("only returns affected positions that exist in supplied portfolio context",
   assert.deepEqual(result.analysis.affectedPositions.map(item => item.symbol), ["EXM"]);
 });
 
-test("rejects non-HTTPS source links from model context and citation output", () => {
+test("excludes evidence without a safe HTTPS source URL from model context", () => {
   const prepared = buildAgentReasoningMessages({ evidence: [
     { id: "BAD1", title: "Unsafe link", url: "javascript:alert(1)", excerpt: "Untrusted content" },
     { id: "BAD2", title: "Plain HTTP", url: "http://example.com", excerpt: "Untrusted content" },
+    { id: "SAFE", title: "Public source", url: "https://www.sec.gov/filing", excerpt: "Verified source excerpt" },
+    { id: "MISSING", title: "Missing URL", excerpt: "Unlinked content" },
   ] });
-  assert.deepEqual(prepared.evidence.map(item => item.url), ["", ""]);
+  assert.deepEqual(prepared.evidence.map(item => item.id), ["SAFE"]);
+  assert.deepEqual(prepared.evidence.map(item => item.url), ["https://www.sec.gov/filing"]);
+});
+
+test("deduplicates evidence identifiers before constructing the model prompt", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [
+    { id: "F1", title: "First source", url: "https://www.sec.gov/first", excerpt: "First record" },
+    { id: "F1", title: "Conflicting duplicate", url: "https://example.com/second", excerpt: "Second record" },
+  ] });
+  assert.equal(prepared.evidence.length, 1);
+  assert.equal(prepared.evidence[0].title, "First source");
+  assert.equal(prepared.evidence[0].url, "https://www.sec.gov/first");
 });
 
 test("enforces the serialized prompt character budget with oversized evidence and portfolio context",()=>{
