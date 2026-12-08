@@ -57,9 +57,10 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
   }
 
   const retrievedAt = new Date(now).toISOString();
+  const boundedFetch = (input, init = {}) => fetchImpl(input, { ...init, signal: init.signal || AbortSignal.timeout(8000) });
   let registry;
   try {
-    registry = await fetchCoinbaseTokenRegistry(fetchImpl);
+    registry = await fetchCoinbaseTokenRegistry(boundedFetch);
   } catch {
     return { evidence: [], tools: { registry: "unavailable", market: "skipped_registry_unavailable" }, retrievedAt };
   }
@@ -92,7 +93,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
 
   try {
     const url = "https://api.dexscreener.com/latest/dex/tokens/" + address;
-    const response = await fetchImpl(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    const response = await boundedFetch(url, { cache: "no-store" });
     if (!response.ok) {
       return { evidence, tools: { registry: "success", market: "unavailable" }, retrievedAt };
     }
@@ -100,6 +101,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const pairs = (Array.isArray(payload?.pairs) ? payload.pairs : [])
       .filter(pair => String(pair?.chainId || "").toLowerCase() === "base")
       .filter(pair => [pair?.baseToken?.address, pair?.quoteToken?.address].some(value => String(value || "").toLowerCase() === address))
+      .slice(0, 100)
       .sort((left, right) => (finiteNumber(right?.liquidity?.usd) || 0) - (finiteNumber(left?.liquidity?.usd) || 0));
     const bestPair = pairs[0];
     const market = bestPair ? marketEvidence(bestPair, address, retrievedAt, 1) : null;
