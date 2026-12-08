@@ -128,3 +128,9 @@ test("Trade, Research and Cloud Sync action controls use semantic theme contrast
   assert.match(cloudSync, /color:sync\.authenticated\?"var\(--brand\)":"var\(--brand-contrast, #fff\)"/);
   assert.doesNotMatch(trade, /border:"1px solid #[0-9a-fA-F]{6}"/);
 });
+
+test("Watchlist primary actions use semantic brand contrast in both themes", () => {
+  const source = read("../app/watchlist/watchlist.module.css");
+  assert.match(source, /\.row button\{[^}]*background:var\(--brand\);color:var\(--brand-contrast, #fff\)/);
+  assert.doesNotMatch(source, /\.row button\{[^}]*color:var\(--surface\)/);
+});
