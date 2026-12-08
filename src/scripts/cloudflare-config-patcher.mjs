@@ -8,7 +8,7 @@ export function patchCloudflareConfig(input) {
 
   const declarations = [
     'PPC_DATA_WORKER_URL: bindings.text(process.env.PPC_DATA_WORKER_URL || ""),',
-    'RWA_ALLOWED_COUNTRIES: bindings.text(process.env.RWA_ALLOWED_COUNTRIES || ""),
+    'RWA_ALLOWED_COUNTRIES: bindings.text(process.env.RWA_ALLOWED_COUNTRIES || ""),',
     'RWA_BLOCKED_COUNTRIES: bindings.text(process.env.RWA_BLOCKED_COUNTRIES || ""),',
     'RWA_ASSET_RULES: bindings.text(process.env.RWA_ASSET_RULES || ""),',
   ];
