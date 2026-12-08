@@ -51,7 +51,7 @@ function marketEvidence(pair, address, retrievedAt, index) {
  */
 export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fetch, now = Date.now() } = {}) {
   const address = String(asset.contractAddress || asset.address || "").toLowerCase();
-  if (Number(asset.chainId || BASE_CHAIN_ID) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
+  if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
     return { evidence: [], tools: { registry: "skipped_invalid_asset", market: "skipped_invalid_asset" }, retrievedAt: new Date(now).toISOString() };
   }
 
