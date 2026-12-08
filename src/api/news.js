@@ -10,6 +10,10 @@ async function loadSecFilings(companies) {
   }));
   return results.flat().sort((a,b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 60);
 }
+export function hasNewsDiscoveryCoverage(result) {
+  const total = Array.isArray(result?.searchDiagnostics) ? result.searchDiagnostics.length : 0;
+  return total > 0 && Number(result?.failures || 0) < total;
+}
 function normalizeNewsFailure(result) {
   const message = String(result?.reason?.message || "");
   const status = message.match(/\bHTTP\s+(\d{3})\b/i);
@@ -137,7 +141,7 @@ export default async function handler(req, res) {
         newsFailureCodes: news.status === "fulfilled" ? news.value.failureCodes : ["network_error"],
         newsSearches: news.status === "fulfilled" ? news.value.searchDiagnostics : [],
         newsConcurrency: news.status === "fulfilled" ? news.value.concurrency : 0,
-        newsDiscoveryAvailable: news.status === "fulfilled" && newsFailures < Math.max(1, companies.length || symbols.length),
+        newsDiscoveryAvailable: news.status === "fulfilled" && hasNewsDiscoveryCoverage(news.value),
       },
       note: "SEC records are primary-source filings. News RSS results are discovery leads; verify claims against the linked publisher source.",
       partial,
