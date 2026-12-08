@@ -156,6 +156,40 @@ test("does not rank a pool with negative liquidity above a valid lower-liquidity
   assert.match(result.evidence[1].url, /6666666666666666666666666666666666666666$/);
 });
 
+test("rejects booleans, arrays and objects as DEX numeric metrics", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([{
+          ...pair(),
+          priceUsd: true,
+          liquidity: { usd: [999999] },
+          volume: { h24: {} },
+          priceChange: { h24: [-2.5] },
+        }]),
+  });
+  const excerpt = result.evidence[1].excerpt;
+  assert.doesNotMatch(excerpt, /Observed base-token USD price/);
+  assert.doesNotMatch(excerpt, /Reported pool liquidity/);
+  assert.doesNotMatch(excerpt, /Reported 24-hour pool volume/);
+  assert.doesNotMatch(excerpt, /Reported 24-hour price change/);
+});
+
+test("does not rank an array-coerced liquidity value above a valid numeric pool", async () => {
+  const result = await collectAgentReadOnlyEvidence({
+    asset: ASSET,
+    fetchImpl: async url => String(url).includes("tokenized-stocks")
+      ? registryResponse()
+      : dexResponse([
+          pair({ liquidity: [999999], pairAddress: "0x5555555555555555555555555555555555555555" }),
+          pair({ liquidity: "250", pairAddress: "0x6666666666666666666666666666666666666666" }),
+        ]),
+  });
+  assert.match(result.evidence[1].url, /6666666666666666666666666666666666666666$/);
+  assert.match(result.evidence[1].excerpt, /Reported pool liquidity: \\$250/);
+});
+
 test("does not mislabel the DEX base-token USD price when the researched asset is the quote token", async () => {
   const result = await collectAgentReadOnlyEvidence({
     asset: ASSET,
