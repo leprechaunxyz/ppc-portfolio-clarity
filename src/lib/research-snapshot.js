@@ -27,7 +27,7 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
   ].filter(item => item.title && item.url).slice(0, 12);
   const modelEvidence = Array.isArray(agentAnalysis?.evidence) ? agentAnalysis.evidence : [];
   const localEvidenceById = new Map(evidence.map(item => [item.id, item]));
-  const persistedEvidence = (modelEvidence.length ? modelEvidence : evidence).map(item => {
+  const persistedEvidence = [...modelEvidence, ...evidence].map(item => {
     const id = clean(item.id, 40);
     const local = localEvidenceById.get(id);
     if (local) return local;
@@ -41,7 +41,7 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
       url: safeHttpsUrl(item.url),
       excerpt: clean(item.excerpt, 1000),
     };
-  }).filter(item => item.title && item.url).slice(0, 12);
+  }).filter(item => item.title && item.url).filter((item, index, list) => list.findIndex(candidate => candidate.id === item.id) === index).slice(0, 12);
   const modelAnalysis = agentAnalysis?.status === "complete" && agentAnalysis.analysis ? agentAnalysis.analysis : null;
   const evidenceIds = new Set(persistedEvidence.map(item => item.id));
   const interpretation = modelAnalysis ? {
