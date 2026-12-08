@@ -55,8 +55,8 @@ test("snapshot persists exact registry and DEX tool evidence with retrieval prov
       model: "test-model",
       evidence: [
         { id: "F1", kind: "filing", title: "Issuer filing", publisher: "SEC EDGAR", publishedAt: "2026-12-08", url: "https://sec.gov/filing" },
-        { id: "TREG1", kind: "issuer_registry", title: "Verified registry record", publisher: "Coinbase Tokenized Stocks API", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://api.coinbase.com/v1/tokenized-stocks" },
-        { id: "TDEX1", kind: "market_observation", title: "Base DEX pool", publisher: "DexScreener", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333" },
+        { id: "TREG1", kind: "issuer_registry", title: "Verified registry record", publisher: "Coinbase Tokenized Stocks API", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Retrieved at 2026-12-08T17:00:00.000Z. Exact Base contract match." },
+        { id: "TDEX1", kind: "market_observation", title: "Base DEX pool", publisher: "DexScreener", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333", excerpt: "Retrieved at 2026-12-08T17:00:00.000Z. DEX market observation only; not an executable quote or issuer NAV." },
       ],
       analysis: {
         summary: "The sources support review.",
