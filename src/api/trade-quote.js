@@ -48,7 +48,7 @@ export default async function handler(req, res) {
   const taker = String(body.taker || "").toLowerCase();
   const assetAddress = String(body.assetAddress || "").toLowerCase();
 
-  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || !ADDRESS.test(taker)) {
+  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || BigInt(sellAmount) > ((1n << 256n) - 1n) || !ADDRESS.test(taker)) {
     return res.status(400).json({ error: "A valid Base token pair, positive base-unit sell amount and connected wallet address are required." });
   }
   if (![sellToken, buyToken].includes(assetAddress)) {
