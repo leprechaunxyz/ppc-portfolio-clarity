@@ -88,7 +88,7 @@ test("monitoring status reports the five-minute transfer scan cadence separately
 
 
 test("queued immediate email delivery runs on every five-minute schedule, even without active subscriptions", () => {
-  assert.match(worker, /if\(!subs\.length\)\{\s*await deliverQueuedEmails\(env\);\s*return;/);
+  assert.match(worker, /if\(!subs\.length\)\{\s*await deliverQueuedPushes\(env\);\s*await deliverQueuedEmails\(env\);\s*return;/);
   assert.match(worker, /await monitorBaseTransfers\(env,symbols,bySymbol,checkedAt,hourly\?4:5\);[\s\S]*?await deliverQueuedEmails\(env\);/);
   assert.doesNotMatch(worker, /if\(hourly\)await deliverQueuedEmails\(env\)/);
 });
