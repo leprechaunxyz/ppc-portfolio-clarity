@@ -492,31 +492,44 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation note</button>
         </form>
         <div style={{marginTop:18}}>
-          {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
-              <div>{note.symbol?<AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/>:<b>{note.name||"General investigation"}</b>}<p style={{color:"var(--dim)",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
-              <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
-            </div>
-            <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
-            {note.type==="research_snapshot"&&<div style={{marginTop:9}}>
-              <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Evidence-linked snapshot · {note.partial?"Partial retrieval":"Retrieval complete"}{note.freshness?" · "+note.freshness:""}{note.sourceFetchedAt?" · source check "+new Date(note.sourceFetchedAt).toLocaleString():""}</p>
-              {note.evidence?.map(source=><div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
-                <span style={{fontSize:9,color:"var(--dim)"}}>{source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
-                <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
-              </div>)}
-              {note.interpretation&&<article style={{marginTop:9,padding:9,border:"1px solid var(--line)",borderRadius:5}}>
-                <b style={{fontSize:9}}>Saved agent interpretation{note.interpretation.model?" · "+note.interpretation.model:""}</b>
-                <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"5px 0"}}>{note.interpretation.summary}</p>
-                <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whatChanged}</p>
-                <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whyItMatters}</p>
-                <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · cited sources: {[...note.interpretation.supportingEvidenceIds,...note.interpretation.contraryEvidenceIds].join(", ")||"none"}</p>
-                {note.interpretation.uncertainties?.map((item,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Uncertainty: {item}</p>)}
-                {note.interpretation.invalidationConditions?.map((item,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Invalidation: {item}</p>)}
-                <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
-              </article>}
-              {note.scenarios?.length>0&&<p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p>}
-            </div>}
-          </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
+          {notes.length ? (
+            notes.slice((notesPage-1)*5,notesPage*5).map(note => (
+              <article key={note.id} style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
+                  <div>{note.symbol ? <AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/> : <b>{note.name||"General investigation"}</b>}<p style={{color:"var(--dim)",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt ? new Date(note.createdAt).toLocaleString() : "Saved note"}</p></div>
+                  <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
+                </div>
+                <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
+                {note.type === "research_snapshot" ? (
+                  <div style={{marginTop:9}}>
+                    <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Evidence-linked snapshot · {note.partial ? "Partial retrieval" : "Retrieval complete"}{note.freshness ? " · "+note.freshness : ""}{note.sourceFetchedAt ? " · source check "+new Date(note.sourceFetchedAt).toLocaleString() : ""}</p>
+                    {note.evidence?.map(source => (
+                      <div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
+                        <span style={{fontSize:9,color:"var(--dim)"}}>{source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
+                        <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
+                      </div>
+                    ))}
+                    {note.interpretation ? (
+                      <article style={{marginTop:9,padding:9,border:"1px solid var(--line)",borderRadius:5}}>
+                        <b style={{fontSize:9}}>Saved agent interpretation{note.interpretation.model ? " · "+note.interpretation.model : ""}</b>
+                        <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"5px 0"}}>{note.interpretation.summary}</p>
+                        <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whatChanged}</p>
+                        <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whyItMatters}</p>
+                        {note.interpretation.affectedPositions?.map((position,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>{position.symbol}: {position.reason}</p>)}
+                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · cited sources: {[...note.interpretation.supportingEvidenceIds,...note.interpretation.contraryEvidenceIds].join(", ")||"none"}</p>
+                        {note.interpretation.uncertainties?.map((item,index)=><p key={"u"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Uncertainty: {item}</p>)}
+                        {note.interpretation.invalidationConditions?.map((item,index)=><p key={"i"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Invalidation: {item}</p>)}
+                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
+                      </article>
+                    ) : null}
+                    {note.scenarios?.length > 0 ? <p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p> : null}
+                  </div>
+                ) : null}
+              </article>
+            ))
+          ) : (
+            <p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>
+          )}
           <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
         </div>
       </section>}
