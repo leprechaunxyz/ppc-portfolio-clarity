@@ -37,6 +37,17 @@ export default async function handler(req, res) {
   } catch (error) {
     res.setHeader("Cache-Control", "no-store");
     const failure = getMarketUpstreamFailure(error?.upstreamStatus, error?.retryAfter);
+    // Retain a sanitized diagnostic record so future provider incidents can be attributed.
+    // Do not log token addresses, request query strings, or credentials.
+    console.error("[market-api] upstream request failed", {
+      provider: "DexScreener",
+      code: failure.code,
+      upstreamStatus: Number.isInteger(Number(error?.upstreamStatus)) ? Number(error.upstreamStatus) : null,
+      timeout: error?.name === "TimeoutError" || error?.name === "AbortError",
+      requestedCount: requested.length,
+      errorName: error?.name || "UnknownError",
+      detail: (error instanceof Error ? error.message : "Unknown upstream error").slice(0, 240),
+    });
     if (failure.retryAfterSeconds != null) res.setHeader("Retry-After", String(failure.retryAfterSeconds));
     return res.status(failure.status).json({
       fetchedAt: new Date().toISOString(), requestedAddresses: requested, pairs: [],
