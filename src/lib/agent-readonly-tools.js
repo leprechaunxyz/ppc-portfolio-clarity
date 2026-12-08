@@ -16,6 +16,11 @@ function metric(value, digits = 4) {
   return number.toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
+function positiveMetric(value) {
+  const number = finiteNumber(value);
+  return number != null && number > 0 ? number : null;
+}
+
 function marketEvidence(pair, address, retrievedAt, index) {
   const base = pair.baseToken || {};
   const quote = pair.quoteToken || {};
@@ -27,10 +32,10 @@ function marketEvidence(pair, address, retrievedAt, index) {
   const details = [
     "Retrieved at " + retrievedAt + ".",
     "DEX market observation only; not an executable quote or issuer NAV.",
-    metric(pair.priceUsd, 8) ? "Observed USD price: $" + metric(pair.priceUsd, 8) + "." : "",
-    metric(pair.liquidity?.usd, 2) ? "Reported pool liquidity: $" + metric(pair.liquidity.usd, 2) + "." : "",
-    metric(pair.volume?.h24, 2) ? "Reported 24-hour pool volume: $" + metric(pair.volume.h24, 2) + "." : "",
-    metric(pair.priceChange?.h24, 2) ? "Reported 24-hour price change: " + metric(pair.priceChange.h24, 2) + "%." : "",
+    positiveMetric(pair.priceUsd) != null ? "Observed USD price: $" + metric(positiveMetric(pair.priceUsd), 8) + "." : "",
+    positiveMetric(pair.liquidity?.usd) != null ? "Reported pool liquidity: $" + metric(positiveMetric(pair.liquidity.usd), 2) + "." : "",
+    positiveMetric(pair.volume?.h24) != null ? "Reported 24-hour pool volume: $" + metric(positiveMetric(pair.volume.h24), 2) + "." : "",
+    finiteNumber(pair.priceChange?.h24) != null ? "Reported 24-hour price change: " + metric(pair.priceChange.h24, 2) + "%." : "",
   ].filter(Boolean).join(" ");
   return {
     id: "TDEX" + index,
@@ -101,7 +106,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const pairs = (Array.isArray(payload?.pairs) ? payload.pairs : [])
       .filter(pair => String(pair?.chainId || "").toLowerCase() === "base")
       .filter(pair => [pair?.baseToken?.address, pair?.quoteToken?.address].some(value => String(value || "").toLowerCase() === address))
-      .sort((left, right) => (finiteNumber(right?.liquidity?.usd) || 0) - (finiteNumber(left?.liquidity?.usd) || 0))
+      .sort((left, right) => (positiveMetric(right?.liquidity?.usd) || 0) - (positiveMetric(left?.liquidity?.usd) || 0))
       .slice(0, 100);
     const bestPair = pairs[0];
     const market = bestPair ? marketEvidence(bestPair, address, retrievedAt, 1) : null;
