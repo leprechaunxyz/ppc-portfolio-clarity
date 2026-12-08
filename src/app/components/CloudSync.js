@@ -20,7 +20,7 @@ export default function CloudSync({ compact = false }) {
   const clientRef=useRef(null);
   const accountRef=useRef(null);
   const [account,setAccount]=useState(null);
-  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[]});
+  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
   const [consent,setConsent]=useState(false);
@@ -286,7 +286,7 @@ export default function CloudSync({ compact = false }) {
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
             <b style={{fontSize:10}}>Background monitoring health</b>
-            <small style={muted}>Checks every {sync.monitoringIntervalHours||1} hours</small>
+            <small style={muted}>Company/news and token registry: every {sync.monitoringIntervalHours||1} hour{(sync.monitoringIntervalHours||1)===1?"":"s"} · Base transfers: every {sync.transferMonitoringIntervalMinutes||5} minutes</small>
           </div>
           {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid var(--line)"}}>
             <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Company sources checked "+new Date(item.last_checked_at).toLocaleString():"Company check pending"} · {Number(item.items_seen||0)} source items</small><small style={{display:"block",...muted}}>Token registry / DEX: {item.token_status==="success"?"checked":item.token_status==="error"?"error":"pending"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{display:"block",...muted}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"error":"pending"}{Number.isSafeInteger(Number(item.transfer_last_scanned_block))&&item.transfer_last_scanned_block!==null?" · through block "+Number(item.transfer_last_scanned_block).toLocaleString():""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{display:"block",...muted,color:"var(--amber)"}}>{item.transfer_error}</small>}</div>
