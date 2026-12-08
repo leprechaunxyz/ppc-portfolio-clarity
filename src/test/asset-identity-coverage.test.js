@@ -28,3 +28,8 @@ test("AssetIdentity enforces HTTPS logos, accessible labels and a neutral initia
   assert.match(source, /initials\(name, symbol\)/);
   assert.match(source, /onError=\{\(\)=>setFailed\(true\)\}/);
 });
+
+test("Cloud Sync monitored-asset selector includes registry logo and accessible initials fallback", () => {
+  const source = readFileSync(new URL("../app/components/CloudSync.js", import.meta.url), "utf8");
+  assert.match(source, /<AssetIdentity name=\{item\.name\|\|item\.symbol\} symbol=\{item\.symbol\} logoUrl=\{item\.icon\} size=\{26\}\/>/);
+});
