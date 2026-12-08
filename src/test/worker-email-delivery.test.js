@@ -116,7 +116,7 @@ test("a failed email is retried with bounded exponential backoff", async () => {
     assert.equal(item.attempts, 1);
     assert.match(item.last_error, /Resend HTTP 503/);
     const delay = Date.parse(item.next_attempt_at) - before;
-    assert.ok(delay >= 14 * 60 * 1000 && delay <= 16 * 60 * 1000, "first retry should be scheduled after approximately 15 minutes");
+    assert.ok(delay >= 29 * 60 * 1000 && delay <= 31 * 60 * 1000, "first retry should be scheduled after approximately 30 minutes");
   } finally {
     globalThis.fetch = originalFetch;
   }
