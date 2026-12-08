@@ -2,7 +2,7 @@ function clean(value, limit = 500) {
   return String(value ?? "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, limit);
 }
 function safeHttpsUrl(value) {
-  try { const url = new URL(String(value || "")); return url.protocol === "https:" && !url.username && !url.password ? url.toString().slice(0, 500) : ""; }
+  try { const url = new URL(String(value || "")); return url.protocol === "https:" && !url.username && !url.password && url.toString().length <= 500 ? url.toString() : ""; }
   catch { return ""; }
 }
 export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], items = [], monitoringFindings = [], agentAnalysis = null, fetchedAt = null, partial = false, now = new Date().toISOString() } = {}) {
