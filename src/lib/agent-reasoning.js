@@ -26,7 +26,7 @@ function compactEvidence(items) {
     retrievedAt: cleanText(item.retrievedAt, 60),
     url: safeHttpsUrl(item.url),
     excerpt: cleanText(item.excerpt || item.description || item.summary, MAX_EVIDENCE_TEXT),
-  })).filter(item => item.title || item.excerpt);
+  })).filter(item => item.url && (item.title || item.excerpt));
 }
 
 function compactPortfolio(portfolio) {
