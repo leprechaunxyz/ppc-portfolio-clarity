@@ -91,3 +91,21 @@ test("Overview market coverage and quote indicators inherit active theme colors"
   assert.match(source, /var\(--positive, #16834a\)/);
   assert.match(source, /var\(--negative, #c34b58\)/);
 });
+
+test("Overview coverage chart and tracked quote rows inherit Light/Dark theme tokens", () => {
+  const source = read("../app/overview/page.js");
+  assert.match(source, /conic-gradient\(var\(--brand\) \+marketCoveragePct\+ "%",var\(--line\) 0\)/);
+  assert.match(source, /background:"var\(--surface\)"/);
+  assert.match(source, /borderBottom:"1px solid var\(--line\)"/);
+  assert.match(source, /var\(--positive, #16834a\)/);
+  assert.match(source, /var\(--negative, #c34b58\)/);
+});
+
+test("Portfolio enrollment notices, demo banners and contextual trade actions inherit the active theme", () => {
+  const source = read("../app/portfolio/page.js");
+  assert.match(source, /color-mix\(in srgb,var\(--positive\) 10%,var\(--surface\)\)/);
+  assert.match(source, /color-mix\(in srgb,var\(--amber\) 10%,var\(--surface\)\)/);
+  assert.match(source, /background:"color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)"/);
+  assert.match(source, /color:"var\(--brand\)".*Buy/s);
+  assert.doesNotMatch(source, /background:"#(?:fff|ffffff|edf4ff)"/);
+});
