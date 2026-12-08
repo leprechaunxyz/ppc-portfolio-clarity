@@ -78,4 +78,6 @@ test("Research discloses read-only registry and DEX tool status with retrieval t
   assert.ok(source.includes("agentAnalysis.readOnlyTools"));
   assert.ok(source.includes("agentAnalysis.toolsRetrievedAt"));
   assert.ok(source.includes("Base DEX observations"));
+  assert.ok(source.includes("Read-only tool source"));
+  assert.ok(source.includes('item.id==="TREG1"||item.id==="TDEX1"'));
 });
