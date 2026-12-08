@@ -240,8 +240,8 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=20){
    if(pendingExpired){
     await env.DB.prepare("UPDATE token_transfer_monitor_state SET pending_from_block=NULL,pending_to_block=NULL,page_key=NULL,page_key_updated_at=NULL WHERE address=?").bind(token.address).run();
    }
-   let scanFrom=state.page_key&&!pendingExpired?Number(state.pending_from_block):cursor+1;
-   let scanTo=state.page_key&&!pendingExpired?Number(state.pending_to_block):Math.min(safeHead,cursor+3000);
+   const scanFrom=state.page_key&&!pendingExpired?Number(state.pending_from_block):cursor+1;
+   const scanTo=state.page_key&&!pendingExpired?Number(state.pending_to_block):Math.min(safeHead,cursor+3000);
    let pageKey=state.page_key&&!pendingExpired?String(state.page_key):null;
    if(!Number.isSafeInteger(scanFrom)||!Number.isSafeInteger(scanTo)||scanFrom<0||scanTo<scanFrom){
     await setTransferMonitorState(env,token.address,token.symbol,cursor,checkedAt,"error","Stored Alchemy transfer pagination state is invalid");
