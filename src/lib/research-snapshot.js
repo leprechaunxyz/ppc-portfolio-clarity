@@ -55,8 +55,11 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
     whatChanged: clean(modelAnalysis.whatChanged, 1200),
     whyItMatters: clean(modelAnalysis.whyItMatters, 1200),
     affectedPositions: (Array.isArray(modelAnalysis.affectedPositions) ? modelAnalysis.affectedPositions : []).slice(0, 20).map(item => ({
-      symbol: clean(item.symbol, 20).toUpperCase(), reason: clean(item.reason, 400),
-    })),
+      symbol: clean(item.symbol, 20).toUpperCase(),
+      contractAddress: /^0x[0-9a-f]{40}$/i.test(String(item.contractAddress || "")) ? String(item.contractAddress).toLowerCase() : "",
+      chainId: Number(item.chainId) === 8453 ? 8453 : null,
+      reason: clean(item.reason, 400),
+    })).filter(item => item.symbol && item.contractAddress && item.chainId === 8453 && item.reason),
     supportingEvidenceIds: (Array.isArray(modelAnalysis.supportingEvidenceIds) ? modelAnalysis.supportingEvidenceIds : []).filter(id => evidenceIds.has(id)).slice(0, 12),
     contraryEvidenceIds: (Array.isArray(modelAnalysis.contraryEvidenceIds) ? modelAnalysis.contraryEvidenceIds : []).filter(id => evidenceIds.has(id)).slice(0, 12),
     uncertainties: (Array.isArray(modelAnalysis.uncertainties) ? modelAnalysis.uncertainties : []).slice(0, 6).map(item => clean(item, 400)),
