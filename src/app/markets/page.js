@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import styles from "./markets.module.css";
 import Pagination from "../components/Pagination";
@@ -36,9 +36,28 @@ export default function MarketsPage() {
   const [registryError, setRegistryError] = useState("");
   const [updatedAt, setUpdatedAt] = useState("");
   const [scope, setScope] = useState("all");
-  const [marketPage, setMarketPage] = useState(1);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sort, setSort] = useState({ key: "name", direction: "asc" });
+  const [scopeViews, setScopeViews] = useState({
+    all: { marketPage: 1, searchTerm: "", sort: { key: "name", direction: "asc" } },
+    watchlist: { marketPage: 1, searchTerm: "", sort: { key: "name", direction: "asc" } }
+  });
+  const scopeScroll = useRef({});
+  const activeView = scopeViews[scope];
+  const { marketPage, searchTerm, sort } = activeView;
+  const updateView = patch => setScopeViews(current => ({
+    ...current,
+    [scope]: { ...current[scope], ...patch }
+  }));
+  const changeScope = nextScope => {
+    if (nextScope === scope) return;
+    scopeScroll.current[scope] = window.scrollY;
+    setScope(nextScope);
+  };
+  useLayoutEffect(() => {
+    const savedScroll = scopeScroll.current[scope];
+    if (Number.isFinite(savedScroll)) {
+      window.scrollTo({ top: savedScroll, left: 0, behavior: "instant" });
+    }
+  }, [scope]);
 
   useEffect(() => {
     let active = true;
@@ -88,7 +107,7 @@ export default function MarketsPage() {
     }));
   }, [scope, saved, registry]);
 
-  useEffect(() => { setMarketPage(1); }, [scope, searchTerm]);
+
 
   const sortedAssets = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
@@ -107,8 +126,7 @@ export default function MarketsPage() {
   }, [assets, market, searchTerm, sort]);
 
   const changeSort = key => {
-    setSort(current => ({ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }));
-    setMarketPage(1);
+    updateView({ sort: { key, direction: sort.key === key && sort.direction === "asc" ? "desc" : "asc" }, marketPage: 1 });
   };
   const sortLabel = key => sort.key === key ? (sort.direction === "asc" ? "Ascending" : "Descending") : "Sort by";
 
@@ -174,8 +192,8 @@ export default function MarketsPage() {
         <div><h2>Market watch</h2><p>{updatedAt ? "Last updated " + new Date(updatedAt).toLocaleTimeString() : "Waiting for market observations"} · Refreshes every 60 seconds</p></div>
         <div className={styles.actions}>
           <div className={styles.tabs} role="group" aria-label="Asset selection">
-            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => setScope("watchlist")}>Watchlist</button>
-            <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => setScope("all")}>Registry</button>
+            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Watchlist</button>
+            <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => changeScope("all")}>Registry</button>
           </div>
           <button type="button" className={styles.refresh} onClick={() => loadMarket(true)} disabled={refreshing || loading}>{refreshing ? "Updating…" : "Refresh ↻"}</button>
         </div>
@@ -184,7 +202,7 @@ export default function MarketsPage() {
       <div className={styles.tableTools}>
         <label className={styles.searchBox}>
           <span aria-hidden="true">⌕</span>
-          <input type="search" value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Search name, ticker or address…" aria-label="Search markets" />
+          <input type="search" value={searchTerm} onChange={event => updateView({ searchTerm: event.target.value, marketPage: 1 })} placeholder="Search name, ticker or address…" aria-label="Search markets" />
         </label>
         <span className={styles.resultCount}>{sortedAssets.length.toLocaleString()} {sortedAssets.length === 1 ? "asset" : "assets"}</span>
       </div>
@@ -226,7 +244,7 @@ export default function MarketsPage() {
           })}</tbody>
         </table>
       </div>}
-      {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={setMarketPage}/>}
+      {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={page => updateView({ marketPage: page })}/>}
       {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
       <div className={styles.footnote}>DEX pool observations are not executable quotes. Research can hand off to a contextual route for a supported asset; firm quotes and wallet-confirmed execution remain separate stages. PPC never takes custody of user funds.</div>
     </section>
