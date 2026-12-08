@@ -78,6 +78,7 @@ jobs:
             src/cloudflare-build.log
             src/cloudflare-build-files.txt
             src/.next/
+            src/.cloudflare/
             src/.vinext/
             src/.open-next/
             src/dist/
