@@ -1,5 +1,7 @@
 const INTEGER = /^[0-9]+$/;
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
+const MAX_UINT256 = (1n << 256n) - 1n;
+function validUint256(value) { const text=String(value ?? ""); return text.length <= 78 && INTEGER.test(text) && BigInt(text) > 0n && BigInt(text) <= MAX_UINT256; }
 
 function collectProviderFees(value, path = "provider", depth = 0, output = []) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 3) return output;
