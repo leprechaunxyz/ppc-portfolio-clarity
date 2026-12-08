@@ -79,7 +79,6 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         excerpt:[item.event_type,item.priority].filter(Boolean).join(" · ")
       })):[])
     ];
-    if(!evidence.length){agentAnalysisKey.current="";setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
     const contractAddress=String(searchedAsset?.address||"").toLowerCase();
     const chainId=Number(searchedAsset?.chainId);
     if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress)){
@@ -103,7 +102,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       })
     }).then(async response=>{
       const payload=await response.json().catch(()=>({}));
-      if(!response.ok&&response.status!==429)throw new Error(payload.reason||payload.error||"AI reasoning is not available.");
+      if(!response.ok&&response.status!==429&&!payload.readOnlyTools)throw new Error(payload.reason||payload.error||"AI reasoning is not available.");
       return payload;
     }).then(payload=>{
       if(controller.signal.aborted)return;
@@ -111,6 +110,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
+      else if(payload.status==="unavailable"&&payload.readOnlyTools)setAgentAnalysisStatus("Read-only issuer registry and Base DEX evidence retrieved. AI interpretation remains disabled.");
       else if(payload.status==="unavailable")setAgentAnalysisStatus((payload.reason||"AI reasoning is unavailable.")+" Deterministic evidence synthesis remains active.");
       else setAgentAnalysisStatus("AI reasoning is not enabled in this preview yet. Deterministic evidence synthesis remains active.");
     }).catch(error=>{
