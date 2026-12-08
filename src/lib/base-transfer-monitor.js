@@ -53,23 +53,6 @@ export function normalizeAlchemyAssetTransfer(transfer, expected = {}) {
   };
 }
 
-export function buildTokenTransferLogFilter({ tokenAddress, fromBlock, toBlock }) {
-  const token = String(tokenAddress || "").toLowerCase();
-  if (!ADDRESS.test(token)) throw new Error("A verified token contract address is required.");
-  if (!Number.isSafeInteger(fromBlock) || !Number.isSafeInteger(toBlock) || fromBlock < 0 || toBlock < fromBlock) {
-    throw new Error("A valid inclusive block range is required.");
-  }
-  if (toBlock - fromBlock + 1 > 10) {
-    throw new Error("Alchemy Free-tier eth_getLogs ranges cannot exceed 10 blocks.");
-  }
-  return {
-    address: token,
-    fromBlock: "0x" + fromBlock.toString(16),
-    toBlock: "0x" + toBlock.toString(16),
-    topics: [ERC20_TRANSFER_TOPIC],
-  };
-}
-
 export function buildTransferLogFilters({ tokenAddress, wallets, fromBlock, toBlock }) {
   const token = String(tokenAddress || "").toLowerCase();
   if (!ADDRESS.test(token)) throw new Error("A verified token contract address is required.");
