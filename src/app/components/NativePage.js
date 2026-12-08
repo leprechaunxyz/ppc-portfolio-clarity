@@ -87,7 +87,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       return;
     }
     const portfolio=portfolioContextEnabled?{positions:portfolioContext.positions}: {positions:[]};
-    const requestKey=[searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",JSON.stringify(portfolio),...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
+    const requestKey=[contractAddress,searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",JSON.stringify(portfolio),...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
     if(agentAnalysisKey.current===requestKey)return;
     agentAnalysisKey.current=requestKey;
     const controller=new AbortController();
