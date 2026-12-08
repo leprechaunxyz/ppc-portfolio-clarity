@@ -44,3 +44,35 @@ test("research snapshot never stores an invalid asset address", () => {
   const snapshot=createResearchSnapshot({asset:{symbol:"AAPLC",address:"not-an-address"},now:"2026-12-08T12:00:00.000Z"});
   assert.equal(snapshot.address,"");
 });
+
+
+test("snapshot persists exact registry and DEX tool evidence with retrieval provenance and valid citations", () => {
+  const snapshot = createResearchSnapshot({
+    asset: { name: "Example Corp", symbol: "EXMc", address: "0x1111111111111111111111111111111111111111" },
+    filings: [{ title: "Issuer filing", filedAt: "2026-12-08", url: "https://sec.gov/filing", description: "Primary source" }],
+    agentAnalysis: {
+      status: "complete",
+      model: "test-model",
+      evidence: [
+        { id: "F1", kind: "filing", title: "Issuer filing", publisher: "SEC EDGAR", publishedAt: "2026-12-08", url: "https://sec.gov/filing" },
+        { id: "TREG1", kind: "issuer_registry", title: "Verified registry record", publisher: "Coinbase Tokenized Stocks API", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://api.coinbase.com/v1/tokenized-stocks" },
+        { id: "TDEX1", kind: "market_observation", title: "Base DEX pool", publisher: "DexScreener", retrievedAt: "2026-12-08T17:00:00.000Z", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333" },
+      ],
+      analysis: {
+        summary: "The sources support review.",
+        whatChanged: "A verified registry record and DEX observation were retrieved.",
+        whyItMatters: "These sources add identity and market context, not an execution quote.",
+        supportingEvidenceIds: ["F1", "TREG1", "TDEX1", "UNSAVED"],
+        contraryEvidenceIds: [],
+        uncertainties: ["DEX liquidity can change."],
+        invalidationConditions: [],
+        nextStep: "investigate",
+      },
+    },
+    now: "2026-12-08T17:01:00.000Z",
+  });
+  assert.deepEqual(snapshot.evidence.map(item => item.id), ["F1", "TREG1", "TDEX1"]);
+  assert.equal(snapshot.evidence[1].retrievedAt, "2026-12-08T17:00:00.000Z");
+  assert.equal(snapshot.evidence[2].source, "DexScreener");
+  assert.deepEqual(snapshot.interpretation.supportingEvidenceIds, ["F1", "TREG1", "TDEX1"]);
+});
