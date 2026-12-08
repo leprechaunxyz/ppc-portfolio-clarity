@@ -10,7 +10,7 @@ const evidence = [
 test("builds a bounded evidence-only prompt and excludes wallet identifiers", () => {
   const prepared = buildAgentReasoningMessages({
     asset: { name: "Example Corp", symbol: "EXM", address: "0x1111111111111111111111111111111111111111", chainId: 8453 },
-    portfolio: { walletAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", positions: [{ symbol: "EXM", exposurePct: 12.5 }] },
+    portfolio: { walletAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", positions: [{ symbol: "EXM", name: "Example Corp", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", exposurePct: 12.5 }] },
     evidence,
   });
   const prompt = prepared.messages.map(message => message.content).join("\n");
@@ -18,7 +18,8 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.match(prompt, /F1/);
   assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
   assert.doesNotMatch(prompt, /12\.5/);
-  assert.match(prompt,/Optional portfolio context contains only asset symbols and names/);
+  assert.match(prompt,/Optional portfolio context contains only asset symbols, names and verified Base token contract addresses/);
+  assert.match(prompt,/0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/);
   assert.equal(prepared.evidence.length, 2);
 });
 
@@ -32,7 +33,7 @@ test("uses the free-tier model default and validates model evidence references",
         summary: "The issuer disclosed a contract update.",
         whatChanged: "A current report describes a material contract update.",
         whyItMatters: "The filing may affect the issuer outlook, but impact is not established.",
-        affectedPositions: [{ symbol: "EXM", reason: "The portfolio includes this issuer token." }],
+        affectedPositions: [{ symbol: "EXM", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", reason: "The portfolio includes this issuer token." }],
         supportingEvidenceIds: ["F1", "NOT_A_REAL_SOURCE"],
         contraryEvidenceIds: ["N1"],
         uncertainties: ["The financial effect is not quantified."],
@@ -75,14 +76,15 @@ test("does not invoke a model when evidence is empty", async () => {
   assert.equal(result.status, "insufficient_evidence");
 });
 
-test("only returns affected positions that exist in supplied portfolio context", async () => {
+test("only returns affected positions with an exact verified contract match", async () => {
   const ai = { run: async () => ({ response: JSON.stringify({
     summary: "The issuer disclosed a current report.",
     whatChanged: "A supplied filing describes a contract update.",
     whyItMatters: "The impact remains uncertain.",
     affectedPositions: [
-      { symbol: "EXM", reason: "This position is in the supplied portfolio." },
-      { symbol: "FAKE", reason: "This position was invented by the model." },
+      { symbol: "EXM", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", reason: "This exact contract is in the supplied portfolio." },
+      { symbol: "EXM", contractAddress: "0xcccccccccccccccccccccccccccccccccccccccc", reason: "This ticker-only collision is not the supplied contract." },
+      { symbol: "FAKE", contractAddress: "0xdddddddddddddddddddddddddddddddddddddddd", reason: "This position was invented by the model." },
     ],
     supportingEvidenceIds: ["F1"],
     contraryEvidenceIds: [],
@@ -92,9 +94,13 @@ test("only returns affected positions that exist in supplied portfolio context",
   }) }) };
   const result = await analyzeEvidenceWithWorkersAI({
     ai, asset: { symbol: "EXM" }, evidence,
-    portfolio: { positions: [{ symbol: "EXM", exposurePct: 8 }] },
+    portfolio: { positions: [{ symbol: "EXM", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", exposurePct: 8 }] },
   });
-  assert.deepEqual(result.analysis.affectedPositions.map(item => item.symbol), ["EXM"]);
+  assert.deepEqual(result.analysis.affectedPositions, [{
+    symbol: "EXM",
+    contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    reason: "This exact contract is in the supplied portfolio.",
+  }]);
 });
 
 test("excludes evidence without a safe HTTPS source URL from model context", () => {
