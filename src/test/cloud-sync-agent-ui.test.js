@@ -65,6 +65,9 @@ test("portfolio context is optional, time-bounded and excludes wallet/balance fi
   assert.ok(portfolio.includes("scanComplete:true"));
   assert.ok(portfolio.includes("symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)"));
   assert.ok(research.includes("age<=30*60*1000"));
+  assert.ok(research.includes("{source.id} · {source.kind}"));
+  assert.ok(research.includes("· support: {note.interpretation.supportingEvidenceIds.join"));
+  assert.ok(research.includes("· contrary: {note.interpretation.contraryEvidenceIds.join"));
   assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
   assert.ok(research.includes("No wallet address or balances are sent."));
 });
