@@ -3385,6 +3385,23 @@ html[data-theme="dark"] .sidebar>.sidebarbottom .networktag{color:#c3d0e2!import
 html[data-theme="dark"] .sidebar>.sidebarbottom .sidehint{color:#9eafc5!important}
 
 
+/* Keep the mobile command bar usable at narrow phone widths without hiding core controls. */
+@media(max-width:420px){
+  .main>.topbar{padding-inline:8px!important;gap:6px!important}
+
+  .main>.topbar>.topbrand{width:30px!important;height:30px!important;flex:0 0 30px!important;margin:0!important}
+  .main>.topbar>.topbrand .mark{width:30px!important;height:30px!important}
+  .main>.topbar>.topactions{gap:3px!important;min-width:0!important;flex:1 1 auto!important;flex-shrink:1!important}
+  .topactions .demo-mode-toggle{padding:6px 6px!important;font-size:8px!important}
+  .topactions .wallet-connect-wrap{min-width:0!important;max-width:120px!important;gap:3px!important}
+  .topactions .wallet-connect-trigger{display:block!important;max-width:80px!important;padding:7px 7px!important;font-size:9px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+  .topactions .wallet-connect-wrap>button:first-child:not(.wallet-connect-trigger){display:grid!important;place-items:center!important;flex:0 0 34px!important;width:34px!important;padding:6px 2px!important;font-size:0!important;white-space:nowrap!important}
+  .topactions .wallet-connect-wrap>button:first-child:not(.wallet-connect-trigger)::after{content:"Base";font-size:8px;line-height:1}
+  .topactions .cloudsync-trigger{display:grid!important;place-items:center!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;height:32px!important;padding:6px!important;font-size:16px!important}
+  .topactions .cloudsync-trigger span{display:none!important}
+}
+
+
 /* Mobile top bar contains only the brand and account/connect actions. */
 @media(max-width:420px){
   .main>.topbar{padding-inline:8px!important;gap:6px!important}
