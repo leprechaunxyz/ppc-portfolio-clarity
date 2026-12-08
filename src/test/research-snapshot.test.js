@@ -139,10 +139,12 @@ test("research snapshot rejects source URLs that exceed the persisted URL limit"
 
 test("snapshot bounds agent evidence before normalization and merge", () => {
   const snapshot = createResearchSnapshot({
+    filings: Array.from({ length: 4 }, (_, index) => ({ title: "SEC filing " + index, url: "https://sec.gov/" + index })),
     agentAnalysis: { status: "complete", evidence: Array.from({ length: 1000 }, (_, index) => ({ id: "T" + index, title: "Tool evidence " + index, url: "https://example.com/" + index })) },
     now: "2026-12-08T21:30:00.000Z",
   });
   assert.equal(snapshot.evidence.length, 12);
   assert.equal(snapshot.evidence[0].id, "T0");
-  assert.equal(snapshot.evidence.at(-1).id, "T11");
+  assert.equal(snapshot.evidence[7].id, "T7");
+  assert.deepEqual(snapshot.evidence.slice(8).map(item => item.id), ["F1", "F2", "F3", "F4"]);
 });
