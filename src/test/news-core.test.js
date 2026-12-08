@@ -54,7 +54,7 @@ test("rejects malformed or insecure RSS links and invalid dates", () => {
 });
 
 
-import { loadNewsDiscovery } from "../api/news.js";
+import { hasNewsDiscoveryCoverage, loadNewsDiscovery } from "../api/news.js";
 
 const rss = '<rss><channel><item><title>Issuer update</title><link>https://publisher.example/update</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
 
@@ -116,4 +116,12 @@ test("publisher discovery reports timeout/network failures without discarding in
   assert.equal(result.failures, 1);
   assert.deepEqual(result.failureCodes, ["timeout"]);
   assert.equal(result.items.length, 1);
+});
+
+
+test("news discovery availability is based on individual searches, not issuer count", () => {
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 1, searchDiagnostics: [{ status: "failed" }, { status: "success" }] }), true);
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 4, searchDiagnostics: Array.from({ length: 8 }, () => ({ status: "failed" })) }), true);
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 2, searchDiagnostics: [{ status: "failed" }, { status: "failed" }] }), false);
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 0, searchDiagnostics: [] }), false);
 });
