@@ -22,7 +22,7 @@ test("proxies a bounded research payload to the service worker without exposing 
     },
   });
   const res=responseRecorder();
-  await handler(request({asset:{symbol:"EXM"},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
+  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{id:"F1",title:"Filing",url:"https://sec.gov/example"}]}),res);
   assert.equal(res.statusCode,200);
   assert.equal(res.body.status,"complete");
   assert.equal(forwarded.url,"https://data.example/agent-analysis");
@@ -58,7 +58,19 @@ test("propagates the worker's daily quota response without attempting a paid fal
     fetchImpl:async()=>new Response(JSON.stringify({status:"quota_exhausted",mode:"deterministic_fallback"}),{status:429}),
   });
   const res=responseRecorder();
-  await handler(request({evidence:[{title:"Filing"}]}),res);
+  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{title:"Filing"}]}),res);
   assert.equal(res.statusCode,429);
   assert.equal(res.body.status,"quota_exhausted");
+});
+
+test("rejects missing or unverified Base asset identity before contacting the data worker",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{called=true;return new Response("{}",{status:200});},
+  });
+  const res=responseRecorder();
+  await handler(request({asset:{symbol:"EXM"},evidence:[{title:"Filing"}]}),res);
+  assert.equal(res.statusCode,400);
+  assert.equal(called,false);
 });
