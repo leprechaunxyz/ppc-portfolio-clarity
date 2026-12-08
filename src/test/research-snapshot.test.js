@@ -148,3 +148,17 @@ test("snapshot bounds agent evidence before normalization and merge", () => {
   assert.equal(snapshot.evidence[7].id, "T7");
   assert.deepEqual(snapshot.evidence.slice(8).map(item => item.id), ["F1", "F2", "F3", "F4"]);
 });
+
+
+test("research evidence cap interleaves SEC, publisher and monitor sources behind agent evidence", () => {
+  const snapshot = createResearchSnapshot({
+    filings: Array.from({length:4}, (_,i) => ({title:"SEC "+i,url:"https://sec.gov/"+i})),
+    items: Array.from({length:4}, (_,i) => ({title:"Publisher "+i,url:"https://publisher.example/"+i})),
+    monitoringFindings: Array.from({length:4}, (_,i) => ({title:"Monitor "+i,source_url:"https://basescan.org/tx/"+i})),
+    agentAnalysis: { evidence: Array.from({length:8}, (_,i) => ({id:"T"+i,title:"Tool "+i,url:"https://example.com/"+i})) },
+    now:"2026-12-08T22:00:00.000Z",
+  });
+  assert.deepEqual(snapshot.evidence.map(item => item.id), ["T0","T1","T2","T3","T4","T5","T6","T7","F1","N1","M1","F2"]);
+  assert.equal(snapshot.evidence.some(item => item.id === "N1"), true);
+  assert.equal(snapshot.evidence.some(item => item.id === "M1"), true);
+});
