@@ -25,21 +25,21 @@ test("scheduled monitoring has bounded Base wallet transfer scans with an explic
   assert.match(worker, /CREATE TABLE IF NOT EXISTS token_transfer_monitor_state/);
   assert.match(worker, /BASE_RPC_URL/);
   assert.match(worker, /eth_chainId/);
-  assert.match(worker, /eth_getLogs/);
-  assert.match(worker, /splitBlockRange\(fromBlock,toBlock,250\)/);
-  assert.match(worker, /maxBlocksPerRun=2500/);
-  assert.match(worker, /tokenRegistryReady/);
-  assert.match(worker, /transfer_status/);
+  assert.match(worker, /alchemy_getAssetTransfers/);
+  assert.match(worker, /const safeHead=Math.max\(0,head-1500\)/);
+  assert.match(worker, /const pageBudget=Math.max\(1,Math.min\(20/);
+  assert.match(worker, /pending_from_block/);
+  assert.match(worker, /page_key_updated_at/);
   assert.match(worker, /await ensureBaseTransferTables\(env\)/);
 });
 
 test("Base transfer alerts use verified token decimals and fail closed when decimals are unknown", () => {
-  assert.match(worker, /SELECT address,decimals FROM token_monitoring_state WHERE symbol/);
-  assert.match(worker, /const decimals=token\.decimals!==null&&token\.decimals!==undefined&&token\.decimals!==""/);
+  assert.match(worker, /SELECT address,decimals,last_checked_at FROM token_monitoring_state WHERE symbol=\? AND status='success'/);
+  assert.match(worker, /formatTokenAmount\(decoded\.amountRaw,token\.decimals!==null/);
 });
 
 test("Base transfer RPC logs are decoded against the exact token and requested block window", () => {
-  assert.match(worker, /decodeTransferLog\(log,\{tokenAddress:token\.address,fromBlock:range\.fromBlock,toBlock:range\.toBlock\}\)/);
+  assert.match(worker, /normalizeAlchemyAssetTransfer\(transfer,\{tokenAddress:token\.address,fromBlock:scanFrom,toBlock:scanTo\}\)/);
 });
 
 test("exposes Base transfer cursor and error diagnostics in wallet-scoped monitoring status", () => {
@@ -53,8 +53,8 @@ test("pauses registry and Base transfer monitoring when token pagination is inco
 });
 
 test("preserves the last successful Base transfer cursor when RPC is not configured", () => {
-  assert.ok(worker.includes("SELECT last_scanned_block FROM token_transfer_monitor_state WHERE address=?"));
-  assert.ok(worker.includes('await setTransferMonitorState(env,token.address,token.symbol,Number(state?.last_scanned_block)||0,checkedAt,"not_configured"'));
+  assert.ok(worker.includes("SELECT last_scanned_block,last_checked_at,status,pending_from_block,pending_to_block,page_key,page_key_updated_at FROM token_transfer_monitor_state WHERE address=?"));
+  assert.ok(worker.includes('await setTransferMonitorState(env,token.address,token.symbol,Number(token.state?.last_scanned_block)||0,checkedAt,"not_configured"'));
   assert.ok(worker.includes('state.status==="not_configured"||state.status==="error")&&Number(state.last_scanned_block)===0'));
 });
 
@@ -62,7 +62,7 @@ test("monitoring subscriptions persist and enforce the exact verified token cont
   assert.match(worker, /ALTER TABLE alert_subscriptions ADD COLUMN token_address TEXT/);
   assert.match(worker, /s\.token_address/);
   assert.match(worker, /token_address=COALESCE\(excluded\.token_address,alert_subscriptions\.token_address\)/);
-  assert.match(worker, /item\.tokenAddress===token\.address/);
+  assert.match(worker, /item\.tokenAddress===address/);
   assert.match(worker, /subscription\.tokenAddress&&subscription\.tokenAddress!==address/);
   assert.match(worker, /validateAssetSubscription/);
 });
