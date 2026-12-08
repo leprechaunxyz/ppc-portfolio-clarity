@@ -10,7 +10,7 @@ test("scheduled company monitoring calls the canonical production API", () => {
 });
 
 test("scheduled push notifications target the native Research route with the asset preselected", () => {
-  assert.match(worker, /url:"\\/intelligence\\?tab=research&q="/);
+  assert.match(worker, /url:"\/intelligence\?tab=research&q="/);
   assert.doesNotMatch(worker, /url:"https:\/\/ppc-portfolio-clarity\.vercel\.app\/intelligence/);
 });
 
