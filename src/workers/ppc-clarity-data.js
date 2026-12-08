@@ -116,7 +116,7 @@ async function publishScheduledAlert(env,subscription,symbol,eventKey,eventType,
  if(priority!=="Elevated review focus"&&!subscription.notifyStandard)return;
  const inserted=await env.DB.prepare("INSERT INTO alert_events(id,user_id,symbol,event_key,event_type,title,source_url,published_at,priority,created_at) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),subscription.userId,symbol,eventKey,eventType,title,sourceUrl,publishedAt,priority,createdAt).run();
  if(Number(inserted.meta?.changes||0)>0){
-  await queuePushNotifications(env,subscription.userId,eventKey,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"https://ppc-portfolio-clarity.vercel.app/intelligence?tab=research&q="+encodeURIComponent(symbol)},createdAt);
+  await queuePushNotifications(env,subscription.userId,eventKey,{title:symbol+" · "+priority,body:String(title).slice(0,180),url:"/intelligence?tab=research&q="+encodeURIComponent(symbol)},createdAt);
   await queueAlertEmail(env,subscription.userId,eventKey,symbol,String(title).slice(0,400),priority,String(sourceUrl||"").slice(0,1000),createdAt);
  }
 }
