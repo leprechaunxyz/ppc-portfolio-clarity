@@ -54,7 +54,7 @@ jobs:
 
       - name: Deploy isolated Cloudflare preview
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
-        run: npm run deploy:vinext
+        run: npm run deploy:vinext -- --force
 
       - name: Smoke-test isolated Cloudflare preview
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
