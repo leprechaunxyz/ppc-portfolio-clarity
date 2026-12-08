@@ -39,15 +39,26 @@ test("mobile landing assurance points wrap into a centered static group", () => 
 });
 
 
-test("mobile workspace launcher is inside the fixed top command bar instead of overlaying content", () => {
+test("mobile launcher is a round fixed bottom-center button outside the top bar", () => {
   const shell = read("../app/components/AppShell.js");
   const styles = read("../app/globals.css");
-  const topbar = shell.indexOf('<div className="topbar">');
+  const topbar = shell.slice(shell.indexOf('<div className="topbar">'), shell.indexOf('<div className="content"'));
   const launcher = shell.indexOf('className={`mobile-nav-fab');
-  const actions = shell.indexOf('<div className="topactions">', topbar);
-  assert.ok(launcher > topbar && launcher < actions, "launcher belongs in the mobile topbar before account controls");
-  assert.match(styles, /\.main>\.topbar>\.mobile-nav-fab\{[\s\S]*?position:relative!important[\s\S]*?flex:0 0 36px!important/);
-  assert.match(styles, /@media\(min-width:721px\)\{\.main>\.topbar>\.mobile-nav-fab\{display:none!important\}\}/);
+  const mainClose = shell.indexOf('</main>', shell.indexOf('<div className="topbar">'));
+  const backdrop = shell.indexOf('className={`mobile-nav-backdrop');
+  assert.doesNotMatch(topbar, /mobile-nav-fab/, "the top bar must not contain the hamburger");
+  assert.ok(launcher > mainClose && launcher < backdrop, "the launcher is a sibling below the main workspace");
+  assert.match(styles, /\.mobile-nav-fab\{[\s\S]*?position:fixed!important;left:50%!important;right:auto!important;top:auto!important/);
+  assert.match(styles, /bottom:calc\(18px \+ env\(safe-area-inset-bottom, 0px\)\)!important/);
+  assert.match(styles, /width:64px!important;height:64px!important;flex:0 0 64px!important/);
+});
+
+test("mobile top bar contains the logo on the left and account/connect controls on the right", () => {
+  const shell = read("../app/components/AppShell.js");
+  const topbar = shell.slice(shell.indexOf('<div className="topbar">'), shell.indexOf('<div className="content"'));
+  assert.ok(topbar.indexOf('className="topbrand"') < topbar.indexOf('className="topactions"'));
+  assert.match(topbar, /<div className="topactions"><DemoModeToggle\/><WalletConnect\/><CloudSync compact\/><\/div>/);
+  assert.doesNotMatch(topbar, /mobile-nav-fab/);
 });
 
 
