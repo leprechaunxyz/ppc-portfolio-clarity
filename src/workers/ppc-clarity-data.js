@@ -404,9 +404,13 @@ export default {
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
     const toolRun=await collectAgentReadOnlyEvidence({asset});
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
-    const verifiedContracts=new Set(toolRun.verifiedContracts||[]);
+    const verifiedAssets=new Map((toolRun.verifiedAssets||[]).map(item=>[item.address,item]));
     const verifiedPortfolio={positions:toolRun.tools.registry==="success"
-     ? portfolio.positions.filter(position=>verifiedContracts.has(position.contractAddress))
+     ? portfolio.positions.map(position=>{
+       const registryAsset=verifiedAssets.get(position.contractAddress);
+       if(!registryAsset||registryAsset.symbol!==position.symbol)return null;
+       return {symbol:registryAsset.symbol,name:registryAsset.name||position.name,contractAddress:registryAsset.address};
+      }).filter(Boolean)
      : []};
     const enrichedEvidence=[
      ...allowedEvidence.slice(0,8),
