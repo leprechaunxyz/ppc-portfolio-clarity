@@ -109,11 +109,16 @@ export function readSession(req, secret, now = Date.now()) {
 }
 
 function send(res, status, data, headers = {}) {
-  res.statusCode = status;
   res.setHeader("content-type", "application/json; charset=utf-8");
   res.setHeader("cache-control", "private, no-store, max-age=0");
   for (const [key, value] of Object.entries(headers)) res.setHeader(key, value);
-  res.end(status === 204 ? "" : JSON.stringify(data));
+  if (typeof res.status === "function") {
+    const response = res.status(status);
+    if (status === 204) return response.end();
+    if (typeof response.json === "function") return response.json(data);
+  }
+  res.statusCode = status;
+  return res.end(status === 204 ? "" : JSON.stringify(data));
 }
 
 function getWorkerConfig(env) {
