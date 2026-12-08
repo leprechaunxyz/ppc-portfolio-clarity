@@ -52,6 +52,106 @@ function marketEvidence(pair, address, retrievedAt, index) {
   };
 }
 
+
+function safeStoredMetric(value) {
+  if (typeof value !== "number" && typeof value !== "string") return "";
+  const normalized = String(value).trim();
+  if (!/^[+]?(?:\d+\.?\d*|\.\d+)(?:e[+]?\d+)?$/i.test(normalized)) return "";
+  const number = Number(normalized);
+  return Number.isFinite(number) && number > 0 ? normalized.slice(0, 80) : "";
+}
+
+function safePausedFeatures(value) {
+  try {
+    const parsed = JSON.parse(String(value || "[]"));
+    return Array.isArray(parsed)
+      ? parsed.filter(item => typeof item === "string").map(item => item.trim().slice(0, 60)).filter(Boolean).slice(0, 8)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Reads the latest scheduled monitor snapshot for one exact Base contract.
+ * It never creates tables, updates cursors, or reads wallet-scoped alert records.
+ */
+export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Date.now() } = {}) {
+  const address = String(asset.contractAddress || asset.address || "").toLowerCase();
+  if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
+    return { evidence: [], status: "skipped_invalid_asset", retrievedAt: new Date(now).toISOString() };
+  }
+  if (!db || typeof db.prepare !== "function") {
+    return { evidence: [], status: "unavailable", retrievedAt: new Date(now).toISOString() };
+  }
+
+  const retrievedAt = new Date(now).toISOString();
+  try {
+    const row = await db.prepare(
+      "SELECT address,symbol,total_supply,paused_features,nav_price,nav_updated_at,multiplier,market_price_usd,liquidity_usd,market_observed_at,last_checked_at,status,error FROM token_monitoring_state WHERE address=? LIMIT 1"
+    ).bind(address).first();
+    if (!row) return { evidence: [], status: "not_found", retrievedAt };
+
+    const checkedAt = Date.parse(String(row.last_checked_at || ""));
+    const ageMs = Number.isFinite(checkedAt) ? now - checkedAt : Number.POSITIVE_INFINITY;
+    const fresh = row.status === "success" && ageMs >= 0 && ageMs <= 2 * 60 * 60 * 1000;
+    const symbol = /^[A-Z0-9.]{1,12}$/.test(String(row.symbol || "").toUpperCase())
+      ? String(row.symbol).toUpperCase()
+      : String(asset.symbol || "ASSET").toUpperCase().slice(0, 12);
+    const checkedLabel = Number.isFinite(checkedAt) ? new Date(checkedAt).toISOString() : "unknown";
+    const ageLabel = Number.isFinite(ageMs) && ageMs >= 0 ? Math.round(ageMs / 60000) + " minutes" : "unknown";
+    const status = fresh ? "fresh" : row.status === "success" ? "stale" : "error";
+    const paused = fresh ? safePausedFeatures(row.paused_features) : [];
+    const issuerDetails = [
+      "Scheduled monitor status: " + status + ".",
+      "Last checked: " + checkedLabel + " (" + ageLabel + " ago).",
+      fresh && row.total_supply ? "Reported token supply: " + String(row.total_supply).slice(0, 80) + "." : "",
+      fresh ? "Paused features: " + (paused.length ? paused.join(", ") : "none reported") + "." : "",
+      fresh && safeStoredMetric(row.multiplier) ? "Token-to-share multiplier: " + safeStoredMetric(row.multiplier) + "." : "",
+      fresh && safeStoredMetric(row.nav_price) ? "Issuer NAV/reference value: " + safeStoredMetric(row.nav_price) + (row.nav_updated_at ? " updated at " + String(row.nav_updated_at).slice(0, 60) : "") + "; not a DEX price or executable quote." : "",
+      status === "error" && row.error ? "Latest monitor error: " + String(row.error).replace(/\s+/g, " ").slice(0, 180) + "." : "",
+      !fresh ? "Cached issuer values are omitted because the latest monitor result is not fresh and successful." : "",
+    ].filter(Boolean).join(" ");
+    const evidence = [{
+      id: "TMON1",
+      kind: "issuer_monitor_snapshot",
+      title: symbol + " scheduled issuer monitor snapshot",
+      source: "PPC scheduled Base token monitor",
+      publishedAt: "",
+      retrievedAt,
+      url: COINBASE_REGISTRY_URL,
+      excerpt: issuerDetails.slice(0, 1200),
+    }];
+
+    if (fresh) {
+      const marketPrice = safeStoredMetric(row.market_price_usd);
+      const liquidity = safeStoredMetric(row.liquidity_usd);
+      const marketObservedAt = String(row.market_observed_at || "").slice(0, 60);
+      if (marketPrice || liquidity) {
+        evidence.push({
+          id: "TMON2",
+          kind: "market_monitor_snapshot",
+          title: symbol + " scheduled Base market monitor snapshot",
+          source: "PPC scheduled monitor · DexScreener",
+          publishedAt: "",
+          retrievedAt,
+          url: "https://api.dexscreener.com/latest/dex/tokens/" + address,
+          excerpt: [
+            "Scheduled market monitor status: fresh.",
+            marketObservedAt ? "Market observation timestamp: " + marketObservedAt + "." : "",
+            marketPrice ? "Observed market USD price: $" + marketPrice + "." : "",
+            liquidity ? "Reported pool liquidity: $" + liquidity + "." : "",
+            "Cached market observations are not executable quotes.",
+          ].filter(Boolean).join(" ").slice(0, 1000),
+        });
+      }
+    }
+    return { evidence, status, retrievedAt };
+  } catch {
+    return { evidence: [], status: "unavailable", retrievedAt };
+  }
+}
+
 /**
  * Bounded, read-only agent tools:
  * 1) resolve the exact Base contract in the complete issuer registry;
