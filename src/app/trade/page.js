@@ -528,6 +528,7 @@ export default function TradePage() {
           <li>Quote aggregation: {config.quoteAggregationConfigured?"available":"no provider keys configured"}</li>
           <li>Wallet execution adapter: {config.executableProviders?.join(", ")||"none configured"}</li>
           <li>Platform and asset-specific eligibility policy: {config.eligibilityPolicyConfigured?"configured":"not configured — fail-closed"}</li>
+          <li>Person, beneficial-owner, sanctions and source/destination wallet screening: {config.counterpartyScreening?.configured?"configured":config.counterpartyScreening?.reason||"not configured — firm quotes and execution fail-closed"}</li>
           <li>Execution: user wallet confirmation required; PPC never takes custody.</li>
         </ul>
       </div>}
