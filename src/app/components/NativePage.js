@@ -19,6 +19,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [items,setItems] = useState([]);
   const [researchMeta,setResearchMeta] = useState(null);
+  const [agentAnalysis,setAgentAnalysis] = useState(null);
+  const [agentAnalysisStatus,setAgentAnalysisStatus] = useState("");
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
@@ -41,6 +43,46 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
+
+
+  useEffect(()=>{
+    if(mode!=="research")return;
+    const evidence=[
+      ...filings.slice(0,6).map((item,index)=>({
+        id:"F"+(index+1),kind:"filing",title:item.title||((item.company||item.ticker||"Issuer")+" · "+(item.form||"SEC filing")),
+        source:"SEC EDGAR",publishedAt:item.filedAt||item.filingDate||"",url:item.url||"",excerpt:item.description||""
+      })),
+      ...items.slice(0,6).map((item,index)=>({
+        id:"N"+(index+1),kind:"news",title:item.title||"Publisher item",source:item.source||item.publisher||"Publisher",
+        publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
+      }))
+    ];
+    if(!evidence.length){setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
+    const controller=new AbortController();
+    setAgentAnalysis(null);
+    setAgentAnalysisStatus("Checking whether preview AI reasoning is available…");
+    fetch("/api/agent-analysis",{
+      method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:controller.signal,
+      body:JSON.stringify({
+        asset:{name:searchedAsset?.name||searchQuery,symbol:searchedAsset?.symbol||selectedSymbol,contractAddress:searchedAsset?.address||"",chainId:Number(searchedAsset?.chainId||8453)},
+        evidence
+      })
+    }).then(async response=>{
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok&&response.status!==429)throw new Error(payload.reason||payload.error||"AI reasoning is not available.");
+      return payload;
+    }).then(payload=>{
+      if(controller.signal.aborted)return;
+      setAgentAnalysis(payload);
+      if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
+      else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
+      else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
+      else setAgentAnalysisStatus("AI reasoning is not enabled in this preview yet. Deterministic evidence synthesis remains active.");
+    }).catch(error=>{
+      if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
+    });
+    return ()=>controller.abort();
+  },[mode,items,filings,searchedAsset,searchQuery,selectedSymbol]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
@@ -314,6 +356,23 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+
+        {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
+        {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>AI-GENERATED INTERPRETATION</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||"Workers AI"}</span></div>
+          <p style={{fontSize:12,lineHeight:1.65,margin:"9px 0"}}>{agentAnalysis.analysis.summary}</p>
+          <b style={{fontSize:10}}>What changed</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whatChanged}</p>
+          <b style={{fontSize:10}}>Why it may matter</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whyItMatters}</p>
+          {agentAnalysis.analysis.affectedPositions?.length>0&&<><b style={{fontSize:10}}>Potentially affected positions</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.affectedPositions.map(item=><li key={item.symbol}>{item.symbol}: {item.reason}</li>)}</ul></>}
+          {agentAnalysis.analysis.uncertainties?.length>0&&<><b style={{fontSize:10}}>Uncertainties</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.uncertainties.map((item,index)=><li key={index}>{item}</li>)}</ul></>}
+          {agentAnalysis.analysis.invalidationConditions?.length>0&&<><b style={{fontSize:10}}>What could invalidate this interpretation</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.invalidationConditions.map((item,index)=><li key={index}>{item}</li>)}</ul></>}
+          <div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:8}}>
+            {agentAnalysis.analysis.supportingEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"s"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>Supporting: {source.title||id} ↗</a>:null;})}
+            {agentAnalysis.analysis.contraryEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"c"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--muted)"}}>Counter-evidence: {source.title||id} ↗</a>:null;})}
+          </div>
+          <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.55,margin:"10px 0 0"}}>{agentAnalysis.analysis.caveat}</p>
+        </article>}
+
         {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"var(--amber)":"var(--muted)",margin:"5px 0 12px"}}>
           Source retrieval: {researchMeta.partial?"Partial":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
           {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
