@@ -4,6 +4,7 @@ import newsHandler from "../../../api/news.js";
 import portfolioHandler from "../../../api/portfolio.js";
 import reviewsHandler from "../../../api/reviews.js";
 import tradeQuoteHandler from "../../../api/trade-quote.js";
+import agentAnalysisHandler from "../../../api/agent-analysis.js";
 import { invokeLegacyApi } from "../_legacy-adapter.js";
 
 const handlers = {
@@ -13,6 +14,7 @@ const handlers = {
   portfolio: portfolioHandler,
   reviews: reviewsHandler,
   "trade-quote": tradeQuoteHandler,
+  "agent-analysis": agentAnalysisHandler,
 };
 
 async function dispatch(request) {
