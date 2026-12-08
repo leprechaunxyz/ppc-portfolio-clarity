@@ -58,6 +58,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       }))
     ];
     if(!evidence.length){agentAnalysisKey.current="";setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
+    const contractAddress=String(searchedAsset?.address||"").toLowerCase();
+    const chainId=Number(searchedAsset?.chainId);
+    if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress)){
+      agentAnalysisKey.current="";setAgentAnalysis(null);
+      setAgentAnalysisStatus("AI interpretation requires a uniquely matched Base registry contract. Deterministic research remains available.");
+      return;
+    }
     const requestKey=[searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
     if(agentAnalysisKey.current===requestKey)return;
     agentAnalysisKey.current=requestKey;
@@ -67,7 +74,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     fetch("/api/agent-analysis",{
       method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:controller.signal,
       body:JSON.stringify({
-        asset:{name:searchedAsset?.name||searchQuery,symbol:searchedAsset?.symbol||selectedSymbol,contractAddress:searchedAsset?.address||"",chainId:Number(searchedAsset?.chainId||8453)},
+        asset:{name:searchedAsset?.name||searchQuery,symbol:searchedAsset?.symbol||selectedSymbol,contractAddress,chainId},
         evidence
       })
     }).then(async response=>{
