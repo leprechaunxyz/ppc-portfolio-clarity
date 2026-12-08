@@ -78,3 +78,8 @@ test("Unified Research workspace header and tabs inherit the active theme", () =
   assert.match(source, /background:activeTab===tab\.id\?"color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)":"transparent"/);
   assert.match(source, /color:activeTab===tab\.id\?"var\(--brand\)":"var\(--muted\)"/);
 });
+
+test("Markets partial-data warning uses theme-aware surface and status tokens", () => {
+  const source = read("../app/markets/page.js");
+  assert.match(source, /color:"var\(--amber\)",background:"var\(--surface2\)",border:"1px solid var\(--line2\)"/);
+});
