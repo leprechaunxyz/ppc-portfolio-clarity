@@ -8,6 +8,7 @@ test("research snapshot preserves source provenance, timestamps, scenarios and B
     brief:{summary:"Issuer filing changed.",freshness:"Fresh evidence",scenarios:[{label:"Base",condition:"If filing is confirmed",verify:"Open SEC record"}],limitation:"Not advice"},
     filings:[{title:"8-K filing",filedAt:"2026-12-08",url:"https://sec.gov/filing",description:"Material filing"}],
     items:[{title:"Publisher lead",publishedAt:"2026-12-07",url:"https://publisher.example/news",source:"Publisher"}],
+    monitoringFindings:[{title:"Supply changed",event_type:"Token supply change",created_at:"2026-12-08T11:00:00.000Z",source_url:"https://basescan.org/tx/1",priority:"Standard review"}],
     fetchedAt:"2026-12-08T12:00:00.000Z",partial:true,now:"2026-12-08T12:01:00.000Z",
   });
   assert.equal(snapshot.type,"research_snapshot");
@@ -15,7 +16,8 @@ test("research snapshot preserves source provenance, timestamps, scenarios and B
   assert.equal(snapshot.address,"0x1111111111111111111111111111111111111111");
   assert.equal(snapshot.partial,true);
   assert.equal(snapshot.sourceFetchedAt,"2026-12-08T12:00:00.000Z");
-  assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","N1"]);
+  assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","M1","N1"]);
+  assert.match(snapshot.evidence[1].source,/PPC Base Monitor/);
   assert.equal(snapshot.scenarios[0].label,"Base");
 });
 
