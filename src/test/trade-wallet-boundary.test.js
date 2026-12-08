@@ -59,4 +59,5 @@ test("Trade status explains that person and wallet screening blocks firm quotes 
   const trade = read("../app/trade/page.js");
   assert.match(trade, /config\.counterpartyScreening\?\.configured/);
   assert.match(trade, /firm quotes and execution fail-closed/);
+  assert.match(trade, /Trading is not enabled — compliance checks incomplete/);
 });
