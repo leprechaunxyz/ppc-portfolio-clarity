@@ -4,7 +4,7 @@ import worker from "../workers/ppc-clarity-data.js";
 
 const user = "0x2222222222222222222222222222222222222222";
 
-function makeQueueEnv(items, cadence = "immediate", credentials = true) {
+function makeQueueEnv(items, cadence = "immediate", credentials = true, preference = {}) {
   const queue = items.map(item => ({ ...item }));
   const sentDigests = [];
   const preferenceUpdates = [];
@@ -19,11 +19,14 @@ function makeQueueEnv(items, cadence = "immediate", credentials = true) {
           return { results: [] };
         },
         async first() {
-          if (sql.includes("SELECT cadence FROM alert_email_preferences")) return { cadence };
+          if (sql.includes("SELECT email,enabled,cadence FROM alert_email_preferences")) return { cadence, email: preference.email ?? "investor@example.com", enabled: preference.enabled ?? true };
           return null;
         },
         async run() {
-          if (sql.includes("UPDATE alert_email_queue SET status='sent'")) {
+          if (sql.includes("UPDATE alert_email_queue SET status='cancelled'")) {
+            const item = queue.find(row => row.id === args[1]);
+            if (item) Object.assign(item, { status: "cancelled", last_error: args[0] });
+          } else if (sql.includes("UPDATE alert_email_queue SET status='sent'")) {
             const item = queue.find(row => row.id === args[1]);
             if (item) Object.assign(item, { status: "sent", sent_at: args[0], last_error: null });
           } else if (sql.includes("UPDATE alert_email_queue SET status=?")) {
@@ -150,4 +153,31 @@ test("queued email remains untouched when the Resend provider is not configured"
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+
+test("queued email is cancelled when the user opts out before delivery", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-opt-out")], "immediate", true, { enabled: false });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; return new Response("", { status: 200 }); };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests, 0);
+    assert.equal(mock.queue[0].status, "cancelled");
+    assert.match(mock.queue[0].last_error, /disabled/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("queued email is cancelled when the saved destination changes before delivery", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-address-change")], "immediate", true, { email: "new@example.com" });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; return new Response("", { status: 200 }); };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests, 0);
+    assert.equal(mock.queue[0].status, "cancelled");
+    assert.match(mock.queue[0].last_error, /destination changed/);
+  } finally { globalThis.fetch = originalFetch; }
 });
