@@ -143,7 +143,12 @@ export default function MarketsPage() {
         const addresses = batch.map(asset => asset.address).join(",");
         const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "Market data is temporarily unavailable.");
+        if (!response.ok) {
+          const error = new Error(payload.error || "Market data is temporarily unavailable.");
+          error.code = payload.code || "UPSTREAM_UNAVAILABLE";
+          error.retryAfterSeconds = payload.retryAfterSeconds;
+          throw error;
+        }
         return payload;
       }));
       const merged = mergeMarketBatchResults(results, {}, batches);
@@ -153,7 +158,11 @@ export default function MarketsPage() {
       }
       setMarket(current => mergeMarketBatchResults(results, current, batches).market);
       setUpdatedAt(merged.fetchedAt || new Date().toISOString());
-      if (merged.failedCount) setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing.");
+      if (merged.failedCount) {
+        const limitedCount = results.filter(result => result.status === "rejected" && result.reason?.code === "UPSTREAM_RATE_LIMITED").length;
+        const rateLimitNote = limitedCount ? " " + limitedCount + " request(s) were rate-limited; retained observations keep their original freshness and are not relabelled as current." : "";
+        setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing." + rateLimitNote);
+      }
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
     } finally {
