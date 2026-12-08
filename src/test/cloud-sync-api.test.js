@@ -7,6 +7,7 @@ import {
   createSessionToken,
   readSession,
 } from "../lib/cloud-sync-api.js";
+import { invokeLegacyApi } from "../app/api/_legacy-adapter.js";
 
 const ENV = {
   PPC_DATA_WORKER_URL: "https://ppc-clarity-data.example.workers.dev",
@@ -310,4 +311,27 @@ test("private evidence reviews are saved under the authenticated account and ret
   assert.equal(forwarded.symbol, "RKT");
   assert.equal(forwarded.reviewKey, "source-sec-filing-123");
   assert.equal(forwarded.status, "challenged");
+});
+
+
+test("legacy route adapter preserves JSON bodies written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session")
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false, address: null });
+  assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  assert.match(response.headers.get("content-type") || "", /application\\/json/i);
+});
+
+test("legacy route adapter preserves empty 204 responses written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session", { method: "OPTIONS" })
+  );
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), "");
 });
