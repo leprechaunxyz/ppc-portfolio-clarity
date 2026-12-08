@@ -219,7 +219,7 @@ export default function MarketsPage() {
       </div>
       {registryError && <p className={styles.error}>{registryError}</p>}
       {error && <p className={styles.error}>{error}</p>}
-      {partialMessage && <p style={{fontSize:12,color:"#775a16",background:"#fff8e6",border:"1px solid #f1dfb4",padding:"9px 12px",borderRadius:6}} role="status">{partialMessage}</p>}
+      {partialMessage && <p style={{fontSize:12,color:"var(--amber)",background:"var(--surface2)",border:"1px solid var(--line2)",padding:"9px 12px",borderRadius:6}} role="status">{partialMessage}</p>}
       {registryLoading && scope === "all" && <div className={styles.empty}>Loading verified Base stock directory…</div>}
       {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No verified assets are available yet. Try again after the asset directory loads.</div>}
       {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
