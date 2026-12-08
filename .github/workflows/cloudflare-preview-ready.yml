@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - preview/cloudflare-workers-ready
+      - preview/cloudflare-current
   workflow_dispatch:
 
 permissions:
