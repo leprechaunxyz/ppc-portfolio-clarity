@@ -129,3 +129,9 @@ test("research snapshot rejects HTTPS source URLs containing embedded credential
   });
   assert.deepEqual(snapshot.evidence.map(item => item.title), ["Public source"]);
 });
+
+
+test("research snapshot rejects source URLs that exceed the persisted URL limit", () => {
+  const snapshot = createResearchSnapshot({ filings: [{ title: "Oversized URL", url: "https://sec.gov/" + "a".repeat(600) }], now: "2026-12-08T21:00:00.000Z" });
+  assert.equal(snapshot.evidence.length, 0);
+});
