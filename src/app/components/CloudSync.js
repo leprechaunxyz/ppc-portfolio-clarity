@@ -67,7 +67,9 @@ export default function CloudSync({ compact = false }) {
       (target||panelRef.current)?.focus?.({preventScroll:true});
     });
     const focusableSelector='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const walletModalOpen=()=>[...document.querySelectorAll("w3m-modal,appkit-modal,[data-appkit-modal]")].some(element=>element.getClientRects().length>0&&getComputedStyle(element).visibility!=="hidden");
     const onKeyDown=event=>{
+      if(walletModalOpen())return;
       if(event.key==="Escape"){
         event.preventDefault();
         if(consentRef.current)setConsent(false);else setExpanded(false);
