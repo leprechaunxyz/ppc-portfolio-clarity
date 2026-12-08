@@ -147,7 +147,7 @@ test("deduplicates evidence identifiers before constructing the model prompt", (
 test("enforces the serialized prompt character budget with oversized evidence and portfolio context",()=>{
   const prepared=buildAgentReasoningMessages({
     asset:{name:"Example Corp",symbol:"EXM",contractAddress:"0x1111111111111111111111111111111111111111",chainId:8453},
-    portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),exposurePct:index+0.5}))},
+    portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),contractAddress:"0x"+String(index+1).padStart(40,"0"),exposurePct:index+0.5}))},
     evidence:Array.from({length:12},(_,index)=>({id:"E"+index,kind:"filing",title:"Long filing title ".repeat(20),publisher:"Long publisher ".repeat(10),publishedAt:"2026-12-08T10:00:00.000Z",url:"https://www.sec.gov/"+"x".repeat(500),excerpt:"Material disclosure ".repeat(100)})),
   });
   const serializedText=prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\n\n".length);
