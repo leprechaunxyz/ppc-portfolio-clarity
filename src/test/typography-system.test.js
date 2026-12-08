@@ -61,3 +61,12 @@ test("Research status badges and destructive controls use theme-aware colors", (
   assert.match(source, /background:"var\(--surface2\)",color:"var\(--red\)",borderColor:"var\(--line2\)"/);
   assert.doesNotMatch(source, /background:"#fff1f1"/);
 });
+
+test("Cloud Sync panels, inputs, status badges and consent dialog use theme tokens", () => {
+  const source = read("../app/components/CloudSync.js");
+  assert.match(source, /background:"var\(--surface\)"/);
+  assert.match(source, /border:"1px solid var\(--line\)"/);
+  assert.match(source, /const muted=\{color:"var\(--muted\)"/);
+  assert.match(source, /item\.status==="success"\?"var\(--positive, #16805d\)":"var\(--amber\)"/);
+  assert.doesNotMatch(source, /background:"#ffffff"/);
+});
