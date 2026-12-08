@@ -361,3 +361,39 @@ test("logout rejects cross-origin requests and only accepts POST", async () => {
   assert.equal(wrongMethod.statusCode, 405);
   assert.equal(wrongMethod.headers["set-cookie"], undefined);
 });
+
+
+test("asset alert subscriptions forward exact contract identity and remain wallet scoped", async () => {
+  const owner = Wallet.createRandom();
+  const other = Wallet.createRandom();
+  const tokenAddress = "0x1111111111111111111111111111111111111111";
+  const cookie = "ppc_session=" + createSessionToken(owner.address, ENV.PPC_AUTH_SECRET);
+  const calls = [];
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return jsonResponse({ ok: true, symbol: "AAPL", enabled: options.method === "POST", minPriority: "all", tokenAddress });
+    },
+  });
+
+  const enable = mockResponse();
+  await handler(request("POST", "/api/reviews?action=alerts", {
+    address: other.address, symbol: "AAPL", tokenAddress, enabled: true, minPriority: "all",
+  }, cookie), enable);
+  assert.equal(enable.statusCode, 200);
+  assert.equal(calls[0].url, ENV.PPC_DATA_WORKER_URL + "/alerts");
+  assert.deepEqual(JSON.parse(calls[0].options.body), {
+    address: owner.address.toLowerCase(), symbol: "AAPL", tokenAddress, enabled: true, minPriority: "all",
+  });
+
+  const disable = mockResponse();
+  await handler(request("DELETE", "/api/reviews?action=alerts", {
+    address: other.address, symbol: "AAPL", tokenAddress,
+  }, cookie), disable);
+  assert.equal(disable.statusCode, 200);
+  assert.equal(calls[1].options.method, "DELETE");
+  assert.deepEqual(JSON.parse(calls[1].options.body), {
+    address: owner.address.toLowerCase(), symbol: "AAPL", tokenAddress,
+  });
+});
