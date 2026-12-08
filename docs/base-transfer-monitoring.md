@@ -23,20 +23,14 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 
 - The first configured run records the current Base block as a baseline and does not backfill historical transfers. This avoids sending an unexpected historical alert flood.
 - Subsequent runs scan from the last completed block plus one.
-- Alchemy Free permits at most 10 blocks per `eth_getLogs` request on Base. The scanner therefore uses inclusive 10-block windows and rejects wider filters before sending them.
-- Each window uses one token-contract-wide Transfer filter (contract address plus the ERC-20 Transfer event signature). The Worker filters decoded logs against the exact subscribed wallet set locally, avoiding separate sender/receiver requests and wallet-batch multiplication.
-- The preview data Worker must run on a one-minute Cron (`* * * * *`). The scheduled handler performs news and token-registry refreshes only at UTC minute 0; intervening invocations run the transfer scanner only.
-- The scanner has a global budget of at most 9 `eth_getLogs` calls per minute (7 during the hourly refresh), distributed fairly across the oldest transfer cursors. It scans only up to the available budget and persists the cursor after each fully processed 10-block range.
-- At steady state, one actively monitored token needs roughly 3 log requests per minute on Base (about 30 blocks/minute). Alchemy documents 60 CUs per `eth_getLogs` call; that is approximately 7.8M CUs/month for one token at steady state. The 9-call global ceiling is a hard upper bound of approximately 23.3M CUs/month if continuously saturated, leaving limited room within the 30M Free allocation for other Alchemy calls. The scanner does not intentionally consume that ceiling when there is no backlog.
-- With more than three continuously active token contracts, the Free-tier request budget may not keep every cursor at the chain head; the oldest cursors receive priority and any lag remains visible as `catching_up`. Do not silently widen ranges or advance a cursor past an incomplete scan.
-- On RPC failure, the cursor remains at the last fully processed range and the same range is retried; alert insertion is idempotent.
-
-## Alert semantics
-
-- Alerts identify an ERC-20 transfer event and link to its Base transaction on Basescan.
-- A transfer event is not labelled as a buy or sell. It may represent a transfer, mint, burn, bridge leg or DEX route leg.
-- Token amounts are formatted using verified registry decimals when available; otherwise the alert explicitly reports base units.
-- Transfer monitoring is separate from issuer NAV, DEX price/liquidity observations and executable quotes.
+- The Alchemy Free-tier Base `eth_getLogs` range is limited to 10 blocks, so the monitor uses Alchemy's Base-supported `alchemy_getAssetTransfers` endpoint instead. The Transfers API is included in Alchemy Free and is documented at 120 compute units (CUs) per request.
+- Each query is scoped to one exact verified token contract using `contractAddresses` and `category: ["erc20"]`; the Worker filters the returned transfer records against the exact subscribed wallet set before creating wallet-scoped alerts. Zero-value ERC-20 transfers are retained.
+- Transfers API pages contain at most 1,000 records. The Worker persists the pending block range and Alchemy `pageKey` in D1, then resumes pagination on the next invocation. Alchemy documents a 10-minute page-key TTL; the Worker restarts the uncommitted range from its last committed cursor if a saved key is older than eight minutes.
+- The preview data Worker must run on a five-minute Cron (`*/5 * * * *`). News and token-registry refreshes remain hourly at UTC minute 0; intervening invocations run the transfer scanner only.
+- The scanner waits 1,500 Base blocks (five minutes at the current five-block-per-second canonical cadence) before querying, to allow the Transfers API indexer time to catch up. Each token scan window is capped at 3,000 blocks per invocation, so it can recover from a short backlog.
+- The global pagination budget is at most 20 Transfers API page requests per five-minute invocation (15 during the hourly refresh). The oldest cursors receive priority. Alchemy documents 120 CUs per page request: the hard ceiling, if continuously saturated, is approximately 20.7M CUs/month, below the Free allocation of 30M CUs/month. A token returning one page per invocation uses approximately 1.04M CUs/month. Actual usage should be lower when there is no backlog.
+- The cursor advances only after every page for the requested range has been processed. A pending page key never advances the cursor. If a page fails or expires, the cursor remains at the last completed range and the same range is retried; alert insertion is idempotent.
+- Transfer API results are an indexed data product, not raw node logs. The five-minute indexing buffer is a conservative operational safeguard, not a published completeness SLA; live acceptance must confirm that delayed ranges return complete data before this monitor is treated as production-grade.
 
 ## Acceptance still required
 
@@ -77,10 +71,10 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - No manual scan, secret change, D1 write, Worker deployment or production action was performed.
 
 
-## Alchemy Free-tier scheduling change — source prepared, preview activation pending
+## Alchemy Free-tier Transfers API migration — source prepared, preview activation pending
 
-- The data Worker source now supports one-minute scheduled invocations, while retaining hourly-only news and token-registry refreshes at UTC minute 0.
-- The current preview data Worker schedule remains `0 * * * *` until the preview-only schedule update and Worker redeployment are approved and applied.
-- The scanner source enforces the Alchemy 10-block maximum and a global nine-request-per-minute ceiling. It uses one token-wide Transfer filter per range and checks exact wallet membership before creating alerts.
-- Source-level tests cover the 10-block filter boundary. Live acceptance still requires activating the one-minute preview Cron and deploying this source to `ppc-clarity-data-preview`, then observing cursor advancement without duplicate alerts.
+- The data Worker source now uses Base-supported `alchemy_getAssetTransfers` with exact contract filtering, wallet-local matching, 1,000-record pages, and persisted page-key pagination.
+- The target preview Cron is `*/5 * * * *`; news and token-registry refreshes remain hourly at UTC minute 0. The current preview data Worker schedule remains `0 * * * *` until the preview-only schedule update and Worker redeployment are approved and applied.
+- The scanner uses a 1,500-block indexing buffer, 3,000-block per-token range cap, and a global page budget of 20 requests per five-minute run (15 during the hourly refresh). Page keys older than eight minutes are discarded and the uncommitted range is safely retried from the committed cursor.
+- Source-level tests cover Alchemy transfer normalization, exact contract/range validation, raw integer amounts and pagination-related bounds. Live acceptance still requires activating the five-minute preview Cron and deploying this source to `ppc-clarity-data-preview`, then observing cursor progression, provider indexer completeness, and duplicate-alert idempotency.
 - Production Worker, production Cron, and production RPC configuration remain untouched.
