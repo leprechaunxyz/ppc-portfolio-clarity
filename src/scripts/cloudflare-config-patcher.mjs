@@ -21,7 +21,7 @@ export function patchCloudflareConfig(input) {
 
   const fetchFlag = "global_fetch_strictly_public";
   if (!source.includes(fetchFlag)) {
-    const flagsPattern = /(^[ \t]*compatibilityFlags:\s*\[)([^\]]*)(\],?)/m;
+    const flagsPattern = /(^[ \\t]*compatibilityFlags:\\s*\\[)([\\s\\S]*?)(\\],?)/m;
     const flagsMatch = source.match(flagsPattern);
 
     if (flagsMatch) {
