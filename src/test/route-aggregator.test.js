@@ -203,9 +203,9 @@ test("trade route comparison discloses unavailable cross-provider price impact i
 });
 
 test("trade route valuation identifies issuer NAV as a reference, not a DEX market price",()=>{
-  const api=readFileSync(new URL("../api/trade-quote.js",import.meta.url),"utf8");
+  const economics=readFileSync(new URL("../lib/route-aggregator.js",import.meta.url),"utf8");
   const ui=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
-  assert.match(api,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
+  assert.match(economics,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
   assert.match(ui,/Issuer NAV × multiplier is a valuation reference, not a DEX market price or guaranteed execution value/);
 });
 
