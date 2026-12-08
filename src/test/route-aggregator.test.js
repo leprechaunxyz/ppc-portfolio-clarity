@@ -300,3 +300,38 @@ test("rejects oversized provider and oracle numeric strings before BigInt conver
   assert.equal(oracle.netOutputComparable,false);
   assert.match(oracle.netOutputReason,/fresh Chainlink ETH\\/USD reference is unavailable/);
 });
+
+
+test("does not claim comparable net output when gas or oracle prices are zero", () => {
+  const gasZero = {
+    providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    estimatedGasUsd:"0",
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+      buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+      estimatedGasUsd:"0",
+    }),
+  };
+  const gasResult = applyNetOutputEconomics(gasZero, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+  });
+  assert.equal(gasResult.netOutputComparable,false);
+  assert.match(gasResult.netOutputReason,/positive, valid network gas cost/);
+
+  const oracleResult = applyNetOutputEconomics({
+    providerId:"0x", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"0x", sellToken, buyToken, buyAmount:"200000000000000000",
+      minBuyAmount:"198000000000000000", totalNetworkFeeWei:"180000000",
+    }),
+  }, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+    ethUsd:{answer:"0",decimals:8},
+  });
+  assert.equal(oracleResult.netOutputComparable,false);
+  assert.match(oracleResult.netOutputReason,/fresh Chainlink ETH\\/USD reference is unavailable/);
+});
