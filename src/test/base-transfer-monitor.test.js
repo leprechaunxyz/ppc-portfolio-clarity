@@ -4,6 +4,7 @@ import {
   BASE_CHAIN_ID,
   ERC20_TRANSFER_TOPIC,
   buildTransferLogFilters,
+  buildTokenTransferLogFilter,
   decodeTransferLog,
   formatTokenAmount,
   normalizeWalletTopic,
@@ -114,4 +115,23 @@ test("does not echo non-JSON RPC error bodies", async () => {
   const { formatBaseRpcHttpError } = await import("../lib/base-transfer-monitor.js");
   const error = formatBaseRpcHttpError("eth_getLogs", 400, "sensitive raw response");
   assert.equal(error, "Base RPC eth_getLogs returned HTTP 400");
+});
+
+
+test("builds a single token-wide Transfer filter for an Alchemy Free-tier range", () => {
+  const filter = buildTokenTransferLogFilter({ tokenAddress: token, fromBlock: 100, toBlock: 109 });
+  assert.deepEqual(filter, {
+    address: token,
+    fromBlock: "0x64",
+    toBlock: "0x6d",
+    topics: [ERC20_TRANSFER_TOPIC],
+  });
+  assert.throws(
+    () => buildTokenTransferLogFilter({ tokenAddress: token, fromBlock: 100, toBlock: 110 }),
+    /cannot exceed 10 blocks/,
+  );
+  assert.throws(
+    () => buildTokenTransferLogFilter({ tokenAddress: "invalid", fromBlock: 100, toBlock: 109 }),
+    /verified token contract/,
+  );
 });
