@@ -114,7 +114,7 @@ export function applyNetOutputEconomics(quote,reference) {
   let outputDecimals=Number(reference?.outputDecimals);
   if(String(quote.buyToken).toLowerCase()===String(reference?.assetAddress||"").toLowerCase()){
     const nav=decimalToScaled(reference?.assetNavPrice,18);
-    const multiplier=decimalToScaled(reference?.assetMultiplier??"1",18);
+    const multiplier=decimalToScaled(reference?.assetMultiplier,18);
     const updated=Date.parse(reference?.assetNavUpdatedAt||"");
     const age=Date.now()-updated;
     if(nav===null||multiplier===null||nav<=0n||multiplier<=0n||!Number.isFinite(updated)||age<0||age>86400000)return unavailable("The issuer NAV reference is missing or older than 24 hours.");
