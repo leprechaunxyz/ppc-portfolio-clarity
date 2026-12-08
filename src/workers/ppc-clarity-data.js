@@ -364,9 +364,9 @@ export default {
      name:String(d.asset?.name||"").slice(0,100),
      symbol:String(d.asset?.symbol||"").slice(0,20),
      contractAddress:String(d.asset?.contractAddress||"").slice(0,42),
-     chainId:Number(d.asset?.chainId||8453)
+     chainId:Number(d.asset?.chainId)
     };
-    if(asset.chainId!==8453)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Only Base asset context is supported"},400);
+    if(!Number.isInteger(asset.chainId)||asset.chainId!==8453)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Only explicit Base asset context is supported"},400);
     const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
     if(!evidence.length)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
     const allowedEvidence=evidence.map(item=>({
