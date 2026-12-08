@@ -12,6 +12,12 @@ test("Markets keeps independent pagination, search and sorting state for Registr
   assert.doesNotMatch(markets, /setMarketPage\(1\);\s*\}, \[scope, searchTerm\]\)/);
 });
 
+test("Markets refreshes changed scopes without collapsing the already-rendered table", () => {
+  assert.match(markets, /const marketHasLoaded = useRef\(false\)/);
+  assert.match(markets, /if \(isRefresh \|\| marketHasLoaded\.current\) setRefreshing\(true\); else setLoading\(true\)/);
+  assert.match(markets, /marketHasLoaded\.current = true/);
+});
+
 test("Markets restores each scope's previous window scroll position after switching tabs", () => {
   assert.match(markets, /const scopeScroll = useRef\(\{\}\)/);
   assert.match(markets, /scopeScroll\.current\[scope\] = window\.scrollY/);
