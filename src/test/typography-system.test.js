@@ -45,3 +45,11 @@ test("Trade status, route-selection and warning surfaces use theme-aware colors"
   assert.match(source, /color:"var\(--amber\)"/);
   assert.doesNotMatch(source, /background:"#[fF]{3,6}"/);
 });
+
+test("Research and Evidence primary surfaces inherit active theme tokens", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.match(source, /const panel=\{background:"var\(--surface\)",border:"1px solid var\(--line\)"/);
+  assert.match(source, /const field=\{width:"100%",background:"var\(--surface2\)",border:"1px solid var\(--line2\)",color:"var\(--text\)"/);
+  assert.match(source, /background:"var\(--surface2\)"/);
+  assert.doesNotMatch(source, /const panel=\{background:"#ffffff"/);
+});
