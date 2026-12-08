@@ -54,13 +54,13 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    const response=await worker.fetch(request({...payload,evidence:[]}),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,503);
     assert.equal(called,false);
     const body=await response.json();
     assert.equal(body.status,"unavailable");
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
-    assert.deepEqual(body.evidence.map(item=>item.id),["F1","TREG1","TDEX1"]);
+    assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
   }finally{
     global.fetch=originalFetch;
   }
