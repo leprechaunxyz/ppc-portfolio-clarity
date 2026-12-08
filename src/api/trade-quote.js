@@ -12,6 +12,7 @@ const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
+const ISSUER_NAV_DISCLOSURE = "issuer NAV × multiplier is a valuation reference, not a DEX market price";
 
 function policyStatus() {
   const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
@@ -116,7 +117,7 @@ export default async function handler(req, res) {
       const netComparable=quotes.length>0&&quotes.every(item=>item.routeEconomics?.netOutputComparable===true);
       sourceCoverage.comparisonBasis=buildRouteComparisonBasis({netComparable,coverageComplete:sourceCoverage.complete});
       if (!quotes.length) return res.status(502).json({error:"No configured liquidity provider returned a valid Base quote.",sourceCoverage});
-      return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},executionProvider:"0x",bestExecutionClaim:false});
+      return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},valuationDisclosure:ISSUER_NAV_DISCLOSURE,executionProvider:"0x",bestExecutionClaim:false});
     }
 
     const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker, slippagePpm: "10000" });
