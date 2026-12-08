@@ -110,6 +110,13 @@ test("net output subtracts gas only with fresh reference pricing and verified fe
   assert.match(stale.netOutputReason,/older than 24 hours/);
 });
 
+test("does not rank tokenized-stock net output when issuer multiplier is missing",()=>{
+  const quote={providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08",routeEconomics:normalizeRouteEconomics({providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08"})};
+  const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:null,assetNavUpdatedAt:new Date().toISOString(),outputDecimals:18});
+  assert.equal(result.netOutputComparable,false);
+  assert.match(result.netOutputReason,/NAV reference is missing/);
+});
+
 test("does not double-count provider fees when fee inclusion semantics are unknown",()=>{
   const quote={...payload,providerId:"0x",routeEconomics:normalizeRouteEconomics({...payload,providerId:"0x",fees:{integratorFee:{amount:"1",token:buyToken}}})};
   const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"1",assetNavUpdatedAt:new Date().toISOString(),assetDecimals:18,outputDecimals:18,ethUsd:{answer:"300000000000",decimals:8}});
