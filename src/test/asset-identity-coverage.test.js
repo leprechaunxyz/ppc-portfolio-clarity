@@ -47,3 +47,10 @@ test("nested Research and Evidence rows retain asset identity beside source mate
   assert.match(source, /item\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:item\.symbol\}\)\}/);
   assert.match(source, /review\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:review\.symbol\}\)\}/);
 });
+
+
+test("Evidence news leads and the selected evidence review retain the associated asset identity", () => {
+  const source = readFileSync(new URL("../app/components/NativePage.js", import.meta.url), "utf8");
+  assert.match(source, /item\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:item\.symbol\}\)\} symbol=\{item\.symbol\} logoUrl=\{logoFor\(\{symbol:item\.symbol\}\)\} size=\{26\}\/>/);
+  assert.match(source, /reviewSource\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:reviewSource\.symbol\}\)\} symbol=\{reviewSource\.symbol\} logoUrl=\{logoFor\(\{symbol:reviewSource\.symbol\}\)\} size=\{26\}\/>/);
+});
