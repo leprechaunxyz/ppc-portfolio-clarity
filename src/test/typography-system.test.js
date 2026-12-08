@@ -101,3 +101,17 @@ test("Portfolio enrollment notices, demo banners and contextual trade actions in
   assert.match(source, /color:"var\(--brand\)".*Buy/s);
   assert.doesNotMatch(source, /background:"#(?:fff|ffffff|edf4ff)"/);
 });
+
+test("Overview and Portfolio CSS modules use shared theme tokens for page surfaces and controls", () => {
+  const overview = read("../app/overview/overview.module.css");
+  const portfolio = read("../app/portfolio/portfolio.module.css");
+  for (const source of [overview, portfolio]) {
+    assert.match(source, /\.page\{[^}]*background:var\(--bg\);color:var\(--text\)/);
+    assert.match(source, /background:var\(--surface\)/);
+    assert.match(source, /border[^:]*:1px solid var\(--line\)/);
+    assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b/);
+    assert.doesNotMatch(source, /var\(--surface\)[0-9a-f]{2,}/i);
+  }
+  assert.match(overview, /color:var\(--brand-contrast, #fff\)/);
+  assert.match(portfolio, /color:var\(--brand-contrast, #fff\)/);
+});
