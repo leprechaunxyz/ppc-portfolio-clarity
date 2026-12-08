@@ -247,3 +247,21 @@ test("issuer NAV disclosure is returned and rendered only for stock-output quote
   assert.match(api, /valuationDisclosure:quotes\.some\(item=>item\.buyToken===assetAddress\)\?ISSUER_NAV_DISCLOSURE:null/);
   assert.match(ui, /quote\.valuationDisclosure&&<p/);
 });
+
+
+test("rejects Uniswap token amounts above the EVM uint256 maximum", () => {
+  const oversized = ((1n << 256n)).toString();
+  assert.throws(() => normalizeUniswapIndicativeQuote({
+    ...payload,
+    quote: { ...payload.quote, output: { ...payload.quote.output, amount: oversized } }
+  }, request), /valid input, output and minimum-output amounts/);
+});
+
+test("route comparison ignores provider outputs outside uint256", () => {
+  const oversized = ((1n << 256n)).toString();
+  const routes = compareIndicativeRoutes([
+    { provider:"valid", quoteType:"indicative", chainId:8453, sellToken, buyToken, sellAmount:"100", buyAmount:"120", minBuyAmount:"118" },
+    { provider:"oversized", quoteType:"indicative", chainId:8453, sellToken, buyToken, sellAmount:"100", buyAmount:oversized, minBuyAmount:"119" }
+  ]);
+  assert.deepEqual(routes.map(item => item.provider), ["valid"]);
+});
