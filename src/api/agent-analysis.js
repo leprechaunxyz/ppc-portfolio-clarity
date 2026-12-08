@@ -21,12 +21,15 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  const body=req.body&&typeof req.body==="object"?req.body:{};
  const evidence=Array.isArray(body.evidence)?body.evidence.slice(0,12):[];
  if(!evidence.length)return res.status(200).json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
+ const chainId=Number(body.asset?.chainId);
+ const contractAddress=String(body.asset?.contractAddress||"").toLowerCase();
+ if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress))return res.status(400).json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"});
  const payload={
   asset:{
    name:String(body.asset?.name||"").slice(0,100),
    symbol:String(body.asset?.symbol||"").slice(0,20),
-   contractAddress:String(body.asset?.contractAddress||"").slice(0,42),
-   chainId:Number(body.asset?.chainId||8453)
+   contractAddress,
+   chainId:Number(body.asset?.chainId)
   },
   evidence:evidence.map((item,index)=>({
    id:String(item?.id||"E"+(index+1)).slice(0,40),
