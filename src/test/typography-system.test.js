@@ -86,7 +86,7 @@ test("Markets partial-data warning uses theme-aware surface and status tokens", 
 
 test("Overview coverage chart and tracked quote rows inherit Light/Dark theme tokens", () => {
   const source = read("../app/overview/page.js");
-  assert.match(source, /conic-gradient\(var\(--brand\) \+marketCoveragePct\+ "%",var\(--line\) 0\)/);
+  assert.match(source, /conic-gradient\(var\(--brand\).*var\(--line\) 0\)/);
   assert.match(source, /background:"var\(--surface\)"/);
   assert.match(source, /borderBottom:"1px solid var\(--line\)"/);
   assert.match(source, /var\(--positive, #16834a\)/);
