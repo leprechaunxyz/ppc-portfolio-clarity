@@ -117,3 +117,27 @@ test("enforces the serialized prompt character budget with oversized evidence an
   assert.equal(prepared.evidence.length,serialized.evidence.length);
   assert.ok(prepared.evidence.length<=12);
 });
+
+
+test("preserves retrieval timestamps separately from source publication dates", async () => {
+  const retrievedAt = "2026-12-08T17:00:00.000Z";
+  const toolEvidence = [{ id: "TREG1", kind: "issuer_registry", title: "Verified registry record", source: "Coinbase Tokenized Stocks API", retrievedAt, url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Registry metadata." }];
+  const prepared = buildAgentReasoningMessages({ evidence: toolEvidence });
+  const context = JSON.parse(prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\\n\\n".length));
+  assert.equal(context.evidence[0].publishedAt, "");
+  assert.equal(context.evidence[0].retrievedAt, retrievedAt);
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai: { run: async () => ({ response: JSON.stringify({
+      summary: "A registry record was retrieved.",
+      whatChanged: "The exact contract record is available.",
+      whyItMatters: "It establishes registry identity, not an executable price.",
+      supportingEvidenceIds: ["TREG1"],
+      contraryEvidenceIds: [],
+      uncertainties: [],
+      invalidationConditions: [],
+      nextStep: "investigate",
+    }) }) },
+    evidence: toolEvidence,
+  });
+  assert.equal(result.evidence[0].retrievedAt, retrievedAt);
+});
