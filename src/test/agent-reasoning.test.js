@@ -18,6 +18,7 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.match(prompt, /F1/);
   assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
   assert.doesNotMatch(prompt, /12\.5/);
+  assert.match(prompt, /"contractAddress":"0x1111111111111111111111111111111111111111"/);
   assert.match(prompt,/Optional portfolio context contains only exact registry-verified Base contract addresses/);
   assert.equal(prepared.evidence.length, 2);
 });
@@ -82,7 +83,8 @@ test("only returns affected positions that exist in supplied portfolio context",
     whyItMatters: "The impact remains uncertain.",
     affectedPositions: [
       { symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", reason: "This position is in the supplied portfolio." },
-      { symbol: "FAKE", reason: "This position was invented by the model." },
+      { symbol: "EXM", contractAddress: "0x2222222222222222222222222222222222222222", reason: "This ticker belongs to a different contract." },
+      { symbol: "FAKE", contractAddress: "0x3333333333333333333333333333333333333333", reason: "This position was invented by the model." },
     ],
     supportingEvidenceIds: ["F1"],
     contraryEvidenceIds: [],
