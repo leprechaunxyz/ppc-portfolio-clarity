@@ -13,12 +13,12 @@ PPC already has deterministic research synthesis, SEC/news evidence classificati
 ## Implementation in this branch
 
 - `src/lib/agent-reasoning.js`: optional Workers AI adapter, bounded evidence compaction, HTML stripping, prompt-injection resistance instructions, wallet-address exclusion, structured JSON validation, evidence-ID constrained citations, and deterministic fallback.
-- `src/workers/ppc-clarity-data.js`: authenticated `POST /agent-analysis` endpoint. It requires the existing service secret, requires `PPC_AI_ENABLED=true` and an `AI` binding, rejects non-Base context, and enforces a shared maximum of three AI requests per UTC day using a small D1 usage counter. The limit is capped at three even if a higher environment value is supplied.
+- `src/workers/ppc-clarity-data.js`: authenticated `POST /agent-analysis` endpoint. It requires the existing service secret and rejects non-Base context. With AI disabled, it still returns bounded read-only issuer-registry and Base DEX evidence without reserving AI quota or invoking a model. Only when `PPC_AI_ENABLED=true` and an `AI` binding are present does it enforce the shared maximum of three AI requests per UTC day and invoke Workers AI. The limit is capped at three even if a higher environment value is supplied.
 - `src/api/agent-analysis.js` and the App Router API dispatcher: server-side proxy from Research to the data Worker. The service credential never reaches the browser.
 - `src/app/components/NativePage.js`: Research requests optional AI interpretation after SEC/news retrieval and displays the result separately from deterministic evidence synthesis, with source links, uncertainties and invalidation conditions.
 - Tests cover prompt privacy, evidence citation filtering, malformed output fallback, API proxy origin/service-secret handling, AI disabled-by-default behaviour, daily budget enforcement and Worker response validation.
 
-The model is not enabled by this source change. The endpoint is fail-closed until the data Worker has an AI binding and `PPC_AI_ENABLED=true`. The mocked binding tests validate the contract, not live inference.
+The model is not enabled by this source change. The read-only tools can return source-linked evidence with AI disabled; LLM interpretation remains fail-closed until the data Worker has an AI binding and `PPC_AI_ENABLED=true`. The mocked binding tests validate the contract and read-only tool sequence, not live inference.
 
 ## Current scope versus the full agent goal
 
