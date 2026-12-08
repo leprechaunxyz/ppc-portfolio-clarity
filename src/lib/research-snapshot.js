@@ -27,7 +27,7 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
   ].filter(item => item.title && item.url).slice(0, 12);
   const modelEvidence = Array.isArray(agentAnalysis?.evidence) ? agentAnalysis.evidence : [];
   const localEvidenceById = new Map(evidence.map(item => [item.id, item]));
-  const persistedEvidence = [...modelEvidence.slice(0, 12), ...evidence].map(item => {
+  const persistedEvidence = [...modelEvidence.slice(0, 8), ...evidence].map(item => {
     const id = clean(item.id, 40);
     const local = localEvidenceById.get(id);
     if (local) return local;
