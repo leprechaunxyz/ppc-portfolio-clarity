@@ -10,6 +10,49 @@ export function normalizeWalletTopic(address) {
   return "0x" + normalized.slice(2).padStart(64, "0");
 }
 
+export function normalizeAlchemyAssetTransfer(transfer, expected = {}) {
+  const transactionHash = String(transfer?.hash || "").toLowerCase();
+  const uniqueId = String(transfer?.uniqueId || "");
+  const match = uniqueId.match(/^(0x[a-f0-9]{64}):log:(\d+)$/i);
+  const address = String(transfer?.rawContract?.address || "").toLowerCase();
+  const from = String(transfer?.from || "").toLowerCase();
+  const to = String(transfer?.to || "").toLowerCase();
+  const rawValue = String(transfer?.rawContract?.value || "");
+  const blockValue = String(transfer?.blockNum || "");
+  if (String(transfer?.category || "").toLowerCase() !== "erc20" ||
+      !/^0x[a-f0-9]{64}$/i.test(transactionHash) || !match ||
+      match[1].toLowerCase() !== transactionHash ||
+      !ADDRESS.test(address) || !ADDRESS.test(from) || !ADDRESS.test(to) ||
+      !/^0x[0-9a-f]+$/i.test(rawValue) || !/^0x[0-9a-f]+$/i.test(blockValue)) {
+    throw new Error("Malformed Alchemy ERC-20 transfer record.");
+  }
+  const amount = BigInt(rawValue);
+  const blockNumber = Number(BigInt(blockValue));
+  const logIndexNumber = Number(match[2]);
+  if (!Number.isSafeInteger(blockNumber) || blockNumber < 0 ||
+      !Number.isSafeInteger(logIndexNumber) || logIndexNumber < 0) {
+    throw new Error("Invalid Alchemy transfer block or log index.");
+  }
+  if (expected.tokenAddress && String(expected.tokenAddress).toLowerCase() !== address) {
+    throw new Error("Alchemy transfer does not match the expected token contract.");
+  }
+  if (expected.fromBlock !== undefined && (!Number.isSafeInteger(expected.fromBlock) || blockNumber < expected.fromBlock)) {
+    throw new Error("Alchemy transfer is before the requested block range.");
+  }
+  if (expected.toBlock !== undefined && (!Number.isSafeInteger(expected.toBlock) || blockNumber > expected.toBlock)) {
+    throw new Error("Alchemy transfer is after the requested block range.");
+  }
+  return {
+    address,
+    from,
+    to,
+    amountRaw: amount.toString(),
+    transactionHash,
+    logIndex: "0x" + logIndexNumber.toString(16),
+    blockNumber,
+  };
+}
+
 export function buildTokenTransferLogFilter({ tokenAddress, fromBlock, toBlock }) {
   const token = String(tokenAddress || "").toLowerCase();
   if (!ADDRESS.test(token)) throw new Error("A verified token contract address is required.");
