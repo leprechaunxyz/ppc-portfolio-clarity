@@ -53,6 +53,9 @@ test("Research composes authenticated ticker-matched monitoring findings into ag
   assert.ok(research.includes('kind:"monitoring"'));
   assert.ok(research.includes('source:"PPC Base Monitor · "'));
   assert.ok(research.includes("agentState.authenticated,agentState.alertEvents"));
+  assert.ok(research.includes("filings.slice(0,4)"));
+  assert.ok(research.includes("items.slice(0,4)"));
+  assert.ok(research.includes("alertEvents.filter(item=>String(item.symbol||\"\").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4)"));
 });
 
 test("portfolio context is optional, time-bounded and excludes wallet/balance fields", () => {
