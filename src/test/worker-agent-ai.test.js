@@ -67,7 +67,8 @@ test("runs source-grounded analysis only for Base evidence and returns validated
     invalidationConditions:[],
     nextStep:"investigate"
   })};}});
-  const response=await worker.fetch(request(payload),env);
+  const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",walletAddress:privateWallet,balance:"999"}]}}),env);
   const body=await response.json();
   assert.equal(response.status,200);
   assert.equal(body.status,"complete");
@@ -75,6 +76,10 @@ test("runs source-grounded analysis only for Base evidence and returns validated
   assert.equal(body.analysis.supportingEvidenceIds.length,1);
   assert.equal(model,"@cf/zai-org/glm-4.7-flash");
   assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
+  const prompt=input.messages.map(message=>message.content).join("\\n");
+  assert.match(prompt,/"symbol":"AAPL"/);
+  assert.equal(prompt.includes(privateWallet),false);
+  assert.equal(prompt.includes("999"),false);
 });
 
 test("rejects non-Base context before reserving AI budget",async()=>{
