@@ -93,3 +93,11 @@ test("Research surfaces Base Transfer monitor status and source evidence", () =>
   assert.ok(source.includes('"TMON3"'));
   assert.ok(source.includes("Base Transfer monitor"));
 });
+
+
+test("Research snapshots can be saved from read-only tool evidence without SEC or publisher items", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.ok(source.includes("const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)"));
+  assert.ok(source.includes("disabled={!canSaveResearchSnapshot}"));
+  assert.ok(source.includes("createResearchSnapshot({"));
+});

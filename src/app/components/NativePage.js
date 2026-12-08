@@ -49,6 +49,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
+  const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
     try {
@@ -460,7 +461,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <ul style={{margin:0,paddingLeft:18,color:"var(--muted)",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
         <p style={{fontSize:10,color:"var(--dim)",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
         <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:12}}>
-          <button type="button" onClick={saveResearchSnapshot} disabled={!items.length&&!filings.length} style={{...btn,opacity:items.length||filings.length?1:.5}}>Save evidence-linked snapshot</button>
+          <button type="button" onClick={saveResearchSnapshot} disabled={!canSaveResearchSnapshot} style={{...btn,opacity:canSaveResearchSnapshot?1:.5}}>Save evidence-linked snapshot</button>
           <span role="status" style={{fontSize:10,color:"var(--muted)"}}>{snapshotMessage}</span>
           <span style={{fontSize:9,color:"var(--dim)"}}>Stored locally in this browser with source links and retrieval freshness.</span>
         </div>
