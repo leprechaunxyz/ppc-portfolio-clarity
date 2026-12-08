@@ -33,7 +33,7 @@ async function sendWebPush(env,sub,payload){
  const signingKey=await crypto.subtle.importKey("pkcs8",bytes(env.PPC_VAPID_PRIVATE_KEY_TEXT),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signingKey,enc.encode(unsigned));
  const token=unsigned+"."+b64u(signature);
- const response=await fetch(sub.endpoint,{method:"POST",headers:{"Authorization":"vapid t="+token+", k="+VAPID_PUBLIC_KEY,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"normal"},body});
+ const response=await fetch(sub.endpoint,{method:"POST",headers:{"Authorization":"vapid t="+token+", k="+VAPID_PUBLIC_KEY,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"normal"},body,signal:AbortSignal.timeout(10000)});
  if(response.status===404||response.status===410)return {expired:true};
  if(!response.ok)throw new Error("Push service returned HTTP "+response.status);
  return {sent:true};
@@ -96,7 +96,7 @@ async function deliverQueuedEmails(env){
   for(const batch of batches){
    const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
-    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body})});
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body}),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+(await response.text()).slice(0,180));
     const sentAt=new Date().toISOString();for(const item of batch)await env.DB.prepare("UPDATE alert_email_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(sentAt,item.id).run();
     if(daily)await env.DB.prepare("UPDATE alert_email_preferences SET last_digest_at=? WHERE user_id=?").bind(sentAt,userId).run();
