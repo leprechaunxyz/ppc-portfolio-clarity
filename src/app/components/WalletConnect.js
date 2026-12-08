@@ -57,9 +57,9 @@ export default function WalletConnect() {
   }
   const button={border:"1px solid #245bd6",background:address?"#edf3ff":"#245bd6",color:address?"#174bbd":"#ffffff",fontWeight:750,padding:"9px 13px",borderRadius:8,fontSize:10,cursor:"pointer"};
   const label=address?address.slice(0,6)+"…"+address.slice(-4):"Connect Wallet";
-  return <div style={{display:"flex",alignItems:"center",gap:8}}>
+  return <div className="wallet-connect-wrap" style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
     {address&&chainId!==null&&chainId!==8453&&<button type="button" onClick={switchToBase} disabled={switching} style={{border:"1px solid #d2b56d",background:"#fff8e6",color:"#775a16",fontWeight:750,padding:"8px 10px",borderRadius:8,fontSize:10,cursor:"pointer"}}>{switching?"Switching…":"Switch to Base"}</button>}
-    <button type="button" onClick={address?openAccount:connect} disabled={busy} aria-label={address?"Open wallet account controls for "+label:"Connect wallet"} aria-haspopup="dialog" style={button}>{busy?"Opening…":label}</button>
+    <button type="button" className="wallet-connect-trigger" onClick={address?openAccount:connect} disabled={busy} aria-label={address?"Open wallet account controls for "+label:"Connect wallet"} aria-haspopup="dialog" style={button}>{busy?"Opening…":label}</button>
     {error&&<span role="status" style={{color:"#c94b55",fontSize:10,maxWidth:240}}>{error}</span>}
   </div>;
 }

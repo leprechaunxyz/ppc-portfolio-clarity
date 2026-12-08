@@ -49,3 +49,16 @@ test("mobile workspace launcher is inside the fixed top command bar instead of o
   assert.match(styles, /\.main>\.topbar>\.mobile-nav-fab\{[\s\S]*?position:relative!important[\s\S]*?flex:0 0 36px!important/);
   assert.match(styles, /@media\(min-width:721px\)\{\.main>\.topbar>\.mobile-nav-fab\{display:none!important\}\}/);
 });
+
+
+test("narrow mobile command bar keeps navigation, demo, wallet and Cloud Sync controls compact", () => {
+  const demo = read("../app/components/DemoModeToggle.js");
+  const wallet = read("../app/components/WalletConnect.js");
+  const styles = read("../app/globals.css");
+  assert.match(demo, /className="demo-mode-toggle"/);
+  assert.match(wallet, /className="wallet-connect-wrap"/);
+  assert.match(wallet, /className="wallet-connect-trigger"/);
+  assert.match(styles, /@media\(max-width:420px\)\{[\s\S]*?\.main>\.topbar>\.topactions\{gap:3px!important;min-width:0!important;flex:1 1 auto!important;flex-shrink:1!important\}/);
+  assert.match(styles, /\.topactions \.cloudsync-trigger span\{display:none!important\}/);
+  assert.match(styles, /\.topactions \.wallet-connect-trigger\{display:block!important;max-width:96px!important/);
+});
