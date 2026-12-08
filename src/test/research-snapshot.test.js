@@ -19,6 +19,9 @@ test("research snapshot preserves source provenance, timestamps, scenarios and B
   assert.equal(snapshot.sourceFetchedAt,"2026-12-08T12:00:00.000Z");
   assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","N1","M1"]);
   assert.match(snapshot.evidence[2].source,/PPC Base Monitor/);
+  assert.deepEqual(snapshot.interpretation.supportingEvidenceIds,["F1","M1"]);
+  assert.deepEqual(snapshot.interpretation.contraryEvidenceIds,["N1"]);
+  assert.equal(snapshot.interpretation.nextStep,"investigate");
   assert.equal(snapshot.interpretation.model,"test-model");
   assert.deepEqual(snapshot.interpretation.supportingEvidenceIds,["F1","M1"]);
   assert.deepEqual(snapshot.interpretation.contraryEvidenceIds,["N1"]);
