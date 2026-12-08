@@ -2,10 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{}}={}){
+function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[]}={}){
   const db={
     prepare(sql){
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
+      if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
       if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>{onQuotaReserve();return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
@@ -59,7 +60,7 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     assert.equal(called,false);
     const body=await response.json();
     assert.equal(body.status,"unavailable");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found"});
     assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
   }finally{
     global.fetch=originalFetch;
@@ -149,7 +150,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(body.mode,"workers_ai");
     assert.equal(body.analysis.supportingEvidenceIds.length,1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found"});
     assert.equal(toolCalls.length,2);
     assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
     assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
@@ -209,4 +210,51 @@ test("rejects malformed and oversized raw request bodies before reserving AI bud
   const oversizedResponse=await worker.fetch(oversized,env);
   assert.equal(oversizedResponse.status,413);
   assert.equal(called,false);
+});
+
+
+test("adds exact-contract scheduled monitor evidence through a read-only D1 query", async () => {
+  const walletAddress = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const monitorReads = [];
+  const monitorRow = {
+    address: payload.asset.contractAddress,
+    symbol: "EXM",
+    total_supply: "2500000",
+    paused_features: "[]",
+    nav_price: "100",
+    nav_updated_at: "2026-12-08T16:59:00.000Z",
+    multiplier: "1",
+    market_price_usd: "101.25",
+    liquidity_usd: "450000",
+    market_observed_at: new Date().toISOString(),
+    last_checked_at: new Date().toISOString(),
+    status: "success",
+    error: null,
+  };
+  const env = envFor({enabled:false,monitorRow,monitorReads});
+  const originalFetch = global.fetch;
+  global.fetch = async url => {
+    if (String(url).includes("tokenized-stocks")) return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if (String(url).includes("dexscreener")) return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try {
+    const response = await worker.fetch(request({...payload,portfolio:{walletAddress,positions:[{symbol:"EXM",name:"Example Corp",walletAddress,balance:"999"}]}}),env);
+    const body = await response.json();
+    assert.equal(response.status,503);
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh"});
+    assert.deepEqual(monitorReads,[payload.asset.contractAddress]);
+    assert.ok(body.evidence.some(item=>item.id==="TMON1"));
+    assert.ok(body.evidence.some(item=>item.id==="TMON2"));
+    assert.equal(JSON.stringify(body).includes(walletAddress),false);
+    assert.equal(JSON.stringify(body).includes('"balance":"999"'),false);
+  } finally {
+    global.fetch = originalFetch;
+  }
 });
