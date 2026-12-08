@@ -23,7 +23,7 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  const chainId=Number(body.asset?.chainId);
  const contractAddress=String(body.asset?.contractAddress||"").toLowerCase();
  if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress))return res.status(400).json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"});
- const portfolio={positions:(Array.isArray(body.portfolio?.positions)?body.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))};
+ const portfolio={chainId:8453,positions:(Array.isArray(body.portfolio?.positions)?body.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:String(item?.contractAddress||"").toLowerCase()})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&/^0x[0-9a-f]{40}$/.test(item.contractAddress))};
  const payload={
   asset:{
    name:String(body.asset?.name||"").slice(0,100),
