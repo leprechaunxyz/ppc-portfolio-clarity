@@ -21,6 +21,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [researchMeta,setResearchMeta] = useState(null);
   const [agentAnalysis,setAgentAnalysis] = useState(null);
   const [agentAnalysisStatus,setAgentAnalysisStatus] = useState("");
+  const [portfolioContext,setPortfolioContext] = useState({positions:[],fetchedAt:null});
+  const [portfolioContextEnabled,setPortfolioContextEnabled] = useState(false);
+  const [portfolioContextLoaded,setPortfolioContextLoaded] = useState(false);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
@@ -46,7 +49,18 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
 
   useEffect(()=>{
-    if(mode!=="research")return;
+    try {
+      const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
+      const age=Date.now()-Date.parse(stored?.fetchedAt||"");
+      const valid=stored?.chainId===8453&&stored?.scanComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
+      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))});
+      setPortfolioContextEnabled(valid&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
+    } catch {}
+    setPortfolioContextLoaded(true);
+  },[]);
+
+  useEffect(()=>{
+    if(mode!=="research"||!portfolioContextLoaded)return;
     const evidence=[
       ...filings.slice(0,6).map((item,index)=>({
         id:"F"+(index+1),kind:"filing",title:item.title||((item.company||item.ticker||"Issuer")+" · "+(item.form||"SEC filing")),
@@ -65,7 +79,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       setAgentAnalysisStatus("AI interpretation requires a uniquely matched Base registry contract. Deterministic research remains available.");
       return;
     }
-    const requestKey=[searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
+    const portfolio=portfolioContextEnabled?{positions:portfolioContext.positions}: {positions:[]};
+    const requestKey=[searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",JSON.stringify(portfolio),...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
     if(agentAnalysisKey.current===requestKey)return;
     agentAnalysisKey.current=requestKey;
     const controller=new AbortController();
@@ -93,7 +108,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
     });
     return ()=>{controller.abort();if(agentAnalysisKey.current===requestKey)agentAnalysisKey.current="";};
-  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt]);
+  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
@@ -369,6 +384,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"8px 0"}}><input type="checkbox" checked={portfolioContextEnabled} disabled={!portfolioContext.positions.length} onChange={event=>{setPortfolioContextEnabled(event.target.checked);try{localStorage.setItem("ppc:agent-portfolio-context-enabled",event.target.checked?"true":"false");}catch{}}}/> Include my latest portfolio context in research</label>
+        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" verified positions · ticker and asset name only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address or balances are sent.": "Run a complete, non-demo Portfolio scan to make optional ticker-only context available (valid for 30 minutes)."}</p>
         {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>AI-GENERATED INTERPRETATION</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||"Workers AI"}</span></div>
