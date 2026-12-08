@@ -2,6 +2,7 @@ import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from ".
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
+import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -384,8 +385,12 @@ export default {
     }));
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:allowedEvidence,portfolio});
-    return json(result);
+    const toolRun=await collectAgentReadOnlyEvidence({asset});
+    const enrichedEvidence=toolRun.evidence.length
+     ? [...allowedEvidence.slice(0,10),...toolRun.evidence].slice(0,12)
+     : allowedEvidence;
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
+    return json({...result,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
    }
 
 
