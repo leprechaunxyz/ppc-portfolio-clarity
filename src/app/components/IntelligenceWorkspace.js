@@ -16,12 +16,12 @@ export default function IntelligenceWorkspace({ initialTab = "research", initial
   const active = TABS.find(tab => tab.id === activeTab) || TABS[0];
   return <section style={{maxWidth:1180,margin:"0 auto"}}>
     <header style={{padding:"34px 0 18px"}}>
-      <div style={{color:"#245bd6",fontSize:10,fontWeight:800,letterSpacing:".16em"}}>INTELLIGENCE WORKSPACE</div>
+      <div style={{color:"var(--brand)",fontSize:10,fontWeight:800,letterSpacing:".16em"}}>INTELLIGENCE WORKSPACE</div>
       <h1 style={{fontSize:34,letterSpacing:"-.04em",margin:"8px 0"}}>Research & Intelligence</h1>
-      <p style={{color:"#64748b",maxWidth:760,margin:0}}>Search first. Watchlist is separate and optional. Research, dossiers, connections, evidence and signals are organized together here.</p>
+      <p style={{color:"var(--muted)",maxWidth:760,margin:0}}>Search first. Watchlist is separate and optional. Research, dossiers, connections, evidence and signals are organized together here.</p>
     </header>
-    <nav aria-label="Intelligence sections" role="tablist" style={{display:"flex",gap:6,overflowX:"auto",borderBottom:"1px solid var(--border, #dbe3ee)",paddingBottom:10,marginBottom:12,scrollbarWidth:"thin"}}>
-      {TABS.map(tab=><button key={tab.id} type="button" role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} style={{flex:"0 0 auto",border:activeTab===tab.id?"1px solid #245bd6":"1px solid transparent",borderRadius:999,background:activeTab===tab.id?"rgba(36,91,214,.10)":"transparent",color:activeTab===tab.id?"#245bd6":"var(--text-secondary, #64748b)",padding:"9px 15px",font:"inherit",fontSize:12,fontWeight:activeTab===tab.id?750:600,cursor:"pointer",whiteSpace:"nowrap"}}>{tab.label}</button>)}
+    <nav aria-label="Intelligence sections" role="tablist" style={{display:"flex",gap:6,overflowX:"auto",borderBottom:"1px solid var(--line)",paddingBottom:10,marginBottom:12,scrollbarWidth:"thin"}}>
+      {TABS.map(tab=><button key={tab.id} type="button" role="tab" aria-selected={activeTab===tab.id} onClick={()=>setActiveTab(tab.id)} style={{flex:"0 0 auto",border:activeTab===tab.id?"1px solid var(--brand)":"1px solid transparent",borderRadius:999,background:activeTab===tab.id?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"transparent",color:activeTab===tab.id?"var(--brand)":"var(--muted)",padding:"9px 15px",font:"inherit",fontSize:12,fontWeight:activeTab===tab.id?750:600,cursor:"pointer",whiteSpace:"nowrap"}}>{tab.label}</button>)}
     </nav>
     <div role="tabpanel" aria-label={active.label}>
       <NativePage title={active.title} eyebrow={active.eyebrow} description={active.description} mode={active.mode} initialSearchQuery={active.id === "research" ? initialSearchQuery : ""} hideHeader />
