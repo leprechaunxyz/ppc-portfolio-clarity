@@ -41,6 +41,7 @@ export default function MarketsPage() {
     watchlist: { marketPage: 1, searchTerm: "", sort: { key: "name", direction: "asc" } }
   });
   const scopeScroll = useRef({});
+  const marketHasLoaded = useRef(false);
   const activeView = scopeViews[scope];
   const { marketPage, searchTerm, sort } = activeView;
   const updateView = patch => setScopeViews(current => ({
@@ -132,7 +133,7 @@ export default function MarketsPage() {
 
   const loadMarket = useCallback(async (isRefresh = false) => {
     if (!assets.length) { setLoading(false); return; }
-    if (isRefresh) setRefreshing(true); else setLoading(true);
+    if (isRefresh || marketHasLoaded.current) setRefreshing(true); else setLoading(true);
     setError("");
     setPartialMessage("");
     try {
@@ -156,6 +157,7 @@ export default function MarketsPage() {
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
     } finally {
+      marketHasLoaded.current = true;
       setLoading(false);
       setRefreshing(false);
     }
