@@ -22,13 +22,22 @@ The model is not enabled by this source change. The endpoint is fail-closed unti
 
 ## Current scope versus the full agent goal
 
-This branch delivers a source-grounded, single-pass LLM interpretation path. It does **not yet** complete the full agentic product: the current Research request does not send wallet-scoped position/exposure context, and the model does not yet run a multi-step tool-calling loop across issuer research, portfolio state and monitoring events. Keep those as explicit follow-on milestones rather than describing this slice as a fully autonomous or portfolio-personalized agent.
+This branch delivers a source-grounded, single-pass LLM interpretation path with a bounded two-stage, read-only enrichment sequence. After exact Base contract validation, the data Worker reads the complete Coinbase issuer registry and only then queries DexScreener for the deepest matching Base pool. The model receives at most two tool records (registry identity/reference metadata and one DEX market observation) alongside the supplied SEC, publisher and wallet-scoped monitoring evidence. The model does **not** select arbitrary tools or URLs, and this is not yet a model-directed multi-step tool-calling loop across issuer research, portfolio state and monitoring events. The current path also does not provide live portfolio balances or exposure to the model. Keep those as explicit follow-on milestones rather than describing this slice as a fully autonomous or portfolio-personalized agent.
 
 Next product milestones after live preview inference is approved and accepted:
 - [ ] Add an explicit, privacy-reviewed portfolio-context contract using only the minimum necessary position symbols/exposure data; never send wallet addresses or credentials to the model.
 - [ ] Add bounded multi-step orchestration over approved read-only tools (issuer filings, publisher sources, asset registry, market observations and transfer-monitor events), with tool allowlists and a hard step budget.
 - [ ] Persist evidence-linked findings and agent decisions with provenance, freshness and uncertainty; deterministic event monitoring remains the trigger and source of truth.
 - [ ] Validate end-to-end alert generation and user-reviewed trade preparation without allowing the model to execute or sign.
+
+## Bounded read-only tool sequence
+
+- The agent tool sequence runs only after the preview AI enable flag and binding are present and after the daily request budget is reserved. AI remains disabled by default.
+- Stage 1 fetches the paginated Coinbase Tokenized Stocks registry and requires an exact Base contract-address match. Incomplete, unavailable or unmatched registry data stops the sequence.
+- Stage 2 queries DexScreener for that exact contract, filters to Base pools, and selects at most the highest-liquidity matching pool. The DEX result is explicitly labeled a market observation, not an executable quote. Coinbase NAV is explicitly labeled an issuer reference value, not a DEX price.
+- The tool allowlist is fixed in code. There is no model-controlled URL, arbitrary HTTP request, wallet method, trade method, or D1 read/write capability in these tools. Wallet addresses, balances and credentials are not passed to them.
+- Tool evidence carries a retrieval timestamp and HTTPS source URL. Research snapshots persist the exact tool sources supplied to the completed interpretation, and citation IDs are filtered against the records actually saved.
+- Unit and Worker tests use mocked registry/DEX responses. They validate exact-address gating, Base-only filtering, partial tool failure and privacy boundaries; they do not constitute live AI inference acceptance.
 
 ## Safety boundaries
 
