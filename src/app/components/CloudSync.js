@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { createCloudSyncClient } from "../../lib/cloud-sync-client";
 import { mergeCloudSyncViewState } from "../../lib/cloud-sync-view-state";
 import Pagination from "./Pagination";
@@ -19,6 +20,12 @@ export default function CloudSync({ compact = false }) {
   const providerRef=useRef(null);
   const clientRef=useRef(null);
   const accountRef=useRef(null);
+  const panelRef=useRef(null);
+  const triggerRef=useRef(null);
+  const previousFocusRef=useRef(null);
+  const consentTriggerRef=useRef(null);
+  const consentOpenRef=useRef(false);
+  const consentRef=useRef(false);
   const [account,setAccount]=useState(null);
   const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [message,setMessage]=useState("Checking wallet connection…");
@@ -31,6 +38,84 @@ export default function CloudSync({ compact = false }) {
   const [emailDraft,setEmailDraft]=useState("");
   const [emailEnabled,setEmailEnabled]=useState(false);
   const [emailCadence,setEmailCadence]=useState("immediate");
+
+  useEffect(()=>{consentRef.current=consent;},[consent]);
+
+  useEffect(()=>{
+    if(!compact||!expanded)return;
+    const appRoot=document.querySelector(".app");
+    const previousInert=appRoot?.inert??false;
+    const previousAriaHidden=appRoot?.getAttribute("aria-hidden");
+    const scrollY=window.scrollY;
+    const bodyStyles={
+      overflow:document.body.style.overflow,
+      position:document.body.style.position,
+      top:document.body.style.top,
+      width:document.body.style.width,
+    };
+    previousFocusRef.current=document.activeElement;
+    if(appRoot){
+      appRoot.inert=true;
+      appRoot.setAttribute("aria-hidden","true");
+    }
+    document.body.style.overflow="hidden";
+    document.body.style.position="fixed";
+    document.body.style.top="-"+scrollY+"px";
+    document.body.style.width="100%";
+    const focusFrame=requestAnimationFrame(()=>{
+      const target=panelRef.current?.querySelector("[data-cloud-sync-close]")||panelRef.current?.querySelector("button:not([disabled])");
+      (target||panelRef.current)?.focus?.({preventScroll:true});
+    });
+    const focusableSelector='button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+    const walletModalOpen=()=>[...document.querySelectorAll("w3m-modal,appkit-modal,[data-appkit-modal]")].some(element=>element.getClientRects().length>0&&getComputedStyle(element).visibility!=="hidden");
+    const onKeyDown=event=>{
+      if(walletModalOpen())return;
+      if(event.key==="Escape"){
+        event.preventDefault();
+        if(consentRef.current)setConsent(false);else setExpanded(false);
+        return;
+      }
+      if(event.key!=="Tab")return;
+      const scope=consentRef.current
+        ?panelRef.current?.querySelector('[aria-labelledby="cloud-sync-consent-title"]')
+        :panelRef.current;
+      if(!scope)return;
+      const focusable=[...scope.querySelectorAll(focusableSelector)].filter(element=>element.getClientRects().length>0);
+      if(!focusable.length){event.preventDefault();scope.focus?.();return;}
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+    };
+    document.addEventListener("keydown",onKeyDown,true);
+    return ()=>{
+      cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown",onKeyDown,true);
+      if(appRoot){
+        appRoot.inert=previousInert;
+        if(previousAriaHidden===null)appRoot.removeAttribute("aria-hidden");
+        else appRoot.setAttribute("aria-hidden",previousAriaHidden);
+      }
+      document.body.style.overflow=bodyStyles.overflow;
+      document.body.style.position=bodyStyles.position;
+      document.body.style.top=bodyStyles.top;
+      document.body.style.width=bodyStyles.width;
+      window.scrollTo(0,scrollY);
+      const target=previousFocusRef.current;
+      if(target?.isConnected)target.focus?.({preventScroll:true});
+    };
+  },[compact,expanded]);
+
+  useEffect(()=>{
+    if(!compact||!expanded)return;
+    if(consent){
+      consentOpenRef.current=true;
+      const dialog=panelRef.current?.querySelector('[aria-labelledby="cloud-sync-consent-title"]');
+      dialog?.querySelector("button:not([disabled])")?.focus?.({preventScroll:true});
+    }else if(consentOpenRef.current){
+      consentOpenRef.current=false;
+      consentTriggerRef.current?.focus?.({preventScroll:true});
+    }
+  },[compact,expanded,consent]);
 
   useEffect(()=>{
     let active=true;
@@ -241,15 +326,15 @@ export default function CloudSync({ compact = false }) {
 
   const button={border:"1px solid var(--line2)",background:sync.authenticated?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--brand)",color:sync.authenticated?"var(--brand)":"var(--brand-contrast, #fff)",fontWeight:750,padding:"8px 11px",borderRadius:3,fontSize:9,cursor:"pointer"};
   const muted={color:"var(--muted)",fontSize:10};
-  return <>{compact&&<button type="button" className="cloudsync-trigger" onClick={()=>setExpanded(value=>!value)} aria-label="Open Cloud Sync" aria-expanded={expanded}>☁ <span>Cloud Sync</span></button>}<section style={{display:compact&&!expanded?"none":"block",...(compact?{position:"fixed",top:72,right:18,zIndex:10020,width:"min(520px,calc(100vw - 28px))",maxHeight:"calc(100vh - 90px)",overflowY:"auto",background:"var(--surface)",border:"1px solid var(--line)",borderRadius:12,padding:14,boxShadow:"0 18px 55px rgba(23,34,53,.16)",marginTop:0}:{border:"1px solid var(--line)",background:"var(--surface)",padding:14,marginTop:12})}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>{compact&&<button type="button" onClick={()=>setExpanded(false)} aria-label="Close Cloud Sync" style={{position:"absolute",top:9,right:12,border:0,background:"transparent",fontSize:20,color:"var(--muted)"}}>×</button>}
-      <div><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
+  const panel=<section ref={panelRef} role={compact?"dialog":undefined} aria-modal={compact?"true":undefined} aria-labelledby={compact?"cloud-sync-panel-title":undefined} tabIndex={compact?-1:undefined} style={{...(compact?{position:"relative",width:"min(520px,calc(100vw - 28px))",maxHeight:"calc(100dvh - 104px - env(safe-area-inset-top, 0px))",overflowY:"auto",overscrollBehavior:"contain",touchAction:"pan-y",background:"var(--surface)",border:"1px solid var(--line)",borderRadius:12,padding:14,boxShadow:"0 18px 55px rgba(23,34,53,.16)",marginTop:0}:{border:"1px solid var(--line)",background:"var(--surface)",padding:14,marginTop:12})}}>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>{compact&&<button type="button" data-cloud-sync-close onClick={()=>setExpanded(false)} aria-label="Close Cloud Sync" style={{position:"absolute",top:9,right:12,border:0,background:"transparent",fontSize:20,color:"var(--muted)"}}>×</button>}
+      <div><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em",fontWeight:750}}>PRIVATE ACCOUNT DATA</div><b id={compact?"cloud-sync-panel-title":undefined} style={{display:"block",marginTop:4,fontSize:12}}>Cloud Sync</b></div>
       <span style={{color:sync.authenticated?"var(--brand)":"var(--muted)",fontSize:9}}>{sync.authenticated?"AUTHENTICATED":"NOT AUTHENTICATED"}</span>
     </div>
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
-      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<>
+      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>{if(account){consentTriggerRef.current=document.activeElement;setConsent(true);}else openWallet();}} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<>
         <button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>
         <button type="button" disabled={busy} onClick={disconnectCloudSync} style={{...button,background:"transparent",color:"var(--amber)",borderColor:"var(--line2)"}}>Disconnect Cloud Sync</button>
       </>}
@@ -328,5 +413,16 @@ export default function CloudSync({ compact = false }) {
         </div>
       </div>
     </div>}
-  </section></>;
+  </section>;
+  const modal=compact&&expanded&&typeof document!=="undefined"
+    ?createPortal(
+      <div
+        className="cloudsync-modal-backdrop"
+        onMouseDown={event=>{if(event.target===event.currentTarget){setConsent(false);setExpanded(false);}}}
+        style={{position:"fixed",inset:0,zIndex:10020,display:"flex",justifyContent:"flex-end",alignItems:"flex-start",paddingTop:"calc(env(safe-area-inset-top, 0px) + 72px)",paddingRight:"max(14px, env(safe-area-inset-right, 14px))",paddingBottom:"max(14px, env(safe-area-inset-bottom, 14px))",paddingLeft:"max(14px, env(safe-area-inset-left, 14px))",overflowY:"auto",background:"rgba(11,18,32,.34)",backdropFilter:"blur(10px)",WebkitBackdropFilter:"blur(10px)"}}
+      >{panel}</div>,
+      document.body
+    )
+    :null;
+  return <>{compact&&<button ref={triggerRef} type="button" className="cloudsync-trigger" onClick={()=>setExpanded(value=>!value)} aria-label="Open Cloud Sync" aria-expanded={expanded}>☁ <span>Cloud Sync</span></button>}{compact?modal:panel}</>;
 }
