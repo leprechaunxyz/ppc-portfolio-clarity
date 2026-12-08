@@ -275,9 +275,10 @@ export default {
    }
    if(path==="/challenge/consume"&&request.method==="POST"){
     const {address,nonce}=await request.json();
-    const row=await env.DB.prepare("SELECT nonce FROM auth_challenges WHERE nonce=? AND address=? AND expires_at>?").bind(nonce,(address||"").toLowerCase(),Date.now()).first();
-    if(!row) return json({valid:false},401);
-    await env.DB.prepare("DELETE FROM auth_challenges WHERE nonce=?").bind(nonce).run();
+    // Consume the challenge in one atomic SQLite statement. A separate SELECT then
+    // DELETE permits two concurrent verification requests to both observe the nonce.
+    const consumed=await env.DB.prepare("DELETE FROM auth_challenges WHERE nonce=? AND address=? AND expires_at>? RETURNING nonce").bind(nonce,(address||"").toLowerCase(),Date.now()).first();
+    if(!consumed) return json({valid:false},401);
     return json({valid:true});
    }
    if(path==="/watchlist"&&request.method==="GET"){
