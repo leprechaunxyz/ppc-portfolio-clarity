@@ -156,8 +156,10 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
 }
 async function ensureBaseTransferTables(env){
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS token_transfer_monitor_state (address TEXT PRIMARY KEY,symbol TEXT NOT NULL,last_scanned_block INTEGER NOT NULL DEFAULT 0,last_checked_at TEXT,status TEXT NOT NULL DEFAULT 'not_configured',error TEXT)").run();
- for(const column of ["pending_from_block INTEGER","pending_to_block INTEGER","page_key TEXT","page_key_updated_at TEXT"]){
-  try{await env.DB.prepare("ALTER TABLE token_transfer_monitor_state ADD COLUMN "+column).run()}catch{}
+ const {results:columns=[]}=await env.DB.prepare("PRAGMA table_info(token_transfer_monitor_state)").all();
+ const existing=new Set(columns.map(column=>column.name));
+ for(const [name,type] of [["pending_from_block","INTEGER"],["pending_to_block","INTEGER"],["page_key","TEXT"],["page_key_updated_at","TEXT"]]){
+  if(!existing.has(name))await env.DB.prepare("ALTER TABLE token_transfer_monitor_state ADD COLUMN "+name+" "+type).run();
  }
 }
 async function baseRpcRequest(endpoint,method,params=[]){
@@ -260,8 +262,8 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=20){
       maxCount:"0x3e8",
       ...(pageKey?{pageKey}:{}),
      };
-     const result=await baseRpcRequest(env.BASE_RPC_URL,"alchemy_getAssetTransfers",[params]);
      pageCalls++;
+     const result=await baseRpcRequest(env.BASE_RPC_URL,"alchemy_getAssetTransfers",[params]);
      if(!result||!Array.isArray(result.transfers))throw new Error("Alchemy Transfers API returned malformed transfer data");
      for(const transfer of result.transfers){
       const decoded=normalizeAlchemyAssetTransfer(transfer,{tokenAddress:token.address,fromBlock:scanFrom,toBlock:scanTo});
@@ -464,7 +466,7 @@ export default {
     await ensureTokenMonitoringTable(env);
     await ensureBaseTransferTables(env);
     const {results=[]}=await env.DB.prepare("SELECT s.symbol,m.last_checked_at,m.status,m.error,m.items_seen,t.last_checked_at AS token_last_checked_at,t.status AS token_status,t.error AS token_error,t.total_supply,t.paused_features,t.nav_price,t.multiplier,t.market_price_usd,t.liquidity_usd,t.market_observed_at,x.last_scanned_block AS transfer_last_scanned_block,x.last_checked_at AS transfer_last_checked_at,x.status AS transfer_status,x.error AS transfer_error FROM alert_subscriptions s LEFT JOIN alert_monitoring_state m ON m.symbol=s.symbol LEFT JOIN token_monitoring_state t ON t.symbol=s.symbol LEFT JOIN token_transfer_monitor_state x ON x.address=t.address WHERE s.user_id=? AND s.enabled=1 ORDER BY s.symbol").bind(address).all();
-    return json({monitoring:results,intervalHours:1});
+    return json({monitoring:results,intervalHours:1,transferIntervalMinutes:5});
    }
    if(path==="/reviews"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
