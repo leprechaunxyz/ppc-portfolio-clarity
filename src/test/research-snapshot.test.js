@@ -99,3 +99,15 @@ test("snapshot persists read-only tool evidence when AI interpretation is unavai
   assert.equal(snapshot.evidence[0].retrievedAt, "2026-12-08T17:00:00.000Z");
   assert.equal(snapshot.interpretation, null);
 });
+
+
+test("research snapshot rejects HTTPS source URLs containing embedded credentials", () => {
+  const snapshot = createResearchSnapshot({
+    filings: [
+      { title: "Credential-bearing source", url: "https://analyst:secret@sec.gov/filing" },
+      { title: "Public source", url: "https://www.sec.gov/filing" },
+    ],
+    now: "2026-12-08T20:00:00.000Z",
+  });
+  assert.deepEqual(snapshot.evidence.map(item => item.title), ["Public source"]);
+});
