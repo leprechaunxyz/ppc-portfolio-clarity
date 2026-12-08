@@ -82,5 +82,6 @@ test("Research discloses read-only registry and DEX tool status with retrieval t
   assert.ok(source.includes('item.id==="TREG1"||item.id==="TDEX1"'));
   assert.ok(source.includes('agentAnalysis?.status!=="complete"&&agentAnalysis?.readOnlyTools'));
   assert.ok(source.includes("!response.ok&&response.status!==429&&!payload.readOnlyTools"));
+  assert.ok(source.includes("const requestKey=[contractAddress,searchedAsset?.symbol||selectedSymbol"));
   assert.ok(!source.includes('if(!evidence.length){agentAnalysisKey.current=""'));
 });
