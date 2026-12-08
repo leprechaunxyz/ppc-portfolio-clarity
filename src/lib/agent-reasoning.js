@@ -10,7 +10,9 @@ function cleanText(value, limit = 500) {
 function safeHttpsUrl(value) {
   try {
     const url = new URL(String(value || ""));
-    return url.protocol === "https:" && !url.username && !url.password && url.toString().length <= 500 ? url.toString() : "";
+    if (url.protocol !== "https:") return "";
+    if (url.username || url.password || url.toString().length > 500) return null;
+    return url.toString();
   } catch {
     return "";
   }
@@ -26,7 +28,7 @@ function compactEvidence(items) {
     retrievedAt: cleanText(item.retrievedAt, 60),
     url: safeHttpsUrl(item.url),
     excerpt: cleanText(item.excerpt || item.description || item.summary, MAX_EVIDENCE_TEXT),
-  })).filter(item => item.url && (item.title || item.excerpt));
+  })).filter(item => item.url !== null && (item.title || item.excerpt));
 }
 
 function compactPortfolio(portfolio) {
