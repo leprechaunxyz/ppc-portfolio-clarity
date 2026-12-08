@@ -241,14 +241,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
   const panel={background:"var(--surface)",border:"1px solid var(--line)",padding:18,marginTop:14};
   const field={width:"100%",background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:11,borderRadius:3,font:"inherit"};
-  const btn={background:"#245bd6",border:"1px solid var(--line2)",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
+  const btn={background:"var(--brand)",border:"1px solid var(--line2)",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
   const selected=saved.find(x=>x.address===selectedAddress);
   const dossierSubject=searchedAsset||selected||(searchQuery.trim()?{name:searchQuery.trim(),symbol:"",address:""}:null);
 
   const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid var(--line)"}}>
     <div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--muted)",fontSize:10}}>{company.symbol} · {company.address}</div></div>
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-      <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"#245bd6",border:"1px solid #245bd6",borderRadius:6,color:"#fff",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
+      <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"var(--brand)",border:"1px solid #245bd6",borderRadius:6,color:"#fff",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
       {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"var(--surface)",border:"1px solid var(--line2)",borderRadius:6,color:"var(--muted)",padding:"7px 10px",fontSize:10}}>Remove</button>}
       {mode==="dossiers"&&<button onClick={()=>selectCompany(company)} style={{background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",border:"1px solid var(--line2)",borderRadius:6,color:"var(--brand)",padding:"7px 10px",fontSize:10}}>Open dossier</button>}
     </div>
@@ -265,7 +265,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="research"&&<section style={panel} aria-label="Background stock intelligence agent">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Stock Intelligence Agent · background monitoring</h2>
-          <span style={{fontSize:10,color:agentState.authenticated?"#16805d":"#64748b"}}>{agentState.authenticated?"WALLET SYNC ACTIVE":"CLOUD SYNC REQUIRED"}</span>
+          <span style={{fontSize:10,color:agentState.authenticated?"var(--positive, #16805d)":"var(--muted)"}}>{agentState.authenticated?"WALLET SYNC ACTIVE":"CLOUD SYNC REQUIRED"}</span>
         </div>
         {!agentState.authenticated?<p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"10px 0 0"}}>Enable Cloud Sync to view wallet-scoped scheduled findings and monitoring health. Portfolio holdings are enrolled only after a complete scan and a unique contract match in the complete Base registry. Raw transfer alerts require an exact contract-bound subscription and a configured Base RPC endpoint.</p>:<>
           <p style={{fontSize:10,color:"var(--muted)",margin:"9px 0"}}>Scheduled checks every {agentState.monitoringIntervalHours} hour(s) · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
@@ -278,9 +278,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
               return <div key={item.symbol} style={{borderTop:"1px solid var(--line)",paddingTop:9,display:"grid",gap:5}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
                   <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{item.last_checked_at?"News checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting news check"} · {Number(item.items_seen||0)} source items</small></div>
-                  <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"#16805d":"#b45309",flex:"0 0 auto"}}>{item.status==="success"?"NEWS HEALTHY":"NEWS NEEDS REVIEW"}</span>
+                  <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"var(--positive, #16805d)":"var(--amber)",flex:"0 0 auto"}}>{item.status==="success"?"NEWS HEALTHY":"NEWS NEEDS REVIEW"}</span>
                 </div>
-                <small style={{fontSize:9,color:item.token_status==="success"?"#16805d":item.token_status==="error"?"#b45309":"#64748b"}}>Token registry: {item.token_status==="success"?"checked":item.token_status==="error"?"needs review":"awaiting check / no unique registry match"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{fontSize:9,color:item.transfer_status==="success"?"#16805d":item.transfer_status==="error"?"#b45309":"#64748b"}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"needs review":"pending"}{Number(item.transfer_last_scanned_block)>0?" · block "+Number(item.transfer_last_scanned_block).toLocaleString("en-US"):""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{fontSize:9,color:"var(--amber)"}}>{item.transfer_error}</small>}
+                <small style={{fontSize:9,color:item.token_status==="success"?"var(--positive, #16805d)":item.token_status==="error"?"var(--amber)":"var(--muted)"}}>Token registry: {item.token_status==="success"?"checked":item.token_status==="error"?"needs review":"awaiting check / no unique registry match"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{fontSize:9,color:item.transfer_status==="success"?"var(--positive, #16805d)":item.transfer_status==="error"?"var(--amber)":"var(--muted)"}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"needs review":"pending"}{Number(item.transfer_last_scanned_block)>0?" · block "+Number(item.transfer_last_scanned_block).toLocaleString("en-US"):""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{fontSize:9,color:"var(--amber)"}}>{item.transfer_error}</small>}
                 <small style={{fontSize:9,color:"var(--muted)"}}>Supply: {item.total_supply||"—"} · Multiplier: {item.multiplier||"—"} · Paused features: {paused.length?paused.join(", "):item.paused_features==="[]"?"none reported":"—"}</small>
                 <small style={{fontSize:9,color:"var(--muted)"}}>Issuer NAV: {item.nav_price?"$"+item.nav_price:"—"} · DEX price: {item.market_price_usd?"$"+item.market_price_usd:"—"} · DEX liquidity: {item.liquidity_usd?"$"+Number(item.liquidity_usd).toLocaleString("en-US"):"—"}</small>
                 {item.token_error&&<small style={{fontSize:9,color:"var(--amber)"}}>{item.token_error}</small>}
@@ -301,7 +301,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
           <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
+            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"var(--brand)",color:"#fff",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
             <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid var(--line2)",background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",color:"var(--brand)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare sell route ↗</a>
           </div>
         </div>
@@ -314,7 +314,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
-        {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"#9a6514":"#64748b",margin:"5px 0 12px"}}>
+        {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"var(--amber)":"var(--muted)",margin:"5px 0 12px"}}>
           Source retrieval: {researchMeta.partial?"Partial":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
           {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
           {Number(researchMeta.diagnostics?.newsSearchFailures||0)>0?" · "+researchMeta.diagnostics.newsSearchFailures+" news search failure(s)":""}
@@ -412,7 +412,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
           <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Assessment<select value={reviewStatus} onChange={event=>setReviewStatus(event.target.value)} style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="confirmed">Confirmed</option><option value="challenged">Challenged</option><option value="unresolved">Unresolved</option></select></label>
           <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Rationale / research notes<textarea value={reviewRationale} onChange={event=>setReviewRationale(event.target.value)} rows={3} maxLength={2000} placeholder="Explain what the source supports, contradicts or leaves unresolved…" style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9,font:"inherit",resize:"vertical"}} /></label>
-          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"#245bd6",border:"1px solid var(--line2)",color:"#ffffff",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
+          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"var(--brand)",border:"1px solid var(--line2)",color:"#ffffff",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
         </form>}
         {reviewMessage&&<p role="status" style={{color:"var(--brand)",fontSize:10}}>{reviewMessage}</p>}
         <section style={{borderTop:"1px solid var(--line)",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"var(--muted)",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
@@ -443,7 +443,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
           <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>{saved.length} Watchlist items and {notes.length} investigation notes in this browser</p></article>
         </div>
-        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"var(--red)",borderColor:"#efc5ca",marginTop:16}}>Clear browser workspace data</button>
+        <button onClick={clearLocalData} style={{...btn,background:"var(--surface2)",color:"var(--red)",borderColor:"var(--line2)",marginTop:16}}>Clear browser workspace data</button>
         {settingsMessage&&<p role="status" style={{color:"var(--brand)",fontSize:11}}>{settingsMessage}</p>}
       </section>}
 
