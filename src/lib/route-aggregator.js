@@ -21,7 +21,8 @@ function collectProviderFees(value, path = "provider", depth = 0, output = []) {
 }
 
 export function normalizeRouteEconomics(quote, options = {}) {
-  const networkFeeWei = INTEGER.test(String(quote?.totalNetworkFeeWei ?? "")) && BigInt(quote.totalNetworkFeeWei) > 0n
+  const networkFeeText = String(quote?.totalNetworkFeeWei ?? "");
+  const networkFeeWei = networkFeeText.length <= 78 && INTEGER.test(networkFeeText) && BigInt(networkFeeText) > 0n
     ? String(quote.totalNetworkFeeWei) : null;
   const gasUsd = /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(String(quote?.estimatedGasUsd ?? ""))
     ? String(quote.estimatedGasUsd) : null;
@@ -106,7 +107,7 @@ function decimalToScaled(value,scale=18) {
 }
 function ceilDiv(a,b){return (a+b-1n)/b;}
 function usdAnswer18(feed){
-  if(!feed||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
+  if(!feed||String(feed.answer||"").length>78||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
   const answer=BigInt(feed.answer);
   return feed.decimals<=18?answer*(10n**BigInt(18-feed.decimals)):answer/(10n**BigInt(feed.decimals-18));
 }
