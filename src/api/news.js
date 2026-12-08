@@ -10,6 +10,13 @@ async function loadSecFilings(companies) {
   }));
   return results.flat().sort((a,b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 60);
 }
+function normalizeNewsFailure(result) {
+  const message = String(result?.reason?.message || "");
+  const status = message.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+  if (status) return "http_" + status[1];
+  if (/timeout|timed out|abort/i.test(message)) return "timeout";
+  return "network_error";
+}
 async function loadNewsDiscovery(companies, symbols, query) {
   const searches = companies.length
     ? companies.flatMap((company) => [
@@ -31,7 +38,8 @@ async function loadNewsDiscovery(companies, symbols, query) {
   }));
   const items = batches.flatMap((result) => result.status === "fulfilled" ? result.value : []);
   const deduped = [...new Map(items.map((item) => [item.url, item])).values()];
-  return { items: deduped.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 60), failures: batches.filter((result) => result.status === "rejected").length };
+  const failureCodes = batches.filter((result) => result.status === "rejected").map(normalizeNewsFailure);
+  return { items: deduped.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 60), failures: failureCodes.length, failureCodes };
 }
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -68,7 +76,7 @@ export default async function handler(req, res) {
     const newsFailures = news.status === "fulfilled" ? news.value.failures : 1;
     return res.status(200).json({
       items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
-      diagnostics: { symbolsRequested: symbols.length, companiesMatched: companies.length, secFailures: secError ? 1 : 0, secError, newsSearchFailures: newsFailures, newsDiscoveryAvailable: news.status === "fulfilled" && newsFailures < Math.max(1, companies.length || symbols.length) },
+      diagnostics: { symbolsRequested: symbols.length, companiesMatched: companies.length, secFailures: secError ? 1 : 0, secError, newsSearchFailures: newsFailures, newsFailureCodes: news.status === "fulfilled" ? news.value.failureCodes : ["network_error"], newsDiscoveryAvailable: news.status === "fulfilled" && newsFailures < Math.max(1, companies.length || symbols.length) },
       note: "SEC records are primary-source filings. News RSS results are discovery leads; verify claims against the linked publisher source.",
       partial: Boolean(secError || newsFailures),
     });
