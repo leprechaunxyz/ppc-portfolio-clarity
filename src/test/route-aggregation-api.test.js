@@ -28,3 +28,8 @@ test("trade workspace discloses configured route sources and partial provider fa
   assert.match(ui,/quote\.sourceCoverage\?\.providers/);
   assert.match(ui,/comparisonBasis/);
 });
+
+
+test("trade quote API rejects sell amounts above the EVM uint256 maximum", () => {
+  assert.match(api, /BigInt\\(sellAmount\\) > \\(\\(1n << 256n\\) - 1n\\)/);
+});
