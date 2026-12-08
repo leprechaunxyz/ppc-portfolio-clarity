@@ -7,7 +7,10 @@ const wallet = "0x2222222222222222222222222222222222222222";
 const external = "0x3333333333333333333333333333333333333333";
 const hash = "0x" + "a".repeat(64);
 
-function makeEnv(initialState) {
+function makeEnv(initialState, subscriptions = [{
+  user_id: wallet, symbol: "AAPLC", token_address: token,
+  min_priority: "all", notify_elevated: 1, notify_standard: 1,
+}]) {
   const state = {
     last_scanned_block: 100,
     status: "success",
@@ -32,10 +35,7 @@ function makeEnv(initialState) {
         bind(...values) { args = values; return statement; },
         async all() {
           if (sql.includes("FROM alert_subscriptions s LEFT JOIN alert_preferences")) {
-            return { results: [{
-              user_id: wallet, symbol: "AAPLC", token_address: token,
-              min_priority: "all", notify_elevated: 1, notify_standard: 1,
-            }] };
+            return { results: subscriptions };
           }
           if (sql.includes("SELECT address,decimals,last_checked_at FROM token_monitoring_state")) {
             return { results: [{ address: token, decimals: 6, last_checked_at: new Date().toISOString() }] };
@@ -159,6 +159,35 @@ test("a failed Transfers API request preserves the cursor and the next scheduled
       .filter(request => request.method === "alchemy_getAssetTransfers")
       .map(request => [request.params[0].fromBlock, request.params[0].toBlock]);
     assert.deepEqual(ranges, [["0x65", "0x1f4"], ["0x65", "0x1f4"]]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("a transfer involving one subscribed wallet does not alert another wallet subscribed to the same token", async () => {
+  const secondWallet = "0x4444444444444444444444444444444444444444";
+  const mock = makeEnv({ last_scanned_block: 100 }, [
+    { user_id: wallet, symbol: "AAPLC", token_address: token, min_priority: "all", notify_elevated: 1, notify_standard: 1 },
+    { user_id: secondWallet, symbol: "AAPLC", token_address: token, min_priority: "all", notify_elevated: 1, notify_standard: 1 },
+  ]);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
+    if (body.method === "eth_blockNumber") return rpcResponse({ result: "0x7d0" });
+    if (body.method === "alchemy_getAssetTransfers") {
+      return rpcResponse({ result: { transfers: [makeTransfer()] } });
+    }
+    throw new Error("Unexpected RPC method: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    assert.equal(mock.state.last_scanned_block, 500);
+    assert.equal(mock.eventRows.length, 1);
+    assert.equal(mock.eventRows[0].userId, wallet);
+    assert.notEqual(mock.eventRows[0].userId, secondWallet);
   } finally {
     globalThis.fetch = originalFetch;
   }
