@@ -110,7 +110,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
-      else if(payload.status==="unavailable"&&payload.readOnlyTools)setAgentAnalysisStatus("Read-only issuer registry and Base DEX evidence retrieved. AI interpretation remains disabled.");
+      else if(payload.status==="unavailable"&&payload.readOnlyTools){const hasToolEvidence=payload.evidence?.some(item=>item.id==="TREG1"||item.id==="TDEX1");setAgentAnalysisStatus(hasToolEvidence?"Read-only issuer registry/market evidence retrieved. AI interpretation remains disabled.":"AI interpretation remains disabled. Read-only tool status · registry: "+payload.readOnlyTools.registry+" · Base DEX: "+payload.readOnlyTools.market+".");}
       else if(payload.status==="unavailable")setAgentAnalysisStatus((payload.reason||"AI reasoning is unavailable.")+" Deterministic evidence synthesis remains active.");
       else setAgentAnalysisStatus("AI reasoning is not enabled in this preview yet. Deterministic evidence synthesis remains active.");
     }).catch(error=>{
