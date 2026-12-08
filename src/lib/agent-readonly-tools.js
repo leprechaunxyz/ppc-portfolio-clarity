@@ -5,8 +5,11 @@ const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const COINBASE_REGISTRY_URL = "https://api.coinbase.com/v1/tokenized-stocks";
 
 function finiteNumber(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const number = Number(value);
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  if (!/^[+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?$/i.test(normalized)) return null;
+  const number = Number(normalized);
   return Number.isFinite(number) ? number : null;
 }
 
