@@ -23,6 +23,26 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.equal(prepared.evidence.length, 2);
 });
 
+test("keeps only unique positions with exact Base contract identities in model context", () => {
+  const prepared = buildAgentReasoningMessages({
+    portfolio: { positions: [
+      { symbol: "EXM", name: "Example Corp", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+      { symbol: "EXM", name: "Duplicate contract", contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" },
+      { symbol: "EXM", name: "Ticker-only position" },
+      { symbol: "BAD SYMBOL", name: "Invalid ticker", contractAddress: "0xcccccccccccccccccccccccccccccccccccccccc" },
+      { symbol: "FAKE", name: "Malformed address", contractAddress: "0x1234" },
+    ] },
+    evidence,
+  });
+  const prompt = prepared.messages[1].content;
+  const serialized = JSON.parse(prompt.slice("Analyze this evidence and return the required JSON object.\\n\\n".length));
+  assert.deepEqual(serialized.portfolio.positions, [{
+    symbol: "EXM",
+    name: "Example Corp",
+    contractAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  }]);
+});
+
 test("uses the free-tier model default and validates model evidence references", async () => {
   let calledModel = "";
   const ai = {
