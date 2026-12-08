@@ -1,5 +1,5 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
-import { buildTransferLogFilters, decodeTransferLog, formatTokenAmount, splitBlockRange } from "../lib/base-transfer-monitor.js";
+import { buildTransferLogFilters, decodeTransferLog, formatTokenAmount, formatBaseRpcHttpError, splitBlockRange } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
@@ -162,9 +162,12 @@ async function baseRpcRequest(endpoint,method,params=[]){
  try{url=new URL(endpoint)}catch{throw new Error("BASE_RPC_URL is not a valid URL")}
  if(url.protocol!=="https:"||url.username||url.password)throw new Error("BASE_RPC_URL must be HTTPS and must not embed credentials");
  const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
- if(!response.ok)throw new Error("Base RPC returned HTTP "+response.status);
- const payload=await response.json();
- if(payload.error)throw new Error("Base RPC "+method+" failed: "+String(payload.error.message||"unknown RPC error").slice(0,180));
+ const responseText=await response.text();
+ let payload=null;
+ try{payload=JSON.parse(responseText)}catch{}
+ if(!response.ok)throw new Error(formatBaseRpcHttpError(method,response.status,responseText));
+ if(!payload||typeof payload!=="object")throw new Error("Base RPC "+method+" returned invalid JSON");
+ if(payload.error)throw new Error("Base RPC "+method+" failed: "+String(payload.error.message||"unknown RPC error").replace(/https?:\/\/[^\s"'<>]+/gi,"[redacted URL]").replace(/\b[A-Za-z0-9_-]{24,}\b/g,"[redacted token]").slice(0,160));
  return payload.result;
 }
 async function setTransferMonitorState(env,address,symbol,lastBlock,checkedAt,status,error=null){
