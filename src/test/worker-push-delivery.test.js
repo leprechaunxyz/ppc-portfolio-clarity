@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deliverQueuedPushes, queuePushNotifications } from "../workers/ppc-clarity-data.js";
+import { deliverQueuedPushes, ensurePushQueueTable, queuePushNotifications } from "../workers/ppc-clarity-data.js";
 
 const user = "0x2222222222222222222222222222222222222222";
 const endpoint = "https://push.example.test/send/endpoint-1";
@@ -87,6 +87,7 @@ test("push queue inserts once per user, event and endpoint", async () => {
   const sub = await makeSubscription();
   const mock = makeEnv({ subscriptions: [sub] });
   const createdAt = new Date().toISOString();
+  await ensurePushQueueTable(mock.env);
   await queuePushNotifications(mock.env, user, "event-1", payload, createdAt);
   await queuePushNotifications(mock.env, user, "event-1", payload, createdAt);
   assert.equal(mock.state.queue.length, 1);
@@ -108,6 +109,7 @@ test("queued push is delivered and marked sent", async () => {
     return new Response("", { status: 201 });
   };
   try {
+    await ensurePushQueueTable(mock.env);
     await deliverQueuedPushes(mock.env);
     assert.equal(requests, 1);
     assert.equal(mock.state.queue[0].status, "sent");

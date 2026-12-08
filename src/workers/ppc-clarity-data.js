@@ -42,7 +42,6 @@ export async function ensurePushQueueTable(env){
  await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_alert_push_queue_due ON alert_push_queue(status,next_attempt_at,created_at)").run();
 }
 export async function queuePushNotifications(env,userId,eventKey,payload,createdAt){
- await ensurePushQueueTable(env);
  const {results:pushSubs=[]}=await env.DB.prepare("SELECT endpoint FROM alert_push_subscriptions WHERE user_id=?").bind(userId).all();
  for(const pushSub of pushSubs){
   await env.DB.prepare("INSERT OR IGNORE INTO alert_push_queue(id,user_id,event_key,endpoint,payload,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,'queued',0,?,?)").bind(crypto.randomUUID(),userId,eventKey,pushSub.endpoint,JSON.stringify(payload),createdAt,createdAt).run();
@@ -50,7 +49,6 @@ export async function queuePushNotifications(env,userId,eventKey,payload,created
 }
 export async function deliverQueuedPushes(env){
  if(!env.PPC_VAPID_PRIVATE_KEY_TEXT)return;
- await ensurePushQueueTable(env);
  const now=new Date().toISOString();
  const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_push_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY created_at LIMIT 100").bind(now).all();
  for(const item of due){
