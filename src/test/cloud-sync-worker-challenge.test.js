@@ -93,9 +93,16 @@ test("Cloud Sync challenge cannot be consumed by another wallet or after expiry"
   assert.equal(wrongWallet.status, 401);
   assert.equal(DB.rows.size, 1);
 
-  const expired = await worker.fetch(serviceRequest("/challenge/consume", {
+  const consumed = await worker.fetch(serviceRequest("/challenge/consume", {
     address, nonce,
   }), env);
-  // The test uses a separately expired challenge to exercise the expiry predicate.
-  assert.equal(expired.status, 200);
+  assert.equal(consumed.status, 200);
+
+  const expiredNonce = "expired-wallet-bound-nonce";
+  DB.rows.set(expiredNonce, { nonce: expiredNonce, address, expires_at: Date.now() - 1 });
+  const expired = await worker.fetch(serviceRequest("/challenge/consume", {
+    address, nonce: expiredNonce,
+  }), env);
+  assert.equal(expired.status, 401);
+  assert.equal(DB.rows.has(expiredNonce), true);
 });
