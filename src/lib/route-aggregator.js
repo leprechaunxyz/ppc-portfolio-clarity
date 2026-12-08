@@ -3,10 +3,11 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
 function collectProviderFees(value, path = "provider", depth = 0, output = []) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 3) return output;
-  const amount = String(value.amount ?? "");
+  const rawAmount = value.amount;
+  const amount = String(rawAmount ?? "").trim();
   const token = String(value.token || "").toLowerCase();
-  if (INTEGER.test(amount) && BigInt(amount) > 0n && ADDRESS.test(token)) {
-    output.push({ type:path, amount, token });
+  if (amount && amount !== "0") {
+    output.push({ type:path, amount, token:ADDRESS.test(token)?token:null });
     return output;
   }
   for (const [key, child] of Object.entries(value)) {
