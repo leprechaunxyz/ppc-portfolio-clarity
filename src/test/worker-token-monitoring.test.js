@@ -26,8 +26,8 @@ test("scheduled monitoring has bounded Base wallet transfer scans with an explic
   assert.match(worker, /BASE_RPC_URL/);
   assert.match(worker, /eth_chainId/);
   assert.match(worker, /alchemy_getAssetTransfers/);
-  assert.match(worker, /const safeHead=Math.max\(0,head-1500\)/);
-  assert.match(worker, /const pageBudget=Math.max\(1,Math.min\(20/);
+  assert.match(worker, /const safeHead=Math\.max\(0,head-1500\)/);
+  assert.match(worker, /const pageBudget=Math\.max\(1,Math\.min\(20/);
   assert.match(worker, /pending_from_block/);
   assert.match(worker, /page_key_updated_at/);
   assert.match(worker, /await ensureBaseTransferTables\(env\)/);
