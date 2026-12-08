@@ -142,3 +142,12 @@ test("preserves retrieval timestamps separately from source publication dates", 
   });
   assert.equal(result.evidence[0].retrievedAt, retrievedAt);
 });
+
+
+test("agent evidence compaction rejects HTTPS URLs with embedded credentials", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [
+    { id: "CRED", title: "Credential-bearing source", url: "https://analyst:secret@sec.gov/filing" },
+    { id: "SAFE", title: "Public source", url: "https://www.sec.gov/filing" },
+  ] });
+  assert.deepEqual(prepared.evidence.map(item => item.url), ["https://www.sec.gov/filing"]);
+});
