@@ -107,7 +107,7 @@ export default async function handler(req, res) {
         return {...quote,routeEconomics:applyNetOutputEconomics(quote,{
           ethUsd:usdReferences?.ethUsd,usdcUsd:usdReferences?.usdcUsd,
           assetAddress,assetNavPrice:assetNavFresh?asset.navPrice:null,
-          assetNavUpdatedAt:asset.navUpdatedAt,assetMultiplier:asset.multiplier??1,
+          assetNavUpdatedAt:asset.navUpdatedAt,assetMultiplier:asset.multiplier,
           assetDecimals:Number(asset.decimals),outputDecimals:quote.buyToken===assetAddress?Number(asset.decimals):6,
           usdcAddress:BASE_USDC
         })};
