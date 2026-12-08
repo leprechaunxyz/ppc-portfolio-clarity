@@ -8,10 +8,9 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  }
  const origin=String(req.headers?.origin||"");
  const host=String(req.headers?.host||"");
- if(origin&&host){
-  try{if(new URL(origin).host!==host)return res.status(403).json({error:"Cross-origin agent request rejected"});}
-  catch{return res.status(403).json({error:"Invalid request origin"});}
- }
+ if(!origin||!host)return res.status(403).json({error:"Same-origin agent request required"});
+ try{if(new URL(origin).host!==host)return res.status(403).json({error:"Cross-origin agent request rejected"});}
+ catch{return res.status(403).json({error:"Invalid request origin"});}
  const base=String(env.PPC_DATA_WORKER_URL||"").replace(/\/$/,"");
  const secret=String(env.PPC_DATA_WORKER_SECRET||"");
  if(!base||!secret)return res.status(503).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service is not configured"});
@@ -19,6 +18,7 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  try{parsed=new URL(base);}catch{return res.status(503).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service URL is invalid"});}
  if(parsed.protocol!=="https:")return res.status(503).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service must use HTTPS"});
  const body=req.body&&typeof req.body==="object"?req.body:{};
+ if(JSON.stringify(body).length>24000)return res.status(413).json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"});
  const evidence=Array.isArray(body.evidence)?body.evidence.slice(0,12):[];
  if(!evidence.length)return res.status(200).json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
  const chainId=Number(body.asset?.chainId);
