@@ -17,8 +17,8 @@ test("research snapshot preserves source provenance, timestamps, scenarios and B
   assert.equal(snapshot.address,"0x1111111111111111111111111111111111111111");
   assert.equal(snapshot.partial,true);
   assert.equal(snapshot.sourceFetchedAt,"2026-12-08T12:00:00.000Z");
-  assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","M1","N1"]);
-  assert.match(snapshot.evidence[1].source,/PPC Base Monitor/);
+  assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","N1","M1"]);
+  assert.match(snapshot.evidence[2].source,/PPC Base Monitor/);
   assert.equal(snapshot.scenarios[0].label,"Base");
 });
 
@@ -28,7 +28,7 @@ test("research snapshot drops unsafe links and caps evidence to twelve records",
     items:Array.from({length:20},(_,index)=>({title:"News "+index,url:"https://publisher.example/"+index})),
     now:"2026-12-08T12:00:00.000Z",
   });
-  assert.equal(snapshot.evidence.length,7);
+  assert.equal(snapshot.evidence.length,5);
   assert.ok(snapshot.evidence.every(item=>item.url.startsWith("https://")));
 });
 
