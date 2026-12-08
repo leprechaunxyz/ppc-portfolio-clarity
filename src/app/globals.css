@@ -3444,3 +3444,6 @@ html[data-theme="dark"] .mobile-nav-icon{
 html[data-theme="dark"] .mobile-nav-fade{
   background:linear-gradient(transparent,var(--surface))!important;
 }
+
+html[data-theme="dark"] .mobile-nav-card small{color:var(--muted)!important}
+html[data-theme="dark"] .mobile-nav-card.active small{color:#c7dcff!important}

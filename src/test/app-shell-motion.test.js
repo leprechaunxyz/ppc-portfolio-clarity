@@ -87,3 +87,10 @@ test("mobile workspace dialog surfaces and close control respect the Dark theme"
   assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-icon\{\s*background:#223858!important;color:#b7ceff!important/);
   assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-fade\{\s*background:linear-gradient\(transparent,var\(--surface\)\)!important/);
 });
+
+
+test("mobile navigation card descriptions retain readable Dark-theme contrast", () => {
+  const styles = read("../app/globals.css");
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-card small\{color:var\(--muted\)!important\}/);
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-card\.active small\{color:#c7dcff!important\}/);
+});

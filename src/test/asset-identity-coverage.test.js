@@ -54,3 +54,12 @@ test("Evidence news leads and the selected evidence review retain the associated
   assert.match(source, /item\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:item\.symbol\}\)\} symbol=\{item\.symbol\} logoUrl=\{logoFor\(\{symbol:item\.symbol\}\)\} size=\{26\}\/>/);
   assert.match(source, /reviewSource\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:reviewSource\.symbol\}\)\} symbol=\{reviewSource\.symbol\} logoUrl=\{logoFor\(\{symbol:reviewSource\.symbol\}\)\} size=\{26\}\/>/);
 });
+
+
+test("Research, Dossier and Evidence rows fall back to the active issuer identity when source metadata omits a ticker", () => {
+  const source = readFileSync(new URL("../app/components/NativePage.js", import.meta.url), "utf8");
+  assert.match(source, /item\.symbol\|\|selectedSymbol/);
+  assert.match(source, /item\.symbol\|\|dossierSubject\.symbol/);
+  assert.match(source, /!filing\.ticker&&selectedSymbol&&<AssetIdentity/);
+  assert.match(source, /!item\.symbol&&selectedSymbol&&<AssetIdentity/);
+});
