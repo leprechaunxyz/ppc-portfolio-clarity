@@ -542,7 +542,7 @@ export default {
    }
   }
   try{
-   await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString(),hourly?7:9);
+   await monitorBaseTransfers(env,base,symbols,bySymbol,new Date().toISOString(),hourly?15:20);
   }catch(error){
    console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
