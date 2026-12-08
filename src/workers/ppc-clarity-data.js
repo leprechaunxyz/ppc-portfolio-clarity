@@ -372,6 +372,7 @@ export default {
     if(!Number.isInteger(asset.chainId)||asset.chainId!==8453||!/^0x[0-9a-f]{40}$/i.test(asset.contractAddress))return json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"},400);
     const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
     if(!evidence.length)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
+    const portfolio={positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))};
     const allowedEvidence=evidence.map(item=>({
      id:String(item?.id||"").slice(0,40),
      kind:String(item?.kind||"source").slice(0,40),
@@ -383,7 +384,7 @@ export default {
     }));
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:allowedEvidence});
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:allowedEvidence,portfolio});
     return json(result);
    }
 
