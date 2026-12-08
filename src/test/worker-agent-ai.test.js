@@ -100,3 +100,13 @@ test("rejects Base chain context without a verified token contract before reserv
   assert.equal(response.status,400);
   assert.equal(called,false);
 });
+
+test("rejects malformed token contract identity before reserving AI budget",async()=>{
+  let called=false;
+  for(const contractAddress of ["", "0x1234", "not-an-address"]){
+    const invalid={...payload,asset:{...payload.asset,contractAddress}};
+    const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,400);
+  }
+  assert.equal(called,false);
+});
