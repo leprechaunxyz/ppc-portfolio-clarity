@@ -2,7 +2,7 @@ import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from ".
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
-import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -403,23 +403,27 @@ export default {
     }));
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
     const toolRun=await collectAgentReadOnlyEvidence({asset});
-    const enrichedEvidence=toolRun.evidence.length
-     ? [...allowedEvidence.slice(0,10),...toolRun.evidence].slice(0,12)
-     : allowedEvidence;
+    const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
+    const enrichedEvidence=[
+     ...allowedEvidence.slice(0,8),
+     ...toolRun.evidence,
+     ...monitoringRun.evidence
+    ].slice(0,12);
+    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status};
     if(!aiEnabled){
      return json({
       status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
       analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
-      readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt
+      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt
      },503);
     }
     if(!enrichedEvidence.length){
-     return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
+     return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
     }
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
     const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
-    return json({...result,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
+    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
    }
 
 
