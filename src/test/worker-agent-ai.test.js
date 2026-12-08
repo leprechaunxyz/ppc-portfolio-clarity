@@ -31,7 +31,7 @@ function envFor({enabled=true,quota=true,aiRun}={}){
 function request(body,secret="test-service-secret"){
   return new Request("https://data.example/agent-analysis",{method:"POST",headers:{"content-type":"application/json","x-ppc-service":secret},body:JSON.stringify(body)});
 }
-const payload={asset:{name:"Example Corp",symbol:"EXM",chainId:8453},evidence:[{id:"F1",kind:"filing",title:"Example Corp 8-K",source:"SEC EDGAR",url:"https://www.sec.gov/example",excerpt:"The issuer describes a contract update."}]};
+const payload={asset:{name:"Example Corp",symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111},evidence:[{id:"F1",kind:"filing",title:"Example Corp 8-K",source:"SEC EDGAR",url:"https://www.sec.gov/example",excerpt:"The issuer describes a contract update."}]};
 
 test("data Worker rejects agent inference without its service credential",async()=>{
   const response=await worker.fetch(request(payload,"wrong-secret"),envFor());
@@ -88,6 +88,14 @@ test("rejects non-Base context before reserving AI budget",async()=>{
 test("rejects missing chain identity before reserving AI budget",async()=>{
   let called=false;
   const invalid={...payload,asset:{name:"Example Corp",symbol:"EXM"}};
+  const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+  assert.equal(response.status,400);
+  assert.equal(called,false);
+});
+
+test("rejects Base chain context without a verified token contract before reserving AI budget",async()=>{
+  let called=false;
+  const invalid={...payload,asset:{...payload.asset,contractAddress:""}};
   const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
   assert.equal(response.status,400);
   assert.equal(called,false);
