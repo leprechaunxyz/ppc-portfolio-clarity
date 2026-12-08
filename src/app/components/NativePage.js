@@ -29,6 +29,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
   const initialSearchApplied = useRef("");
+  const agentAnalysisKey = useRef("");
   const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
@@ -57,7 +58,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
       }))
     ];
-    if(!evidence.length){setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
+    if(!evidence.length){agentAnalysisKey.current="";setAgentAnalysis(null);setAgentAnalysisStatus("");return;}
+    const requestKey=[searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
+    if(agentAnalysisKey.current===requestKey)return;
+    agentAnalysisKey.current=requestKey;
     const controller=new AbortController();
     setAgentAnalysis(null);
     setAgentAnalysisStatus("Checking whether preview AI reasoning is available…");
@@ -77,12 +81,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
+      else if(payload.status==="unavailable")setAgentAnalysisStatus((payload.reason||"AI reasoning is unavailable.")+" Deterministic evidence synthesis remains active.");
       else setAgentAnalysisStatus("AI reasoning is not enabled in this preview yet. Deterministic evidence synthesis remains active.");
     }).catch(error=>{
       if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
     });
     return ()=>controller.abort();
-  },[mode,items,filings,searchedAsset,searchQuery,selectedSymbol]);
+  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
