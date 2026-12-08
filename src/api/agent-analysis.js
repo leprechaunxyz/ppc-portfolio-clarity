@@ -50,4 +50,5 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
  }catch{
   return res.status(502).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service is temporarily unavailable"});
  }
+ };
 }
