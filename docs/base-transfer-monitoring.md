@@ -36,7 +36,7 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 
 - [x] Configure `BASE_RPC_URL` as an encrypted secret on the preview data Worker only; production remains untouched.
 - [x] Verify the monitor passed its explicit Base chain-ID 8453 guard and completed four consecutive scheduled Alchemy Transfers API scans on preview Worker/D1, advancing both monitored cursors without RPC errors or pending page keys.
-- [ ] Exercise the retry path under a controlled provider failure and verify duplicate alert idempotency; no failure was injected into the live preview.
+- [x] Exercise the retry path in an isolated Worker test harness: simulate an Alchemy HTTP 429, verify the cursor remains unchanged and the same range is retried, then replay a transfer across a page-key retry and verify only one wallet alert is inserted. No failure was injected into the live preview.
 
 - [ ] Verify wallet-scoped alert delivery after a matching event and a configured push/email destination.
 - [ ] Verify representative transfers against Base receipts and confirm that no trade classification is inferred from a generic Transfer log.
