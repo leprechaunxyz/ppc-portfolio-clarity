@@ -7,6 +7,7 @@ import {
   createSessionToken,
   readSession,
 } from "../lib/cloud-sync-api.js";
+import { invokeLegacyApi } from "../app/api/_legacy-adapter.js";
 
 const ENV = {
   PPC_DATA_WORKER_URL: "https://ppc-clarity-data.example.workers.dev",
@@ -21,14 +22,6 @@ function mockResponse() {
     headers: {}, statusCode: 200, body: undefined,
     setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
     end(value) { this.body = value; },
-  };
-}
-function nextStyleResponse() {
-  return {
-    headers: {}, statusCode: 200, body: undefined,
-    setHeader(name, value) { this.headers[name.toLowerCase()] = value; },
-    status(code) { this.statusCode = code; return this; },
-    json(value) { this.body = JSON.stringify(value); return this; },
   };
 }
 function request(method, url, body, cookie, origin = "https://ppc.example") {
@@ -207,15 +200,6 @@ test("tampered and expired session cookies are rejected", () => {
   assert.equal(readSession({ headers: { cookie: "ppc_session=" + tampered } }, ENV.PPC_AUTH_SECRET, now), null);
 });
 
-test("Cloud Sync JSON responses use the Next.js/Vinext response adapter", async () => {
-  const handler = createCloudSyncApiHandler({ env: ENV });
-  const res = nextStyleResponse();
-  await handler(request("GET", "/api/reviews?action=session"), res);
-  assert.equal(res.statusCode, 200);
-  assert.deepEqual(JSON.parse(res.body), { authenticated: false, address: null });
-  assert.equal(res.headers["cache-control"], "private, no-store, max-age=0");
-});
-
 test("missing Worker or signing secrets fail closed without exposing private data", async () => {
   const handler = createCloudSyncApiHandler({ env: { PPC_DATA_WORKER_URL: ENV.PPC_DATA_WORKER_URL } });
   const res = mockResponse();
@@ -310,4 +294,27 @@ test("private evidence reviews are saved under the authenticated account and ret
   assert.equal(forwarded.symbol, "RKT");
   assert.equal(forwarded.reviewKey, "source-sec-filing-123");
   assert.equal(forwarded.status, "challenged");
+});
+
+
+test("legacy route adapter preserves JSON bodies written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session")
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { authenticated: false, address: null });
+  assert.equal(response.headers.get("cache-control"), "private, no-store, max-age=0");
+  assert.ok((response.headers.get("content-type") || "").includes("application/json"));
+});
+
+test("legacy route adapter preserves empty 204 responses written through res.end", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const response = await invokeLegacyApi(
+    handler,
+    new Request("https://ppc.example/api/reviews?action=session", { method: "OPTIONS" })
+  );
+  assert.equal(response.status, 204);
+  assert.equal(await response.text(), "");
 });
