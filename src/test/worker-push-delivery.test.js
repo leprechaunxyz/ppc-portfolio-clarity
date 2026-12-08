@@ -104,6 +104,7 @@ test("queued push is delivered and marked sent", async () => {
     assert.equal(url, endpoint);
     assert.equal(options.method, "POST");
     assert.equal(options.headers["Content-Encoding"], "aes128gcm");
+    assert.ok(options.signal instanceof AbortSignal, "push delivery request must have a bounded abort signal");
     assert.ok(options.headers.Authorization.startsWith("vapid t="));
     requests++;
     return new Response("", { status: 201 });
