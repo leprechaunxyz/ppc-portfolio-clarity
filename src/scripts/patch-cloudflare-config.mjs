@@ -34,7 +34,7 @@ if (!source.includes(workerFetchFlag)) {
     if (!dateProperty) {
       throw new Error("Could not locate compatibilityDate in generated cloudflare.config.ts; refusing to patch an unknown config.");
     }
-    source = source.replace(dateProperty[0], dateProperty[0] + '\\n          compatibilityFlags: ["' + workerFetchFlag + '"],');
+    source = source.replace(dateProperty[0], dateProperty[0] + '\n          compatibilityFlags: ["' + workerFetchFlag + '"],');
   }
 }
 
