@@ -265,3 +265,38 @@ test("route comparison ignores provider outputs outside uint256", () => {
   ]);
   assert.deepEqual(routes.map(item => item.provider), ["valid"]);
 });
+
+
+test("rejects oversized provider and oracle numeric strings before BigInt conversion", () => {
+  const huge = "9".repeat(1000);
+  const quote = {
+    providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    estimatedGasUsd:huge,
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+      buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+      estimatedGasUsd:huge,
+    }),
+  };
+  const result = applyNetOutputEconomics(quote, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+  });
+  assert.equal(result.netOutputComparable, false);
+  assert.match(result.netOutputReason,/valid network gas cost is unavailable/);
+  const oracle = applyNetOutputEconomics({
+    ...quote,
+    estimatedGasUsd:null,
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"0x", sellToken, buyToken, buyAmount:"200",
+      minBuyAmount:"198", totalNetworkFeeWei:"180000000",
+    }),
+  }, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+    ethUsd:{answer:huge,decimals:8},
+  });
+  assert.equal(oracle.netOutputComparable,false);
+  assert.match(oracle.netOutputReason,/fresh Chainlink ETH\\/USD reference is unavailable/);
+});
