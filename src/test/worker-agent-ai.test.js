@@ -38,11 +38,32 @@ test("data Worker rejects agent inference without its service credential",async(
   assert.equal(response.status,401);
 });
 
-test("AI inference remains disabled by default and performs no model call",async()=>{
+test("AI inference stays disabled while read-only registry and DEX evidence remains available",async()=>{
   let called=false;
-  const response=await worker.fetch(request(payload),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
-  assert.equal(response.status,503);
-  assert.equal(called,false);
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request(payload),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,503);
+    assert.equal(called,false);
+    const body=await response.json();
+    assert.equal(body.status,"unavailable");
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.deepEqual(body.evidence.map(item=>item.id),["F1","TREG1","TDEX1"]);
+  }finally{
+    global.fetch=originalFetch;
+  }
 });
 
 test("enforces the daily AI request budget before model invocation or read-only tool calls",async()=>{
