@@ -89,7 +89,7 @@ function makeEnv(initialState, subscriptions = [{
             const key = args[1] + ":" + args[3];
             if (events.has(key)) return { meta: { changes: 0 } };
             events.set(key, true);
-            eventRows.push({ userId: args[1], eventKey: args[3], type: args[4] });
+            eventRows.push({ userId: args[1], eventKey: args[3], type: args[4], title: args[5] });
             return { meta: { changes: 1 } };
           }
           return { meta: { changes: 1 } };
@@ -228,6 +228,7 @@ test("a page-key retry replays a duplicate transfer without creating a duplicate
     assert.equal(mock.state.page_key, null);
     assert.equal(mock.eventRows.length, 1);
     assert.equal(mock.eventRows[0].type, "Base token transfer");
+    assert.match(mock.eventRows[0].title, /not proof of a buy or sell/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
