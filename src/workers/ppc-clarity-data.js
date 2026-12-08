@@ -91,8 +91,19 @@ async function deliverQueuedEmails(env){
  const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_email_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY user_id,created_at LIMIT 100").bind(now).all();
  const groups=new Map();for(const item of due){if(!groups.has(item.user_id))groups.set(item.user_id,[]);groups.get(item.user_id).push(item)}
  for(const [userId,items] of groups){
-  const pref=await env.DB.prepare("SELECT cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first(),daily=pref?.cadence==="daily";
-  const batches=daily?[items]:items.map(x=>[x]);
+  const pref=await env.DB.prepare("SELECT email,enabled,cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first();
+  if(!pref?.enabled||!pref.email){
+   for(const item of items)await env.DB.prepare("UPDATE alert_email_queue SET status='cancelled',last_error=? WHERE id=?").bind("Email notifications are disabled or no longer configured",item.id).run();
+   continue;
+  }
+  const eligible=[];
+  for(const item of items){
+   if(String(item.to_email||"").toLowerCase()!==String(pref.email).toLowerCase())await env.DB.prepare("UPDATE alert_email_queue SET status='cancelled',last_error=? WHERE id=?").bind("Email destination changed after this alert was queued",item.id).run();
+   else eligible.push(item);
+  }
+  if(!eligible.length)continue;
+  const daily=pref.cadence==="daily";
+  const batches=daily?[eligible]:eligible.map(x=>[x]);
   for(const batch of batches){
    const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
