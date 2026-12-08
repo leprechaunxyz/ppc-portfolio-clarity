@@ -4,7 +4,7 @@ import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyCo
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, buildRouteComparisonBasis, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 import { fetchBaseUsdReferences } from "../lib/chainlink-prices.js";
 import { bindFirmQuoteToExecutionAdapter, listExecutionAdapters } from "../lib/trade-execution-adapters.js";
 
@@ -114,7 +114,7 @@ export default async function handler(req, res) {
       }));
       const sourceCoverage = buildRouteSourceCoverage(configuredProviders,providerResults);
       const netComparable=quotes.length>0&&quotes.every(item=>item.routeEconomics?.netOutputComparable===true);
-      sourceCoverage.comparisonBasis=netComparable?"Routes are ranked by reference-adjusted estimated output after network gas. For tokenized-stock output, issuer NAV × multiplier is a valuation reference, not a DEX market price. Provider fees are excluded where their inclusion semantics are not independently verified. This is not a guarantee of execution price.":"Routes are ranked by quoted output because one or more provider costs or output-token references could not be safely normalized. This is not a best-execution guarantee.";
+      sourceCoverage.comparisonBasis=buildRouteComparisonBasis({netComparable,coverageComplete:sourceCoverage.complete});
       if (!quotes.length) return res.status(502).json({error:"No configured liquidity provider returned a valid Base quote.",sourceCoverage});
       return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},executionProvider:"0x",bestExecutionClaim:false});
     }

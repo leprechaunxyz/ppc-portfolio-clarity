@@ -62,6 +62,17 @@ export function compareIndicativeRoutes(quotes) {
   });
 }
 
+
+export function buildRouteComparisonBasis({netComparable=false,coverageComplete=false}={}) {
+  const coverageNote=coverageComplete
+    ? ""
+    : " One or more configured providers were unavailable; this comparison covers successful provider responses only.";
+  if(netComparable){
+    return "Routes are ranked by reference-adjusted estimated output after network gas among successful provider responses. For tokenized-stock output, issuer NAV × multiplier is a valuation reference, not a DEX market price. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guarantee of execution price.";
+  }
+  return "Routes are ranked by quoted output among successful provider responses because one or more provider costs or output-token references could not be safely normalized."+coverageNote+" This is not a best-execution guarantee.";
+}
+
 export function buildRouteSourceCoverage(configuredProviders, results) {
   const configured = Array.isArray(configuredProviders) ? configuredProviders : [];
   const settled = Array.isArray(results) ? results : [];

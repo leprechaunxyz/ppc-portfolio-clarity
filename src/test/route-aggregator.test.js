@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { normalizeUniswapIndicativeQuote, fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
-import { compareIndicativeRoutes, buildRouteSourceCoverage, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
+import { compareIndicativeRoutes, buildRouteSourceCoverage, buildRouteComparisonBasis, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 
 const sellToken = "0x0000000000000000000000000000000000000001";
 const buyToken = "0x0000000000000000000000000000000000000002";
@@ -207,4 +207,17 @@ test("trade route valuation identifies issuer NAV as a reference, not a DEX mark
   const ui=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
   assert.match(api,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
   assert.match(ui,/Issuer NAV × multiplier is a valuation reference, not a DEX market price or guaranteed execution value/);
+});
+
+
+test("route comparison basis explicitly limits partial provider coverage to successful responses",()=>{
+  const partialNet=buildRouteComparisonBasis({netComparable:true,coverageComplete:false});
+  assert.match(partialNet,/reference-adjusted estimated output/);
+  assert.match(partialNet,/successful provider responses only/);
+  assert.match(partialNet,/not a guarantee of execution price/);
+  const completeNet=buildRouteComparisonBasis({netComparable:true,coverageComplete:true});
+  assert.doesNotMatch(completeNet,/providers were unavailable/);
+  const partialGross=buildRouteComparisonBasis({netComparable:false,coverageComplete:false});
+  assert.match(partialGross,/quoted output among successful provider responses/);
+  assert.match(partialGross,/comparison covers successful provider responses only/);
 });
