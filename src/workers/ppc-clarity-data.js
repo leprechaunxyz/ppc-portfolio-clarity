@@ -414,7 +414,7 @@ export default {
      return json({
       status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
       analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
-      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt
+      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt
      },503);
     }
     if(!enrichedEvidence.length){
