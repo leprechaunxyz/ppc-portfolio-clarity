@@ -1,6 +1,7 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
+import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -337,6 +338,16 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
  }
 }
 
+
+async function reserveAgentAiRequest(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS agent_ai_usage (usage_date TEXT PRIMARY KEY,request_count INTEGER NOT NULL DEFAULT 0)").run();
+ const configured=Number(env.PPC_AI_DAILY_LIMIT||3);
+ const limit=Math.min(3,Math.max(1,Number.isFinite(configured)?Math.floor(configured):3));
+ const day=new Date().toISOString().slice(0,10);
+ const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) VALUES(?,1) ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? RETURNING request_count").bind(day,limit).first();
+ return Boolean(row);
+}
+
 export default {
  async fetch(request, env) {
   const headers={"content-type":"application/json","cache-control":"no-store"};
@@ -344,6 +355,36 @@ export default {
   if(request.headers.get("x-ppc-service")!==env.PPC_SERVICE_SECRET) return json({error:"Unauthorized"},401);
   const url=new URL(request.url), path=url.pathname;
   try {
+
+   if(path==="/agent-analysis"&&request.method==="POST"){
+    const length=Number(request.headers.get("content-length")||0);
+    if(length>24000)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"},413);
+    if(env.PPC_AI_ENABLED!=="true"||!env.AI||typeof env.AI.run!=="function")return json({status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled"},503);
+    const d=await request.json();
+    const asset={
+     name:String(d.asset?.name||"").slice(0,100),
+     symbol:String(d.asset?.symbol||"").slice(0,20),
+     contractAddress:String(d.asset?.contractAddress||"").slice(0,42),
+     chainId:Number(d.asset?.chainId||8453)
+    };
+    if(asset.chainId!==8453)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Only Base asset context is supported"},400);
+    const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
+    if(!evidence.length)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0});
+    const allowedEvidence=evidence.map(item=>({
+     id:String(item?.id||"").slice(0,40),
+     kind:String(item?.kind||"source").slice(0,40),
+     title:String(item?.title||"").slice(0,240),
+     source:String(item?.source||item?.publisher||"").slice(0,100),
+     publishedAt:String(item?.publishedAt||"").slice(0,60),
+     url:String(item?.url||"").slice(0,500),
+     excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
+    }));
+    const allowed=await reserveAgentAiRequest(env);
+    if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:allowedEvidence});
+    return json(result);
+   }
+
    if(path==="/challenge"&&request.method==="POST"){
     const {address,nonce,expiresAt}=await request.json();
     if(!/^0x[0-9a-f]{40}$/i.test(address||"")||!nonce||!Number.isInteger(expiresAt)||expiresAt<=Date.now()) return json({error:"Invalid challenge"},400);
