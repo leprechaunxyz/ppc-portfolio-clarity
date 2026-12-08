@@ -335,3 +335,29 @@ test("Cloud Sync reports status and content type when the data Worker returns no
   assert.equal(res.statusCode, 404);
   assert.ok(parse(res).error.includes("HTTP 404, text/html; charset=UTF-8"));
 });
+
+
+test("logout clears the HttpOnly session cookie even if service configuration is unavailable", async () => {
+  const handler = createCloudSyncApiHandler({ env: {} });
+  const res = mockResponse();
+  await handler(request("POST", "/api/reviews?action=logout", {}), res);
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(parse(res), { authenticated: false, address: null });
+  const cookie = res.headers["set-cookie"] || "";
+  assert.ok(cookie.startsWith("ppc_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0"));
+  assert.ok(cookie.includes("Expires=Thu, 01 Jan 1970 00:00:00 GMT"));
+  assert.ok(cookie.includes("Secure"));
+});
+
+test("logout rejects cross-origin requests and only accepts POST", async () => {
+  const handler = createCloudSyncApiHandler({ env: ENV });
+  const crossOrigin = mockResponse();
+  await handler(request("POST", "/api/reviews?action=logout", {}, undefined, "https://untrusted.example"), crossOrigin);
+  assert.equal(crossOrigin.statusCode, 403);
+  assert.equal(crossOrigin.headers["set-cookie"], undefined);
+
+  const wrongMethod = mockResponse();
+  await handler(request("GET", "/api/reviews?action=logout"), wrongMethod);
+  assert.equal(wrongMethod.statusCode, 405);
+  assert.equal(wrongMethod.headers["set-cookie"], undefined);
+});
