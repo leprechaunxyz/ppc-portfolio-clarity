@@ -99,7 +99,7 @@ export default function PortfolioPage() {
       try { enabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
       setDemoMode(enabled);
       if (enabled) {
-        try { localStorage.removeItem("ppc:agent-portfolio-context"); } catch {}
+        try { localStorage.removeItem("ppc:agent-portfolio-context"); window.dispatchEvent(new Event("ppc:portfolio-context-updated")); } catch {}
         setAddress(DEMO_WALLET);
         setData(DEMO_RESULT);
         setError("");
