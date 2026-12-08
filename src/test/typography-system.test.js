@@ -37,3 +37,11 @@ test("Trade workspace primary surfaces inherit the active Light or Dark theme to
   assert.match(source, /return <div style=\{\{maxWidth:980,margin:"0 auto",display:"grid",gap:18,color:"var\(--text\)"\}\}/);
   assert.doesNotMatch(source, /const shell = \{ background:"#fff"/);
 });
+
+test("Trade status, route-selection and warning surfaces use theme-aware colors", () => {
+  const source = read("../app/trade/page.js");
+  assert.match(source, /walletAddress\?"color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)":"var\(--surface2\)"/);
+  assert.match(source, /quote\.sourceCoverage\?\.complete\?"color-mix\(in srgb,var\(--positive, #287449\) 10%,var\(--surface\)\)":"var\(--surface2\)"/);
+  assert.match(source, /color:"var\(--amber\)"/);
+  assert.doesNotMatch(source, /background:"#[fF]{3,6}"/);
+});
