@@ -18,6 +18,7 @@ function readJSON(key, fallback) {
 export default function NativePage({ title, eyebrow, description, mode = "saved", initialSearchQuery = "", hideHeader = false }) {
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
+  const [assetRegistryComplete,setAssetRegistryComplete] = useState(false);
   const [items,setItems] = useState([]);
   const [researchMeta,setResearchMeta] = useState(null);
   const [agentAnalysis,setAgentAnalysis] = useState(null);
@@ -52,14 +53,23 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
-    try {
-      const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
-      const age=Date.now()-Date.parse(stored?.fetchedAt||"");
-      const valid=stored?.chainId===8453&&stored?.scanComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
-      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:/^0x[0-9a-f]{40}$/i.test(String(item?.contractAddress||""))?String(item.contractAddress).toLowerCase():"",chainId:item?.chainId===8453?8453:null})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&item.contractAddress&&item.chainId===8453)});
-      setPortfolioContextEnabled(valid&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
-    } catch {}
-    setPortfolioContextLoaded(true);
+    const syncPortfolioContext=()=>{
+      try {
+        const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
+        const age=Date.now()-Date.parse(stored?.fetchedAt||"");
+        const valid=stored?.chainId===8453&&stored?.scanComplete===true&&stored?.registryComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
+        const positions=valid?[...new Map(stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:/^0x[0-9a-f]{40}$/i.test(String(item?.contractAddress||""))?String(item.contractAddress).toLowerCase():"",chainId:item?.chainId===8453?8453:null})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&item.contractAddress&&item.chainId===8453).map(item=>[item.contractAddress,item]))].map(([,item])=>item):[];
+        setPortfolioContext({fetchedAt:positions.length?stored.fetchedAt:null,positions});
+        setPortfolioContextEnabled(valid&&positions.length>0&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
+      } catch {
+        setPortfolioContext({positions:[],fetchedAt:null});
+        setPortfolioContextEnabled(false);
+      }
+      setPortfolioContextLoaded(true);
+    };
+    syncPortfolioContext();
+    window.addEventListener("ppc:portfolio-context-updated",syncPortfolioContext);
+    return ()=>window.removeEventListener("ppc:portfolio-context-updated",syncPortfolioContext);
   },[]);
 
   useEffect(()=>{
@@ -73,12 +83,12 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         id:"N"+(index+1),kind:"news",title:item.title||"Publisher item",source:item.source||item.publisher||"Publisher",
         publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
       })),
-      ...(agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4).map((item,index)=>({
+      ...monitorEventsForAsset(searchedAsset).map((item,index)=>({
         id:"M"+(index+1),kind:"monitoring",title:item.title||item.event_type||"Scheduled monitoring finding",
         source:"PPC Base Monitor · "+String(item.event_type||"Scheduled finding").slice(0,80),
         publishedAt:item.published_at||item.created_at||"",url:item.source_url||"",
         excerpt:[item.event_type,item.priority].filter(Boolean).join(" · ")
-      })):[])
+      }))
     ];
     const contractAddress=String(searchedAsset?.address||"").toLowerCase();
     const chainId=Number(searchedAsset?.chainId);
@@ -118,7 +128,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
     });
     return ()=>{controller.abort();if(agentAnalysisKey.current===requestKey)agentAnalysisKey.current="";};
-  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext,agentState.authenticated,agentState.alertEvents]);
+  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext,assetRegistry,assetRegistryComplete,agentState.authenticated,agentState.alertEvents]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
@@ -130,7 +140,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     let active=true;
     fetch("/api/assets",{cache:"no-store"})
       .then(response=>response.ok?response.json():Promise.reject(new Error("Asset registry unavailable")))
-      .then(payload=>{if(active)setAssetRegistry(Array.isArray(payload.tokens)?payload.tokens:[]);})
+      .then(payload=>{if(active){setAssetRegistry(Array.isArray(payload.tokens)?payload.tokens:[]);setAssetRegistryComplete(payload.paginationComplete===true&&Number(payload.chainId)===8453);}})
       .catch(()=>{});
     return ()=>{active=false;};
   },[]);
@@ -150,6 +160,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     return ()=>window.removeEventListener("ppc:agent-monitoring-updated",receiveAgentState);
   },[]);
 
+  function monitorEventsForAsset(asset=searchedAsset) {
+    const address=String(asset?.address||"").toLowerCase();
+    const symbol=String(asset?.symbol||"").toUpperCase();
+    if(!agentState.authenticated||!assetRegistryComplete||!/^0x[0-9a-f]{40}$/.test(address)||!symbol)return [];
+    const symbolMatches=assetRegistry.filter(token=>String(token.symbol||"").toUpperCase()===symbol);
+    if(symbolMatches.length!==1||String(symbolMatches[0].address||symbolMatches[0].contract_address||"").toLowerCase()!==address)return [];
+    return agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===symbol).slice(0,4);
+  }
   function assetRecord(asset) {
     const address=String(asset?.address||"").toLowerCase();
     const symbol=String(asset?.symbol||"").toUpperCase();
@@ -244,7 +262,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function saveResearchSnapshot() {
     const snapshot=createResearchSnapshot({
       asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol,address:selectedAddress},
-      brief:researchBrief,filings,items,agentAnalysis,monitoringFindings:agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4):[],fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
+      brief:researchBrief,filings,items,agentAnalysis,monitoringFindings:monitorEventsForAsset(searchedAsset),fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
     });
     if(!snapshot.evidence.length){setSnapshotMessage("No source-linked records are available to save yet.");return;}
     const next=[snapshot,...notes].slice(0,200);
@@ -298,6 +316,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const partialMatches=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase().includes(normalized)));
       const candidate=exact.length===1?exact[0]:exact.length===0&&partialMatches.length===1?partialMatches[0]:null;
       const registryComplete=assetPayload.paginationComplete===true&&Number(assetPayload.chainId)===8453;
+      setAssetRegistry(tokens);setAssetRegistryComplete(registryComplete);
       const asset=registryComplete&&candidate?{...candidate,chainId:Number(assetPayload.chainId)}:null;
       setSearchedAsset(asset);
       setSelectedSymbol(asset?.symbol||"");
@@ -406,7 +425,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
         <label style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"8px 0"}}><input type="checkbox" checked={portfolioContextEnabled} disabled={!portfolioContext.positions.length} onChange={event=>{setPortfolioContextEnabled(event.target.checked);try{localStorage.setItem("ppc:agent-portfolio-context-enabled",event.target.checked?"true":"false");}catch{}}}/> Include my latest portfolio context in research</label>
-        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" exact-contract verified positions · ticker and asset name only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address or balances are sent.": "Run a complete, non-demo Portfolio scan to make optional exact-contract context available (valid for 30 minutes)."}</p>
+        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" exact-contract verified positions · ticker, asset name and exact Base contract only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address, balances or quantities are sent.": "Run a complete, non-demo Portfolio scan to make optional exact-contract context available (valid for 30 minutes)."}</p>
         {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
         {agentAnalysis?.status!=="complete"&&agentAnalysis?.readOnlyTools&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:12,margin:"8px 0 14px",background:"var(--surface2)"}}>
           <b style={{fontSize:10,letterSpacing:".08em"}}>READ-ONLY RESEARCH TOOLS</b>
