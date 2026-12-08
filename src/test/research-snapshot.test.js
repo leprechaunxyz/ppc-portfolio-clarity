@@ -135,3 +135,14 @@ test("research snapshot rejects source URLs that exceed the persisted URL limit"
   const snapshot = createResearchSnapshot({ filings: [{ title: "Oversized URL", url: "https://sec.gov/" + "a".repeat(600) }], now: "2026-12-08T21:00:00.000Z" });
   assert.equal(snapshot.evidence.length, 0);
 });
+
+
+test("snapshot bounds agent evidence before normalization and merge", () => {
+  const snapshot = createResearchSnapshot({
+    agentAnalysis: { status: "complete", evidence: Array.from({ length: 1000 }, (_, index) => ({ id: "T" + index, title: "Tool evidence " + index, url: "https://example.com/" + index })) },
+    now: "2026-12-08T21:30:00.000Z",
+  });
+  assert.equal(snapshot.evidence.length, 12);
+  assert.equal(snapshot.evidence[0].id, "T0");
+  assert.equal(snapshot.evidence.at(-1).id, "T11");
+});
