@@ -13,7 +13,7 @@ export function normalizeWalletTopic(address) {
 export function normalizeAlchemyAssetTransfer(transfer, expected = {}) {
   const transactionHash = String(transfer?.hash || "").toLowerCase();
   const uniqueId = String(transfer?.uniqueId || "");
-  const match = uniqueId.match(/^(0x[a-f0-9]{64}):log:(\d+)$/i);
+  const match = uniqueId.match(/^(0x[a-f0-9]{64}):log:(\d{1,16})$/i);
   const address = String(transfer?.rawContract?.address || "").toLowerCase();
   const from = String(transfer?.from || "").toLowerCase();
   const to = String(transfer?.to || "").toLowerCase();
