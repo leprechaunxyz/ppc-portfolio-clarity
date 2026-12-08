@@ -147,7 +147,17 @@ async function callWorker(fetchImpl, config, path, method, data, addressInQuery 
     options.body = JSON.stringify(data || {});
   }
   const response = await fetchImpl(url.toString(), options);
-  const payload = await response.json().catch(() => ({ error: "Cloud Sync storage returned an invalid response." }));
+  const rawPayload = await response.text();
+  let payload;
+  try {
+    payload = rawPayload ? JSON.parse(rawPayload) : null;
+  } catch {
+    payload = null;
+  }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    const contentType = response.headers.get("content-type") || "unknown content type";
+    payload = { error: "Cloud Sync storage returned an invalid response (HTTP " + response.status + ", " + contentType + ")." };
+  }
   return { status: response.status, payload };
 }
 
