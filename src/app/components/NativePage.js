@@ -239,62 +239,62 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   }
 
 
-  const panel={background:"#ffffff",border:"1px solid #e3e8ef",padding:18,marginTop:14};
-  const field={width:"100%",background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:11,borderRadius:3,font:"inherit"};
-  const btn={background:"#245bd6",border:"1px solid #c9d8f5",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
+  const panel={background:"var(--surface)",border:"1px solid var(--line)",padding:18,marginTop:14};
+  const field={width:"100%",background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:11,borderRadius:3,font:"inherit"};
+  const btn={background:"#245bd6",border:"1px solid var(--line2)",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
   const selected=saved.find(x=>x.address===selectedAddress);
   const dossierSubject=searchedAsset||selected||(searchQuery.trim()?{name:searchQuery.trim(),symbol:"",address:""}:null);
 
-  const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid #e3e8ef"}}>
-    <div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"#64748b",fontSize:10}}>{company.symbol} · {company.address}</div></div>
+  const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid var(--line)"}}>
+    <div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--muted)",fontSize:10}}>{company.symbol} · {company.address}</div></div>
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
       <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"#245bd6",border:"1px solid #245bd6",borderRadius:6,color:"#fff",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
-      {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"#fff",border:"1px solid #d2dbe6",borderRadius:6,color:"#526174",padding:"7px 10px",fontSize:10}}>Remove</button>}
-      {mode==="dossiers"&&<button onClick={()=>selectCompany(company)} style={{background:"#edf3ff",border:"1px solid #c9d8f5",borderRadius:6,color:"#245bd6",padding:"7px 10px",fontSize:10}}>Open dossier</button>}
+      {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"var(--surface)",border:"1px solid var(--line2)",borderRadius:6,color:"var(--muted)",padding:"7px 10px",fontSize:10}}>Remove</button>}
+      {mode==="dossiers"&&<button onClick={()=>selectCompany(company)} style={{background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",border:"1px solid var(--line2)",borderRadius:6,color:"var(--brand)",padding:"7px 10px",fontSize:10}}>Open dossier</button>}
     </div>
   </div>);
 
   return <>
 
-      {!hideHeader&&<header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"#245bd6",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"#64748b",margin:0}}>{description}</p></header>}
+      {!hideHeader&&<header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"var(--brand)",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"var(--muted)",margin:0}}>{description}</p></header>}
       {["signals","research","dossiers","connections","evidence"].includes(mode)&&<form onSubmit={searchIndependently} style={{...panel,display:"flex",gap:10,alignItems:"end",flexWrap:"wrap"}}>
-        <label style={{display:"grid",gap:6,flex:"1 1 280px",color:"#64748b",fontSize:10,fontWeight:700}}>SEARCH INDEPENDENTLY<input value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Any company, ticker or research question…" maxLength={120} style={field}/></label>
+        <label style={{display:"grid",gap:6,flex:"1 1 280px",color:"var(--muted)",fontSize:10,fontWeight:700}}>SEARCH INDEPENDENTLY<input value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Any company, ticker or research question…" maxLength={120} style={field}/></label>
         <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
-        <span style={{color:"#8794a6",fontSize:10}}>No Watchlist entry required</span>
+        <span style={{color:"var(--dim)",fontSize:10}}>No Watchlist entry required</span>
       </form>}
       {mode==="research"&&<section style={panel} aria-label="Background stock intelligence agent">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Stock Intelligence Agent · background monitoring</h2>
           <span style={{fontSize:10,color:agentState.authenticated?"#16805d":"#64748b"}}>{agentState.authenticated?"WALLET SYNC ACTIVE":"CLOUD SYNC REQUIRED"}</span>
         </div>
-        {!agentState.authenticated?<p style={{fontSize:11,color:"#64748b",lineHeight:1.6,margin:"10px 0 0"}}>Enable Cloud Sync to view wallet-scoped scheduled findings and monitoring health. Portfolio holdings are enrolled only after a complete scan and a unique contract match in the complete Base registry. Raw transfer alerts require an exact contract-bound subscription and a configured Base RPC endpoint.</p>:<>
-          <p style={{fontSize:10,color:"#64748b",margin:"9px 0"}}>Scheduled checks every {agentState.monitoringIntervalHours} hour(s) · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
+        {!agentState.authenticated?<p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"10px 0 0"}}>Enable Cloud Sync to view wallet-scoped scheduled findings and monitoring health. Portfolio holdings are enrolled only after a complete scan and a unique contract match in the complete Base registry. Raw transfer alerts require an exact contract-bound subscription and a configured Base RPC endpoint.</p>:<>
+          <p style={{fontSize:10,color:"var(--muted)",margin:"9px 0"}}>Scheduled checks every {agentState.monitoringIntervalHours} hour(s) · {agentState.monitoringStatus.length} subscribed assets · {agentState.alertEvents.length} recent findings</p>
           {agentState.monitoringStatus.length>0&&<div style={{display:"grid",gap:7}}>
             {agentState.monitoringStatus.map(item=>{
               const asset={symbol:item.symbol};
               const registryAsset=assetRecord(asset);
               let paused=[];
               try{const parsed=JSON.parse(item.paused_features||"[]");paused=Array.isArray(parsed)?parsed:[];}catch{}
-              return <div key={item.symbol} style={{borderTop:"1px solid #e3e8ef",paddingTop:9,display:"grid",gap:5}}>
+              return <div key={item.symbol} style={{borderTop:"1px solid var(--line)",paddingTop:9,display:"grid",gap:5}}>
                 <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}>
-                  <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"#64748b",marginTop:3}}>{item.last_checked_at?"News checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting news check"} · {Number(item.items_seen||0)} source items</small></div>
+                  <div style={{minWidth:0}}><AssetIdentity name={assetNameFor(registryAsset||asset)} symbol={item.symbol} logoUrl={logoFor(registryAsset||asset)} size={26}/><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{item.last_checked_at?"News checked "+new Date(item.last_checked_at).toLocaleString():"Awaiting news check"} · {Number(item.items_seen||0)} source items</small></div>
                   <span style={{fontSize:9,fontWeight:750,color:item.status==="success"?"#16805d":"#b45309",flex:"0 0 auto"}}>{item.status==="success"?"NEWS HEALTHY":"NEWS NEEDS REVIEW"}</span>
                 </div>
-                <small style={{fontSize:9,color:item.token_status==="success"?"#16805d":item.token_status==="error"?"#b45309":"#64748b"}}>Token registry: {item.token_status==="success"?"checked":item.token_status==="error"?"needs review":"awaiting check / no unique registry match"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{fontSize:9,color:item.transfer_status==="success"?"#16805d":item.transfer_status==="error"?"#b45309":"#64748b"}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"needs review":"pending"}{Number(item.transfer_last_scanned_block)>0?" · block "+Number(item.transfer_last_scanned_block).toLocaleString("en-US"):""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{fontSize:9,color:"#b45309"}}>{item.transfer_error}</small>}
-                <small style={{fontSize:9,color:"#64748b"}}>Supply: {item.total_supply||"—"} · Multiplier: {item.multiplier||"—"} · Paused features: {paused.length?paused.join(", "):item.paused_features==="[]"?"none reported":"—"}</small>
-                <small style={{fontSize:9,color:"#64748b"}}>Issuer NAV: {item.nav_price?"$"+item.nav_price:"—"} · DEX price: {item.market_price_usd?"$"+item.market_price_usd:"—"} · DEX liquidity: {item.liquidity_usd?"$"+Number(item.liquidity_usd).toLocaleString("en-US"):"—"}</small>
-                {item.token_error&&<small style={{fontSize:9,color:"#b45309"}}>{item.token_error}</small>}
+                <small style={{fontSize:9,color:item.token_status==="success"?"#16805d":item.token_status==="error"?"#b45309":"#64748b"}}>Token registry: {item.token_status==="success"?"checked":item.token_status==="error"?"needs review":"awaiting check / no unique registry match"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{fontSize:9,color:item.transfer_status==="success"?"#16805d":item.transfer_status==="error"?"#b45309":"#64748b"}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"needs review":"pending"}{Number(item.transfer_last_scanned_block)>0?" · block "+Number(item.transfer_last_scanned_block).toLocaleString("en-US"):""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{fontSize:9,color:"var(--amber)"}}>{item.transfer_error}</small>}
+                <small style={{fontSize:9,color:"var(--muted)"}}>Supply: {item.total_supply||"—"} · Multiplier: {item.multiplier||"—"} · Paused features: {paused.length?paused.join(", "):item.paused_features==="[]"?"none reported":"—"}</small>
+                <small style={{fontSize:9,color:"var(--muted)"}}>Issuer NAV: {item.nav_price?"$"+item.nav_price:"—"} · DEX price: {item.market_price_usd?"$"+item.market_price_usd:"—"} · DEX liquidity: {item.liquidity_usd?"$"+Number(item.liquidity_usd).toLocaleString("en-US"):"—"}</small>
+                {item.token_error&&<small style={{fontSize:9,color:"var(--amber)"}}>{item.token_error}</small>}
               </div>;
             })}
           </div>}
           {agentState.alertEvents.length>0?<div style={{display:"grid",gap:8,marginTop:12}}>
             <b style={{fontSize:10}}>Recent source-backed findings</b>
-            {agentState.alertEvents.slice(0,5).map(item=><article key={item.event_key} style={{borderTop:"1px solid #e3e8ef",paddingTop:8}}>
-              <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><div style={{display:"flex",alignItems:"center",gap:7,minWidth:0}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<b style={{fontSize:11}}>{item.title}</b></div><span style={{fontSize:9,color:"#245bd6"}}>{item.priority||"Company development"}</span></div>
-              <small style={{fontSize:9,color:"#64748b"}}>{item.published_at||item.created_at||"Publication date unavailable"}</small>
-              {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",fontSize:10,color:"#245bd6",marginTop:4}}>Open primary/source record ↗</a>}
+            {agentState.alertEvents.slice(0,5).map(item=><article key={item.event_key} style={{borderTop:"1px solid var(--line)",paddingTop:8}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><div style={{display:"flex",alignItems:"center",gap:7,minWidth:0}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<b style={{fontSize:11}}>{item.title}</b></div><span style={{fontSize:9,color:"var(--brand)"}}>{item.priority||"Company development"}</span></div>
+              <small style={{fontSize:9,color:"var(--muted)"}}>{item.published_at||item.created_at||"Publication date unavailable"}</small>
+              {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",fontSize:10,color:"var(--brand)",marginTop:4}}>Open primary/source record ↗</a>}
             </article>)}
-          </div>:<p style={{fontSize:10,color:"#64748b",margin:"10px 0 0"}}>No scheduled findings have been recorded for these subscriptions yet.</p>}
+          </div>:<p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>No scheduled findings have been recorded for these subscriptions yet.</p>}
         </>}
       </section>}
       {mode==="research"&&searchedAsset&&<section style={panel} aria-label="Selected verified asset">
@@ -302,18 +302,18 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
             <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"#245bd6",color:"#fff",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
-            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid #c9d8f5",background:"#edf3ff",color:"#245bd6",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare sell route ↗</a>
+            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid var(--line2)",background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",color:"var(--brand)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare sell route ↗</a>
           </div>
         </div>
-        <p style={{fontSize:10,color:"#64748b",margin:"10px 0 0"}}>Verified Base registry asset · Route availability, eligibility and wallet confirmation are checked in the next step.</p>
+        <p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Verified Base registry asset · Route availability, eligibility and wallet confirmation are checked in the next step.</p>
       </section>}
       {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="Research agent evidence synthesis">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>Research agent · evidence synthesis</h2>
-          <span style={{fontSize:10,color:"#245bd6"}}>{researchBrief.freshness}</span>
+          <span style={{fontSize:10,color:"var(--brand)"}}>{researchBrief.freshness}</span>
         </div>
         
-        <p style={{color:"#526174",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
         {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"#9a6514":"#64748b",margin:"5px 0 12px"}}>
           Source retrieval: {researchMeta.partial?"Partial":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
           {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
@@ -322,131 +322,131 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>}
 
         <div style={{display:"grid",gap:10}}>
-          {researchBrief.findings.map((finding,index)=><article key={(finding.url||finding.title)+index} style={{borderTop:"1px solid #e3e8ef",paddingTop:10}}>
-            <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:12}}>{finding.title}</b><span style={{fontSize:10,color:"#245bd6"}}>{finding.review}</span></div>
-            <p style={{fontSize:10,color:"#64748b",margin:"4px 0"}}>{finding.label} · {finding.source} · {finding.date||"Date unavailable"}</p>
-            <p style={{fontSize:11,color:"#526174",margin:"4px 0"}}>{finding.note}</p>
-            {finding.url&&<a href={finding.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"#245bd6"}}>Open original source ↗</a>}
+          {researchBrief.findings.map((finding,index)=><article key={(finding.url||finding.title)+index} style={{borderTop:"1px solid var(--line)",paddingTop:10}}>
+            <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:12}}>{finding.title}</b><span style={{fontSize:10,color:"var(--brand)"}}>{finding.review}</span></div>
+            <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{finding.label} · {finding.source} · {finding.date||"Date unavailable"}</p>
+            <p style={{fontSize:11,color:"var(--muted)",margin:"4px 0"}}>{finding.note}</p>
+            {finding.url&&<a href={finding.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>Open original source ↗</a>}
           </article>)}
         </div>
         {researchBrief.scenarios.length>0&&<><h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>Conditional scenario framework</h3>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:9}}>
-          {researchBrief.scenarios.map(scenario=><article key={scenario.label} style={{border:"1px solid #e3e8ef",borderRadius:7,padding:11,background:"#f8fafc"}}>
+          {researchBrief.scenarios.map(scenario=><article key={scenario.label} style={{border:"1px solid var(--line)",borderRadius:7,padding:11,background:"var(--surface2)"}}>
             <b style={{fontSize:11}}>{scenario.label}</b>
-            <p style={{fontSize:11,color:"#526174",lineHeight:1.6,margin:"7px 0"}}>{scenario.condition}</p>
-            <p style={{fontSize:10,color:"#64748b",lineHeight:1.55,margin:0}}>{scenario.verify}</p>
+            <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"7px 0"}}>{scenario.condition}</p>
+            <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.55,margin:0}}>{scenario.verify}</p>
           </article>)}
         </div>
-        <p style={{fontSize:10,color:"#8794a6",margin:"8px 0 0"}}>{researchBrief.scenarioNote}</p></> }
+        <p style={{fontSize:10,color:"var(--dim)",margin:"8px 0 0"}}>{researchBrief.scenarioNote}</p></> }
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>What to verify next</h3>
-        <ul style={{margin:0,paddingLeft:18,color:"#526174",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
-        <p style={{fontSize:10,color:"#8794a6",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
+        <ul style={{margin:0,paddingLeft:18,color:"var(--muted)",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
+        <p style={{fontSize:10,color:"var(--dim)",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
       </section>}
       {(mode==="signals"||mode==="research")&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"#245bd6",fontSize:10}}>{items.length} source items</span></div>
-        <p style={{color:"#8794a6",fontSize:10}}>{status}</p>
-        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={28}/>}<b>{item.title}</b><p style={{color:"#64748b",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6"}}>Review source ↗</a>}</article>):<p style={{color:"#64748b"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"var(--brand)",fontSize:10}}>{items.length} source items</span></div>
+        <p style={{color:"var(--dim)",fontSize:10}}>{status}</p>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={28}/>}<b>{item.title}</b><p style={{color:"var(--muted)",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>Review source ↗</a>}</article>):<p style={{color:"var(--muted)"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Watchlist</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} tracked</span></div>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>No companies tracked yet. Open Watchlist to search the verified Base registry. Additions appear in Watchlist and related portfolio views.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        <p style={{fontSize:10,color:"#8794a6",marginTop:18}}>The canonical Watchlist is shared across portfolio and research views in this browser.</p>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"var(--brand)"}}>Watchlist</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} tracked</span></div>
+        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>No companies tracked yet. Open Watchlist to search the verified Base registry. Additions appear in Watchlist and related portfolio views.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <p style={{fontSize:10,color:"var(--dim)",marginTop:18}}>The canonical Watchlist is shared across portfolio and research views in this browser.</p>
       </section>}
 
       {mode==="money-train"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"#245bd6"}}>Contextual trading · tracked universe</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} companies</span></div>
-        <p style={{color:"#64748b",fontSize:11}}>Every company added from Watchlist is mirrored here. This is a tracking queue, not a trade execution or performance ledger.</p>
-        {saved.length?companyRows:<p style={{color:"#64748b",fontSize:11}}>Your Contextual trading is empty. Add a supported company in Watchlist to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        <a href="/watchlist" style={{display:"inline-block",marginTop:16,color:"#245bd6",fontSize:11}}>Add companies ↗</a>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"var(--brand)"}}>Contextual trading · tracked universe</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} companies</span></div>
+        <p style={{color:"var(--muted)",fontSize:11}}>Every company added from Watchlist is mirrored here. This is a tracking queue, not a trade execution or performance ledger.</p>
+        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>Your Contextual trading is empty. Add a supported company in Watchlist to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <a href="/watchlist" style={{display:"inline-block",marginTop:16,color:"var(--brand)",fontSize:11}}>Add companies ↗</a>
       </section>}
 
       {mode==="investigations"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-          <div><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:"0 0 5px",color:"#245bd6"}}>Investigation notebook</h2><p style={{color:"#64748b",fontSize:11,margin:0}}>Capture hypotheses, questions and follow-up checks. Notes stay in this browser; no AI provider or API key is required.</p></div>
-          <span style={{color:"#245bd6",fontSize:10}}>{notes.length} saved notes</span>
+          <div><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:"0 0 5px",color:"var(--brand)"}}>Investigation notebook</h2><p style={{color:"var(--muted)",fontSize:11,margin:0}}>Capture hypotheses, questions and follow-up checks. Notes stay in this browser; no AI provider or API key is required.</p></div>
+          <span style={{color:"var(--brand)",fontSize:10}}>{notes.length} saved notes</span>
         </div>
-        <form onSubmit={saveNote} style={{display:"grid",gap:10,marginTop:18,padding:14,border:"1px solid #d2dbe6",background:"#f7f9fc"}}>
-          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10,fontWeight:700}}>RELATED WATCHLIST COMPANY · OPTIONAL
+        <form onSubmit={saveNote} style={{display:"grid",gap:10,marginTop:18,padding:14,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
+          <label style={{display:"grid",gap:6,color:"var(--muted)",fontSize:10,fontWeight:700}}>RELATED WATCHLIST COMPANY · OPTIONAL
             <select value={selectedAddress} onChange={event=>setSelectedAddress(event.target.value)} style={field}>
               <option value="">General investigation</option>
               {saved.map(company=><option key={company.address} value={company.address}>{company.name||company.symbol} ({company.symbol})</option>)}
             </select>
           </label>
-          <label style={{display:"grid",gap:6,color:"#64748b",fontSize:10,fontWeight:700}}>RESEARCH NOTES
+          <label style={{display:"grid",gap:6,color:"var(--muted)",fontSize:10,fontWeight:700}}>RESEARCH NOTES
             <textarea value={noteDraft} onChange={event=>setNoteDraft(event.target.value)} rows={4} maxLength={5000} required placeholder="Record the question, evidence to verify, risks, and next steps…" style={{...field,resize:"vertical"}} />
           </label>
           <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation note</button>
         </form>
         <div style={{marginTop:18}}>
-          {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid #e3e8ef"}}>
+          {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
-              <div>{note.symbol?<AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/>:<b>{note.name||"General investigation"}</b>}<p style={{color:"#8794a6",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
-              <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid #d2dbe6",color:"#64748b",padding:"5px 8px",fontSize:10}}>Delete</button>
+              <div>{note.symbol?<AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/>:<b>{note.name||"General investigation"}</b>}<p style={{color:"var(--dim)",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
+              <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
             </div>
-            <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"#34445c",fontSize:11,margin:0}}>{note.body}</p>
-          </article>):<p style={{color:"#64748b",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
+            <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
+          </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
           <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
         </div>
       </section>}
       {mode==="dossiers"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Company dossier</h2>
-        <p style={{color:"#64748b",fontSize:11}}>Search any issuer above. Watchlist entries are not required and are not used to populate this dossier.</p>
-        {dossierSubject&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid #e3e8ef"}}>
-          <div style={{color:"#245bd6",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><div style={{margin:"7px 0"}}><AssetIdentity name={assetNameFor(dossierSubject)} symbol={dossierSubject.symbol} logoUrl={logoFor(dossierSubject)} size={38}/></div><div style={{color:"#64748b",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"#64748b",fontSize:10}}>{status}</p>
+        <p style={{color:"var(--muted)",fontSize:11}}>Search any issuer above. Watchlist entries are not required and are not used to populate this dossier.</p>
+        {dossierSubject&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid var(--line)"}}>
+          <div style={{color:"var(--brand)",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><div style={{margin:"7px 0"}}><AssetIdentity name={assetNameFor(dossierSubject)} symbol={dossierSubject.symbol} logoUrl={logoFor(dossierSubject)} size={38}/></div><div style={{color:"var(--muted)",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"var(--muted)",fontSize:10}}>{status}</p>
           <h4 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",marginTop:20}}>Issuer developments</h4>
-          {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"10px 0",borderTop:"1px solid #e3e8ef"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<b>{item.title}</b></div><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#64748b",fontSize:11}}>No issuer news returned for this company.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+          {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"10px 0",borderTop:"1px solid var(--line)"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<b>{item.title}</b></div><p style={{color:"var(--muted)",fontSize:10}}>{item.source} · {item.publishedAt}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"var(--muted)",fontSize:11}}>No issuer news returned for this company.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
         </div>}
       </section>}
 
       {mode==="evidence"&&<section style={panel}>
-        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Primary-source evidence register</h2><p style={{color:"#64748b",fontSize:10}}>{status}</p>
-        <p style={{color:"#64748b",fontSize:11}}>Review an SEC filing or publisher source and save your assessment privately to the connected Cloud Sync account.</p>
-        <label style={{display:"grid",gap:6,maxWidth:520,color:"#64748b",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:10,font:"inherit"}} /></label>
+        <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Primary-source evidence register</h2><p style={{color:"var(--muted)",fontSize:10}}>{status}</p>
+        <p style={{color:"var(--muted)",fontSize:11}}>Review an SEC filing or publisher source and save your assessment privately to the connected Cloud Sync account.</p>
+        <label style={{display:"grid",gap:6,maxWidth:520,color:"var(--muted)",fontSize:10,marginTop:14}}>Wallet address this evidence relates to<input value={targetWallet} onChange={event=>setTargetWallet(event.target.value)} placeholder="0x…" spellCheck="false" style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:10,font:"inherit"}} /></label>
         <h3 style={{fontSize:11,marginTop:22}}>SEC filings</h3>
-        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{filing.ticker&&<AssetIdentity name={assetNameFor({symbol:filing.ticker})} symbol={filing.ticker} logoUrl={logoFor({symbol:filing.ticker})} size={26}/>}<b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b></div><p style={{color:"#64748b",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC",symbol:filing.ticker||selectedSymbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No SEC filings returned. Search for an issuer above to load its filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
+        {filings.length?filings.slice((filingsPage-1)*5,filingsPage*5).map((filing,i)=><article key={filing.url||i} style={{padding:"11px 0",borderTop:"1px solid var(--line)"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{filing.ticker&&<AssetIdentity name={assetNameFor({symbol:filing.ticker})} symbol={filing.ticker} logoUrl={logoFor({symbol:filing.ticker})} size={26}/>}<b>{filing.company||filing.name||filing.ticker||"Issuer filing"} · {filing.form||"SEC filing"}</b></div><p style={{color:"var(--muted)",fontSize:10}}>{filing.filedAt||filing.filingDate||"Filing date unavailable"}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{filing.url&&<a href={filing.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10}}>Open SEC filing ↗</a>}{filing.url&&<button type="button" onClick={()=>openEvidenceReview({url:filing.url,title:(filing.company||filing.name||filing.ticker||"Issuer filing")+" · "+(filing.form||"SEC filing"),source:"SEC",symbol:filing.ticker||selectedSymbol})} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--brand)",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"var(--muted)",fontSize:11}}>No SEC filings returned. Search for an issuer above to load its filings.</p>}<Pagination total={filings.length} page={filingsPage} pageSize={5} onChange={setFilingsPage}/>
         <h3 style={{fontSize:11,marginTop:20}}>News discovery leads</h3>
-        {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid #e3e8ef"}}><b>{item.title}</b><p style={{color:"#64748b",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source,symbol:item.symbol||selectedSymbol})} style={{background:"transparent",border:"1px solid #c9d8f5",color:"#245bd6",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"#64748b",fontSize:11}}>No news discovery items returned. Search above to load source material.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
-        {reviewSource&&<form onSubmit={saveEvidenceReview} style={{display:"grid",gap:10,border:"1px solid #c9d8f5",padding:14,marginTop:18,background:"#f7f9fc"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><b style={{fontSize:11}}>Evidence assessment</b><button type="button" onClick={()=>setReviewSource(null)} style={{background:"transparent",border:0,color:"#64748b"}}>Close</button></div>
-          <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
-          <label style={{display:"grid",gap:5,color:"#64748b",fontSize:10}}>Assessment<select value={reviewStatus} onChange={event=>setReviewStatus(event.target.value)} style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:9}}><option value="confirmed">Confirmed</option><option value="challenged">Challenged</option><option value="unresolved">Unresolved</option></select></label>
-          <label style={{display:"grid",gap:5,color:"#64748b",fontSize:10}}>Rationale / research notes<textarea value={reviewRationale} onChange={event=>setReviewRationale(event.target.value)} rows={3} maxLength={2000} placeholder="Explain what the source supports, contradicts or leaves unresolved…" style={{background:"#f5f7fa",border:"1px solid #d2dbe6",color:"#172235",padding:9,font:"inherit",resize:"vertical"}} /></label>
-          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"#245bd6",border:"1px solid #c9d8f5",color:"#ffffff",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
+        {items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} style={{padding:"11px 0",borderTop:"1px solid var(--line)"}}><b>{item.title}</b><p style={{color:"var(--muted)",fontSize:10}}>{item.source} · {item.publishedAt}</p><div style={{display:"flex",gap:12,alignItems:"center",flexWrap:"wrap"}}>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10}}>Review publisher ↗</a>}{item.url&&<button type="button" onClick={()=>openEvidenceReview({url:item.url,title:item.title,description:item.description,source:item.source,symbol:item.symbol||selectedSymbol})} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--brand)",padding:"5px 8px",fontSize:10}}>Review evidence</button>}</div></article>):<p style={{color:"var(--muted)",fontSize:11}}>No news discovery items returned. Search above to load source material.</p>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {reviewSource&&<form onSubmit={saveEvidenceReview} style={{display:"grid",gap:10,border:"1px solid var(--line2)",padding:14,marginTop:18,background:"var(--surface2)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center"}}><b style={{fontSize:11}}>Evidence assessment</b><button type="button" onClick={()=>setReviewSource(null)} style={{background:"transparent",border:0,color:"var(--muted)"}}>Close</button></div>
+          <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
+          <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Assessment<select value={reviewStatus} onChange={event=>setReviewStatus(event.target.value)} style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="confirmed">Confirmed</option><option value="challenged">Challenged</option><option value="unresolved">Unresolved</option></select></label>
+          <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Rationale / research notes<textarea value={reviewRationale} onChange={event=>setReviewRationale(event.target.value)} rows={3} maxLength={2000} placeholder="Explain what the source supports, contradicts or leaves unresolved…" style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9,font:"inherit",resize:"vertical"}} /></label>
+          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"#245bd6",border:"1px solid var(--line2)",color:"#ffffff",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
         </form>}
-        {reviewMessage&&<p role="status" style={{color:"#245bd6",fontSize:10}}>{reviewMessage}</p>}
-        <section style={{borderTop:"1px solid #e3e8ef",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"#64748b",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
-          {cloudReviews.length?cloudReviews.slice((reviewsPage-1)*5,reviewsPage*5).map(review=><article key={review.review_key+review.wallet_address} style={{padding:"10px 0",borderTop:"1px solid #e3e8ef"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{review.symbol&&<AssetIdentity name={assetNameFor({symbol:review.symbol})} symbol={review.symbol} logoUrl={logoFor({symbol:review.symbol})} size={26}/>}<b style={{fontSize:11}}>{review.source_title}</b></div><p style={{color:"#64748b",fontSize:10}}>{review.status} · {review.reviewed_at||"Review saved"} · {review.wallet_address}</p>{review.rationale&&<p style={{color:"#34445c",fontSize:11,whiteSpace:"pre-wrap"}}>{review.rationale}</p>}{review.source_url&&<a href={review.source_url} target="_blank" rel="noreferrer" style={{color:"#245bd6",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"#64748b",fontSize:11}}>No private evidence reviews are saved for this account yet. Enable Cloud Sync to begin.</p>}<Pagination total={cloudReviews.length} page={reviewsPage} pageSize={5} onChange={setReviewsPage}/>
+        {reviewMessage&&<p role="status" style={{color:"var(--brand)",fontSize:10}}>{reviewMessage}</p>}
+        <section style={{borderTop:"1px solid var(--line)",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"var(--muted)",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
+          {cloudReviews.length?cloudReviews.slice((reviewsPage-1)*5,reviewsPage*5).map(review=><article key={review.review_key+review.wallet_address} style={{padding:"10px 0",borderTop:"1px solid var(--line)"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{review.symbol&&<AssetIdentity name={assetNameFor({symbol:review.symbol})} symbol={review.symbol} logoUrl={logoFor({symbol:review.symbol})} size={26}/>}<b style={{fontSize:11}}>{review.source_title}</b></div><p style={{color:"var(--muted)",fontSize:10}}>{review.status} · {review.reviewed_at||"Review saved"} · {review.wallet_address}</p>{review.rationale&&<p style={{color:"var(--muted)",fontSize:11,whiteSpace:"pre-wrap"}}>{review.rationale}</p>}{review.source_url&&<a href={review.source_url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"var(--muted)",fontSize:11}}>No private evidence reviews are saved for this account yet. Enable Cloud Sync to begin.</p>}<Pagination total={cloudReviews.length} page={reviewsPage} pageSize={5} onChange={setReviewsPage}/>
         </section>
-        <p style={{color:"#8794a6",fontSize:10,marginTop:18}}>SEC filings are primary-source records. News items are discovery leads and must be verified against the original publisher. Evidence reviews are private to the authenticated Cloud Sync wallet.</p>
+        <p style={{color:"var(--dim)",fontSize:10,marginTop:18}}>SEC filings are primary-source records. News items are discovery leads and must be verified against the original publisher. Evidence reviews are private to the authenticated Cloud Sync wallet.</p>
       </section>}
       {mode==="connections"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6"}}>Token contract registry</h2><span style={{color:"#245bd6",fontSize:10}}>{saved.length} nodes</span></div>
-        <p style={{color:"#64748b",fontSize:11}}>This section currently lists verified Base token contracts saved to your workspace. It does not yet map wallet-holder addresses or on-chain ownership relationships. A holder graph requires indexed transfer and balance data; none is being inferred here.</p>
-        {searchedAsset&&<article style={{border:"1px solid #d2dbe6",padding:14,marginTop:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={36}/><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
-        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid #d2dbe6",padding:14,background:"#f7f9fc"}}><div style={{color:"#245bd6",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"#8794a6",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"#245bd6",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"#64748b",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"var(--brand)"}}>Token contract registry</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} nodes</span></div>
+        <p style={{color:"var(--muted)",fontSize:11}}>This section currently lists verified Base token contracts saved to your workspace. It does not yet map wallet-holder addresses or on-chain ownership relationships. A holder graph requires indexed transfer and balance data; none is being inferred here.</p>
+        {searchedAsset&&<article style={{border:"1px solid var(--line2)",padding:14,marginTop:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={36}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
+        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid var(--line2)",padding:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"var(--brand)",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"var(--muted)",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
       </section>}
 
       {mode==="settings"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Workspace data controls</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10,margin:"16px 0"}}>
-          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Watchlist items</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
-          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
-          <article style={{border:"1px solid #d2dbe6",padding:14}}><small style={{color:"#64748b"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Wallet controlled</div></article>
+          <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Watchlist items</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
+          <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
+          <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Wallet controlled</div></article>
         </div>
-        <p style={{color:"#64748b",fontSize:11,lineHeight:1.7}}>Watchlist items and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
-        <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"#245bd6",margin:"22px 0 10px"}}>Workspace configuration</h3>
+        <p style={{color:"var(--muted)",fontSize:11,lineHeight:1.7}}>Watchlist items and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
+        <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"var(--brand)",margin:"22px 0 10px"}}>Workspace configuration</h3>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
-          <article className="settings-config-card" style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 10px"}}>Choose the interface theme for this browser.</p><div className="theme-switch" role="group" aria-label="Appearance theme"><button type="button" aria-pressed={theme==="light"} className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>Light</button><button type="button" aria-pressed={theme==="dark"} className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>Dark</button></div></article>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0",display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · read-only contract and balance reads</p></article>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Research sources</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>SEC EDGAR filings and external publisher discovery feeds</p></article>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
-          <article style={{border:"1px solid #e3e8ef",borderRadius:7,padding:13,background:"#fff"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"#64748b",margin:"6px 0 0"}}>{saved.length} Watchlist items and {notes.length} investigation notes in this browser</p></article>
+          <article className="settings-config-card" style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 10px"}}>Choose the interface theme for this browser.</p><div className="theme-switch" role="group" aria-label="Appearance theme"><button type="button" aria-pressed={theme==="light"} className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>Light</button><button type="button" aria-pressed={theme==="dark"} className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>Dark</button></div></article>
+          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0",display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · read-only contract and balance reads</p></article>
+          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Research sources</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>SEC EDGAR filings and external publisher discovery feeds</p></article>
+          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
+          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>{saved.length} Watchlist items and {notes.length} investigation notes in this browser</p></article>
         </div>
-        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"#b93845",borderColor:"#efc5ca",marginTop:16}}>Clear browser workspace data</button>
-        {settingsMessage&&<p role="status" style={{color:"#245bd6",fontSize:11}}>{settingsMessage}</p>}
+        <button onClick={clearLocalData} style={{...btn,background:"#fff1f1",color:"var(--red)",borderColor:"#efc5ca",marginTop:16}}>Clear browser workspace data</button>
+        {settingsMessage&&<p role="status" style={{color:"var(--brand)",fontSize:11}}>{settingsMessage}</p>}
       </section>}
 
-      <footer style={{borderTop:"1px solid #e3e8ef",marginTop:34,paddingTop:16,color:"#8794a6",fontSize:10}}>Independent research context. Market data is informational; any trade requires your explicit wallet authorization. Not investment advice.</footer>
+      <footer style={{borderTop:"1px solid var(--line)",marginTop:34,paddingTop:16,color:"var(--dim)",fontSize:10}}>Independent research context. Market data is informational; any trade requires your explicit wallet authorization. Not investment advice.</footer>
   </>;
 }
