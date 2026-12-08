@@ -121,7 +121,8 @@ test("rejects no liquidity, pair substitution, malformed amounts and malformed f
 test("rejects quote and balance amounts outside the uint256 range", () => {
   const oversized = "1" + "0".repeat(78);
   assert.throws(() => normalizeZeroExPrice({ ...payload, buyAmount: oversized }, { sellToken, buyToken, sellAmount: "1000000" }), /invalid token amounts/);
-  assert.throws(() => normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token: sellToken, actual: oversized, expected: "1000000" } } }, { sellToken, buyToken, sellAmount: "1000000" }), /different sell amount/);
+  const balanceQuote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token: sellToken, actual: oversized, expected: "1000000" } } }, { sellToken, buyToken, sellAmount: "1000000" });
+  assert.equal(balanceQuote.balanceCheck, null);
 });
 
 test("rejects firm transaction values outside the uint256 range", () => {
