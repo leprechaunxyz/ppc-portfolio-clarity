@@ -219,7 +219,7 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=20){
   const head=Number(BigInt(await baseRpcRequest(env.BASE_RPC_URL,"eth_blockNumber",[])));
   if(!Number.isSafeInteger(head)||head<0)throw new Error("Base RPC returned an invalid block height");
   const safeHead=Math.max(0,head-1500);
-  const pageBudget=Math.max(1,Math.min(20,Number.isSafeInteger(maxPages)?maxPages:20));
+  const pageBudget=Math.max(1,Math.min(5,Number.isSafeInteger(maxPages)?maxPages:5));
   tracked.sort((a,b)=>Date.parse(a.state?.last_checked_at||"1970-01-01T00:00:00.000Z")-Date.parse(b.state?.last_checked_at||"1970-01-01T00:00:00.000Z"));
   let pageCalls=0;
   for(let index=0;index<tracked.length&&pageCalls<pageBudget;index++){
@@ -548,7 +548,7 @@ export default {
    }
   }
   try{
-   await monitorBaseTransfers(env,symbols,bySymbol,checkedAt,hourly?15:20);
+   await monitorBaseTransfers(env,symbols,bySymbol,checkedAt,hourly?4:5);
   }catch(error){
    console.warn("PPC Base transfer monitor failed",String(error?.message||error).slice(0,200));
   }
