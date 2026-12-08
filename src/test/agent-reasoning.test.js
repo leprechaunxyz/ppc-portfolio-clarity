@@ -4,7 +4,7 @@ import { analyzeEvidenceWithWorkersAI, buildAgentReasoningMessages, DEFAULT_AGEN
 
 const evidence = [
   { id: "F1", kind: "filing", title: "Issuer files a current report", source: "SEC EDGAR", publishedAt: "2026-12-08T10:00:00Z", url: "https://www.sec.gov/Archives/example", excerpt: "The issuer reports a material contract update." },
-  { id: "N1", kind: "news", title: "Publisher reports product launch", source: "Publisher", excerpt: "A headline says the issuer launched a product." },
+  { id: "N1", kind: "news", title: "Publisher reports product launch", source: "Publisher", url: "https://publisher.example/item", excerpt: "A headline says the issuer launched a product." },
 ];
 
 test("builds a bounded evidence-only prompt and excludes wallet identifiers", () => {
