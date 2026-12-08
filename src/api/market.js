@@ -46,7 +46,7 @@ export default async function handler(req, res) {
       timeout: error?.name === "TimeoutError" || error?.name === "AbortError",
       requestedCount: requested.length,
       errorName: error?.name || "UnknownError",
-      detail: (error instanceof Error ? error.message : "Unknown upstream error").slice(0, 240),
+      detail: error?.name === "TimeoutError" ? "Upstream request timed out" : error?.name === "AbortError" ? "Upstream request aborted" : error?.upstreamStatus ? "Upstream returned HTTP " + Number(error.upstreamStatus) : "Upstream fetch or response processing failed",
     });
     if (failure.retryAfterSeconds != null) res.setHeader("Retry-After", String(failure.retryAfterSeconds));
     return res.status(failure.status).json({
