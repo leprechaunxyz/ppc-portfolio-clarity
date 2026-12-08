@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createResearchSnapshot } from "../lib/research-snapshot.js";
+
+test("research snapshot preserves source provenance, timestamps, scenarios and Base asset identity", () => {
+  const snapshot = createResearchSnapshot({
+    asset:{name:"Apple Inc.",symbol:"AAPLC",address:"0x1111111111111111111111111111111111111111"},
+    brief:{summary:"Issuer filing changed.",freshness:"Fresh evidence",scenarios:[{label:"Base",condition:"If filing is confirmed",verify:"Open SEC record"}],limitation:"Not advice"},
+    filings:[{title:"8-K filing",filedAt:"2026-12-08",url:"https://sec.gov/filing",description:"Material filing"}],
+    items:[{title:"Publisher lead",publishedAt:"2026-12-07",url:"https://publisher.example/news",source:"Publisher"}],
+    fetchedAt:"2026-12-08T12:00:00.000Z",partial:true,now:"2026-12-08T12:01:00.000Z",
+  });
+  assert.equal(snapshot.type,"research_snapshot");
+  assert.equal(snapshot.symbol,"AAPLC");
+  assert.equal(snapshot.address,"0x1111111111111111111111111111111111111111");
+  assert.equal(snapshot.partial,true);
+  assert.equal(snapshot.sourceFetchedAt,"2026-12-08T12:00:00.000Z");
+  assert.deepEqual(snapshot.evidence.map(item=>item.id),["F1","N1"]);
+  assert.equal(snapshot.scenarios[0].label,"Base");
+});
+
+test("research snapshot drops unsafe links and caps evidence to twelve records", () => {
+  const snapshot=createResearchSnapshot({
+    filings:[{title:"Unsafe",url:"javascript:alert(1)"},{title:"Safe",url:"https://sec.gov/1"}],
+    items:Array.from({length:20},(_,index)=>({title:"News "+index,url:"https://publisher.example/"+index})),
+    now:"2026-12-08T12:00:00.000Z",
+  });
+  assert.equal(snapshot.evidence.length,7);
+  assert.ok(snapshot.evidence.every(item=>item.url.startsWith("https://")));
+});
+
+test("research snapshot never stores an invalid asset address", () => {
+  const snapshot=createResearchSnapshot({asset:{symbol:"AAPLC",address:"not-an-address"},now:"2026-12-08T12:00:00.000Z"});
+  assert.equal(snapshot.address,"");
+});
