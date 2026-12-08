@@ -78,3 +78,24 @@ test("snapshot persists exact registry and DEX tool evidence with retrieval prov
   assert.match(snapshot.evidence[2].excerpt, /market observation/);
   assert.deepEqual(snapshot.interpretation.supportingEvidenceIds, ["F1", "TREG1", "TDEX1"]);
 });
+
+
+test("snapshot persists read-only tool evidence when AI interpretation is unavailable", () => {
+  const snapshot = createResearchSnapshot({
+    asset: { name: "Example Corp", symbol: "EXMc", address: "0x1111111111111111111111111111111111111111" },
+    agentAnalysis: {
+      status: "unavailable",
+      analysis: null,
+      evidence: [{
+        id: "TREG1", kind: "issuer_registry", title: "Verified registry record",
+        publisher: "Coinbase Tokenized Stocks API", retrievedAt: "2026-12-08T17:00:00.000Z",
+        url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Retrieved at 2026-12-08T17:00:00.000Z.",
+      }],
+    },
+    now: "2026-12-08T17:01:00.000Z",
+  });
+  assert.equal(snapshot.evidence.length, 1);
+  assert.equal(snapshot.evidence[0].id, "TREG1");
+  assert.equal(snapshot.evidence[0].retrievedAt, "2026-12-08T17:00:00.000Z");
+  assert.equal(snapshot.interpretation, null);
+});
