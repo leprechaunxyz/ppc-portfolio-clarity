@@ -221,3 +221,11 @@ test("route comparison basis explicitly limits partial provider coverage to succ
   assert.match(partialGross,/quoted output among successful provider responses/);
   assert.match(partialGross,/comparison covers successful provider responses only/);
 });
+
+
+test("issuer NAV disclosure is returned and rendered only for stock-output quotes", () => {
+  const api = readFileSync(new URL("../api/trade-quote.js", import.meta.url), "utf8");
+  const ui = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
+  assert.match(api, /valuationDisclosure:quotes\.some\(item=>item\.buyToken===assetAddress\)\?ISSUER_NAV_DISCLOSURE:null/);
+  assert.match(ui, /quote\.valuationDisclosure&&<p/);
+});
