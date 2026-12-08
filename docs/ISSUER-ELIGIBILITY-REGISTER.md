@@ -36,3 +36,16 @@ As of 2026-12-07, PPC has not been incorporated. No registered operating entity 
 **No live RWA token is approved by this register yet.** Coinbase's general public disclosures do not supply a definitive country allowlist for the PPC integration, and PPC's own operating-entity / regulatory position has not been confirmed. The platform allowlist and token policies therefore remain empty and fail closed.
 
 This is an operational control register, not legal advice or a legal opinion. Do not populate country arrays from general exchange availability lists, unrelated Coinbase products, aggregator websites, or assumptions based on the user's apparent location.
+
+
+## Mandatory counterparty screening gate
+
+Country geolocation and a self-attested non-U.S.-person checkbox are not sufficient to enable a firm quote or execution. Before enabling those actions, an approved provider adapter must verify and return fresh, explicit clear results for:
+
+- Investor/person eligibility, including restricted-person and non-U.S.-person requirements.
+- Beneficial-owner eligibility, including whether the instrument is being acquired for the benefit of a restricted person.
+- Applicable sanctions screening for the person and beneficial owner.
+- Source wallet screening.
+- Destination wallet screening.
+
+No provider has been approved or implemented. The execution gate therefore remains hard-coded fail-closed; setting environment flags or country allowlists alone cannot enable firm quotes or trades. Indicative price discovery remains a separate, non-executable capability subject to the existing country/asset checks.
