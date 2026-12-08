@@ -72,3 +72,33 @@ test("does not invoke a model when evidence is empty", async () => {
   assert.equal(called, false);
   assert.equal(result.status, "insufficient_evidence");
 });
+
+test("only returns affected positions that exist in supplied portfolio context", async () => {
+  const ai = { run: async () => ({ response: JSON.stringify({
+    summary: "The issuer disclosed a current report.",
+    whatChanged: "A supplied filing describes a contract update.",
+    whyItMatters: "The impact remains uncertain.",
+    affectedPositions: [
+      { symbol: "EXM", reason: "This position is in the supplied portfolio." },
+      { symbol: "FAKE", reason: "This position was invented by the model." },
+    ],
+    supportingEvidenceIds: ["F1"],
+    contraryEvidenceIds: [],
+    uncertainties: ["The financial effect is not quantified."],
+    invalidationConditions: [],
+    nextStep: "investigate",
+  }) }) };
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai, asset: { symbol: "EXM" }, evidence,
+    portfolio: { positions: [{ symbol: "EXM", exposurePct: 8 }] },
+  });
+  assert.deepEqual(result.analysis.affectedPositions.map(item => item.symbol), ["EXM"]);
+});
+
+test("rejects non-HTTPS source links from model context and citation output", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [
+    { id: "BAD1", title: "Unsafe link", url: "javascript:alert(1)", excerpt: "Untrusted content" },
+    { id: "BAD2", title: "Plain HTTP", url: "http://example.com", excerpt: "Untrusted content" },
+  ] });
+  assert.deepEqual(prepared.evidence.map(item => item.url), ["", ""]);
+});
