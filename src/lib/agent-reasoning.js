@@ -71,6 +71,7 @@ function stringList(value, limit = 5) {
 function normalizeAnalysis(value, evidence, portfolio) {
   const allowedIds = new Set(evidence.map(item => item.id));
   const allowedPositions = new Map(compactPortfolio(portfolio).positions.map(item => [item.contractAddress, item]));
+  const matchedPositions = new Set();
   const ids = key => (Array.isArray(value?.[key]) ? value[key] : [])
     .map(item => cleanText(item, 40)).filter(id => allowedIds.has(id)).slice(0, 8);
   const nextStep = ["monitor", "investigate", "human_review"].includes(value?.nextStep) ? value.nextStep : "investigate";
@@ -86,7 +87,11 @@ function normalizeAnalysis(value, evidence, portfolio) {
         contractAddress,
         reason: cleanText(item?.reason, 300),
       } : null;
-    }).filter(item => item && item.reason),
+    }).filter(item => {
+      if (!item || !item.reason || matchedPositions.has(item.contractAddress)) return false;
+      matchedPositions.add(item.contractAddress);
+      return true;
+    }),
     supportingEvidenceIds: ids("supportingEvidenceIds"),
     contraryEvidenceIds: ids("contraryEvidenceIds"),
     uncertainties: stringList(value?.uncertainties, 6),
