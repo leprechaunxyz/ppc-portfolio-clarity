@@ -5,8 +5,11 @@ const ADDRESS = /^0x[0-9a-f]{40}$/i;
 const COINBASE_REGISTRY_URL = "https://api.coinbase.com/v1/tokenized-stocks";
 
 function finiteNumber(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const number = Number(value);
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return null;
+  const number = Number(normalized);
   return Number.isFinite(number) ? number : null;
 }
 
@@ -32,7 +35,7 @@ function marketEvidence(pair, address, retrievedAt, index) {
   const details = [
     "Retrieved at " + retrievedAt + ".",
     "DEX market observation only; not an executable quote or issuer NAV.",
-    positiveMetric(pair.priceUsd) != null ? "Observed USD price: $" + metric(positiveMetric(pair.priceUsd), 8) + "." : "",
+    baseIsAsset && positiveMetric(pair.priceUsd) != null ? "Observed base-token USD price: $" + metric(positiveMetric(pair.priceUsd), 8) + "." : "",
     positiveMetric(pair.liquidity?.usd) != null ? "Reported pool liquidity: $" + metric(positiveMetric(pair.liquidity.usd), 2) + "." : "",
     positiveMetric(pair.volume?.h24) != null ? "Reported 24-hour pool volume: $" + metric(positiveMetric(pair.volume.h24), 2) + "." : "",
     finiteNumber(pair.priceChange?.h24) != null ? "Reported 24-hour price change: " + metric(pair.priceChange.h24, 2) + "%." : "",
