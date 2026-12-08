@@ -521,7 +521,7 @@ export default function TradePage() {
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading verified token registry and routing configuration…</p>}
       {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
-        <b style={{fontSize:10,color:tradingEnabled?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"Routing and eligibility configuration detected":"Trading is not enabled in this preview yet"}</b>
+        <b style={{fontSize:10,color:tradingEnabled?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"Routing, eligibility and screening configuration detected":"Trading is not enabled — compliance checks incomplete"}</b>
         <ul style={{fontSize:10,lineHeight:1.8,color:"var(--muted)",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x broad aggregation adapter: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Uniswap independent comparison adapter: {config.uniswapConfigured?"configured":"not configured"}</li>
