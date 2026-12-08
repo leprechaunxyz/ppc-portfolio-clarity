@@ -151,3 +151,9 @@ test("agent evidence compaction rejects HTTPS URLs with embedded credentials", (
   ] });
   assert.deepEqual(prepared.evidence.map(item => item.url), ["https://www.sec.gov/filing"]);
 });
+
+
+test("agent evidence compaction rejects source URLs that exceed the persisted URL limit", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [{ id: "LONG", title: "Oversized URL", url: "https://sec.gov/" + "a".repeat(600) }] });
+  assert.equal(prepared.evidence.length, 0);
+});
