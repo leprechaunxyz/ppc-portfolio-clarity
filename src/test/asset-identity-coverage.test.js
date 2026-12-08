@@ -40,3 +40,10 @@ test("AssetIdentity truncates long labels and scales spacing for dense mobile ro
   assert.match(source, /maxWidth:"100%"/);
   assert.match(source, /textOverflow:"ellipsis",whiteSpace:"nowrap"/);
 });
+
+test("nested Research and Evidence rows retain asset identity beside source material", () => {
+  const source = readFileSync(new URL("../app/components/NativePage.js", import.meta.url), "utf8");
+  assert.match(source, /filing\.ticker&&<AssetIdentity name=\{assetNameFor\(\{symbol:filing\.ticker\}\)\}/);
+  assert.match(source, /item\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:item\.symbol\}\)\}/);
+  assert.match(source, /review\.symbol&&<AssetIdentity name=\{assetNameFor\(\{symbol:review\.symbol\}\)\}/);
+});
