@@ -318,3 +318,20 @@ test("legacy route adapter preserves empty 204 responses written through res.end
   assert.equal(response.status, 204);
   assert.equal(await response.text(), "");
 });
+
+
+test("Cloud Sync reports status and content type when the data Worker returns non-JSON", async () => {
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async () => new Response("<html>not found</html>", {
+      status: 404,
+      headers: { "content-type": "text/html; charset=UTF-8" },
+    }),
+  });
+  const res = mockResponse();
+  await handler(request("POST", "/api/reviews?action=challenge", {
+    address: Wallet.createRandom().address,
+  }), res);
+  assert.equal(res.statusCode, 404);
+  assert.match(parse(res).error, /HTTP 404, text\/html; charset=UTF-8/i);
+});
