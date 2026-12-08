@@ -92,7 +92,7 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
       chainId: Number(asset.chainId || 8453),
     },
     portfolio: compactPortfolio(portfolio),
-    evidence: context.evidence,
+    evidence: compacted,
   };
   let serialized = JSON.stringify(context);
   if (serialized.length > MAX_PROMPT_CHARS) {
@@ -121,7 +121,7 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
     "Only cite evidence IDs present in the supplied evidence. If evidence is insufficient, say so and choose investigate.",
   ].join(" ");
   return {
-    evidence: compacted,
+    evidence: context.evidence,
     messages: [
       { role: "system", content: system },
       { role: "user", content: "Analyze this evidence and return the required JSON object.\n\n" + serialized },
