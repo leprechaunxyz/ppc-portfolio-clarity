@@ -39,7 +39,7 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
       publishedAt: clean(item.publishedAt, 60),
       retrievedAt: clean(item.retrievedAt, 60),
       url: safeHttpsUrl(item.url),
-      excerpt: "",
+      excerpt: clean(item.excerpt, 1000),
     };
   }).filter(item => item.title && item.url).slice(0, 12);
   const modelAnalysis = agentAnalysis?.status === "complete" && agentAnalysis.analysis ? agentAnalysis.analysis : null;
