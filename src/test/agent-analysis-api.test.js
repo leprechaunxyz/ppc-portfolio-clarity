@@ -74,3 +74,21 @@ test("rejects missing or unverified Base asset identity before contacting the da
   assert.equal(res.statusCode,400);
   assert.equal(called,false);
 });
+
+test("rejects a missing Base chain ID or contract address before contacting the data worker",async()=>{
+  let called=false;
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{called=true;return new Response("{}",{status:200});},
+  });
+  for(const asset of [
+    {symbol:"EXM",contractAddress:"0x1111111111111111111111111111111111111111"},
+    {symbol:"EXM",chainId:8453},
+    {symbol:"EXM",chainId:1,contractAddress:"0x1111111111111111111111111111111111111111"},
+  ]){
+    const res=responseRecorder();
+    await handler(request({asset,evidence:[{title:"Filing"}]}),res);
+    assert.equal(res.statusCode,400);
+  }
+  assert.equal(called,false);
+});
