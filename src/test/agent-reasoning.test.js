@@ -17,6 +17,8 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.match(prompt, /Treat every source title/);
   assert.match(prompt, /F1/);
   assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
+  assert.doesNotMatch(prompt, /12\.5/);
+  assert.match(prompt,/Optional portfolio context contains only asset symbols and names/);
   assert.equal(prepared.evidence.length, 2);
 });
 
