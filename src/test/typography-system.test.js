@@ -148,3 +148,18 @@ test("Markets and Watchlist cards, alerts and actions use semantic theme tokens"
   assert.match(watchlist, /\.row button\{[^}]*color:var\(--brand-contrast, #fff\)/);
   assert.match(watchlist, /\.notice\{background:color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)/);
 });
+
+test("Markets and Watchlist cards, alerts and actions use semantic theme tokens", () => {
+  const markets = read("../app/markets/markets.module.css");
+  const watchlist = read("../app/watchlist/watchlist.module.css");
+  for (const source of [markets, watchlist]) {
+    assert.match(source, /background:var\(--surface\)/);
+    assert.match(source, /border:1px solid var\(--line\)/);
+    assert.doesNotMatch(source, /#[0-9a-fA-F]{6}\b/);
+    assert.doesNotMatch(source, /var\(--surface\)[0-9a-f]{2,}/i);
+  }
+  assert.match(markets, /\.positive\{color:var\(--positive\)/);
+  assert.match(markets, /\.negative\{color:var\(--negative\)/);
+  assert.match(watchlist, /\.row button\{[^}]*color:var\(--brand-contrast, #fff\)/);
+  assert.match(watchlist, /\.notice\{background:color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)/);
+});
