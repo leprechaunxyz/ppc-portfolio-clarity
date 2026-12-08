@@ -53,3 +53,11 @@ test("Research and Evidence primary surfaces inherit active theme tokens", () =>
   assert.match(source, /background:"var\(--surface2\)"/);
   assert.doesNotMatch(source, /const panel=\{background:"#ffffff"/);
 });
+
+test("Research status badges and destructive controls use theme-aware colors", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.match(source, /agentState\.authenticated\?"var\(--positive, #16805d\)"\:"var\(--muted\)"/);
+  assert.match(source, /item\.status==="success"\?"var\(--positive, #16805d\)"\:"var\(--amber\)"/);
+  assert.match(source, /background:"var\(--surface2\)",color:"var\(--red\)",borderColor:"var\(--line2\)"/);
+  assert.doesNotMatch(source, /background:"#fff1f1"/);
+});
