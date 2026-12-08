@@ -122,3 +122,31 @@ test("rejects oversized proxy payloads before contacting the data worker",async(
   assert.equal(res.statusCode,413);
   assert.equal(called,false);
 });
+
+
+test("forwards an empty source list so the Worker can return read-only registry and DEX evidence", async () => {
+  let forwardedBody;
+  const handler = createAgentAnalysisHandler({
+    env: { PPC_DATA_WORKER_URL: "https://data.example", PPC_DATA_WORKER_SECRET: "secret" },
+    fetchImpl: async (url, options) => {
+      forwardedBody = JSON.parse(options.body);
+      return new Response(JSON.stringify({
+        status: "unavailable",
+        mode: "deterministic_fallback",
+        reason: "Preview AI inference is not enabled",
+        evidence: [{ id: "TREG1", title: "Verified registry record", url: "https://api.coinbase.com/v1/tokenized-stocks" }],
+        readOnlyTools: { registry: "success", market: "no_base_pool" },
+        toolsRetrievedAt: "2026-12-08T17:00:00.000Z",
+      }), { status: 503 });
+    },
+  });
+  const res = responseRecorder();
+  await handler(request({
+    asset: { symbol: "EXM", chainId: 8453, contractAddress: "0x1111111111111111111111111111111111111111" },
+    evidence: [],
+  }), res);
+  assert.equal(res.statusCode, 503);
+  assert.deepEqual(forwardedBody.evidence, []);
+  assert.deepEqual(res.body.readOnlyTools, { registry: "success", market: "no_base_pool" });
+  assert.equal(res.body.evidence[0].id, "TREG1");
+});
