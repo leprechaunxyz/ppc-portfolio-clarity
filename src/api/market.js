@@ -35,6 +35,7 @@ export default async function handler(req, res) {
       note: "DEX prices and liquidity are market observations, not issuer NAV or executable quotes. Quote-side price changes are withheld when they cannot be derived reliably.",
     });
   } catch (error) {
+    res.setHeader("Cache-Control", "no-store");
     const failure = getMarketUpstreamFailure(error?.upstreamStatus, error?.retryAfter);
     if (failure.retryAfterSeconds != null) res.setHeader("Retry-After", String(failure.retryAfterSeconds));
     return res.status(failure.status).json({
