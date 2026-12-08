@@ -90,7 +90,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:controller.signal,
       body:JSON.stringify({
         asset:{name:searchedAsset?.name||searchQuery,symbol:searchedAsset?.symbol||selectedSymbol,contractAddress,chainId},
-        evidence
+        evidence,
+        portfolio
       })
     }).then(async response=>{
       const payload=await response.json().catch(()=>({}));
