@@ -36,7 +36,17 @@ export default function CloudSync({ compact = false }) {
     let active=true;
     try { const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]"); setWatchlist(Array.isArray(local)?local:[]); } catch {}
     const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}clientRef.current?.syncWatchlistFromLocal?.().catch(error=>active&&setMessage(error?.message||"Could not sync Watchlist changes."));};
+    const onWatchlistAlertUpdated=event=>{
+      const symbol=String(event.detail?.symbol||"").toUpperCase();
+      if(!symbol)return;
+      setSync(current=>{
+        const next={...current.alertSubscriptions};
+        if(event.detail?.enabled)next[symbol]="all";else delete next[symbol];
+        return {...current,alertSubscriptions:next};
+      });
+    };
     window.addEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+    window.addEventListener("ppc:watchlist-alert-updated",onWatchlistAlertUpdated);
     window.addEventListener("storage",syncLocalWatchlist);
     let unsubAccount;
     let unsubProviders;
@@ -74,6 +84,7 @@ export default function CloudSync({ compact = false }) {
     return ()=>{
       active=false;
       window.removeEventListener("ppc:watchlist-updated",syncLocalWatchlist);
+      window.removeEventListener("ppc:watchlist-alert-updated",onWatchlistAlertUpdated);
       window.removeEventListener("storage",syncLocalWatchlist);
       if(typeof unsubAccount==="function")unsubAccount();
       if(typeof unsubProviders==="function")unsubProviders();
