@@ -23,10 +23,13 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 
 - The first configured run records the current Base block as a baseline and does not backfill historical transfers. This avoids sending an unexpected historical alert flood.
 - Subsequent runs scan from the last completed block plus one.
-- Each scheduled invocation scans at most 2,500 blocks per token, split into inclusive 250-block windows.
-- Wallet addresses are grouped in batches of at most 50 for indexed sender and receiver topic filters.
-- The per-token cursor advances only after all requested windows and alert writes complete. On RPC failure, the cursor is retained and the same range is retried; alert insertion is idempotent.
-- A `catching_up` state indicates that more blocks remain for a later scheduled run.
+- Alchemy Free permits at most 10 blocks per `eth_getLogs` request on Base. The scanner therefore uses inclusive 10-block windows and rejects wider filters before sending them.
+- Each window uses one token-contract-wide Transfer filter (contract address plus the ERC-20 Transfer event signature). The Worker filters decoded logs against the exact subscribed wallet set locally, avoiding separate sender/receiver requests and wallet-batch multiplication.
+- The preview data Worker must run on a one-minute Cron (`* * * * *`). The scheduled handler performs news and token-registry refreshes only at UTC minute 0; intervening invocations run the transfer scanner only.
+- The scanner has a global budget of at most 9 `eth_getLogs` calls per minute (7 during the hourly refresh), distributed fairly across the oldest transfer cursors. It scans only up to the available budget and persists the cursor after each fully processed 10-block range.
+- At steady state, one actively monitored token needs roughly 3 log requests per minute on Base (about 30 blocks/minute). Alchemy documents 60 CUs per `eth_getLogs` call; that is approximately 7.8M CUs/month for one token at steady state. The 9-call global ceiling is a hard upper bound of approximately 23.3M CUs/month if continuously saturated, leaving limited room within the 30M Free allocation for other Alchemy calls. The scanner does not intentionally consume that ceiling when there is no backlog.
+- With more than three continuously active token contracts, the Free-tier request budget may not keep every cursor at the chain head; the oldest cursors receive priority and any lag remains visible as `catching_up`. Do not silently widen ranges or advance a cursor past an incomplete scan.
+- On RPC failure, the cursor remains at the last fully processed range and the same range is retried; alert insertion is idempotent.
 
 ## Alert semantics
 
@@ -72,3 +75,12 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 - The source branch now includes a diagnostic-only change that records the RPC method and sanitized JSON error message. URLs, long credential-like tokens and non-JSON raw response bodies are not persisted. Regression tests cover detail capture and redaction.
 - This diagnostic code has passed Next.js CI (282/282 tests, production build, 20 native routes) and Cloudflare compatibility/no-deploy validation. It is not yet active on the preview data Worker; deploying it requires explicit approval.
 - No manual scan, secret change, D1 write, Worker deployment or production action was performed.
+
+
+## Alchemy Free-tier scheduling change — source prepared, preview activation pending
+
+- The data Worker source now supports one-minute scheduled invocations, while retaining hourly-only news and token-registry refreshes at UTC minute 0.
+- The current preview data Worker schedule remains `0 * * * *` until the preview-only schedule update and Worker redeployment are approved and applied.
+- The scanner source enforces the Alchemy 10-block maximum and a global nine-request-per-minute ceiling. It uses one token-wide Transfer filter per range and checks exact wallet membership before creating alerts.
+- Source-level tests cover the 10-block filter boundary. Live acceptance still requires activating the one-minute preview Cron and deploying this source to `ppc-clarity-data-preview`, then observing cursor advancement without duplicate alerts.
+- Production Worker, production Cron, and production RPC configuration remain untouched.
