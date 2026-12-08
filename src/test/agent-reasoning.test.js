@@ -123,7 +123,7 @@ test("preserves retrieval timestamps separately from source publication dates", 
   const retrievedAt = "2026-12-08T17:00:00.000Z";
   const toolEvidence = [{ id: "TREG1", kind: "issuer_registry", title: "Verified registry record", source: "Coinbase Tokenized Stocks API", retrievedAt, url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Registry metadata." }];
   const prepared = buildAgentReasoningMessages({ evidence: toolEvidence });
-  const context = JSON.parse(prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\\n\\n".length));
+  const context = JSON.parse(prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.".length + 2));
   assert.equal(context.evidence[0].publishedAt, "");
   assert.equal(context.evidence[0].retrievedAt, retrievedAt);
   const result = await analyzeEvidenceWithWorkersAI({
