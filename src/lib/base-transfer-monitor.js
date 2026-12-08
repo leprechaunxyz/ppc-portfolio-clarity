@@ -88,3 +88,17 @@ export function splitBlockRange(fromBlock, toBlock, maxSpan = 250) {
   }
   return ranges;
 }
+
+
+export function formatBaseRpcHttpError(method, status, responseBody = "") {
+  let detail = "";
+  try {
+    const payload = JSON.parse(String(responseBody || ""));
+    detail = String(payload?.error?.message || payload?.message || "");
+  } catch {}
+  detail = detail
+    .replace(/https?:\/\/[^\s"'<>]+/gi, "[redacted URL]")
+    .replace(/\b[A-Za-z0-9_-]{24,}\b/g, "[redacted token]")
+    .slice(0, 160);
+  return "Base RPC " + String(method || "request") + " returned HTTP " + Number(status) + (detail ? ": " + detail : "");
+}
