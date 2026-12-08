@@ -241,14 +241,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
 
   const panel={background:"var(--surface)",border:"1px solid var(--line)",padding:18,marginTop:14};
   const field={width:"100%",background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:11,borderRadius:3,font:"inherit"};
-  const btn={background:"var(--brand)",border:"1px solid var(--line2)",color:"#ffffff",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
+  const btn={background:"var(--brand)",border:"1px solid var(--line2)",color:"var(--brand-contrast, #fff)",padding:"9px 13px",fontWeight:750,fontSize:10,borderRadius:3,cursor:"pointer"};
   const selected=saved.find(x=>x.address===selectedAddress);
   const dossierSubject=searchedAsset||selected||(searchQuery.trim()?{name:searchQuery.trim(),symbol:"",address:""}:null);
 
   const companyRows = saved.slice((companiesPage-1)*5,companiesPage*5).map(company => <div key={company.address} style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:9,padding:"15px 0",borderTop:"1px solid var(--line)"}}>
     <div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--muted)",fontSize:10}}>{company.symbol} · {company.address}</div></div>
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}>
-      <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"var(--brand)",border:"1px solid var(--brand)",borderRadius:6,color:"#fff",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
+      <a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{display:"inline-flex",alignItems:"center",background:"var(--brand)",border:"1px solid var(--brand)",borderRadius:6,color:"var(--brand-contrast, #fff)",padding:"7px 10px",fontSize:10,fontWeight:700,textDecoration:"none"}}>Open portfolio scanner ↗</a>
       {mode==="saved"&&<button onClick={()=>remove(company.address)} style={{background:"var(--surface)",border:"1px solid var(--line2)",borderRadius:6,color:"var(--muted)",padding:"7px 10px",fontSize:10}}>Remove</button>}
       {mode==="dossiers"&&<button onClick={()=>selectCompany(company)} style={{background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",border:"1px solid var(--line2)",borderRadius:6,color:"var(--brand)",padding:"7px 10px",fontSize:10}}>Open dossier</button>}
     </div>
@@ -301,7 +301,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
           <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"var(--brand)",color:"#fff",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
+            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare buy route ↗</a>
             <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid var(--line2)",background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",color:"var(--brand)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare sell route ↗</a>
           </div>
         </div>
@@ -412,7 +412,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <b style={{fontSize:12}}>{reviewSource.title}</b><a href={reviewSource.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10,overflowWrap:"anywhere"}}>Open original source ↗</a>
           <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Assessment<select value={reviewStatus} onChange={event=>setReviewStatus(event.target.value)} style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="confirmed">Confirmed</option><option value="challenged">Challenged</option><option value="unresolved">Unresolved</option></select></label>
           <label style={{display:"grid",gap:5,color:"var(--muted)",fontSize:10}}>Rationale / research notes<textarea value={reviewRationale} onChange={event=>setReviewRationale(event.target.value)} rows={3} maxLength={2000} placeholder="Explain what the source supports, contradicts or leaves unresolved…" style={{background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9,font:"inherit",resize:"vertical"}} /></label>
-          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"var(--brand)",border:"1px solid var(--line2)",color:"#ffffff",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
+          <button type="submit" disabled={reviewBusy||reviewLoading||!targetWallet.trim()} style={{justifySelf:"start",background:"var(--brand)",border:"1px solid var(--line2)",color:"var(--brand-contrast, #fff)",padding:"8px 12px",fontWeight:750,fontSize:10,opacity:reviewBusy?0.6:1}}>{reviewBusy?"Saving…":"Save private review"}</button>
         </form>}
         {reviewMessage&&<p role="status" style={{color:"var(--brand)",fontSize:10}}>{reviewMessage}</p>}
         <section style={{borderTop:"1px solid var(--line)",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"var(--muted)",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
