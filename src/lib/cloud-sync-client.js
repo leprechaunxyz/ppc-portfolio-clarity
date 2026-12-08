@@ -8,6 +8,7 @@ const EMPTY_STATE = {
   emailPreferences: { email: "", enabled: false, cadence: "immediate", providerConfigured: false, counts: { queued: 0, retry: 0, sent: 0, failed: 0 } },
   monitoringStatus: [],
   monitoringIntervalHours: 1,
+  transferMonitoringIntervalMinutes: 5,
   pushEnabled: false,
 };
 
@@ -151,6 +152,7 @@ export function createCloudSyncClient({
       notificationPreferences: notification.preferences || { notifyElevated: true, notifyStandard: true },
       monitoringStatus: Array.isArray(monitoring.monitoring) ? monitoring.monitoring : [],
       monitoringIntervalHours: Number(monitoring.intervalHours) || 1,
+      transferMonitoringIntervalMinutes: Number(monitoring.transferIntervalMinutes) || 5,
       emailPreferences: {
         email: email.preferences?.email || "",
         enabled: !!email.preferences?.enabled,
