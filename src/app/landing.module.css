@@ -246,3 +246,11 @@
   .home [data-landing-reveal],.home [data-landing-reveal].is-visible{opacity:1;transform:none;transition:none}
   .home [data-landing-reveal].is-visible .steps article,.home [data-landing-reveal].is-visible .methodList article{animation:none}
 }
+
+/* On phones, show the assurance points as a centered two-line group instead of clipping the ticker. */
+@media(max-width:560px){
+  .assurance{width:100%;overflow:visible;justify-content:center}
+  .assuranceTrack{width:100%;max-width:100%;flex-wrap:wrap;justify-content:center;gap:6px 9px;animation:none;transform:none}
+  .assuranceTrack>span{font-size:9px;line-height:1.5}
+  .assuranceTrack>span:nth-child(n+6){display:none}
+}
