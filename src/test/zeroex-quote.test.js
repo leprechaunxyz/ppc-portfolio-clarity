@@ -116,3 +116,33 @@ test("rejects no liquidity, pair substitution, malformed amounts and malformed f
   assert.throws(() => normalizeZeroExPrice({ ...payload, buyAmount:"0" }, {sellToken,buyToken}), /invalid token amounts/);
   assert.throws(() => normalizeZeroExPrice({ ...payload, route:{fills:[{from:"bad",to:buyToken}]} }, {sellToken,buyToken}), /malformed route details/);
 });
+
+
+test("rejects quote and balance amounts outside the uint256 range", () => {
+  const oversized = "1" + "0".repeat(78);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, buyAmount: oversized }, { sellToken, buyToken, sellAmount: "1000000" }), /invalid token amounts/);
+  const balanceQuote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token: sellToken, actual: oversized, expected: "1000000" } } }, { sellToken, buyToken, sellAmount: "1000000" });
+  assert.equal(balanceQuote.balanceCheck, null);
+});
+
+test("rejects firm transaction values outside the uint256 range", () => {
+  const firmPayload = { ...payload, issues: { ...payload.issues, allowance: null }, zid: "quote", transaction: { to: spender, data: "0x1234", value: "1" + "0".repeat(78), gas: "180000", gasPrice: "1000000" } };
+  assert.throws(() => normalizeZeroExFirmQuote(firmPayload, { sellToken, buyToken, sellAmount: "1000000" }), /Native-token value transfers/);
+});
+
+
+test("rejects malformed or incomplete 0x route fill proportions", () => {
+  const malformed = { ...payload, route: { fills: [
+    { from: sellToken, to: buyToken, source: "Aerodrome", proportionBps: "10001" }
+  ] } };
+  const incomplete = { ...payload, route: { fills: [
+    { from: sellToken, to: buyToken, source: "Aerodrome", proportionBps: "6500" },
+    { from: sellToken, to: buyToken, source: "Uniswap_V3", proportionBps: "3000" }
+  ] } };
+  const missingSource = { ...payload, route: { fills: [
+    { from: sellToken, to: buyToken, proportionBps: "10000" }
+  ] } };
+  assert.throws(() => normalizeZeroExPrice(malformed, { sellToken, buyToken, sellAmount: "1000000" }), /malformed route details/);
+  assert.throws(() => normalizeZeroExPrice(incomplete, { sellToken, buyToken, sellAmount: "1000000" }), /incomplete route proportions/);
+  assert.throws(() => normalizeZeroExPrice(missingSource, { sellToken, buyToken, sellAmount: "1000000" }), /malformed route details/);
+});

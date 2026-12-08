@@ -1,5 +1,7 @@
 const INTEGER = /^[0-9]+$/;
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
+const MAX_UINT256 = (1n << 256n) - 1n;
+function validUint256(value) { const text=String(value ?? ""); return text.length <= 78 && INTEGER.test(text) && BigInt(text) > 0n && BigInt(text) <= MAX_UINT256; }
 
 function collectProviderFees(value, path = "provider", depth = 0, output = []) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 3) return output;
@@ -19,7 +21,8 @@ function collectProviderFees(value, path = "provider", depth = 0, output = []) {
 }
 
 export function normalizeRouteEconomics(quote, options = {}) {
-  const networkFeeWei = INTEGER.test(String(quote?.totalNetworkFeeWei ?? "")) && BigInt(quote.totalNetworkFeeWei) > 0n
+  const networkFeeText = String(quote?.totalNetworkFeeWei ?? "");
+  const networkFeeWei = networkFeeText.length <= 78 && INTEGER.test(networkFeeText) && BigInt(networkFeeText) > 0n
     ? String(quote.totalNetworkFeeWei) : null;
   const gasUsd = /^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(String(quote?.estimatedGasUsd ?? ""))
     ? String(quote.estimatedGasUsd) : null;
@@ -38,7 +41,7 @@ export function normalizeRouteEconomics(quote, options = {}) {
 
 export function compareIndicativeRoutes(quotes) {
   const valid = (Array.isArray(quotes) ? quotes : [])
-    .filter((quote) => quote && quote.quoteType === "indicative" && /^\d+$/.test(String(quote.buyAmount || "")) && /^\d+$/.test(String(quote.minBuyAmount || "")) && BigInt(quote.buyAmount) > 0n && BigInt(quote.minBuyAmount) > 0n && BigInt(quote.minBuyAmount) <= BigInt(quote.buyAmount))
+    .filter((quote) => quote && quote.quoteType === "indicative" && validUint256(quote.buyAmount) && validUint256(quote.minBuyAmount) && BigInt(quote.minBuyAmount) <= BigInt(quote.buyAmount))
     .slice(0, 10);
   if (valid.length > 1) {
     const first = valid[0];
@@ -97,15 +100,16 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
 // Reference directories: https://docs.chain.link/data-feeds/price-feeds/addresses?network=base
 function decimalToScaled(value,scale=18) {
   const text=String(value??"").trim();
-  if(!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))return null;
+  if(text.length>80||!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text))return null;
   const [whole,fraction=""]=text.split(".");
   if(fraction.length>scale)return null;
   return BigInt(whole)*(10n**BigInt(scale))+BigInt((fraction+"0".repeat(scale)).slice(0,scale)||"0");
 }
 function ceilDiv(a,b){return (a+b-1n)/b;}
 function usdAnswer18(feed){
-  if(!feed||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
+  if(!feed||String(feed.answer||"").length>78||!INTEGER.test(String(feed.answer||""))||!Number.isInteger(feed.decimals)||feed.decimals<0||feed.decimals>18)return null;
   const answer=BigInt(feed.answer);
+  if(answer<=0n)return null;
   return feed.decimals<=18?answer*(10n**BigInt(18-feed.decimals)):answer/(10n**BigInt(feed.decimals-18));
 }
 export function applyNetOutputEconomics(quote,reference) {
@@ -119,7 +123,7 @@ export function applyNetOutputEconomics(quote,reference) {
     if(ethUsd18===null)return unavailable("A fresh Chainlink ETH/USD reference is unavailable.");
     gasUsd18=ceilDiv(BigInt(base.networkFee.amount)*ethUsd18,10n**18n);
   }
-  if(gasUsd18===null||gasUsd18<0n)return unavailable("A valid network gas cost is unavailable.");
+  if(gasUsd18===null||gasUsd18<=0n)return unavailable("A positive, valid network gas cost is unavailable.");
   let outputUsd18=null;
   let priceSource="";
   let priceUpdatedAt=null;

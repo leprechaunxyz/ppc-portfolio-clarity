@@ -55,7 +55,40 @@ jobs:
           RWA_ASSET_RULES: ${{ vars.RWA_ASSET_RULES }}
 
       - name: Build Cloudflare Worker bundle (no deployment)
-        run: npm run build:vinext
+        run: |
+          set -o pipefail
+          npm run build:vinext 2>&1 | tee cloudflare-build.log
+
+      - name: Capture Cloudflare build output inventory
+        if: always()
+        run: |
+          {
+            echo "Commit: ${GITHUB_SHA}"
+            echo "Run: ${GITHUB_RUN_ID}"
+            echo "Generated files (excluding node_modules):"
+            find . -path './node_modules' -prune -o -type f -print | sort
+          } > cloudflare-build-files.txt
+
+      - name: Retain Cloudflare build diagnostics (no deployment)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudflare-build-diagnostics-${{ github.sha }}
+          path: |
+            src/cloudflare-build.log
+            src/cloudflare-build-files.txt
+            src/.next/
+            src/.cloudflare/
+            src/.cloudflare/
+            src/.vinext/
+            src/.open-next/
+            src/dist/
+            src/cloudflare.config.ts
+            src/vite.config.*
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Confirm deployment was not requested
+        if: success()
         run: echo "Cloudflare compatibility build only; no Worker was deployed."

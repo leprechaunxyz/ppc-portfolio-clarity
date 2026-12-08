@@ -1,0 +1,212 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../workers/ppc-clarity-data.js";
+
+function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{}}={}){
+  const db={
+    prepare(sql){
+      if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
+      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>{onQuotaReserve();return quota?{request_count:1}:null;}})};
+      throw new Error("Unexpected SQL in agent AI test: "+sql);
+    }
+  };
+  return {
+    DB:db,
+    PPC_SERVICE_SECRET:"test-service-secret",
+    PPC_AI_ENABLED:enabled?"true":"false",
+    PPC_AI_DAILY_LIMIT:"3",
+    AI:{run:aiRun||(async()=>({response:JSON.stringify({
+      summary:"The issuer filed a current report.",
+      whatChanged:"The supplied filing describes a contract update.",
+      whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
+      affectedPositions:[],
+      supportingEvidenceIds:["F1"],
+      contraryEvidenceIds:[],
+      uncertainties:["The financial effect is not quantified."],
+      invalidationConditions:["A later filing contradicts this interpretation."],
+      nextStep:"investigate"
+    })}))}
+  };
+}
+function request(body,secret="test-service-secret"){
+  return new Request("https://data.example/agent-analysis",{method:"POST",headers:{"content-type":"application/json","x-ppc-service":secret},body:JSON.stringify(body)});
+}
+const payload={asset:{name:"Example Corp",symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{id:"F1",kind:"filing",title:"Example Corp 8-K",source:"SEC EDGAR",url:"https://www.sec.gov/example",excerpt:"The issuer describes a contract update."}]};
+
+test("data Worker rejects agent inference without its service credential",async()=>{
+  const response=await worker.fetch(request(payload,"wrong-secret"),envFor());
+  assert.equal(response.status,401);
+});
+
+test("AI inference stays disabled while read-only registry and DEX evidence remains available",async()=>{
+  let called=false;
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request({...payload,evidence:[]}),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,503);
+    assert.equal(called,false);
+    const body=await response.json();
+    assert.equal(body.status,"unavailable");
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("enforces the daily AI request budget after evidence collection but before model invocation",async()=>{
+  let called=false,fetchCalls=0;
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    fetchCalls++;
+    if(String(url).includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(String(url).includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,429);
+    assert.equal(called,false);
+    assert.equal(fetchCalls,2);
+    const body=await response.json();
+    assert.equal(body.status,"quota_exhausted");
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("does not reserve AI budget when no source or read-only tool evidence is available",async()=>{
+  let called=false,quotaCalls=0,fetchCalls=0;
+  const originalFetch=global.fetch;
+  global.fetch=async()=>{fetchCalls++;throw new Error("registry unavailable");};
+  const env=envFor({onQuotaReserve:()=>quotaCalls++,aiRun:async()=>{called=true;return {response:"{}"};}});
+  try{
+    const response=await worker.fetch(request({...payload,evidence:[]}),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.status,"insufficient_evidence");
+    assert.equal(body.evidenceCount,0);
+    assert.equal(quotaCalls,0);
+    assert.equal(called,false);
+    assert.equal(fetchCalls,1);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
+  let model="",input;
+  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
+    summary:"The issuer filed a current report.",
+    whatChanged:"The supplied filing describes a contract update.",
+    whyItMatters:"The disclosure may be relevant, but impact is not established.",
+    affectedPositions:[],
+    supportingEvidenceIds:["F1","UNTRUSTED"],
+    contraryEvidenceIds:[],
+    uncertainties:["The financial effect is not quantified."],
+    invalidationConditions:[],
+    nextStep:"investigate"
+  })};}});
+  const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const originalFetch=global.fetch;
+  const toolCalls=[];
+  global.fetch=async url=>{
+    const target=String(url);
+    toolCalls.push(target);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100,nav_price_updated_at:"2026-12-08T16:59:00.000Z"
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",walletAddress:privateWallet,balance:"999"}]}}),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.status,"complete");
+    assert.equal(body.mode,"workers_ai");
+    assert.equal(body.analysis.supportingEvidenceIds.length,1);
+    assert.equal(model,"@cf/zai-org/glm-4.7-flash");
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success"});
+    assert.equal(toolCalls.length,2);
+    assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
+    assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
+    assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
+    const prompt=input.messages.map(message=>message.content).join("\\n");
+    assert.match(prompt,/TREG1/);
+    assert.match(prompt,/TDEX1/);
+    assert.match(prompt,/"symbol":"AAPL"/);
+    assert.equal(prompt.includes(privateWallet),false);
+    assert.equal(prompt.includes("999"),false);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("rejects non-Base context before reserving AI budget",async()=>{
+  let called=false;
+  const invalid={...payload,asset:{...payload.asset,chainId:1}};
+  const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+  assert.equal(response.status,400);
+  assert.equal(called,false);
+});
+
+test("rejects missing chain identity before reserving AI budget",async()=>{
+  let called=false;
+  const invalid={...payload,asset:{name:"Example Corp",symbol:"EXM"}};
+  const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+  assert.equal(response.status,400);
+  assert.equal(called,false);
+});
+
+test("rejects Base chain context without a verified token contract before reserving AI budget",async()=>{
+  let called=false;
+  const invalid={...payload,asset:{...payload.asset,contractAddress:""}};
+  const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+  assert.equal(response.status,400);
+  assert.equal(called,false);
+});
+
+test("rejects malformed token contract identity before reserving AI budget",async()=>{
+  let called=false;
+  for(const contractAddress of ["", "0x1234", "not-an-address"]){
+    const invalid={...payload,asset:{...payload.asset,contractAddress}};
+    const response=await worker.fetch(request(invalid),envFor({aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,400);
+  }
+  assert.equal(called,false);
+});
+
+test("rejects malformed and oversized raw request bodies before reserving AI budget",async()=>{
+  let called=false;
+  const env=envFor({aiRun:async()=>{called=true;return {response:"{}"};}});
+  const malformed=new Request("https://data.example/agent-analysis",{method:"POST",headers:{"x-ppc-service":"test-service-secret","content-type":"application/json"},body:"{"});
+  const malformedResponse=await worker.fetch(malformed,env);
+  assert.equal(malformedResponse.status,400);
+  const oversized=new Request("https://data.example/agent-analysis",{method:"POST",headers:{"x-ppc-service":"test-service-secret","content-type":"application/json"},body:" ".repeat(24001)});
+  const oversizedResponse=await worker.fetch(oversized,env);
+  assert.equal(oversizedResponse.status,413);
+  assert.equal(called,false);
+});

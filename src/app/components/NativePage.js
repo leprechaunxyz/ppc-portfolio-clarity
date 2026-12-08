@@ -5,6 +5,7 @@ import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
 import { buildResearchBrief } from "../../lib/research-brief.js";
+import { createResearchSnapshot } from "../../lib/research-snapshot.js";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -19,14 +20,21 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [items,setItems] = useState([]);
   const [researchMeta,setResearchMeta] = useState(null);
+  const [agentAnalysis,setAgentAnalysis] = useState(null);
+  const [agentAnalysisStatus,setAgentAnalysisStatus] = useState("");
+  const [portfolioContext,setPortfolioContext] = useState({positions:[],fetchedAt:null});
+  const [portfolioContextEnabled,setPortfolioContextEnabled] = useState(false);
+  const [portfolioContextLoaded,setPortfolioContextLoaded] = useState(false);
   const [filings,setFilings] = useState([]);
   const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
   const [noteDraft,setNoteDraft] = useState("");
+  const [snapshotMessage,setSnapshotMessage] = useState("");
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
   const initialSearchApplied = useRef("");
+  const agentAnalysisKey = useRef("");
   const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
@@ -41,6 +49,75 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
+
+  useEffect(()=>{
+    try {
+      const stored=JSON.parse(localStorage.getItem("ppc:agent-portfolio-context")||"null");
+      const age=Date.now()-Date.parse(stored?.fetchedAt||"");
+      const valid=stored?.chainId===8453&&stored?.scanComplete===true&&Number.isFinite(age)&&age>=0&&age<=30*60*1000&&Array.isArray(stored?.positions);
+      if(valid) setPortfolioContext({fetchedAt:stored.fetchedAt,positions:stored.positions.slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))});
+      setPortfolioContextEnabled(valid&&localStorage.getItem("ppc:agent-portfolio-context-enabled")==="true");
+    } catch {}
+    setPortfolioContextLoaded(true);
+  },[]);
+
+  useEffect(()=>{
+    if(mode!=="research"||!portfolioContextLoaded)return;
+    const evidence=[
+      ...filings.slice(0,4).map((item,index)=>({
+        id:"F"+(index+1),kind:"filing",title:item.title||((item.company||item.ticker||"Issuer")+" · "+(item.form||"SEC filing")),
+        source:"SEC EDGAR",publishedAt:item.filedAt||item.filingDate||"",url:item.url||"",excerpt:item.description||""
+      })),
+      ...items.slice(0,4).map((item,index)=>({
+        id:"N"+(index+1),kind:"news",title:item.title||"Publisher item",source:item.source||item.publisher||"Publisher",
+        publishedAt:item.publishedAt||"",url:item.url||"",excerpt:item.description||""
+      })),
+      ...(agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4).map((item,index)=>({
+        id:"M"+(index+1),kind:"monitoring",title:item.title||item.event_type||"Scheduled monitoring finding",
+        source:"PPC Base Monitor · "+String(item.event_type||"Scheduled finding").slice(0,80),
+        publishedAt:item.published_at||item.created_at||"",url:item.source_url||"",
+        excerpt:[item.event_type,item.priority].filter(Boolean).join(" · ")
+      })):[])
+    ];
+    const contractAddress=String(searchedAsset?.address||"").toLowerCase();
+    const chainId=Number(searchedAsset?.chainId);
+    if(chainId!==8453||!/^0x[0-9a-f]{40}$/.test(contractAddress)){
+      agentAnalysisKey.current="";setAgentAnalysis(null);
+      setAgentAnalysisStatus("AI interpretation requires a uniquely matched Base registry contract. Deterministic research remains available.");
+      return;
+    }
+    const portfolio=portfolioContextEnabled?{positions:portfolioContext.positions}: {positions:[]};
+    const requestKey=[contractAddress,searchedAsset?.symbol||selectedSymbol,researchMeta?.fetchedAt||"",JSON.stringify(portfolio),...evidence.map(item=>item.id+":"+item.url+":"+item.publishedAt)].join("|");
+    if(agentAnalysisKey.current===requestKey)return;
+    agentAnalysisKey.current=requestKey;
+    const controller=new AbortController();
+    setAgentAnalysis(null);
+    setAgentAnalysisStatus("Checking whether preview AI reasoning is available…");
+    fetch("/api/agent-analysis",{
+      method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",signal:controller.signal,
+      body:JSON.stringify({
+        asset:{name:searchedAsset?.name||searchQuery,symbol:searchedAsset?.symbol||selectedSymbol,contractAddress,chainId},
+        evidence,
+        portfolio
+      })
+    }).then(async response=>{
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok&&response.status!==429&&!payload.readOnlyTools)throw new Error(payload.reason||payload.error||"AI reasoning is not available.");
+      return payload;
+    }).then(payload=>{
+      if(controller.signal.aborted)return;
+      setAgentAnalysis(payload);
+      if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
+      else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
+      else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
+      else if(payload.status==="unavailable"&&payload.readOnlyTools){const hasToolEvidence=payload.evidence?.some(item=>item.id==="TREG1"||item.id==="TDEX1");setAgentAnalysisStatus(hasToolEvidence?"Read-only issuer registry/market evidence retrieved. AI interpretation remains disabled.":"AI interpretation remains disabled. Read-only tool status · registry: "+payload.readOnlyTools.registry+" · Base DEX: "+payload.readOnlyTools.market+".");}
+      else if(payload.status==="unavailable")setAgentAnalysisStatus((payload.reason||"AI reasoning is unavailable.")+" Deterministic evidence synthesis remains active.");
+      else setAgentAnalysisStatus("AI reasoning is not enabled in this preview yet. Deterministic evidence synthesis remains active.");
+    }).catch(error=>{
+      if(!controller.signal.aborted)setAgentAnalysisStatus(error?.message||"AI reasoning is temporarily unavailable. Deterministic evidence synthesis remains active.");
+    });
+    return ()=>{controller.abort();if(agentAnalysisKey.current===requestKey)agentAnalysisKey.current="";};
+  },[mode,items,filings,searchedAsset,selectedSymbol,researchMeta?.fetchedAt,portfolioContextLoaded,portfolioContextEnabled,portfolioContext,agentState.authenticated,agentState.alertEvents]);
 
   useEffect(() => {
     document.documentElement.dataset.theme=theme;
@@ -163,6 +240,17 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function remove(address) {
     persistSaved(saved.filter(x=>String(x.address).toLowerCase()!==String(address).toLowerCase()));
   }
+  function saveResearchSnapshot() {
+    const snapshot=createResearchSnapshot({
+      asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol,address:selectedAddress},
+      brief:researchBrief,filings,items,agentAnalysis,monitoringFindings:agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4):[],fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
+    });
+    if(!snapshot.evidence.length){setSnapshotMessage("No source-linked records are available to save yet.");return;}
+    const next=[snapshot,...notes].slice(0,200);
+    setNotes(next);
+    try { localStorage.setItem(NOTES_KEY,JSON.stringify(next));setSnapshotMessage("Evidence-linked research snapshot saved in this browser."); }
+    catch { setSnapshotMessage("Could not save this snapshot in browser storage."); }
+  }
   function saveNote(event) {
     event.preventDefault();
     const company=saved.find(x=>x.address===selectedAddress);
@@ -207,7 +295,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const normalized=query.toLowerCase();
       const exact=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase()===normalized));
       const partialMatches=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase().includes(normalized)));
-      const asset=exact.length===1?exact[0]:exact.length===0&&partialMatches.length===1?partialMatches[0]:null;
+      const candidate=exact.length===1?exact[0]:exact.length===0&&partialMatches.length===1?partialMatches[0]:null;
+      const registryComplete=assetPayload.paginationComplete===true&&Number(assetPayload.chainId)===8453;
+      const asset=registryComplete&&candidate?{...candidate,chainId:Number(assetPayload.chainId)}:null;
       setSearchedAsset(asset);
       setSelectedSymbol(asset?.symbol||"");
       setSelectedAddress(asset?.address||"");
@@ -314,6 +404,34 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        <label style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"8px 0"}}><input type="checkbox" checked={portfolioContextEnabled} disabled={!portfolioContext.positions.length} onChange={event=>{setPortfolioContextEnabled(event.target.checked);try{localStorage.setItem("ppc:agent-portfolio-context-enabled",event.target.checked?"true":"false");}catch{}}}/> Include my latest portfolio context in research</label>
+        <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" verified positions · ticker and asset name only · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address or balances are sent.": "Run a complete, non-demo Portfolio scan to make optional ticker-only context available (valid for 30 minutes)."}</p>
+        {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}
+        {agentAnalysis?.status!=="complete"&&agentAnalysis?.readOnlyTools&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:12,margin:"8px 0 14px",background:"var(--surface2)"}}>
+          <b style={{fontSize:10,letterSpacing:".08em"}}>READ-ONLY RESEARCH TOOLS</b>
+          <p style={{fontSize:9,color:"var(--muted)",lineHeight:1.5,margin:"6px 0"}}>Issuer registry: {agentAnalysis.readOnlyTools.registry||"not run"} · Base DEX observations: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}. No AI inference or executable quote is produced by these sources.</p>
+          {agentAnalysis.evidence?.filter(item=>(item.id==="TREG1"||item.id==="TDEX1")&&item.url?.startsWith("https://")).map(source=><div key={source.id} style={{margin:"7px 0"}}>
+            <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title||source.id} ↗</a>
+            <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"3px 0"}}>{source.excerpt||"Source record retrieved."}</p>
+          </div>)}
+        </article>}
+        {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>AI-GENERATED INTERPRETATION</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||"Workers AI"}</span></div>
+          {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Read-only research tools · issuer registry: {agentAnalysis.readOnlyTools.registry||"not run"} · Base DEX observations: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
+          <p style={{fontSize:12,lineHeight:1.65,margin:"9px 0"}}>{agentAnalysis.analysis.summary}</p>
+          <b style={{fontSize:10}}>What changed</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whatChanged}</p>
+          <b style={{fontSize:10}}>Why it may matter</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whyItMatters}</p>
+          {agentAnalysis.analysis.affectedPositions?.length>0&&<><b style={{fontSize:10}}>Potentially affected positions</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.affectedPositions.map(item=><li key={item.symbol}>{item.symbol}: {item.reason}</li>)}</ul></>}
+          {agentAnalysis.analysis.uncertainties?.length>0&&<><b style={{fontSize:10}}>Uncertainties</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.uncertainties.map((item,index)=><li key={index}>{item}</li>)}</ul></>}
+          {agentAnalysis.analysis.invalidationConditions?.length>0&&<><b style={{fontSize:10}}>What could invalidate this interpretation</b><ul style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"5px 0 10px",paddingLeft:18}}>{agentAnalysis.analysis.invalidationConditions.map((item,index)=><li key={index}>{item}</li>)}</ul></>}
+          <div style={{display:"flex",gap:12,flexWrap:"wrap",marginTop:8}}>
+            {agentAnalysis.analysis.supportingEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"s"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>Supporting: {source.title||id} ↗</a>:null;})}
+            {agentAnalysis.analysis.contraryEvidenceIds?.map(id=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?<a key={"c"+id} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--muted)"}}>Counter-evidence: {source.title||id} ↗</a>:null;})}
+          </div>
+          {agentAnalysis.evidence?.filter(item=>item.id==="TREG1"||item.id==="TDEX1").map(source=>source.url?.startsWith("https://")&&<p key={source.id} style={{fontSize:9,color:"var(--muted)",lineHeight:1.5,margin:"5px 0"}}>Read-only tool source · <a href={source.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{source.title||source.id} ↗</a> · retrieved {source.retrievedAt||"time unavailable"}</p>)}
+          <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.55,margin:"10px 0 0"}}>{agentAnalysis.analysis.caveat}</p>
+        </article>}
+
         {researchMeta&&<div role="status" style={{fontSize:10,color:researchMeta.partial?"var(--amber)":"var(--muted)",margin:"5px 0 12px"}}>
           Source retrieval: {researchMeta.partial?"Partial":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
           {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
@@ -341,6 +459,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",margin:"16px 0 7px"}}>What to verify next</h3>
         <ul style={{margin:0,paddingLeft:18,color:"var(--muted)",fontSize:11,lineHeight:1.7}}>{researchBrief.verificationSteps.map(step=><li key={step}>{step}</li>)}</ul>
         <p style={{fontSize:10,color:"var(--dim)",margin:"12px 0 0"}}>{researchBrief.limitation}</p>
+        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap",marginTop:12}}>
+          <button type="button" onClick={saveResearchSnapshot} disabled={!items.length&&!filings.length} style={{...btn,opacity:items.length||filings.length?1:.5}}>Save evidence-linked snapshot</button>
+          <span role="status" style={{fontSize:10,color:"var(--muted)"}}>{snapshotMessage}</span>
+          <span style={{fontSize:9,color:"var(--dim)"}}>Stored locally in this browser with source links and retrieval freshness.</span>
+        </div>
       </section>}
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest issuer developments</h2><span style={{color:"var(--brand)",fontSize:10}}>{items.length} source items</span></div>
@@ -379,13 +502,44 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <button type="submit" disabled={!noteDraft.trim()} style={{...btn,justifySelf:"start",opacity:noteDraft.trim()?1:.5}}>Save investigation note</button>
         </form>
         <div style={{marginTop:18}}>
-          {notes.length?notes.slice((notesPage-1)*5,notesPage*5).map(note=><article key={note.id} style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>
-            <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
-              <div>{note.symbol?<AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/>:<b>{note.name||"General investigation"}</b>}<p style={{color:"var(--dim)",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt?new Date(note.createdAt).toLocaleString():"Saved note"}</p></div>
-              <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
-            </div>
-            <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
-          </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
+          {notes.length ? (
+            notes.slice((notesPage-1)*5,notesPage*5).map(note => (
+              <article key={note.id} style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>
+                <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",gap:12}}>
+                  <div>{note.symbol ? <AssetIdentity name={note.name||note.symbol} symbol={note.symbol} logoUrl={logoFor(note)} size={30}/> : <b>{note.name||"General investigation"}</b>}<p style={{color:"var(--dim)",fontSize:10,margin:"3px 0 8px"}}>{note.createdAt ? new Date(note.createdAt).toLocaleString() : "Saved note"}</p></div>
+                  <button type="button" onClick={()=>deleteNote(note.id)} style={{background:"transparent",border:"1px solid var(--line2)",color:"var(--muted)",padding:"5px 8px",fontSize:10}}>Delete</button>
+                </div>
+                <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
+                {note.type === "research_snapshot" ? (
+                  <div style={{marginTop:9}}>
+                    <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Evidence-linked snapshot · {note.partial ? "Partial retrieval" : "Retrieval complete"}{note.freshness ? " · "+note.freshness : ""}{note.sourceFetchedAt ? " · source check "+new Date(note.sourceFetchedAt).toLocaleString() : ""}</p>
+                    {note.evidence?.map(source => (
+                      <div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
+                        <span style={{fontSize:9,color:"var(--dim)"}}>{source.id} · {source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
+                        <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
+                      </div>
+                    ))}
+                    {note.interpretation ? (
+                      <article style={{marginTop:9,padding:9,border:"1px solid var(--line)",borderRadius:5}}>
+                        <b style={{fontSize:9}}>Saved agent interpretation{note.interpretation.model ? " · "+note.interpretation.model : ""}</b>
+                        <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"5px 0"}}>{note.interpretation.summary}</p>
+                        <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whatChanged}</p>
+                        <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whyItMatters}</p>
+                        {note.interpretation.affectedPositions?.map((position,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>{position.symbol}: {position.reason}</p>)}
+                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · support: {note.interpretation.supportingEvidenceIds.join(", ")||"none"} · contrary: {note.interpretation.contraryEvidenceIds.join(", ")||"none"}</p>
+                        {note.interpretation.uncertainties?.map((item,index)=><p key={"u"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Uncertainty: {item}</p>)}
+                        {note.interpretation.invalidationConditions?.map((item,index)=><p key={"i"+index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Invalidation: {item}</p>)}
+                        <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
+                      </article>
+                    ) : null}
+                    {note.scenarios?.length > 0 ? <p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p> : null}
+                  </div>
+                ) : null}
+              </article>
+            ))
+          ) : (
+            <p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>
+          )}
           <Pagination total={notes.length} page={notesPage} pageSize={5} onChange={setNotesPage}/>
         </div>
       </section>}

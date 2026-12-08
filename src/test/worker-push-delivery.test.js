@@ -104,6 +104,7 @@ test("queued push is delivered and marked sent", async () => {
     assert.equal(url, endpoint);
     assert.equal(options.method, "POST");
     assert.equal(options.headers["Content-Encoding"], "aes128gcm");
+    assert.ok(options.signal instanceof AbortSignal, "push delivery request must have a bounded abort signal");
     assert.ok(options.headers.Authorization.startsWith("vapid t="));
     requests++;
     return new Response("", { status: 201 });
@@ -177,6 +178,21 @@ test("push queue remains pending until VAPID credentials are configured", async 
     assert.equal(requests, 0);
     assert.equal(mock.state.queue[0].status, "queued");
     assert.equal(mock.state.queue[0].attempts, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("queued push is cancelled without sending when the user removes the subscription before delivery", async () => {
+  const mock = makeEnv({ subscriptions: [], queue: [makeQueueItem("push-unsubscribed")], vapidKey: await makeVapidPrivateKey() });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw new Error("removed subscriptions must not receive delivery requests"); };
+  try {
+    await deliverQueuedPushes(mock.env);
+    assert.equal(requests, 0);
+    assert.equal(mock.state.queue[0].status, "cancelled");
+    assert.match(mock.state.queue[0].last_error, /subscription no longer exists/i);
   } finally {
     globalThis.fetch = originalFetch;
   }

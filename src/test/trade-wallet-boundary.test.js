@@ -53,3 +53,11 @@ test("trade inputs and eligibility attestation cannot change while wallet transa
   assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\}/);
   assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\} style=\{\{marginTop:2\}\}/);
 });
+
+
+test("Trade status explains that person and wallet screening blocks firm quotes and execution", () => {
+  const trade = read("../app/trade/page.js");
+  assert.match(trade, /config\.counterpartyScreening\?\.configured/);
+  assert.match(trade, /firm quotes and execution fail-closed/);
+  assert.match(trade, /Trading is not enabled — compliance checks incomplete/);
+});

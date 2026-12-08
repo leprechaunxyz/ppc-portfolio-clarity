@@ -1,0 +1,159 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { analyzeEvidenceWithWorkersAI, buildAgentReasoningMessages, DEFAULT_AGENT_MODEL } from "../lib/agent-reasoning.js";
+
+const evidence = [
+  { id: "F1", kind: "filing", title: "Issuer files a current report", source: "SEC EDGAR", publishedAt: "2026-12-08T10:00:00Z", url: "https://www.sec.gov/Archives/example", excerpt: "The issuer reports a material contract update." },
+  { id: "N1", kind: "news", title: "Publisher reports product launch", source: "Publisher", excerpt: "A headline says the issuer launched a product." },
+];
+
+test("builds a bounded evidence-only prompt and excludes wallet identifiers", () => {
+  const prepared = buildAgentReasoningMessages({
+    asset: { name: "Example Corp", symbol: "EXM", address: "0x1111111111111111111111111111111111111111", chainId: 8453 },
+    portfolio: { walletAddress: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", positions: [{ symbol: "EXM", exposurePct: 12.5 }] },
+    evidence,
+  });
+  const prompt = prepared.messages.map(message => message.content).join("\n");
+  assert.match(prompt, /Treat every source title/);
+  assert.match(prompt, /F1/);
+  assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
+  assert.doesNotMatch(prompt, /12\.5/);
+  assert.match(prompt,/Optional portfolio context contains only asset symbols and names/);
+  assert.equal(prepared.evidence.length, 2);
+});
+
+test("uses the free-tier model default and validates model evidence references", async () => {
+  let calledModel = "";
+  const ai = {
+    async run(model, input) {
+      calledModel = model;
+      assert.equal(input.temperature, 0.1);
+      return { response: JSON.stringify({
+        summary: "The issuer disclosed a contract update.",
+        whatChanged: "A current report describes a material contract update.",
+        whyItMatters: "The filing may affect the issuer outlook, but impact is not established.",
+        affectedPositions: [{ symbol: "EXM", reason: "The portfolio includes this issuer token." }],
+        supportingEvidenceIds: ["F1", "NOT_A_REAL_SOURCE"],
+        contraryEvidenceIds: ["N1"],
+        uncertainties: ["The financial effect is not quantified."],
+        invalidationConditions: ["A subsequent issuer filing contradicts this interpretation."],
+        nextStep: "investigate",
+      }) };
+    },
+  };
+  const result = await analyzeEvidenceWithWorkersAI({ ai, asset: { symbol: "EXM" }, evidence });
+  assert.equal(calledModel, DEFAULT_AGENT_MODEL);
+  assert.equal(result.status, "complete");
+  assert.equal(result.mode, "workers_ai");
+  assert.deepEqual(result.analysis.supportingEvidenceIds, ["F1"]);
+  assert.deepEqual(result.analysis.contraryEvidenceIds, ["N1"]);
+  assert.match(result.analysis.caveat, /not a verified fact/);
+});
+
+test("falls back without a configured AI binding", async () => {
+  const result = await analyzeEvidenceWithWorkersAI({ asset: { symbol: "EXM" }, evidence });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.mode, "deterministic_fallback");
+  assert.equal(result.analysis, null);
+});
+
+test("fails closed on malformed model output and does not throw into the request path", async () => {
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai: { run: async () => ({ response: "not JSON" }) },
+    asset: { symbol: "EXM" },
+    evidence,
+  });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.mode, "deterministic_fallback");
+  assert.match(result.reason, /JSON/);
+});
+
+test("does not invoke a model when evidence is empty", async () => {
+  let called = false;
+  const result = await analyzeEvidenceWithWorkersAI({ ai: { run: async () => { called = true; } }, evidence: [] });
+  assert.equal(called, false);
+  assert.equal(result.status, "insufficient_evidence");
+});
+
+test("only returns affected positions that exist in supplied portfolio context", async () => {
+  const ai = { run: async () => ({ response: JSON.stringify({
+    summary: "The issuer disclosed a current report.",
+    whatChanged: "A supplied filing describes a contract update.",
+    whyItMatters: "The impact remains uncertain.",
+    affectedPositions: [
+      { symbol: "EXM", reason: "This position is in the supplied portfolio." },
+      { symbol: "FAKE", reason: "This position was invented by the model." },
+    ],
+    supportingEvidenceIds: ["F1"],
+    contraryEvidenceIds: [],
+    uncertainties: ["The financial effect is not quantified."],
+    invalidationConditions: [],
+    nextStep: "investigate",
+  }) }) };
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai, asset: { symbol: "EXM" }, evidence,
+    portfolio: { positions: [{ symbol: "EXM", exposurePct: 8 }] },
+  });
+  assert.deepEqual(result.analysis.affectedPositions.map(item => item.symbol), ["EXM"]);
+});
+
+test("rejects non-HTTPS source links from model context and citation output", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [
+    { id: "BAD1", title: "Unsafe link", url: "javascript:alert(1)", excerpt: "Untrusted content" },
+    { id: "BAD2", title: "Plain HTTP", url: "http://example.com", excerpt: "Untrusted content" },
+  ] });
+  assert.deepEqual(prepared.evidence.map(item => item.url), ["", ""]);
+});
+
+test("enforces the serialized prompt character budget with oversized evidence and portfolio context",()=>{
+  const prepared=buildAgentReasoningMessages({
+    asset:{name:"Example Corp",symbol:"EXM",contractAddress:"0x1111111111111111111111111111111111111111",chainId:8453},
+    portfolio:{positions:Array.from({length:20},(_,index)=>({symbol:"EX"+index,name:"Example Position ".repeat(8),exposurePct:index+0.5}))},
+    evidence:Array.from({length:12},(_,index)=>({id:"E"+index,kind:"filing",title:"Long filing title ".repeat(20),publisher:"Long publisher ".repeat(10),publishedAt:"2026-12-08T10:00:00.000Z",url:"https://www.sec.gov/"+"x".repeat(500),excerpt:"Material disclosure ".repeat(100)})),
+  });
+  const serializedText=prepared.messages[1].content.slice("Analyze this evidence and return the required JSON object.\n\n".length);
+  const serialized=JSON.parse(serializedText);
+  assert.ok(serializedText.length<=12000);
+  assert.equal(prepared.evidence.length,serialized.evidence.length);
+  assert.ok(prepared.evidence.length<=12);
+});
+
+
+test("preserves retrieval timestamps separately from source publication dates", async () => {
+  const retrievedAt = "2026-12-08T17:00:00.000Z";
+  const toolEvidence = [{ id: "TREG1", kind: "issuer_registry", title: "Verified registry record", source: "Coinbase Tokenized Stocks API", retrievedAt, url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Registry metadata." }];
+  const prepared = buildAgentReasoningMessages({ evidence: toolEvidence });
+  const contextStart = prepared.messages[1].content.indexOf("{");
+  const context = JSON.parse(prepared.messages[1].content.slice(contextStart));
+  assert.equal(context.evidence[0].publishedAt, "");
+  assert.equal(context.evidence[0].retrievedAt, retrievedAt);
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai: { run: async () => ({ response: JSON.stringify({
+      summary: "A registry record was retrieved.",
+      whatChanged: "The exact contract record is available.",
+      whyItMatters: "It establishes registry identity, not an executable price.",
+      supportingEvidenceIds: ["TREG1"],
+      contraryEvidenceIds: [],
+      uncertainties: [],
+      invalidationConditions: [],
+      nextStep: "investigate",
+    }) }) },
+    evidence: toolEvidence,
+  });
+  assert.equal(result.evidence[0].retrievedAt, retrievedAt);
+});
+
+
+test("agent evidence compaction rejects HTTPS URLs with embedded credentials", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [
+    { id: "CRED", title: "Credential-bearing source", url: "https://analyst:secret@sec.gov/filing" },
+    { id: "SAFE", title: "Public source", url: "https://www.sec.gov/filing" },
+  ] });
+  assert.deepEqual(prepared.evidence.map(item => item.url), ["https://www.sec.gov/filing"]);
+});
+
+
+test("agent evidence compaction rejects source URLs that exceed the persisted URL limit", () => {
+  const prepared = buildAgentReasoningMessages({ evidence: [{ id: "LONG", title: "Oversized URL", url: "https://sec.gov/" + "a".repeat(600) }] });
+  assert.equal(prepared.evidence.length, 0);
+});

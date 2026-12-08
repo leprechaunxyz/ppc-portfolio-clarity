@@ -12,6 +12,7 @@ test("indicative quote endpoint queries configured providers independently and r
   assert.match(api,/providerQuotes:quotes/);
   assert.match(api,/sourceCoverage/);
   assert.match(api,/bestExecutionClaim:false/);
+  assert.match(api,/AbortSignal\.timeout\(8000\)/);
 });
 
 test("firm quote and wallet execution remain pinned to the 0x adapter until other providers are independently validated",()=>{
@@ -26,4 +27,9 @@ test("trade workspace discloses configured route sources and partial provider fa
   assert.match(ui,/Provider route comparison/);
   assert.match(ui,/quote\.sourceCoverage\?\.providers/);
   assert.match(ui,/comparisonBasis/);
+});
+
+
+test("trade quote API rejects sell amounts above the EVM uint256 maximum", () => {
+  assert.ok(api.includes("BigInt(sellAmount) > ((1n << 256n) - 1n)"));
 });

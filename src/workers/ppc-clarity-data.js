@@ -1,6 +1,8 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
+import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
+import { collectAgentReadOnlyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -31,7 +33,7 @@ async function sendWebPush(env,sub,payload){
  const signingKey=await crypto.subtle.importKey("pkcs8",bytes(env.PPC_VAPID_PRIVATE_KEY_TEXT),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signingKey,enc.encode(unsigned));
  const token=unsigned+"."+b64u(signature);
- const response=await fetch(sub.endpoint,{method:"POST",headers:{"Authorization":"vapid t="+token+", k="+VAPID_PUBLIC_KEY,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"normal"},body});
+ const response=await fetch(sub.endpoint,{method:"POST",headers:{"Authorization":"vapid t="+token+", k="+VAPID_PUBLIC_KEY,"Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream","TTL":"86400","Urgency":"normal"},body,signal:AbortSignal.timeout(10000)});
  if(response.status===404||response.status===410)return {expired:true};
  if(!response.ok)throw new Error("Push service returned HTTP "+response.status);
  return {sent:true};
@@ -83,22 +85,42 @@ async function queueAlertEmail(env,userId,eventKey,symbol,title,priority,sourceU
  const body=title+"\n\n"+(sourceUrl||"")+(sourceUrl?"\n\n":"")+"PPC Portfolio Clarity · "+symbol+" · "+priority;
  await env.DB.prepare("INSERT INTO alert_email_queue(id,user_id,event_key,to_email,subject,body,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,?,'queued',0,?,?) ON CONFLICT(user_id,event_key) DO NOTHING").bind(crypto.randomUUID(),userId,eventKey,pref.email,subject,body,due,createdAt).run();
 }
+async function emailDeliveryIdempotencyKey(userId,items){
+ const identities=items.map(item=>String(item.id||"")).sort();
+ const input=new TextEncoder().encode(String(userId)+"\n"+identities.join("\n"));
+ const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",input));
+ const fingerprint=Array.from(digest,value=>value.toString(16).padStart(2,"0")).join("");
+ return "ppc-email-"+fingerprint;
+}
 async function deliverQueuedEmails(env){
  if(!env.RESEND_API_KEY||!env.PPC_EMAIL_FROM)return;
  const now=new Date().toISOString();
  const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_email_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY user_id,created_at LIMIT 100").bind(now).all();
  const groups=new Map();for(const item of due){if(!groups.has(item.user_id))groups.set(item.user_id,[]);groups.get(item.user_id).push(item)}
  for(const [userId,items] of groups){
-  const pref=await env.DB.prepare("SELECT cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first(),daily=pref?.cadence==="daily";
-  const batches=daily?[items]:items.map(x=>[x]);
+  const pref=await env.DB.prepare("SELECT email,enabled,cadence FROM alert_email_preferences WHERE user_id=?").bind(userId).first();
+  if(!pref?.enabled||!pref.email){
+   for(const item of items)await env.DB.prepare("UPDATE alert_email_queue SET status='cancelled',last_error=? WHERE id=?").bind("Email notifications are disabled or no longer configured",item.id).run();
+   continue;
+  }
+  const eligible=[];
+  for(const item of items){
+   if(String(item.to_email||"").toLowerCase()!==String(pref.email).toLowerCase())await env.DB.prepare("UPDATE alert_email_queue SET status='cancelled',last_error=? WHERE id=?").bind("Email destination changed after this alert was queued",item.id).run();
+   else eligible.push(item);
+  }
+  if(!eligible.length)continue;
+  const daily=pref.cadence==="daily";
+  const batches=daily?[eligible]:eligible.map(x=>[x]);
   for(const batch of batches){
-   const first=batch[0],body=daily?batch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
+   const stableBatch=[...batch].sort((a,b)=>String(a.created_at||"").localeCompare(String(b.created_at||""))||String(a.id||"").localeCompare(String(b.id||"")));
+   const first=stableBatch[0],body=daily?stableBatch.map(x=>"• "+x.subject+"\n"+x.body).join("\n\n────────────\n\n"):first.body,subject=daily?"PPC daily company-development digest":first.subject;
    try{
-    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json"},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body})});
+    const idempotencyKey=await emailDeliveryIdempotencyKey(userId,stableBatch);
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":"Bearer "+env.RESEND_API_KEY,"Content-Type":"application/json","Idempotency-Key":idempotencyKey},body:JSON.stringify({from:env.PPC_EMAIL_FROM,to:[first.to_email],subject,text:body}),signal:AbortSignal.timeout(10000)});
     if(!response.ok)throw new Error("Resend HTTP "+response.status+": "+(await response.text()).slice(0,180));
-    const sentAt=new Date().toISOString();for(const item of batch)await env.DB.prepare("UPDATE alert_email_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(sentAt,item.id).run();
+    const sentAt=new Date().toISOString();for(const item of stableBatch)await env.DB.prepare("UPDATE alert_email_queue SET status='sent',sent_at=?,last_error=NULL WHERE id=?").bind(sentAt,item.id).run();
     if(daily)await env.DB.prepare("UPDATE alert_email_preferences SET last_digest_at=? WHERE user_id=?").bind(sentAt,userId).run();
-   }catch(error){for(const item of batch){const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry",next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();await env.DB.prepare("UPDATE alert_email_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run()}}
+   }catch(error){for(const item of stableBatch){const attempts=Number(item.attempts||0)+1,status=attempts>=5?"failed":"retry",next=new Date(Date.now()+Math.min(86400000,Math.pow(2,attempts)*15*60000)).toISOString();await env.DB.prepare("UPDATE alert_email_queue SET status=?,attempts=?,next_attempt_at=?,last_error=? WHERE id=?").bind(status,attempts,next,String(error?.message||error).slice(0,240),item.id).run()}}
   }
  }
 }
@@ -197,7 +219,7 @@ async function baseRpcRequest(endpoint,method,params=[]){
  let url;
  try{url=new URL(endpoint)}catch{throw new Error("BASE_RPC_URL is not a valid URL")}
  if(url.protocol!=="https:"||url.username||url.password)throw new Error("BASE_RPC_URL must be HTTPS and must not embed credentials");
- const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});
+ const response=await fetch(url.toString(),{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params}),signal:AbortSignal.timeout(10000)});
  const responseText=await response.text();
  let payload=null;
  try{payload=JSON.parse(responseText)}catch{}
@@ -337,6 +359,16 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
  }
 }
 
+async function reserveAgentAiRequest(env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS agent_ai_usage (usage_date TEXT PRIMARY KEY,request_count INTEGER NOT NULL DEFAULT 0)").run();
+ const configured=Number(env.PPC_AI_DAILY_LIMIT||3);
+ const limit=Math.min(3,Math.max(1,Number.isFinite(configured)?Math.floor(configured):3));
+ const day=new Date().toISOString().slice(0,10);
+ const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) VALUES(?,1) ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? RETURNING request_count").bind(day,limit).first();
+ return Boolean(row);
+}
+
+
 export default {
  async fetch(request, env) {
   const headers={"content-type":"application/json","cache-control":"no-store"};
@@ -344,6 +376,53 @@ export default {
   if(request.headers.get("x-ppc-service")!==env.PPC_SERVICE_SECRET) return json({error:"Unauthorized"},401);
   const url=new URL(request.url), path=url.pathname;
   try {
+   if(path==="/agent-analysis"&&request.method==="POST"){
+    const length=Number(request.headers.get("content-length")||0);
+    if(length>24000)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"},413);
+    const raw=await request.text();
+    if(new TextEncoder().encode(raw).byteLength>24000)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"},413);
+    let d;
+    try{d=JSON.parse(raw);}catch{return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is invalid"},400);}
+    const asset={
+     name:String(d.asset?.name||"").slice(0,100),
+     symbol:String(d.asset?.symbol||"").slice(0,20),
+     contractAddress:String(d.asset?.contractAddress||"").slice(0,42),
+     chainId:Number(d.asset?.chainId)
+    };
+    if(!Number.isInteger(asset.chainId)||asset.chainId!==8453||!/^0x[0-9a-f]{40}$/i.test(asset.contractAddress))return json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"},400);
+    const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
+    const portfolio={positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))};
+    const allowedEvidence=evidence.map(item=>({
+     id:String(item?.id||"").slice(0,40),
+     kind:String(item?.kind||"source").slice(0,40),
+     title:String(item?.title||"").slice(0,240),
+     source:String(item?.source||item?.publisher||"").slice(0,100),
+     publishedAt:String(item?.publishedAt||"").slice(0,60),
+     url:String(item?.url||"").slice(0,500),
+     excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
+    }));
+    const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
+    const toolRun=await collectAgentReadOnlyEvidence({asset});
+    const enrichedEvidence=toolRun.evidence.length
+     ? [...allowedEvidence.slice(0,10),...toolRun.evidence].slice(0,12)
+     : allowedEvidence;
+    if(!aiEnabled){
+     return json({
+      status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
+      analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
+      readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt
+     },503);
+    }
+    if(!enrichedEvidence.length){
+     return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
+    }
+    const allowed=await reserveAgentAiRequest(env);
+    if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
+    return json({...result,readOnlyTools:toolRun.tools,toolsRetrievedAt:toolRun.retrievedAt});
+   }
+
+
    if(path==="/challenge"&&request.method==="POST"){
     const {address,nonce,expiresAt}=await request.json();
     if(!/^0x[0-9a-f]{40}$/i.test(address||"")||!nonce||!Number.isInteger(expiresAt)||expiresAt<=Date.now()) return json({error:"Invalid challenge"},400);

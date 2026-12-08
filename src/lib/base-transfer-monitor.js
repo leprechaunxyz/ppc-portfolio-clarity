@@ -13,7 +13,7 @@ export function normalizeWalletTopic(address) {
 export function normalizeAlchemyAssetTransfer(transfer, expected = {}) {
   const transactionHash = String(transfer?.hash || "").toLowerCase();
   const uniqueId = String(transfer?.uniqueId || "");
-  const match = uniqueId.match(/^(0x[a-f0-9]{64}):log:(\d+)$/i);
+  const match = uniqueId.match(/^(0x[a-f0-9]{64}):log:(\d{1,16})$/i);
   const address = String(transfer?.rawContract?.address || "").toLowerCase();
   const from = String(transfer?.from || "").toLowerCase();
   const to = String(transfer?.to || "").toLowerCase();
@@ -23,7 +23,7 @@ export function normalizeAlchemyAssetTransfer(transfer, expected = {}) {
       !/^0x[a-f0-9]{64}$/i.test(transactionHash) || !match ||
       match[1].toLowerCase() !== transactionHash ||
       !ADDRESS.test(address) || !ADDRESS.test(from) || !ADDRESS.test(to) ||
-      !/^0x[0-9a-f]+$/i.test(rawValue) || !/^0x[0-9a-f]+$/i.test(blockValue)) {
+      !/^0x[0-9a-f]+$/i.test(rawValue) || rawValue.length > 66 || !/^0x[0-9a-f]+$/i.test(blockValue) || blockValue.length > 18) {
     throw new Error("Malformed Alchemy ERC-20 transfer record.");
   }
   const amount = BigInt(rawValue);
@@ -77,7 +77,7 @@ export function decodeTransferLog(log, expected = {}) {
   const txHash = String(log?.transactionHash || "").toLowerCase();
   const logIndex = String(log?.logIndex || "").toLowerCase();
   const address = String(log?.address || "").toLowerCase();
-  if (!ADDRESS.test(address) || !/^0x[0-9a-f]{64}$/.test(txHash) || !HEX.test(logIndex) ||
+  if (!ADDRESS.test(address) || !/^0x[0-9a-f]{64}$/.test(txHash) || !HEX.test(logIndex) || logIndex.length > 18 || !/^0x[0-9a-f]{1,16}$/i.test(String(log?.blockNumber || "")) ||
       topics.length < 3 || String(topics[0]).toLowerCase() !== ERC20_TRANSFER_TOPIC ||
       !/^0x[0-9a-f]{64}$/i.test(String(topics[1])) || !/^0x[0-9a-f]{64}$/i.test(String(topics[2])) ||
       !/^0x[0-9a-f]{64}$/i.test(String(log?.data || ""))) {

@@ -80,6 +80,23 @@ test("Uniswap adapter keeps its API key server-side and requests Base-only indic
   assert.equal(result.executionSupported,false);
 });
 
+
+test("Uniswap indicative quote requests are bounded by an abort timeout", async () => {
+  const keepAlive = setTimeout(() => {}, 100);
+  try {
+    await assert.rejects(() => fetchUniswapIndicativeQuote({
+      request,
+      apiKey: "server-secret-test",
+      timeoutMs: 10,
+      fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+        options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+      }),
+    }), /timeout/i);
+  } finally {
+    clearTimeout(keepAlive);
+  }
+});
+
 test("route economics preserves native network fees, USD estimates and token-denominated provider fees without mixing units",()=>{
   const economics=normalizeRouteEconomics({providerId:"0x",provider:"0x Swap API",buyToken,sellToken,buyAmount:"200",minBuyAmount:"198",totalNetworkFeeWei:"180000000",fees:{integratorFee:{amount:"25",token:buyToken}}});
   assert.deepEqual(economics.networkFee,{amount:"180000000",unit:"wei",asset:"ETH",source:"0x"});
@@ -229,4 +246,92 @@ test("issuer NAV disclosure is returned and rendered only for stock-output quote
   const ui = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
   assert.match(api, /valuationDisclosure:quotes\.some\(item=>item\.buyToken===assetAddress\)\?ISSUER_NAV_DISCLOSURE:null/);
   assert.match(ui, /quote\.valuationDisclosure&&<p/);
+});
+
+
+test("rejects Uniswap token amounts above the EVM uint256 maximum", () => {
+  const oversized = ((1n << 256n)).toString();
+  assert.throws(() => normalizeUniswapIndicativeQuote({
+    ...payload,
+    quote: { ...payload.quote, output: { ...payload.quote.output, amount: oversized } }
+  }, request), /valid input, output and minimum-output amounts/);
+});
+
+test("route comparison ignores provider outputs outside uint256", () => {
+  const oversized = ((1n << 256n)).toString();
+  const routes = compareIndicativeRoutes([
+    { provider:"valid", quoteType:"indicative", chainId:8453, sellToken, buyToken, sellAmount:"100", buyAmount:"120", minBuyAmount:"118" },
+    { provider:"oversized", quoteType:"indicative", chainId:8453, sellToken, buyToken, sellAmount:"100", buyAmount:oversized, minBuyAmount:"119" }
+  ]);
+  assert.deepEqual(routes.map(item => item.provider), ["valid"]);
+});
+
+
+test("rejects oversized provider and oracle numeric strings before BigInt conversion", () => {
+  const huge = "9".repeat(1000);
+  const quote = {
+    providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    estimatedGasUsd:huge,
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+      buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+      estimatedGasUsd:huge,
+    }),
+  };
+  const result = applyNetOutputEconomics(quote, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+  });
+  assert.equal(result.netOutputComparable, false);
+  assert.match(result.netOutputReason,/valid network gas cost is unavailable/);
+  const oracle = applyNetOutputEconomics({
+    ...quote,
+    estimatedGasUsd:null,
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"0x", sellToken, buyToken, buyAmount:"200",
+      minBuyAmount:"198", totalNetworkFeeWei:"180000000",
+    }),
+  }, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+    ethUsd:{answer:huge,decimals:8},
+  });
+  assert.equal(oracle.netOutputComparable,false);
+  assert.ok(oracle.netOutputReason.includes("fresh Chainlink ETH/USD reference is unavailable"));
+});
+
+
+test("does not claim comparable net output when gas or oracle prices are zero", () => {
+  const gasZero = {
+    providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    estimatedGasUsd:"0",
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"uniswap", sellToken, buyToken, sellAmount:"1000000",
+      buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+      estimatedGasUsd:"0",
+    }),
+  };
+  const gasResult = applyNetOutputEconomics(gasZero, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+  });
+  assert.equal(gasResult.netOutputComparable,false);
+  assert.match(gasResult.netOutputReason,/positive, valid network gas cost/);
+
+  const oracleResult = applyNetOutputEconomics({
+    providerId:"0x", sellToken, buyToken, sellAmount:"1000000",
+    buyAmount:"200000000000000000", minBuyAmount:"198000000000000000",
+    routeEconomics:normalizeRouteEconomics({
+      providerId:"0x", sellToken, buyToken, buyAmount:"200000000000000000",
+      minBuyAmount:"198000000000000000", totalNetworkFeeWei:"180000000",
+    }),
+  }, {
+    assetAddress:buyToken, assetNavPrice:"100", assetMultiplier:"1",
+    assetNavUpdatedAt:new Date().toISOString(), outputDecimals:18,
+    ethUsd:{answer:"0",decimals:8},
+  });
+  assert.equal(oracleResult.netOutputComparable,false);
+  assert.ok(oracleResult.netOutputReason.includes("fresh Chainlink ETH/USD reference is unavailable"));
 });

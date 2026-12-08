@@ -4,7 +4,7 @@ import worker from "../workers/ppc-clarity-data.js";
 
 const user = "0x2222222222222222222222222222222222222222";
 
-function makeQueueEnv(items, cadence = "immediate", credentials = true) {
+function makeQueueEnv(items, cadence = "immediate", credentials = true, preference = {}) {
   const queue = items.map(item => ({ ...item }));
   const sentDigests = [];
   const preferenceUpdates = [];
@@ -19,11 +19,14 @@ function makeQueueEnv(items, cadence = "immediate", credentials = true) {
           return { results: [] };
         },
         async first() {
-          if (sql.includes("SELECT cadence FROM alert_email_preferences")) return { cadence };
+          if (sql.includes("SELECT email,enabled,cadence FROM alert_email_preferences")) return { cadence, email: preference.email ?? "investor@example.com", enabled: preference.enabled ?? true };
           return null;
         },
         async run() {
-          if (sql.includes("UPDATE alert_email_queue SET status='sent'")) {
+          if (sql.includes("UPDATE alert_email_queue SET status='cancelled'")) {
+            const item = queue.find(row => row.id === args[1]);
+            if (item) Object.assign(item, { status: "cancelled", last_error: args[0] });
+          } else if (sql.includes("UPDATE alert_email_queue SET status='sent'")) {
             const item = queue.find(row => row.id === args[1]);
             if (item) Object.assign(item, { status: "sent", sent_at: args[0], last_error: null });
           } else if (sql.includes("UPDATE alert_email_queue SET status=?")) {
@@ -66,6 +69,7 @@ test("the five-minute scheduled run delivers due email without waiting for the h
   globalThis.fetch = async (url, options) => {
     assert.equal(url, "https://api.resend.com/emails");
     assert.equal(options.headers.Authorization, "Bearer test-resend-key");
+    assert.ok(options.signal instanceof AbortSignal, "email delivery request must have a bounded abort signal");
     requests++;
     return new Response(JSON.stringify({ id: "resend-1" }), { status: 200 });
   };
@@ -146,6 +150,61 @@ test("queued email remains untouched when the Resend provider is not configured"
     assert.equal(requests, 0);
     assert.equal(mock.queue[0].status, "queued");
     assert.equal(mock.queue[0].attempts, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("queued email is cancelled when the user opts out before delivery", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-opt-out")], "immediate", true, { enabled: false });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; return new Response("", { status: 200 }); };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests, 0);
+    assert.equal(mock.queue[0].status, "cancelled");
+    assert.match(mock.queue[0].last_error, /disabled/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("queued email is cancelled when the saved destination changes before delivery", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-address-change")], "immediate", true, { email: "new@example.com" });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; return new Response("", { status: 200 }); };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests, 0);
+    assert.equal(mock.queue[0].status, "cancelled");
+    assert.match(mock.queue[0].last_error, /destination changed/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("an ambiguous email send retries with the same Resend idempotency key and identical payload", async () => {
+  const mock = makeQueueEnv([queuedEmail("mail-idempotent")]);
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (_url, options) => {
+    requests.push({
+      key: options.headers["Idempotency-Key"],
+      body: options.body,
+    });
+    if (requests.length === 1) throw new Error("connection closed after upstream acceptance");
+    return new Response(JSON.stringify({ id: "resend-idempotent" }), { status: 200 });
+  };
+  try {
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(mock.queue[0].status, "retry");
+    mock.queue[0].next_attempt_at = new Date(Date.now() - 1000).toISOString();
+    await worker.scheduled(fiveMinuteSchedule(), mock.env, {});
+    assert.equal(requests.length, 2);
+    assert.ok(requests[0].key);
+    assert.ok(requests[0].key.length <= 256);
+    assert.equal(requests[1].key, requests[0].key);
+    assert.equal(requests[1].body, requests[0].body);
+    assert.equal(mock.queue[0].status, "sent");
   } finally {
     globalThis.fetch = originalFetch;
   }

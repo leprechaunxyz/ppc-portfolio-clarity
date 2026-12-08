@@ -45,3 +45,43 @@ test("Watchlist exposes independent wallet-scoped alert controls for each saved 
   assert.match(styles, /\.alertToggle/);
   assert.match(styles, /\.alertHint/);
 });
+
+
+test("Research composes authenticated ticker-matched monitoring findings into agent evidence", () => {
+  const research = read("../app/components/NativePage.js");
+  assert.ok(research.includes("agentState.authenticated?agentState.alertEvents.filter"));
+  assert.ok(research.includes('kind:"monitoring"'));
+  assert.ok(research.includes('source:"PPC Base Monitor · "'));
+  assert.ok(research.includes("agentState.authenticated,agentState.alertEvents"));
+  assert.ok(research.includes("filings.slice(0,4)"));
+  assert.ok(research.includes("items.slice(0,4)"));
+  assert.ok(research.includes("alertEvents.filter(item=>String(item.symbol||\"\").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4)"));
+});
+
+test("portfolio context is optional, time-bounded and excludes wallet/balance fields", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const research = read("../app/components/NativePage.js");
+  assert.ok(portfolio.includes('localStorage.setItem("ppc:agent-portfolio-context"'));
+  assert.ok(portfolio.includes("scanComplete:true"));
+  assert.ok(portfolio.includes("symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)"));
+  assert.ok(research.includes("age<=30*60*1000"));
+  assert.ok(research.includes("{source.id} · {source.kind}"));
+  assert.ok(research.includes("· support: {note.interpretation.supportingEvidenceIds.join"));
+  assert.ok(research.includes("· contrary: {note.interpretation.contraryEvidenceIds.join"));
+  assert.ok(research.includes("ppc:agent-portfolio-context-enabled"));
+  assert.ok(research.includes("No wallet address or balances are sent."));
+});
+
+
+test("Research discloses read-only registry and DEX tool status with retrieval time", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.ok(source.includes("agentAnalysis.readOnlyTools"));
+  assert.ok(source.includes("agentAnalysis.toolsRetrievedAt"));
+  assert.ok(source.includes("Base DEX observations"));
+  assert.ok(source.includes("Read-only tool source"));
+  assert.ok(source.includes('item.id==="TREG1"||item.id==="TDEX1"'));
+  assert.ok(source.includes('agentAnalysis?.status!=="complete"&&agentAnalysis?.readOnlyTools'));
+  assert.ok(source.includes("!response.ok&&response.status!==429&&!payload.readOnlyTools"));
+  assert.ok(source.includes("const requestKey=[contractAddress,searchedAsset?.symbol||selectedSymbol"));
+  assert.ok(!source.includes('if(!evidence.length){agentAnalysisKey.current=""'));
+});

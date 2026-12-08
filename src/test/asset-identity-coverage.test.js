@@ -20,13 +20,15 @@ test("all major asset-specific product surfaces use the shared AssetIdentity com
   }
 });
 
-test("AssetIdentity enforces HTTPS logos, accessible labels and a neutral initials fallback", () => {
+test("AssetIdentity uses secure registry logos, Coinbase official-image fallback, accessible labels and initials fallback", () => {
   const source = readFileSync(new URL("../app/components/AssetIdentity.js", import.meta.url), "utf8");
   assert.match(source, /\^https:/);
   assert.match(source, /role="img"/);
   assert.match(source, /aria-label=\{label\}/);
   assert.match(source, /initials\(name, symbol\)/);
-  assert.match(source, /onError=\{\(\)=>setFailed\(true\)\}/);
+  assert.match(source, /api\.coinbase\.com\/v1\/tokenized-stocks\/images\//);
+  assert.match(source, /failedLogos/);
+  assert.match(source, /onError=\{\(\)=>setFailedLogos/);
 });
 
 test("Cloud Sync monitored-asset selector includes registry logo and accessible initials fallback", () => {

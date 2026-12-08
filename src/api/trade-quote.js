@@ -1,6 +1,7 @@
 import { fetchCoinbaseTokenRegistry } from "../lib/token-registry.js";
 import { evaluateRegistryAssetForTrade } from "../lib/asset-trade-eligibility.js";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
+import { getRwaCounterpartyScreeningStatus } from "../lib/rwa-counterparty-screening.js";
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
@@ -19,7 +20,8 @@ function policyStatus() {
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
   const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
   const executionAdapters = listExecutionAdapters(process.env);
-  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, tradingEnabled:routingConfigured && eligibilityPolicyConfigured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
+  const counterpartyScreening = getRwaCounterpartyScreeningStatus();
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, tradingEnabled:routingConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
 }
 
 export default async function handler(req, res) {
@@ -46,7 +48,7 @@ export default async function handler(req, res) {
   const taker = String(body.taker || "").toLowerCase();
   const assetAddress = String(body.assetAddress || "").toLowerCase();
 
-  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || !ADDRESS.test(taker)) {
+  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || BigInt(sellAmount) > ((1n << 256n) - 1n) || !ADDRESS.test(taker)) {
     return res.status(400).json({ error: "A valid Base token pair, positive base-unit sell amount and connected wallet address are required." });
   }
   if (![sellToken, buyToken].includes(assetAddress)) {
@@ -54,6 +56,10 @@ export default async function handler(req, res) {
   }
   if (body.nonUsPersonAttested !== true) {
     return res.status(403).json({ error: "The issuer requires eligible non-U.S.-person status. Confirm the required eligibility attestation before requesting a trade route." });
+  }
+  if (mode === "firm") {
+    const screening = getRwaCounterpartyScreeningStatus();
+    if (!screening.configured) return res.status(403).json({ error: screening.reason, code: screening.code, requiredChecks: screening.requiredChecks });
   }
 
   try {
@@ -88,7 +94,7 @@ export default async function handler(req, res) {
       if (process.env.ZERO_EX_API_KEY) jobs.push((async () => {
         const params = new URLSearchParams({chainId:String(BASE_CHAIN_ID),sellToken,buyToken,sellAmount,taker,slippagePpm:"10000"});
         const providerUrl = "https://api.0x.org/swap/allowance-holder/price?" + params.toString();
-        const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store"});
+        const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store",signal:AbortSignal.timeout(8000)});
         const raw = new Uint8Array(await response.arrayBuffer());
         let payload = {};
         if (raw.length) { try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch {} }
@@ -126,6 +132,7 @@ export default async function handler(req, res) {
     const providerResponse = await fetch(providerUrl, {
       headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json", "accept-signature": "sig=()" },
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     const providerBody = new Uint8Array(await providerResponse.arrayBuffer());
     let providerPayload = {};

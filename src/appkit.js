@@ -8,6 +8,11 @@ const projectId =
 
 if (!projectId) throw new Error("Missing Reown project ID");
 
+let initialThemeMode = "light";
+try {
+  initialThemeMode = window.localStorage.getItem("ppc:theme") === "dark" ? "dark" : "light";
+} catch {}
+
 const appKit = createAppKit({
   adapters: [new EthersAdapter()],
   networks: [base],
@@ -28,8 +33,8 @@ const appKit = createAppKit({
     url: window.location.origin,
     icons: [new URL("/favicon.svg", window.location.origin).toString()],
   },
-  // Light is the initial modal theme; AppShell synchronizes Reown with the selected app theme.
-  themeMode: "light",
+  // Initialize from the saved app preference; AppShell keeps later changes synchronized.
+  themeMode: initialThemeMode,
   themeVariables: {
     "--w3m-accent": "#245bd6",
     "--w3m-color-mix": "#f5f7fa",

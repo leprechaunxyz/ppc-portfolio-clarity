@@ -12,6 +12,11 @@ test("workspace shell remains shared while route content remounts for a subtle e
   assert.match(styles, /@keyframes pageIn/);
 });
 
+test("landing page does not initialize the wallet module; workspace theme sync remains enabled", () => {
+  assert.match(shell, /if\(isWorkspace\)import\("\.\.\/\.\.\/appkit\.js"\)/);
+  assert.match(shell, /\},\[isWorkspace\]\);/);
+});
+
 test("workspace route transitions respect reduced-motion preferences", () => {
   assert.match(styles, /@media\(prefers-reduced-motion:reduce\)\{\.content\{animation:none\}\}/);
 });

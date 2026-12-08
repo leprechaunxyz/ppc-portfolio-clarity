@@ -1,9 +1,10 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 const BASE_CHAIN_ID = 8453;
+const MAX_UINT256 = (1n << 256n) - 1n;
 
 function validAmount(value) {
-  return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
+  return typeof value === "string" && value.length <= 78 && INTEGER.test(value) && BigInt(value) > 0n && BigInt(value) <= MAX_UINT256;
 }
 
 export function normalizeUniswapIndicativeQuote(payload, requested) {
@@ -76,7 +77,7 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   };
 }
 
-export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl = fetch }) {
+export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl = fetch, timeoutMs = 8000 }) {
   if (!apiKey) throw new Error("Uniswap API key is not configured.");
   const response = await fetchImpl("https://trade-api.gateway.uniswap.org/v1/quote", {
     method: "POST",
@@ -101,6 +102,7 @@ export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl =
       permitAmount: "EXACT",
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 30000 ? timeoutMs : 8000),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {

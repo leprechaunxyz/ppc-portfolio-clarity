@@ -63,6 +63,7 @@ export default function PortfolioPage() {
   },[]);
   async function runScan(wallet) {
     setError(""); setData(null);
+    try { localStorage.removeItem("ppc:agent-portfolio-context"); } catch {}
     if(demoMode){
       setAddress(wallet || DEMO_WALLET);
       setData(DEMO_RESULT);
@@ -76,6 +77,10 @@ export default function PortfolioPage() {
       const payload=await response.json();
       if(!response.ok) throw new Error(payload.error || payload.message || "Portfolio scan failed.");
       setData(payload);
+      if(payload.scanComplete===true && payload.registryComplete===true && Array.isArray(payload.holdings)) {
+        const positions=[...new Map(payload.holdings.filter(item=>/^[A-Z0-9.]{1,12}$/i.test(String(item.symbol||"").trim())).map(item=>[String(item.symbol).trim().toUpperCase(),{symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)}])).values()].slice(0,20);
+        try { localStorage.setItem("ppc:agent-portfolio-context",JSON.stringify({chainId:8453,scanComplete:true,fetchedAt:payload.fetchedAt||new Date().toISOString(),positions})); } catch {}
+      }
     } catch(cause){setError(cause.message || "Could not read this wallet.");}
     finally{setLoading(false);}
   }
@@ -89,6 +94,7 @@ export default function PortfolioPage() {
       try { enabled = localStorage.getItem("ppc:demo-mode") !== "off"; } catch {}
       setDemoMode(enabled);
       if (enabled) {
+        try { localStorage.removeItem("ppc:agent-portfolio-context"); } catch {}
         setAddress(DEMO_WALLET);
         setData(DEMO_RESULT);
         setError("");

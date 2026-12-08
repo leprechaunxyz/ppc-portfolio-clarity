@@ -164,3 +164,37 @@ test("rejects malformed or out-of-range Alchemy transfer records", () => {
   assert.throws(() => normalizeAlchemyAssetTransfer(transfer, { fromBlock: 257, toBlock: 300 }), /before the requested block range/);
   assert.throws(() => normalizeAlchemyAssetTransfer({ ...transfer, uniqueId: hash + ":external" }), /Malformed Alchemy/);
 });
+
+
+test("bounds provider-supplied Alchemy amount, block and log-index integers before BigInt conversion", () => {
+  const hash = "0x" + "e".repeat(64);
+  const transfer = {
+    category: "erc20",
+    uniqueId: hash + ":log:0",
+    hash,
+    blockNum: "0x100",
+    from: wallet,
+    to: external,
+    rawContract: { address: token, value: "0x1", decimal: "0x6" },
+  };
+  assert.throws(() => normalizeAlchemyAssetTransfer({
+    ...transfer, rawContract: { ...transfer.rawContract, value: "0x" + "f".repeat(65) }
+  }), /Malformed Alchemy/);
+  assert.throws(() => normalizeAlchemyAssetTransfer({
+    ...transfer, blockNum: "0x" + "1".repeat(1000)
+  }), /Malformed Alchemy/);
+  assert.throws(() => normalizeAlchemyAssetTransfer({
+    ...transfer, uniqueId: hash + ":log:" + "9".repeat(1000)
+  }), /Malformed Alchemy/);
+
+  const log = {
+    address: token,
+    topics: [ERC20_TRANSFER_TOPIC, normalizeWalletTopic(wallet), normalizeWalletTopic(external)],
+    data: "0x" + "0".repeat(63) + "1",
+    transactionHash: hash,
+    logIndex: "0x" + "f".repeat(1000),
+    blockNumber: "0x100",
+  };
+  assert.throws(() => decodeTransferLog(log), /Malformed ERC-20 Transfer log/);
+  assert.throws(() => decodeTransferLog({ ...log, logIndex: "0x0", blockNumber: "0x" + "1".repeat(1000) }), /Malformed ERC-20 Transfer log/);
+});

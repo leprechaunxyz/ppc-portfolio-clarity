@@ -130,6 +130,7 @@ test("a failed Transfers API request preserves the cursor and the next scheduled
   let failTransfersOnce = true;
   const requests = [];
   globalThis.fetch = async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal, "Base RPC requests must have a bounded abort signal");
     const body = JSON.parse(options.body);
     requests.push(body);
     if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
@@ -229,6 +230,33 @@ test("a page-key retry replays a duplicate transfer without creating a duplicate
     assert.equal(mock.eventRows.length, 1);
     assert.equal(mock.eventRows[0].type, "Base token transfer");
     assert.match(mock.eventRows[0].title, /not proof of a buy or sell/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a malformed Base transfer record fails closed without advancing the scan cursor", async () => {
+  const mock = makeEnv({ last_scanned_block: 100 });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    assert.ok(options.signal instanceof AbortSignal, "Base RPC requests must have a bounded abort signal");
+    const body = JSON.parse(options.body);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
+    if (body.method === "eth_blockNumber") return rpcResponse({ result: "0x7d0" });
+    if (body.method === "alchemy_getAssetTransfers") {
+      const malformed = makeTransfer();
+      malformed.uniqueId = "not-a-transaction-log-identity";
+      return rpcResponse({ result: { transfers: [malformed] } });
+    }
+    throw new Error("Unexpected RPC method: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    assert.equal(mock.state.last_scanned_block, 100);
+    assert.equal(mock.state.status, "error");
+    assert.match(mock.state.error, /Malformed Alchemy ERC-20 transfer record/);
+    assert.equal(mock.eventRows.length, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
