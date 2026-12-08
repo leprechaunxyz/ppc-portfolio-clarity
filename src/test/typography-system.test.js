@@ -70,3 +70,11 @@ test("Cloud Sync panels, inputs, status badges and consent dialog use theme toke
   assert.match(source, /item\.status==="success"\?"var\(--positive, #16805d\)":"var\(--amber\)"/);
   assert.doesNotMatch(source, /background:"#ffffff"/);
 });
+
+test("Unified Research workspace header and tabs inherit the active theme", () => {
+  const source = read("../app/components/IntelligenceWorkspace.js");
+  assert.match(source, /color:"var\(--brand\)"/);
+  assert.match(source, /borderBottom:"1px solid var\(--line\)"/);
+  assert.match(source, /background:activeTab===tab\.id\?"color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)":"transparent"/);
+  assert.match(source, /color:activeTab===tab\.id\?"var\(--brand\)":"var\(--muted\)"/);
+});
