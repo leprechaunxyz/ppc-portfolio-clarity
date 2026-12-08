@@ -12,7 +12,7 @@ async function loadSecFilings(companies) {
 }
 function normalizeNewsFailure(result) {
   const message = String(result?.reason?.message || "");
-  const status = message.match(/\\bHTTP\\s+(\\d{3})\\b/i);
+  const status = message.match(/\bHTTP\s+(\d{3})\b/i);
   if (status) return "http_" + status[1];
   if (/timeout|timed out|abort/i.test(message)) return "timeout";
   return "network_error";
