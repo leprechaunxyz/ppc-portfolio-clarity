@@ -85,3 +85,11 @@ test("Research discloses read-only registry and DEX tool status with retrieval t
   assert.ok(source.includes("const requestKey=[contractAddress,searchedAsset?.symbol||selectedSymbol"));
   assert.ok(!source.includes('if(!evidence.length){agentAnalysisKey.current=""'));
 });
+
+
+test("Research surfaces Base Transfer monitor status and source evidence", () => {
+  const source = read("../app/components/NativePage.js");
+  assert.ok(source.includes("transferMonitoring"));
+  assert.ok(source.includes('"TMON3"'));
+  assert.ok(source.includes("Base Transfer monitor"));
+});

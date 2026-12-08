@@ -155,6 +155,73 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
 }
 
 
+
+function safeBlockNumber(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const normalized = String(value).trim();
+  if (!/^\d{1,16}$/.test(normalized)) return null;
+  const number = Number(normalized);
+  return Number.isSafeInteger(number) && number >= 0 ? number : null;
+}
+
+/**
+ * Reads the latest global token-level Base Transfer scan checkpoint.
+ * This is not wallet-specific and never reads transfer event payloads or mutates the cursor.
+ */
+export async function collectAgentTransferMonitoringEvidence({ db, asset = {}, now = Date.now() } = {}) {
+  const address = String(asset.contractAddress || asset.address || "").toLowerCase();
+  if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
+    return { evidence: [], status: "skipped_invalid_asset", retrievedAt: new Date(now).toISOString() };
+  }
+  if (!db || typeof db.prepare !== "function") {
+    return { evidence: [], status: "unavailable", retrievedAt: new Date(now).toISOString() };
+  }
+  const retrievedAt = new Date(now).toISOString();
+  try {
+    const row = await db.prepare(
+      "SELECT address,symbol,last_scanned_block,last_checked_at,status,error,pending_from_block,pending_to_block FROM token_transfer_monitor_state WHERE address=? LIMIT 1"
+    ).bind(address).first();
+    if (!row) return { evidence: [], status: "not_found", retrievedAt };
+
+    const checkedAt = Date.parse(String(row.last_checked_at || ""));
+    const ageMs = Number.isFinite(checkedAt) ? now - checkedAt : Number.POSITIVE_INFINITY;
+    const fresh = ageMs >= 0 && ageMs <= 15 * 60 * 1000;
+    const status = fresh ? String(row.status || "unknown").slice(0, 30) : "stale";
+    const cursor = safeBlockNumber(row.last_scanned_block);
+    const pendingFrom = safeBlockNumber(row.pending_from_block);
+    const pendingTo = safeBlockNumber(row.pending_to_block);
+    const pendingRange = pendingFrom != null && pendingTo != null && pendingFrom <= pendingTo
+      ? "Pending range: blocks " + pendingFrom + "–" + pendingTo + "."
+      : "";
+    const details = [
+      "Scheduled Base Transfer scan status: " + status + ".",
+      "Latest completed block cursor: " + (cursor == null ? "unknown" : cursor) + ".",
+      "Last checked: " + (Number.isFinite(checkedAt) ? new Date(checkedAt).toISOString() : "unknown") + ".",
+      Number.isFinite(ageMs) && ageMs >= 0 ? "Checkpoint age: " + Math.round(ageMs / 60000) + " minutes." : "Checkpoint age: unknown.",
+      pendingRange,
+      fresh && row.status === "error" && row.error ? "Latest scan error: " + String(row.error).replace(/\s+/g, " ").slice(0, 180) + "." : "",
+      !fresh ? "This scan checkpoint is stale; do not assume transfer monitoring is current." : "",
+      "This is global token-level scan health, not evidence of a specific holder transfer or buy/sell action.",
+    ].filter(Boolean).join(" ");
+    return {
+      status: fresh ? String(row.status || "unknown").slice(0, 30) : "stale",
+      retrievedAt,
+      evidence: [{
+        id: "TMON3",
+        kind: "transfer_monitor_status",
+        title: String(row.symbol || asset.symbol || "Asset").toUpperCase() + " Base Transfer monitor checkpoint",
+        source: "PPC scheduled Base Transfer monitor",
+        publishedAt: "",
+        retrievedAt,
+        url: "https://basescan.org/token/" + address,
+        excerpt: details.slice(0, 1000),
+      }],
+    };
+  } catch {
+    return { evidence: [], status: "unavailable", retrievedAt };
+  }
+}
+
 function matchVerifiedPortfolioPositions(positions, registryTokens) {
   const seen = new Set();
   return (Array.isArray(positions) ? positions : []).slice(0, 20).flatMap(position => {

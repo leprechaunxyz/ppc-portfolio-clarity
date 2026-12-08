@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence } from "../lib/agent-readonly-tools.js";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
@@ -311,4 +311,67 @@ test("matches optional portfolio context only by exact verified Base contract an
     contractAddress: ADDRESS,
     chainId: 8453,
   }]);
+});
+
+
+test("reads the global Base Transfer monitor checkpoint with a read-only exact-address query", async () => {
+  const queries = [];
+  const row = {
+    address: ADDRESS,
+    symbol: "EXMC",
+    last_scanned_block: 67905254,
+    last_checked_at: new Date(NOW - 5 * 60 * 1000).toISOString(),
+    status: "success",
+    error: null,
+    pending_from_block: null,
+    pending_to_block: null,
+  };
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return { bind(address) {
+        assert.equal(address, ADDRESS);
+        return { first: async () => row };
+      }};
+    },
+  };
+  const result = await collectAgentTransferMonitoringEvidence({ db, asset: ASSET, now: NOW });
+  assert.equal(result.status, "success");
+  assert.equal(result.evidence[0].id, "TMON3");
+  assert.match(result.evidence[0].excerpt, /status: success/);
+  assert.match(result.evidence[0].excerpt, /completed block cursor: 67905254/);
+  assert.match(result.evidence[0].excerpt, /not evidence of a specific holder transfer/);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /^SELECT /);
+  assert.match(queries[0], /WHERE address=\? LIMIT 1$/);
+});
+
+test("labels stale and pending Base Transfer monitor checkpoints without inventing a completed scan", async () => {
+  const db = {
+    prepare(sql) {
+      assert.match(sql, /^SELECT /);
+      return { bind: () => ({ first: async () => ({
+        address: ADDRESS, symbol: "EXMC", last_scanned_block: "67900000",
+        last_checked_at: new Date(NOW - 30 * 60 * 1000).toISOString(),
+        status: "catching_up", pending_from_block: "67900001", pending_to_block: "67901000",
+      }) }) };
+    },
+  };
+  const result = await collectAgentTransferMonitoringEvidence({ db, asset: ASSET, now: NOW });
+  assert.equal(result.status, "stale");
+  assert.match(result.evidence[0].excerpt, /status: stale/);
+  assert.match(result.evidence[0].excerpt, /Pending range: blocks 67900001–67901000/);
+  assert.match(result.evidence[0].excerpt, /checkpoint is stale/);
+});
+
+test("skips Base Transfer monitor reads for invalid chain and handles missing rows", async () => {
+  let calls = 0;
+  const db = { prepare: () => { calls++; return { bind: () => ({ first: async () => null }) }; } };
+  const invalid = await collectAgentTransferMonitoringEvidence({ db, asset: { ...ASSET, chainId: 1 }, now: NOW });
+  assert.equal(invalid.status, "skipped_invalid_asset");
+  assert.equal(calls, 0);
+  const missing = await collectAgentTransferMonitoringEvidence({ db, asset: ASSET, now: NOW });
+  assert.equal(missing.status, "not_found");
+  assert.deepEqual(missing.evidence, []);
+  assert.equal(calls, 1);
 });

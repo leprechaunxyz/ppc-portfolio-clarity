@@ -2,7 +2,7 @@ import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from ".
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
-import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -405,17 +405,18 @@ export default {
     const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
     const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
+    const transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
+    const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence];
     const enrichedEvidence=[
-     ...allowedEvidence.slice(0,8),
-     ...toolRun.evidence,
-     ...monitoringRun.evidence
+     ...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),
+     ...toolEvidence
     ].slice(0,12);
-    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status};
+    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status};
     if(!aiEnabled){
      return json({
       status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
       analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
-      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt
+      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt
      },503);
     }
     if(!enrichedEvidence.length){
