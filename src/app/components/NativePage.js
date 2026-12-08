@@ -243,7 +243,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   function saveResearchSnapshot() {
     const snapshot=createResearchSnapshot({
       asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol,address:selectedAddress},
-      brief:researchBrief,filings,items,monitoringFindings:agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4):[],fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
+      brief:researchBrief,filings,items,agentAnalysis,monitoringFindings:agentState.authenticated?agentState.alertEvents.filter(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()).slice(0,4):[],fetchedAt:researchMeta?.fetchedAt||null,partial:researchMeta?.partial===true,
     });
     if(!snapshot.evidence.length){setSnapshotMessage("No source-linked records are available to save yet.");return;}
     const next=[snapshot,...notes].slice(0,200);
@@ -504,6 +504,16 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
                 <span style={{fontSize:9,color:"var(--dim)"}}>{source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
                 <a href={source.url} target="_blank" rel="noreferrer" style={{fontSize:10,color:"var(--brand)"}}>{source.title} ↗</a>
               </div>)}
+              {note.interpretation&&<article style={{marginTop:9,padding:9,border:"1px solid var(--line)",borderRadius:5}}>
+                <b style={{fontSize:9}}>Saved agent interpretation{note.interpretation.model?" · "+note.interpretation.model:""}</b>
+                <p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"5px 0"}}>{note.interpretation.summary}</p>
+                <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whatChanged}</p>
+                <p style={{fontSize:10,color:"var(--muted)",margin:"4px 0"}}>{note.interpretation.whyItMatters}</p>
+                <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0"}}>Next step: {note.interpretation.nextStep} · cited sources: {[...note.interpretation.supportingEvidenceIds,...note.interpretation.contraryEvidenceIds].join(", ")||"none"}</p>
+                {note.interpretation.uncertainties?.map((item,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Uncertainty: {item}</p>)}
+                {note.interpretation.invalidationConditions?.map((item,index)=><p key={index} style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Invalidation: {item}</p>)}
+                <p style={{fontSize:9,color:"var(--dim)",margin:"5px 0 0"}}>{note.interpretation.caveat}</p>
+              </article>}
               {note.scenarios?.length>0&&<p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Scenario checks: {note.scenarios.map(item=>item.label).filter(Boolean).join(" · ")}</p>}
             </div>
           </article>):<p style={{color:"var(--muted)",fontSize:11}}>No investigation notes yet. Add a note above to start a research log.</p>}
