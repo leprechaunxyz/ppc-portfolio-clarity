@@ -1,9 +1,10 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 const BASE_CHAIN_ID = 8453;
+const MAX_UINT256 = (1n << 256n) - 1n;
 
 function validAmount(value) {
-  return typeof value === "string" && INTEGER.test(value) && BigInt(value) > 0n;
+  return typeof value === "string" && value.length <= 78 && INTEGER.test(value) && BigInt(value) > 0n && BigInt(value) <= MAX_UINT256;
 }
 
 export function normalizeUniswapIndicativeQuote(payload, requested) {
