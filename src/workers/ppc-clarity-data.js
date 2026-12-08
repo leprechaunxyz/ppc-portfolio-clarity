@@ -320,6 +320,7 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
      if(!result||!Array.isArray(result.transfers))throw new Error("Alchemy Transfers API returned malformed transfer data");
      for(const transfer of result.transfers){
       const decoded=normalizeAlchemyAssetTransfer(transfer,{tokenAddress:token.address,fromBlock:scanFrom,toBlock:scanTo});
+      if(decoded.amountRaw==="0")continue;
       const involved=[decoded.from,decoded.to].filter((wallet,index,list)=>token.wallets.has(wallet)&&list.indexOf(wallet)===index);
       for(const wallet of involved){
        const subscription=token.walletSubscriptions.get(wallet);
