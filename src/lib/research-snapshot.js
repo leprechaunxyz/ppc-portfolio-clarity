@@ -25,7 +25,7 @@ export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], i
       excerpt: clean([item.event_type, item.priority].filter(Boolean).join(" · "), 500),
     })),
   ].filter(item => item.title && item.url).slice(0, 12);
-  const modelEvidence = agentAnalysis?.status === "complete" && Array.isArray(agentAnalysis.evidence) ? agentAnalysis.evidence : [];
+  const modelEvidence = Array.isArray(agentAnalysis?.evidence) ? agentAnalysis.evidence : [];
   const localEvidenceById = new Map(evidence.map(item => [item.id, item]));
   const persistedEvidence = (modelEvidence.length ? modelEvidence : evidence).map(item => {
     const id = clean(item.id, 40);
