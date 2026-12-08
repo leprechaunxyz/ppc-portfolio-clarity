@@ -93,13 +93,7 @@ jobs:
             exit 1
           fi
           node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-data-worker-body","utf8")); if(p.error!=="Unauthorized") process.exit(1); console.log("PASS preview data Worker is reachable and enforces service authentication");'
-                    challenge_status=$(curl -sS -o /tmp/ppc-cloud-challenge.json -w "%{http_code}" -X POST -H "Origin: $PREVIEW_URL" -H "Content-Type: application/json" --data '{"address":"0x0000000000000000000000000000000000000001"}' "$PREVIEW_URL/api/reviews?action=challenge")
-          echo "Cloud Sync challenge probe: HTTP $challenge_status"
-          if [ "$challenge_status" != "200" ]; then
-            node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-cloud-challenge.json","utf8")); console.log("Cloud Sync challenge error: "+String(p.error||p.message||"No JSON error body"));'
-            exit 1
-          fi
-          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-cloud-challenge.json","utf8")); if(!p.message || !p.nonce || !p.expiresAt) process.exit(1); console.log("PASS Cloud Sync challenge reaches preview data Worker and D1");'
+          node scripts/cloud-sync-preview-smoke.mjs
           curl --retry 3 --retry-delay 2 --fail-with-body "$PREVIEW_URL/api/assets" -o /tmp/ppc-assets.json
           addresses=$(node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-assets.json","utf8")); const rows=Array.isArray(p.tokens)?p.tokens:Array.isArray(p.assets)?p.assets:[]; const a=rows.map(x=>x.address||x.contract_address||x.contractAddress).filter(x=>/^0x[a-fA-F0-9]{40}$/.test(String(x||""))).slice(0,30); process.stdout.write(a.join(","));')
           if [ -n "$addresses" ]; then
