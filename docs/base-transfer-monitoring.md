@@ -86,11 +86,11 @@ PPC's scheduled Stock Intelligence Agent can monitor ERC-20 `Transfer` logs invo
 ## Alchemy Free-tier preview runtime — 8 Dec 2026
 
 - Preview data Worker `ppc-clarity-data-preview` runs on Cron `*/5 * * * *`; news and token-registry refresh remain hourly at UTC minute 0.
-- Six consecutive scheduled Transfers API runs completed at 11:15:23, 11:20:23, 11:25:23, 11:30:23, 11:35:23, and 11:40:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
+- Seven consecutive scheduled Transfers API runs completed at 11:15:23, 11:20:23, 11:25:23, 11:30:23, 11:35:23, 11:40:23, and 11:45:23 UTC. Each run advanced both monitored token cursors; all stored errors were null and no page key remained pending.
 - Cursor checkpoints:
-  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260 → 67,644,260 → 67,647,260 → 67,650,260`; status `catching_up` while it processes its older backlog.
-  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242 → 67,693,745 → 67,695,247 → 67,696,742`; status `success` at each observed checkpoint.
-- The 11:25, 11:30, 11:35, and 11:40 UTC runs used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
+  - AAPLC: `67,632,260 → 67,635,260 → 67,638,260 → 67,641,260 → 67,644,260 → 67,647,260 → 67,650,260 → 67,653,260`; status `catching_up` while it processes its older backlog.
+  - SNDKC: `67,686,277 → 67,689,255 → 67,690,742 → 67,692,242 → 67,693,745 → 67,695,247 → 67,696,742 → 67,698,247`; status `success` at each observed checkpoint.
+- The 11:25, 11:30, 11:35, 11:40, and 11:45 UTC runs used the tightened preview source: 100 records per Alchemy page, maximum five page requests per five-minute invocation (four during hourly refresh), and at most 500 records parsed per invocation. The D1 pagination columns exist and no page key remained pending.
 - Read-only D1 checks found no persisted `Base token transfer` alert events in these scanned ranges. This is not a claim that no transfers occurred elsewhere; no wallet identifiers were selected and no manual scan or D1 write was performed.
 - Active preview deployment: `62a336bc-2563-43c0-8ab6-79222671df56`, version `c101addb-d688-4ba5-96af-b9a2c2620ec6`, 100% traffic. Existing D1 and secret binding names and the five-minute Cron were preserved.
 - Production Worker, Cron, D1 and RPC configuration remain untouched. An isolated Worker test harness now passes controlled HTTP 429 retry, page-key replay idempotency, and wallet scoping: a transfer involving one subscribed wallet creates one alert for that wallet and none for another wallet subscribed to the same token. Remaining live acceptance: configure a push or email destination and verify delivery after a matching event; compare a representative transfer against a Base receipt.
