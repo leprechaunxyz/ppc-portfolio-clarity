@@ -488,14 +488,14 @@ export default function TradePage() {
         <h1 style={{fontSize:34,letterSpacing:"-.04em",margin:"8px 0"}}>Trade tokenized equities</h1>
         <p style={{fontSize:12,lineHeight:1.7,color:"var(--muted)",maxWidth:650,margin:0}}>Compare an aggregated route for a supported Base stock token. PPC never holds your funds; your wallet remains in control of every approval and transaction.</p>
       </div>
-      <div style={{fontSize:10,color:walletAddress?"#245bd6":"#9a5a32",background:walletAddress?"#edf3ff":"#fff7ed",border:"1px solid "+(walletAddress?"#c9d8f5":"#f1d3b2"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
+      <div style={{fontSize:10,color:walletAddress?"var(--brand)":"var(--amber)",background:walletAddress?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(walletAddress?"var(--line2)":"var(--line2)"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
     </section>
 
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
         <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Indicative price → exact allowance → firm quote → wallet confirmation</p></div>
         <div style={{display:"flex",gap:5,background:"var(--surface2)",padding:4,borderRadius:9}}>
-          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"#245bd6":"transparent",color:side===value?"#fff":"#526174",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
+          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"#fff":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
@@ -512,7 +512,7 @@ export default function TradePage() {
           <input value="Native USDC on Base" readOnly style={{...input,background:"var(--surface2)",color:"var(--muted)"}}/>
         </label>
         <div style={{display:"flex",alignItems:"end"}}>
-          <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"#245bd6":"#9aacc9",color:"#fff",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
+          <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"var(--brand)":"var(--dim)",color:"#fff",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
         </div>
         <label style={{gridColumn:"1 / -1",display:"flex",gap:9,alignItems:"flex-start",fontSize:10,lineHeight:1.65,color:"var(--muted)"}}>
           <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{marginTop:2}}/>
@@ -520,8 +520,8 @@ export default function TradePage() {
         </label>
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading verified token registry and routing configuration…</p>}
-      {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"#f0f8f3":"#fff8ed",border:"1px solid "+(tradingEnabled?"#c5e5d0":"#f0dfbd")}}>
-        <b style={{fontSize:10,color:tradingEnabled?"#287449":"#98651f"}}>{tradingEnabled?"Routing and eligibility configuration detected":"Trading is not enabled in this preview yet"}</b>
+      {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
+        <b style={{fontSize:10,color:tradingEnabled?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"Routing and eligibility configuration detected":"Trading is not enabled in this preview yet"}</b>
         <ul style={{fontSize:10,lineHeight:1.8,color:"var(--muted)",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x broad aggregation adapter: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Uniswap independent comparison adapter: {config.uniswapConfigured?"configured":"not configured"}</li>
@@ -532,29 +532,29 @@ export default function TradePage() {
         </ul>
       </div>}
       {paused&&<p role="alert" style={{fontSize:10,color:"#a33c3c",marginTop:12}}>Issuer pause flags are present for this token. Route requests are disabled.</p>}
-      {error&&<p role="alert" style={{fontSize:10,color:"#b93845",background:"#fff5f5",border:"1px solid #f0c5c8",padding:10,borderRadius:7,marginTop:12}}>{error}</p>}
+      {error&&<p role="alert" style={{fontSize:10,color:"var(--red)",background:"var(--surface2)",border:"1px solid #f0c5c8",padding:10,borderRadius:7,marginTop:12}}>{error}</p>}
     </section>
 
     {quote?.providerQuotes?.length>0&&<section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>PPC LIQUIDITY AGGREGATION</div><h2 style={{fontSize:16,margin:"5px 0"}}>Provider route comparison</h2></div>
-        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:quote.sourceCoverage?.complete?"#edf8f1":"#fff7ed",color:quote.sourceCoverage?.complete?"#287449":"#98651f"}}>{quote.sourceCoverage?.successfulProviderCount||quote.providerQuotes.length} / {quote.sourceCoverage?.configuredProviderCount||quote.providerQuotes.length} providers quoted</span>
+        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:quote.sourceCoverage?.complete?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",color:quote.sourceCoverage?.complete?"var(--positive, #287449)":"var(--amber)"}}>{quote.sourceCoverage?.successfulProviderCount||quote.providerQuotes.length} / {quote.sourceCoverage?.configuredProviderCount||quote.providerQuotes.length} providers quoted</span>
       </div>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.65,margin:"8px 0 12px"}}>Select a route source to inspect its indicative output. A higher quoted token output is not automatically the best net execution after gas, fees and provider-specific restrictions.</p>
       <div style={{display:"grid",gap:8}}>
-        {quote.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>setQuote(current=>current?{...current,quote:route}:current)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:quote.quote?.providerId===route.providerId?"1px solid #245bd6":"1px solid #e3e8ef",background:quote.quote?.providerId===route.providerId?"#f4f7ff":"#fff",color:"var(--text)",cursor:"pointer"}}>
+        {quote.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>setQuote(current=>current?{...current,quote:route}:current)} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:quote.quote?.providerId===route.providerId?"1px solid #245bd6":"1px solid #e3e8ef",background:quote.quote?.providerId===route.providerId?"color-mix(in srgb,var(--brand) 8%,var(--surface))":"#fff",color:"var(--text)",cursor:"pointer"}}>
           <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"Provider route"} · {route.executionSupported?"0x execution adapter":"Indicative comparison only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Quoted "+new Date(route.fetchedAt).toLocaleTimeString():"Quote time unavailable"}</small></span>
           <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Est. net after gas":"Gross quote"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
         </button>)}
       </div>
-      {quote.sourceCoverage?.providers?.some(provider=>provider.status==="unavailable")&&<p style={{fontSize:9,color:"#98651f",marginTop:10}}>Some configured providers did not return a valid quote: {quote.sourceCoverage.providers.filter(provider=>provider.status==="unavailable").map(provider=>provider.name+": "+provider.reason).join(" · ")}</p>}
+      {quote.sourceCoverage?.providers?.some(provider=>provider.status==="unavailable")&&<p style={{fontSize:9,color:"var(--amber)",marginTop:10}}>Some configured providers did not return a valid quote: {quote.sourceCoverage.providers.filter(provider=>provider.status==="unavailable").map(provider=>provider.name+": "+provider.reason).join(" · ")}</p>}
       <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,marginTop:10}}>{quote.sourceCoverage?.comparisonBasis||"Provider costs are displayed in their source denominations. PPC does not calculate net output across providers until a verified output-token price and consistent fee valuation are available."}</p>
     </section>}
 
     {quote&&<section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>SELECTED PROVIDER ROUTE · INDICATIVE</div><h2 style={{fontSize:17,margin:"5px 0"}}>{formatUnits(quote.quote.buyAmount,outputDecimals)} {outputSymbol}</h2></div>
-        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:"#fff7ed",color:"#98651f",border:"1px solid #f0dfbd"}}>Not executable</span>
+        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:"var(--surface2)",color:"var(--amber)",border:"1px solid #f0dfbd"}}>Not executable</span>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginTop:14}}>
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Minimum received</small><b style={{display:"block",marginTop:5,fontSize:12}}>{formatUnits(quote.quote.minBuyAmount,outputDecimals)} {outputSymbol}</b></div>
@@ -562,42 +562,42 @@ export default function TradePage() {
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Gas estimate</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.gasEstimate||"—"}</b></div>
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.totalNetworkFeeWei?formatUnits(quote.quote.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
       </div>
-      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {quote.quote.provider} · Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<p style={{fontSize:9,color:"#287449",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p>:<p style={{fontSize:9,color:"#98651f",lineHeight:1.6,marginTop:8}}>Net-output ranking unavailable: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
-      {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"#b93845"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
-      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"#98651f"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
-      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"#98651f"}}>Provider simulation is incomplete. Firm quote is disabled.</p>}
-      {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"#98651f"}}>The minimum output implies more than the 1% slippage limit. Firm quote is disabled.</p>}
-      {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"#98651f"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; firm quote and execution remain disabled.</p>}
-      {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"#98651f"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
-      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"#fff8ed",border:"1px solid #f0dfbd",borderRadius:8}}>
-        <b style={{fontSize:10,color:"#98651f"}}>Token allowance required</b>
+      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {quote.quote.provider} · Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>Net-output ranking unavailable: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
+      {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"var(--red)"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
+      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
+      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>Provider simulation is incomplete. Firm quote is disabled.</p>}
+      {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum output implies more than the 1% slippage limit. Firm quote is disabled.</p>}
+      {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; firm quote and execution remain disabled.</p>}
+      {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
+      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid #f0dfbd",borderRadius:8}}>
+        <b style={{fontSize:10,color:"var(--amber)"}}>Token allowance required</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will request an allowance for exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not request an unlimited approval.</p>
-        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"#98651f",color:"#fff",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
+        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"#fff",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId!=="0x"&&<p style={{fontSize:10,color:"#98651f",marginTop:12}}>This provider currently contributes an indicative comparison quote only. PPC has not yet integrated its approval and execution flow, so it cannot be selected for wallet execution.</p>}
-      {approvalHash&&<p style={{fontSize:10,color:"#287449"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
-      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"#245bd6",color:"#fff",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
+      {quote.quote.providerId!=="0x"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only. PPC has not yet integrated its approval and execution flow, so it cannot be selected for wallet execution.</p>}
+      {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
+      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"#fff",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
       <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid #e3e8ef",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best execution: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
     </section>}
 
-    {firmQuote&&<section style={{...shell,borderColor:"#b8d9c3"}}>
-      <div style={{fontSize:9,color:"#287449",fontWeight:850,letterSpacing:".14em"}}>FIRM QUOTE · USER SIGNATURE REQUIRED</div>
+    {firmQuote&&<section style={{...shell,borderColor:"var(--line2)"}}>
+      <div style={{fontSize:9,color:"var(--positive, #287449)",fontWeight:850,letterSpacing:".14em"}}>FIRM QUOTE · USER SIGNATURE REQUIRED</div>
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You pay: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
-      <p style={{fontSize:10,color:"#98651f"}}>PPC local quote freshness cap ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh quote if the cap is reached.</p>
+      <p style={{fontSize:10,color:"var(--amber)"}}>PPC local quote freshness cap ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh quote if the cap is reached.</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
-      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"#287449",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
+      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"#fff",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
       <p style={{fontSize:9,color:"var(--dim)",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
     </section>}
 
-    {portfolioSync&&<section role="status" style={{...shell,borderColor:portfolioSync.status==="complete"?"#b8d9c3":"#e3e8ef"}}>
-      <b style={{fontSize:11,color:portfolioSync.status==="complete"?"#287449":"#526174"}}>Post-trade portfolio reconciliation</b>
+    {portfolioSync&&<section role="status" style={{...shell,borderColor:portfolioSync.status==="complete"?"var(--line2)":"var(--line)"}}>
+      <b style={{fontSize:11,color:portfolioSync.status==="complete"?"var(--positive, #287449)":"var(--muted)"}}>Post-trade portfolio reconciliation</b>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7,marginBottom:0}}>{portfolioSync.message}</p>
     </section>}
 
-    {swapHash&&<section style={{...shell,borderColor:"#b8d9c3"}}>
-      <b style={{fontSize:11,color:swapStatus==="confirmed"?"#287449":"#98651f"}}>{swapStatus==="confirmed"?"Swap confirmed on Base":"Swap submitted; awaiting confirmation"}</b>
+    {swapHash&&<section style={{...shell,borderColor:"var(--line2)"}}>
+      <b style={{fontSize:11,color:swapStatus==="confirmed"?"var(--positive, #287449)":"var(--amber)"}}>{swapStatus==="confirmed"?"Swap confirmed on Base":"Swap submitted; awaiting confirmation"}</b>
       <p style={{fontSize:10,marginBottom:0}}><a href={"https://basescan.org/tx/"+swapHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>View transaction {shortAddress(swapHash)} ↗</a></p>
     </section>}
 
@@ -610,16 +610,16 @@ export default function TradePage() {
         </div>
       </div>
       {!walletAddress&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>Connect the wallet to view its saved trade activity.</p>}
-      {activityError&&<p role="status" style={{fontSize:10,color:"#98651f"}}>{activityError}</p>}
+      {activityError&&<p role="status" style={{fontSize:10,color:"var(--amber)"}}>{activityError}</p>}
       {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>No approval or swap transactions recorded for this wallet in this browser yet.</p>}
       {walletAddress&&activity.length>0&&<div style={{display:"grid",gap:9,marginTop:12}}>
         {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid #e8edf3",paddingTop:10}}>
           <div style={{minWidth:0}}>
-            <b style={{fontSize:10,color:"#243247"}}>{item.summary || (item.type==="approval"?"Token allowance":"Stock swap")}</b>
+            <b style={{fontSize:10,color:"var(--text)"}}>{item.summary || (item.type==="approval"?"Token allowance":"Stock swap")}</b>
             <div style={{fontSize:9,color:"var(--dim)",marginTop:4}}>{item.type==="approval"?"Approval":"Swap"} · {new Date(item.createdAt).toLocaleString()} · {shortAddress(item.hash)}</div>
           </div>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
-            <span style={{fontSize:9,fontWeight:800,color:item.status==="confirmed"?"#287449":item.status==="failed"?"#b93845":"#98651f"}}>{item.status==="confirmed"?"Confirmed":item.status==="failed"?"Failed":"Submitted"}</span>
+            <span style={{fontSize:9,fontWeight:800,color:item.status==="confirmed"?"var(--positive, #287449)":item.status==="failed"?"var(--red)":"var(--amber)"}}>{item.status==="confirmed"?"Confirmed":item.status==="failed"?"Failed":"Submitted"}</span>
             <a href={"https://basescan.org/tx/"+item.hash} target="_blank" rel="noreferrer" style={{fontSize:9,color:"var(--brand)"}}>BaseScan ↗</a>
           </div>
         </div>)}
