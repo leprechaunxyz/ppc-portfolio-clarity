@@ -101,8 +101,8 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const pairs = (Array.isArray(payload?.pairs) ? payload.pairs : [])
       .filter(pair => String(pair?.chainId || "").toLowerCase() === "base")
       .filter(pair => [pair?.baseToken?.address, pair?.quoteToken?.address].some(value => String(value || "").toLowerCase() === address))
-      .slice(0, 100)
-      .sort((left, right) => (finiteNumber(right?.liquidity?.usd) || 0) - (finiteNumber(left?.liquidity?.usd) || 0));
+      .sort((left, right) => (finiteNumber(right?.liquidity?.usd) || 0) - (finiteNumber(left?.liquidity?.usd) || 0))
+      .slice(0, 100);
     const bestPair = pairs[0];
     const market = bestPair ? marketEvidence(bestPair, address, retrievedAt, 1) : null;
     if (market) evidence.push(market);
