@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,quota=true,aiRun}={}){
+function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{}}={}){
   const db={
     prepare(sql){
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>quota?{request_count:1}:null})};
+      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>{onQuotaReserve();return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -66,17 +66,47 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   }
 });
 
-test("enforces the daily AI request budget before model invocation or read-only tool calls",async()=>{
+test("enforces the daily AI request budget after evidence collection but before model invocation",async()=>{
   let called=false,fetchCalls=0;
   const originalFetch=global.fetch;
-  global.fetch=async()=>{fetchCalls++;throw new Error("tool should not run after quota exhaustion");};
+  global.fetch=async url=>{
+    fetchCalls++;
+    if(String(url).includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(String(url).includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
   try{
     const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,429);
     assert.equal(called,false);
-    assert.equal(fetchCalls,0);
+    assert.equal(fetchCalls,2);
     const body=await response.json();
     assert.equal(body.status,"quota_exhausted");
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("does not reserve AI budget when no source or read-only tool evidence is available",async()=>{
+  let called=false,quotaCalls=0,fetchCalls=0;
+  const originalFetch=global.fetch;
+  global.fetch=async()=>{fetchCalls++;throw new Error("registry unavailable");};
+  const env=envFor({onQuotaReserve:()=>quotaCalls++,aiRun:async()=>{called=true;return {response:"{}"};}});
+  try{
+    const response=await worker.fetch(request({...payload,evidence:[]}),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.status,"insufficient_evidence");
+    assert.equal(body.evidenceCount,0);
+    assert.equal(quotaCalls,0);
+    assert.equal(called,false);
+    assert.equal(fetchCalls,1);
   }finally{
     global.fetch=originalFetch;
   }
