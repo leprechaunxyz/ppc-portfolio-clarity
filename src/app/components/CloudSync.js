@@ -105,6 +105,15 @@ export default function CloudSync({ compact = false }) {
     catch(error){setMessage(error?.message||"Cloud Sync refresh failed. Re-authenticate if the session expired.");}
     finally{setBusy(false);}
   }
+  async function disconnectCloudSync(){
+    if(!clientRef.current)return;
+    setBusy(true);setMessage("Disconnecting private Cloud Sync…");
+    try{
+      await clientRef.current.signOut();
+      setMessage("Cloud Sync disconnected. Your wallet remains connected.");
+    }catch(error){setMessage(error?.message||"Cloud Sync could not be disconnected. Please retry.");}
+    finally{setBusy(false);}
+  }
 
 
   useEffect(()=>{
@@ -229,7 +238,10 @@ export default function CloudSync({ compact = false }) {
     <p style={{...muted,margin:"9px 0"}}>{message}</p>
     {account&&<p style={{...muted,overflowWrap:"anywhere",margin:"6px 0"}}>Active wallet: {account}</p>}
     <div style={{display:"flex",gap:8,flexWrap:"wrap",alignItems:"center",marginTop:10}}>
-      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>}
+      {!sync.authenticated?<button type="button" disabled={busy} onClick={()=>account?setConsent(true):openWallet()} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Working…":account?"Enable Cloud Sync":"Connect wallet"}</button>:<>
+        <button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>
+        <button type="button" disabled={busy} onClick={disconnectCloudSync} style={{...button,background:"transparent",color:"#b45309",borderColor:"#e8c99d"}}>Disconnect Cloud Sync</button>
+      </>}
       {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
     </div>
 
