@@ -76,7 +76,7 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   };
 }
 
-export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl = fetch }) {
+export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl = fetch, timeoutMs = 8000 }) {
   if (!apiKey) throw new Error("Uniswap API key is not configured.");
   const response = await fetchImpl("https://trade-api.gateway.uniswap.org/v1/quote", {
     method: "POST",
@@ -101,6 +101,7 @@ export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl =
       permitAmount: "EXACT",
     }),
     cache: "no-store",
+    signal: AbortSignal.timeout(Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 30000 ? timeoutMs : 8000),
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {

@@ -80,6 +80,18 @@ test("Uniswap adapter keeps its API key server-side and requests Base-only indic
   assert.equal(result.executionSupported,false);
 });
 
+
+test("Uniswap indicative quote requests are bounded by an abort timeout", async () => {
+  await assert.rejects(() => fetchUniswapIndicativeQuote({
+    request,
+    apiKey: "server-secret-test",
+    timeoutMs: 10,
+    fetchImpl: async (_url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true });
+    }),
+  }), /timeout/i);
+});
+
 test("route economics preserves native network fees, USD estimates and token-denominated provider fees without mixing units",()=>{
   const economics=normalizeRouteEconomics({providerId:"0x",provider:"0x Swap API",buyToken,sellToken,buyAmount:"200",minBuyAmount:"198",totalNetworkFeeWei:"180000000",fees:{integratorFee:{amount:"25",token:buyToken}}});
   assert.deepEqual(economics.networkFee,{amount:"180000000",unit:"wei",asset:"ETH",source:"0x"});

@@ -94,7 +94,7 @@ export default async function handler(req, res) {
       if (process.env.ZERO_EX_API_KEY) jobs.push((async () => {
         const params = new URLSearchParams({chainId:String(BASE_CHAIN_ID),sellToken,buyToken,sellAmount,taker,slippagePpm:"10000"});
         const providerUrl = "https://api.0x.org/swap/allowance-holder/price?" + params.toString();
-        const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store"});
+        const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store",signal:AbortSignal.timeout(8000)});
         const raw = new Uint8Array(await response.arrayBuffer());
         let payload = {};
         if (raw.length) { try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch {} }
@@ -132,6 +132,7 @@ export default async function handler(req, res) {
     const providerResponse = await fetch(providerUrl, {
       headers: { "0x-api-key": process.env.ZERO_EX_API_KEY, "0x-version": "v2", accept: "application/json", "accept-signature": "sig=()" },
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
     const providerBody = new Uint8Array(await providerResponse.arrayBuffer());
     let providerPayload = {};
