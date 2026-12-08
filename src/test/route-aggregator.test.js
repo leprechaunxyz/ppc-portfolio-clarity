@@ -206,7 +206,8 @@ test("trade route valuation identifies issuer NAV as a reference, not a DEX mark
   const economics=readFileSync(new URL("../lib/route-aggregator.js",import.meta.url),"utf8");
   const ui=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
   assert.match(economics,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
-  assert.match(ui,/quote\.valuationDisclosure&&<p/);\n  assert.doesNotMatch(ui,/priceReference\?\.includes\("Coinbase"\)/);
+  assert.match(ui,/quote\.valuationDisclosure&&<p/);
+  assert.doesNotMatch(ui,/priceReference\?\.includes\("Coinbase"\)/);
 });
 
 
