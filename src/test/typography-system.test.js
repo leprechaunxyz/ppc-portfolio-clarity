@@ -115,3 +115,16 @@ test("Overview and Portfolio CSS modules use shared theme tokens for page surfac
   assert.match(overview, /color:var\(--brand-contrast, #fff\)/);
   assert.match(portfolio, /color:var\(--brand-contrast, #fff\)/);
 });
+
+test("Trade, Research and Cloud Sync action controls use semantic theme contrast and borders", () => {
+  const trade = read("../app/trade/page.js");
+  const research = read("../app/components/NativePage.js");
+  const cloudSync = read("../app/components/CloudSync.js");
+  assert.match(trade, /border:"1px solid var\(--brand\)"/);
+  assert.match(trade, /border:"1px solid var\(--line\)"/);
+  assert.match(trade, /border:"1px solid var\(--line2\)"/);
+  assert.match(trade, /color:"var\(--brand-contrast, #fff\)"/);
+  assert.match(research, /color:"var\(--brand-contrast, #fff\)"/);
+  assert.match(cloudSync, /color:sync\.authenticated\?"var\(--brand\)":"var\(--brand-contrast, #fff\)"/);
+  assert.doesNotMatch(trade, /border:"1px solid #[0-9a-fA-F]{6}"/);
+});
