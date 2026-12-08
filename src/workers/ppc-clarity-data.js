@@ -391,7 +391,7 @@ export default {
     };
     if(!Number.isInteger(asset.chainId)||asset.chainId!==8453||!/^0x[0-9a-f]{40}$/i.test(asset.contractAddress))return json({status:"unavailable",mode:"deterministic_fallback",reason:"AI interpretation requires an exact Base asset contract"},400);
     const evidence=Array.isArray(d.evidence)?d.evidence.slice(0,12):[];
-    const portfolio={positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100)})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol))};
+    const portfolio={positions:(Array.isArray(d.portfolio?.positions)?d.portfolio.positions:[]).slice(0,20).map(item=>({symbol:String(item?.symbol||"").trim().toUpperCase(),name:String(item?.name||"").trim().slice(0,100),contractAddress:/^0x[0-9a-f]{40}$/i.test(String(item?.contractAddress||""))?String(item.contractAddress).toLowerCase():"",chainId:item?.chainId===8453?8453:null})).filter(item=>/^[A-Z0-9.]{1,12}$/.test(item.symbol)&&item.contractAddress&&item.chainId===8453)};
     const allowedEvidence=evidence.map(item=>({
      id:String(item?.id||"").slice(0,40),
      kind:String(item?.kind||"source").slice(0,40),
@@ -402,7 +402,8 @@ export default {
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
-    const toolRun=await collectAgentReadOnlyEvidence({asset});
+    const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
+    const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
     const enrichedEvidence=[
      ...allowedEvidence.slice(0,8),
@@ -422,7 +423,7 @@ export default {
     }
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio});
+    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
     return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt});
    }
 

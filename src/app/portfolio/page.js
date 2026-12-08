@@ -78,7 +78,7 @@ export default function PortfolioPage() {
       if(!response.ok) throw new Error(payload.error || payload.message || "Portfolio scan failed.");
       setData(payload);
       if(payload.scanComplete===true && payload.registryComplete===true && Array.isArray(payload.holdings)) {
-        const positions=[...new Map(payload.holdings.filter(item=>/^[A-Z0-9.]{1,12}$/i.test(String(item.symbol||"").trim())).map(item=>[String(item.symbol).trim().toUpperCase(),{symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100)}])).values()].slice(0,20);
+        const positions=[...new Map(payload.holdings.filter(item=>/^[A-Z0-9.]{1,12}$/i.test(String(item.symbol||"").trim())&&/^0x[0-9a-f]{40}$/i.test(String(item.address||item.tokenAddress||""))).map(item=>{const contractAddress=String(item.address||item.tokenAddress).toLowerCase();return [contractAddress,{symbol:String(item.symbol).trim().toUpperCase(),name:String(item.name||item.symbol).trim().slice(0,100),contractAddress,chainId:8453}];})).values()].slice(0,20);
         try { localStorage.setItem("ppc:agent-portfolio-context",JSON.stringify({chainId:8453,scanComplete:true,fetchedAt:payload.fetchedAt||new Date().toISOString(),positions})); } catch {}
       }
     } catch(cause){setError(cause.message || "Could not read this wallet.");}

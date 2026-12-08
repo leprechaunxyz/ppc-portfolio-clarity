@@ -154,16 +154,35 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
   }
 }
 
+
+function matchVerifiedPortfolioPositions(positions, registryTokens) {
+  const seen = new Set();
+  return (Array.isArray(positions) ? positions : []).slice(0, 20).flatMap(position => {
+    const address = String(position?.contractAddress || "").toLowerCase();
+    const symbol = String(position?.symbol || "").trim().toUpperCase();
+    if (Number(position?.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address) || !/^[A-Z0-9.]{1,12}$/.test(symbol) || seen.has(address)) return [];
+    const token = registryTokens.find(item => String(item.address || "").toLowerCase() === address);
+    if (!token || String(token.symbol || "").trim().toUpperCase() !== symbol) return [];
+    seen.add(address);
+    return [{
+      symbol: String(token.symbol).trim().toUpperCase(),
+      name: String(token.name || token.symbol).slice(0, 100),
+      contractAddress: address,
+      chainId: BASE_CHAIN_ID,
+    }];
+  });
+}
+
 /**
  * Bounded, read-only agent tools:
  * 1) resolve the exact Base contract in the complete issuer registry;
  * 2) only after that exact match, inspect Base DEX observations for the same contract.
  * No wallet, portfolio balances, D1 writes, provider quotes or transaction methods are available here.
  */
-export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fetch, now = Date.now() } = {}) {
+export async function collectAgentReadOnlyEvidence({ asset = {}, portfolio = {}, fetchImpl = fetch, now = Date.now() } = {}) {
   const address = String(asset.contractAddress || asset.address || "").toLowerCase();
   if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
-    return { evidence: [], tools: { registry: "skipped_invalid_asset", market: "skipped_invalid_asset" }, retrievedAt: new Date(now).toISOString() };
+    return { evidence: [], verifiedPortfolio: [], tools: { registry: "skipped_invalid_asset", market: "skipped_invalid_asset" }, retrievedAt: new Date(now).toISOString() };
   }
 
   const retrievedAt = new Date(now).toISOString();
@@ -172,16 +191,17 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
   try {
     registry = await fetchCoinbaseTokenRegistry(boundedFetch);
   } catch {
-    return { evidence: [], tools: { registry: "unavailable", market: "skipped_registry_unavailable" }, retrievedAt };
+    return { evidence: [], verifiedPortfolio: [], tools: { registry: "unavailable", market: "skipped_registry_unavailable" }, retrievedAt };
   }
 
   if (registry.paginationComplete !== true) {
-    return { evidence: [], tools: { registry: "incomplete", market: "skipped_registry_incomplete" }, retrievedAt };
+    return { evidence: [], verifiedPortfolio: [], tools: { registry: "incomplete", market: "skipped_registry_incomplete" }, retrievedAt };
   }
   const token = registry.tokens.find(item => String(item.address || "").toLowerCase() === address);
   if (!token) {
-    return { evidence: [], tools: { registry: "asset_not_found", market: "skipped_asset_not_found" }, retrievedAt };
+    return { evidence: [], verifiedPortfolio: [], tools: { registry: "asset_not_found", market: "skipped_asset_not_found" }, retrievedAt };
   }
+  const verifiedPortfolio = matchVerifiedPortfolioPositions(portfolio.positions, registry.tokens);
 
   const evidence = [{
     id: "TREG1",
@@ -205,7 +225,7 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const url = "https://api.dexscreener.com/latest/dex/tokens/" + address;
     const response = await boundedFetch(url, { cache: "no-store" });
     if (!response.ok) {
-      return { evidence, tools: { registry: "success", market: "unavailable" }, retrievedAt };
+      return { evidence, verifiedPortfolio, tools: { registry: "success", market: "unavailable" }, retrievedAt };
     }
     const payload = await response.json();
     const pairs = (Array.isArray(payload?.pairs) ? payload.pairs : [])
@@ -216,8 +236,8 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, fetchImpl = fet
     const bestPair = pairs[0];
     const market = bestPair ? marketEvidence(bestPair, address, retrievedAt, 1) : null;
     if (market) evidence.push(market);
-    return { evidence, tools: { registry: "success", market: market ? "success" : "no_base_pool" }, retrievedAt };
+    return { evidence, verifiedPortfolio, tools: { registry: "success", market: market ? "success" : "no_base_pool" }, retrievedAt };
   } catch {
-    return { evidence, tools: { registry: "success", market: "unavailable" }, retrievedAt };
+    return { evidence, verifiedPortfolio, tools: { registry: "success", market: "unavailable" }, retrievedAt };
   }
 }

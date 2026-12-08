@@ -143,7 +143,11 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[{symbol:"AAPL",name:"Apple",walletAddress:privateWallet,balance:"999"}]}}),env);
+    const response=await worker.fetch(request({...payload,portfolio:{walletAddress:privateWallet,positions:[
+      {symbol:"EXM",name:"User supplied name",contractAddress:payload.asset.contractAddress,chainId:8453,walletAddress:privateWallet,balance:"999"},
+      {symbol:"EXM",name:"Ticker spoof",contractAddress:"0x2222222222222222222222222222222222222222",chainId:8453},
+      {symbol:"AAPL",name:"Ticker only",walletAddress:privateWallet,balance:"777"}
+    ]}}),env);
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
@@ -158,9 +162,12 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     const prompt=input.messages.map(message=>message.content).join("\\n");
     assert.match(prompt,/TREG1/);
     assert.match(prompt,/TDEX1/);
-    assert.match(prompt,/"symbol":"AAPL"/);
+    assert.match(prompt,/"portfolio":\{"positions":\[\{"symbol":"EXM","name":"Example Corp","contractAddress":"0x1111111111111111111111111111111111111111","chainId":8453\}\]\}/);
+    assert.equal(prompt.includes("0x2222222222222222222222222222222222222222"),false);
+    assert.equal(prompt.includes('"symbol":"AAPL"'),false);
     assert.equal(prompt.includes(privateWallet),false);
     assert.equal(prompt.includes("999"),false);
+    assert.equal(prompt.includes("777"),false);
   }finally{
     global.fetch=originalFetch;
   }
