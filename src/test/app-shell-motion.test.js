@@ -78,3 +78,12 @@ test("mobile workspace dialog has explicit accessible launcher relationship and 
   assert.match(shell, /<section id="mobile-workspace-navigation"[^>]*role="dialog"/);
   assert.match(shell, /aria-label="Close workspace navigation" onClick=\{\(\)=>setMenuOpen\(false\)\}/);
 });
+
+
+test("mobile workspace dialog surfaces and close control respect the Dark theme", () => {
+  const styles = read("../app/globals.css");
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-panel\{\s*background:var\(--surface\)!important;border-color:var\(--line2\)!important/);
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-head button\{\s*background:var\(--surface2\)!important;color:var\(--text\)!important/);
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-icon\{\s*background:#223858!important;color:#b7ceff!important/);
+  assert.match(styles, /html\[data-theme="dark"\] \.mobile-nav-fade\{\s*background:linear-gradient\(transparent,var\(--surface\)\)!important/);
+});

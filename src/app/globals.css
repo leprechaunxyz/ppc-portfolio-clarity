@@ -3425,3 +3425,22 @@ html[data-theme="dark"] .sidebar>.sidebarbottom .sidehint{color:#9eafc5!importan
   .topactions .cloudsync-trigger{display:grid!important;place-items:center!important;flex:0 0 32px!important;width:32px!important;min-width:32px!important;height:32px!important;padding:6px!important;font-size:16px!important}
   .topactions .cloudsync-trigger span{display:none!important}
 }
+
+
+/* Keep the mobile workspace dialog, close affordance and scroll fade coherent in Dark mode. */
+html[data-theme="dark"] .mobile-nav-panel{
+  background:var(--surface)!important;border-color:var(--line2)!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.58)!important;
+}
+html[data-theme="dark"] .mobile-nav-head b{color:var(--text)!important}
+html[data-theme="dark"] .mobile-nav-head small{color:var(--muted)!important}
+html[data-theme="dark"] .mobile-nav-head button{
+  background:var(--surface2)!important;color:var(--text)!important;
+  border:1px solid var(--line2)!important;
+}
+html[data-theme="dark"] .mobile-nav-icon{
+  background:#223858!important;color:#b7ceff!important;
+}
+html[data-theme="dark"] .mobile-nav-fade{
+  background:linear-gradient(transparent,var(--surface))!important;
+}
