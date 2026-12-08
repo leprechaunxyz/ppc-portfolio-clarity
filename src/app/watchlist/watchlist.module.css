@@ -19,3 +19,11 @@
 :global(html[data-theme="dark"]) .row button.remove{border-color:#405675;color:#c4d0df}
 :global(html[data-theme="dark"]) .notice{background:#15243a;border-color:#344d70;color:#a9c7fa}
 :global(html[data-theme="dark"]) .footer{border-color:#26364b;color:#91a3bb}
+
+.assetDetails{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.alertToggle{display:inline-flex;align-items:center;gap:7px;margin-top:7px;color:#526174;font-size:10px;font-weight:650;cursor:pointer}
+.alertToggle input{width:15px;height:15px;accent-color:#245bd6;cursor:pointer}
+.alertToggle input:disabled{cursor:not-allowed;opacity:.55}
+.alertHint{color:#8a5b18!important;font-size:9px!important}
+:global(html[data-theme="dark"]) .alertToggle{color:#c4d0df}
+:global(html[data-theme="dark"]) .alertHint{color:#e4b66c!important}
