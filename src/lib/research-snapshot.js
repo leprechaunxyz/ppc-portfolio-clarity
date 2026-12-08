@@ -5,13 +5,19 @@ function safeHttpsUrl(value) {
   try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.toString().slice(0, 500) : ""; }
   catch { return ""; }
 }
-export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], items = [], fetchedAt = null, partial = false, now = new Date().toISOString() } = {}) {
+export function createResearchSnapshot({ asset = {}, brief = {}, filings = [], items = [], monitoringFindings = [], fetchedAt = null, partial = false, now = new Date().toISOString() } = {}) {
   const symbol = clean(asset.symbol, 20).toUpperCase();
   const address = String(asset.address || asset.contractAddress || "").toLowerCase();
   const evidence = [
     ...(Array.isArray(filings) ? filings : []).slice(0, 6).map((item, index) => ({
       id: "F" + (index + 1), kind: "SEC filing", title: clean(item.title || ((item.company || item.ticker || symbol || "Issuer") + " · " + (item.form || "SEC filing")), 240),
       source: "SEC EDGAR", publishedAt: clean(item.filedAt || item.filingDate, 60), url: safeHttpsUrl(item.url), excerpt: clean(item.description, 1000),
+    })),
+    ...(Array.isArray(monitoringFindings) ? monitoringFindings : []).slice(0, 4).map((item, index) => ({
+      id: "M" + (index + 1), kind: "Scheduled monitoring finding", title: clean(item.title || item.event_type || "Monitoring finding", 240),
+      source: "PPC Base Monitor · " + clean(item.event_type || "Scheduled finding", 80),
+      publishedAt: clean(item.published_at || item.created_at, 60), url: safeHttpsUrl(item.source_url),
+      excerpt: clean([item.event_type, item.priority].filter(Boolean).join(" · "), 500),
     })),
     ...(Array.isArray(items) ? items : []).slice(0, 6).map((item, index) => ({
       id: "N" + (index + 1), kind: "Publisher discovery lead", title: clean(item.title || "Publisher item", 240),
