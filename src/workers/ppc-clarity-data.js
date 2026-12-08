@@ -359,7 +359,10 @@ export default {
     const length=Number(request.headers.get("content-length")||0);
     if(length>24000)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"},413);
     if(env.PPC_AI_ENABLED!=="true"||!env.AI||typeof env.AI.run!=="function")return json({status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled"},503);
-    const d=await request.json();
+    const raw=await request.text();
+    if(raw.length>24000)return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is too large"},413);
+    let d;
+    try{d=JSON.parse(raw);}catch{return json({status:"unavailable",mode:"deterministic_fallback",reason:"Evidence payload is invalid"},400);}
     const asset={
      name:String(d.asset?.name||"").slice(0,100),
      symbol:String(d.asset?.symbol||"").slice(0,20),
