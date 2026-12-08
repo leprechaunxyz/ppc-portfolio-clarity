@@ -29,3 +29,11 @@ test("theme persistence supports both Light and Dark instead of enforcing Light-
   assert.match(globalStyles, /html\[data-theme="light"\]/);
   assert.match(globalStyles, /html\[data-theme="dark"\]/);
 });
+
+test("Trade workspace primary surfaces inherit the active Light or Dark theme tokens", () => {
+  const source = read("../app/trade/page.js");
+  assert.match(source, /const shell = \{ background:"var\(--surface\)", border:"1px solid var\(--line\)", color:"var\(--text\)"/);
+  assert.match(source, /const input = \{[^\n]*background:"var\(--surface\)", color:"var\(--text\)"/);
+  assert.match(source, /return <div style=\{\{maxWidth:980,margin:"0 auto",display:"grid",gap:18,color:"var\(--text\)"\}\}/);
+  assert.doesNotMatch(source, /const shell = \{ background:"#fff"/);
+});
