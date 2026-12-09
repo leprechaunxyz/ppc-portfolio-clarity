@@ -27,7 +27,7 @@ export default function IndexStudioPage(){
  const [activeId,setActiveId]=useState("");
  const [totalValue,setTotalValue]=useState("10000");
  const [currentWeights,setCurrentWeights]=useState({});
- const [currentCashWeight,setCurrentCashWeight]=useState(0);
+ const [currentCashWeight,setCurrentCashWeight]=useState(null);
  const [simulated,setSimulated]=useState(false);
 
  useEffect(()=>{
@@ -56,16 +56,16 @@ export default function IndexStudioPage(){
   try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record={...valid,id,updatedAt:new Date().toISOString(),version:1};const next=[record,...indexes.filter(item=>item.id!==id)];localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);setActiveId(id);setNotice("Index saved on this device. It is not an onchain index token.");setError("");}
   catch(cause){setError(cause.message);}
  };
- const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);setMaxConcentration(item.maxConcentration);setError("");setNotice("Loaded saved index.");setSimulated(false);};
+ const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);setCurrentCashWeight(item.cashReserve);setMaxConcentration(item.maxConcentration);setError("");setNotice("Loaded saved index.");setSimulated(false);};
  const simulate=()=>{
   try{
    if(!validation)throw new Error("Fix the index allocation rules before simulating.");
    const current=selected.map(item=>({address:item.address,symbol:item.symbol,name:item.name,weight:Number(currentWeights[item.address]??item.weight)}));current.push({address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)});
-   const result=calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:current});
+   const result=calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:current,targetCashReserve:cashReserve});
    setSimulated(true);setNotice(result.trades.length?("Simulation ready · "+result.trades.length+" proposed actions · no transactions sent."):"Your current allocation already matches this index.");setError("");
   }catch(cause){setError(cause.message);setSimulated(false);}
  };
- const rebalance=useMemo(()=>{if(!simulated||!validation)return null;try{return calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??item.weight)}))});}catch{return null;}},[simulated,validation,totalValue,currentWeights,selected]);
+ const rebalance=useMemo(()=>{if(!simulated||!validation)return null;try{return calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:[...selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??item.weight)})),{address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)}],targetCashReserve:cashReserve});}catch{return null;}},[simulated,validation,totalValue,currentWeights,selected,cashReserve,currentCashWeight]);
  const setAllCurrentToTarget=()=>{const next={};selected.forEach(item=>next[item.address]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setSimulated(false);};
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
  const deleteIndex=(id)=>{const next=indexes.filter(item=>item.id!==id);localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);}setNotice("Saved index removed from this device.");};
@@ -96,7 +96,7 @@ export default function IndexStudioPage(){
      <div className={styles.currentHead}><b>Current weights</b><button type="button" onClick={setAllCurrentToTarget}>Match target</button></div>
      {selected.map(item=><label className={styles.currentRow} key={item.address}><span>{item.symbol}</span><div><input type="number" min="0" max="100" step="0.5" value={currentWeights[item.address]??item.weight} onChange={event=>{setCurrentWeights(values=>({...values,[item.address]:event.target.value}));setSimulated(false);}}/><small>%</small></div></label>)}<label className={styles.currentRow}><span>Cash reserve</span><div><input type="number" min="0" max="100" step="0.5" value={currentCashWeight} onChange={event=>{setCurrentCashWeight(event.target.value);setSimulated(false);}}/><small>%</small></div></label>
      <button type="button" className={styles.primary+" "+styles.full} onClick={simulate} disabled={!validation||!selected.length}>Calculate rebalance</button>
-     {rebalance&&<div className={styles.results}><div className={styles.resultMetric}><small>Gross turnover</small><b>{money(rebalance.grossTurnoverUsd)}</b></div>{rebalance.trades.map(trade=><div className={styles.tradeRow} key={trade.address}><span className={trade.side==="BUY"?styles.buy:styles.sell}>{trade.side}</span><b>{trade.symbol}</b><strong>{money(Math.abs(trade.amountUsd))}</strong></div>)}<p>Simulation only. These are target-value differences, not executable quotes. No order was placed and no wallet was asked to sign.</p></div>}
+     {rebalance&&<div className={styles.results}><div className={styles.resultMetric}><small>Gross turnover</small><b>{money(rebalance.grossTurnoverUsd)}</b></div>{rebalance.trades.map(trade=><div className={styles.tradeRow} key={trade.address}><span className={trade.side==="BUY"?styles.buy:styles.sell}>{trade.side}</span><b>{trade.symbol}</b><strong>{money(Math.abs(trade.amountUsd))}</strong></div>)}<div className={styles.tradeRow}><span className={rebalance.cashAdjustmentUsd>=0?styles.buy:styles.sell}>CASH</span><b>Reserve adjustment</b><strong>{money(Math.abs(rebalance.cashAdjustmentUsd))}</strong></div><p>Simulation only. These are target-value differences, not executable quotes. No order was placed and no wallet was asked to sign.</p></div>}
     </section>
     <section className={styles.saved}><div className={styles.sectionHead}><div><span>04 / LIBRARY</span><h2>Your indexes</h2></div><b>{indexes.length}</b></div>
      {!indexes.length?<p className={styles.empty}>Your saved indexes will appear here.</p>:indexes.map(item=><div className={styles.savedRow} key={item.id}><button type="button" onClick={()=>loadIndex(item)}><b>{item.name}</b><small>{item.constituents.length} assets · Updated {new Date(item.updatedAt).toLocaleDateString()}</small></button><button type="button" aria-label={"Delete "+item.name} onClick={()=>deleteIndex(item.id)}>×</button></div>)}
