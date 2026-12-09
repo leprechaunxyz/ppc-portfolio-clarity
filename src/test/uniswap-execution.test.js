@@ -190,8 +190,8 @@ test("server-side swap request sends only the exact quote and its matching Permi
   });
   assert.equal(result.providerId, "uniswap");
   assert.equal(captured.url.endsWith("/swap"), true);
-  assert.equal(captured.body.quote, quote.quote);
-  assert.equal(captured.body.permitData, quote.permitData);
+  assert.deepEqual(captured.body.quote, quote.quote);
+  assert.deepEqual(captured.body.permitData, quote.permitData);
   assert.equal(captured.body.signature, "0x" + "ab".repeat(65));
   assert.equal(captured.body.simulateTransaction, true);
   assert.equal(captured.options.headers["x-api-key"], "server-secret");
