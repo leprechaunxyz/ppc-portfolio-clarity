@@ -421,15 +421,15 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         <p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Verified token on Base. Before any trade, PPC checks whether it is available to you and asks your wallet to approve.</p>
       </section>}
-      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<AgentWorkflowCard asset={searchedAsset} analysisPayload={agentAnalysis} analysisStatus={agentAnalysisStatus} readOnlyTools={agentAnalysis?.readOnlyTools}/>}
-      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="PPC research summary">
+      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="Research sentiment overview">
         <article aria-label="Research news sentiment" style={{border:"1px solid var(--line2)",borderRadius:10,padding:14,marginBottom:16,background:"var(--surface2)"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-            <div><b style={{fontSize:11,letterSpacing:".12em"}}>NEWS SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated research sources · not a price forecast</p></div>
+            <div><b style={{fontSize:11,letterSpacing:".12em"}}>RESEARCH SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated news, articles and official filings · not a price forecast</p></div>
             <div role="group" aria-label="Sentiment time window" style={{display:"flex",gap:5}}>
               {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>setSentimentWindowDays(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
             </div>
           </div>
+          {researchMeta?.partial&&<p role="status" style={{fontSize:9,color:"var(--muted)",margin:"8px 0 0"}}>Coverage is partial{Number(researchMeta?.diagnostics?.newsSearchFailures||0)>0?" · "+Number(researchMeta.diagnostics.newsSearchFailures)+" news searches failed":""}. The reading uses only retrieved evidence.</p>}
           <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",margin:"12px 0 8px"}}>
             <b style={{fontSize:22,letterSpacing:"-.04em"}}>{researchSentiment.label}</b>
             {researchSentiment.score!==null&&<span style={{fontSize:12,color:"var(--muted)",fontVariantNumeric:"tabular-nums"}}>{researchSentiment.score>0?"+":""}{researchSentiment.score}/100</span>}
@@ -454,6 +454,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             </div>):<p style={{fontSize:9,color:"var(--muted)"}}>No dated source evidence in this window.</p>}
           </details>
         </article>
+      </section>}
+      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<AgentWorkflowCard asset={searchedAsset} analysisPayload={agentAnalysis} analysisStatus={agentAnalysisStatus} readOnlyTools={agentAnalysis?.readOnlyTools}/>}
+      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="PPC research summary">
+        
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>PPC research summary</h2>
           <span style={{fontSize:10,color:"var(--brand)"}}>{researchBrief.freshness}</span>

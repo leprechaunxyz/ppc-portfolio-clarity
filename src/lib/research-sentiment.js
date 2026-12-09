@@ -80,22 +80,26 @@ export function buildResearchSentiment({items=[],filings=[],windowDays=7,now=Dat
   ];
   const currentWindow=analyseWindow(records,end-days*DAY,end);
   const previousWindow=analyseWindow(records,end-2*days*DAY,end-days*DAY-1);
-  const enough=currentWindow.count>=3;
+  const signalCount=currentWindow.positive+currentWindow.negative;
+  const enough=currentWindow.count>=3&&signalCount>=2;
   const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>Math.min(days,7)*DAY;
   let trend="Not enough history";
-  if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3) {
+  if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3
+    && previousWindow.positive+previousWindow.negative>=2) {
     const delta=currentWindow.score-previousWindow.score;
-    trend=delta>=12?"Improving":delta<=-12?"Deteriorating":"Unchanged";
+    trend=delta>=12?"More bullish":delta<=-12?"More bearish":"Little change";
   }
   const score=enough&&!stale?currentWindow.score:null;
   const insufficientReason=currentWindow.count<3
     ? "At least three unique, dated sources are needed for a sentiment reading."
-    : stale ? "The available coverage is too old for a current reading." : "";
+    : signalCount<2
+      ? "At least two sources need a detectable positive or negative tone; neutral headlines alone do not establish sentiment."
+      : stale ? "The available coverage is too old for a current reading." : "";
   const evidence=currentWindow.items;
   return {
     windowDays:days,score,label:score===null?"Insufficient evidence":currentWindow.hasMaterialConflict?"Mixed signals":currentWindow.label,
     trend:score===null?"Unavailable":trend,count:currentWindow.count,
-    positive:currentWindow.positive,negative:currentWindow.negative,neutral:currentWindow.neutral,
+    positive:currentWindow.positive,negative:currentWindow.negative,neutral:currentWindow.neutral,signalCount,
     primaryCount:currentWindow.primaryCount,latestAt:currentWindow.latestAt?new Date(currentWindow.latestAt).toISOString():null,
     insufficientReason,conflicting:currentWindow.hasMaterialConflict,
     evidence:evidence.slice(0,12),

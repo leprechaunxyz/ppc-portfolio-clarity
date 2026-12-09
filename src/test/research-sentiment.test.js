@@ -59,12 +59,32 @@ test("weights official filings above publisher stories and keeps neutral items i
  const result=buildResearchSentiment({items:[
   {title:"Business operations continue",source:"Publisher",publishedAt:"2026-12-08T10:00:00Z",url:"https://p.example/a"},
   {title:"Issuer beats estimates and raises guidance",source:"SEC EDGAR",kind:"filing",publishedAt:"2026-12-08T11:00:00Z",url:"https://sec.gov/a"},
-  {title:"Operations remain steady",source:"Publisher",publishedAt:"2026-12-08T12:00:00Z",url:"https://p.example/b"},
+  {title:"Strong demand drives growth",source:"Publisher",publishedAt:"2026-12-08T12:00:00Z",url:"https://p.example/b"},
  ],now});
  assert.equal(result.count,3);
  assert.equal(result.primaryCount,1);
- assert.equal(result.neutral,2);
+ assert.equal(result.neutral,1);
  assert.ok(result.score>0);
+});
+
+test("neutral-only or one-directional-source coverage does not create a sentiment score",()=>{
+ const neutral=buildResearchSentiment({items:[
+  {title:"Company announces quarterly filing",publishedAt:"2026-12-08T10:00:00Z",url:"https://neutral.example/a"},
+  {title:"Company provides routine business update",publishedAt:"2026-12-07T10:00:00Z",url:"https://neutral.example/b"},
+  {title:"Company publishes investor presentation",publishedAt:"2026-12-06T10:00:00Z",url:"https://neutral.example/c"},
+ ],now});
+ assert.equal(neutral.count,3);
+ assert.equal(neutral.signalCount,0);
+ assert.equal(neutral.score,null);
+ assert.equal(neutral.label,"Insufficient evidence");
+ assert.match(neutral.insufficientReason,/neutral headlines alone/);
+ const oneSignal=buildResearchSentiment({items:[
+  {title:"Company beats estimates",publishedAt:"2026-12-08T10:00:00Z",url:"https://signal.example/a"},
+  {title:"Company announces quarterly filing",publishedAt:"2026-12-07T10:00:00Z",url:"https://signal.example/b"},
+  {title:"Company publishes investor presentation",publishedAt:"2026-12-06T10:00:00Z",url:"https://signal.example/c"},
+ ],now});
+ assert.equal(oneSignal.signalCount,1);
+ assert.equal(oneSignal.score,null);
 });
 
 test("reports trend only when a previous comparable window has enough dated sources",()=>{
@@ -74,9 +94,19 @@ test("reports trend only when a previous comparable window has enough dated sour
   {title:"Strong demand supports growth",publishedAt:"2026-11-30T10:00:00Z",url:"https://old.example/b"},
   {title:"Raises guidance and records profits",publishedAt:"2026-11-29T10:00:00Z",url:"https://old.example/c"},
  ],now});
- assert.notEqual(result.trend,"Not enough history");
+ assert.equal(result.trend,"More bearish");
  const noHistory=buildResearchSentiment({items:sample,now});
  assert.equal(noHistory.trend,"Not enough history");
+});
+
+test("historical neutral-only coverage cannot establish a sentiment trend",()=>{
+ const result=buildResearchSentiment({items:[
+  ...sample,
+  {title:"Company announces routine quarterly filing",publishedAt:"2026-12-01T10:00:00Z",url:"https://history.example/a"},
+  {title:"Company publishes investor presentation",publishedAt:"2026-11-30T10:00:00Z",url:"https://history.example/b"},
+  {title:"Company provides routine business update",publishedAt:"2026-11-29T10:00:00Z",url:"https://history.example/c"},
+ ],now});
+ assert.equal(result.trend,"Not enough history");
 });
 
 test("keeps article tone distinct from trading or investment advice",()=>{
