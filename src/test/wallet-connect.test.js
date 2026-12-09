@@ -13,7 +13,10 @@ test("wallet account button opens account controls and does not disconnect impli
 test("wallet network and account subscriptions track changes without a page reload", () => {
   assert.match(source, /appKit\.subscribeNetwork/);
   assert.match(source, /appKit\.subscribeAccount/);
-  assert.match(source, /setAddress\(state\?\.isConnected\s*&&\s*state\?\.address\s*\?\s*state\.address\s*:\s*""\)/);
+  assert.match(source, /const nextAddress=state\?\.isConnected\s*&&\s*state\?\.address\s*\?\s*state\.address\s*:\s*""/);
+  assert.match(source, /setAddress\(nextAddress\)/);
+  assert.match(source, /localStorage\.setItem\("ppc:connected-wallet-address",nextAddress\)/);
+  assert.match(source, /new CustomEvent\("ppc:wallet-account-changed"/);
   assert.match(source, /await kit\.switchNetwork\(base\)/);
 });
 
