@@ -412,7 +412,6 @@ export default {
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
     const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
-    const paidSpendApproved=env.PPC_AI_SPEND_APPROVED==="true";
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&freeTierConfirmed&&env.AI&&typeof env.AI.run==="function";
     let toolRun=null,monitoringRun=null,transferMonitoringRun=null,b20PolicyRun=null;
     let verifiedPortfolio={positions:[]};
