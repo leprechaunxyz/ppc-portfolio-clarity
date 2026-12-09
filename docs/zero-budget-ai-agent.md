@@ -4,7 +4,7 @@
 
 PPC uses an optional Cloudflare Workers AI reasoning layer inside the existing Stock Intelligence Agent. It is not a separate chatbot and does not require an OpenAI API key or paid third-party AI API.
 
-Initial model: `@cf/zai-org/glm-4.7-flash`, subject to live model availability and free-tier eligibility at activation. Cloudflare currently publishes a 10,000-Neuron/day free allocation. This is bounded free usage, not unlimited inference. On Workers Free, requests beyond the allocation are rejected. On a paid Workers plan, usage beyond the free allocation can be billed; therefore **do not enable inference until the account plan and a zero-spend safeguard are confirmed**.
+Initial model: `@cf/zai-org/glm-4.7-flash`. Cloudflare's current model catalog lists this specific Flash model among models available on Workers Free; newer GLM variants may require paid billing. Workers AI has a shared 10,000-Neuron/day free allocation across model usage, not a separate allowance for each model. On Workers Free, requests beyond the allowance fail until reset; on Workers Paid, excess usage is billed at the published rate. This is bounded free usage, not unlimited inference. See [Cloudflare Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and [Cloudflare's model eligibility changelog](https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/). Do not enable inference until the account plan and a zero-spend safeguard are confirmed.
 
 ## Existing foundation
 
