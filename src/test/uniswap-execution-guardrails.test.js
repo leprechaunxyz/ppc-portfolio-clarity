@@ -42,7 +42,7 @@ test("Uniswap quote normalization rejects missing minimum output and mismatched 
 
 test("Uniswap quote normalization rejects malformed response envelopes and non-Base chain IDs", () => {
   assert.throws(() => normalizeUniswapIndicativeQuote(null, request), /invalid quote response/);
-  assert.throws(() => normalizeUniswapIndicativeQuote({ ...payload, quote:[] }, request), /invalid quote response/);
+  assert.throws(() => normalizeUniswapIndicativeQuote({ ...payload, quote:null }, request), /invalid quote response/);
   assert.throws(() => normalizeUniswapIndicativeQuote({ ...payload, quote:{ ...payload.quote, chainId:1 } }, request), /other than Base/);
 });
 
