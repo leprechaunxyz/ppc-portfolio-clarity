@@ -1,4 +1,4 @@
-import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
+import { compareTokenRegistrySnapshots, indexMarketPairsByAddress, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI, buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
@@ -173,9 +173,8 @@ async function monitorTokenRegistry(env,base,symbols,bySymbol,checkedAt){
    const marketResponse=await fetch(base+"/api/market?addresses="+encodeURIComponent(addresses.join(",")),{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
    if(!marketResponse.ok)throw new Error("Market observations returned HTTP "+marketResponse.status);
    const marketPayload=await marketResponse.json();
-   for(const pair of Array.isArray(marketPayload.pairs)?marketPayload.pairs:[]){
-    const address=String(pair.address||"").toLowerCase();
-    if(!address)continue;
+   const indexedPairs=indexMarketPairsByAddress(marketPayload.pairs,marketPayload.fetchedAt);
+   for(const [address,pair] of indexedPairs){
     const existing=marketByAddress.get(address);
     if(!existing||Number(pair.liquidityUsd||0)>Number(existing.liquidityUsd||0))marketByAddress.set(address,pair);
    }
