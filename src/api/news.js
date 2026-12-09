@@ -83,7 +83,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       throw error;
     }
     const xml = await response.text();
-    if (!/<rss(?:\\s|>)/i.test(xml)) throw new Error("GDELT DOC API returned a non-RSS response");
+    if (!/<rss(?:\s|>)/i.test(xml)) throw new Error("GDELT DOC API returned a non-RSS response");
     const fallbackSymbol = companies.length === 1 ? companies[0].ticker : symbols.length === 1 ? symbols[0] : "";
     const parsed = parseNewsRss(xml, fallbackSymbol, 60, "GDELT DOC 2.0");
     const items = parsed.map((item) => {
