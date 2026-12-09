@@ -1,5 +1,11 @@
 export default function PlainLanguageHelp() {
   const terms = [
+    ["Basket (also called an index)","A group of company-linked tokens collected together, like items in a shopping basket."],
+    ["Your chosen split (allocation)","The percentage of your basket you want in each company. For example, 40% in one and 30% in each of two others."],
+    ["Rebalance","A possible adjustment to bring your basket closer to the percentages you chose. PPC calculates the difference; it does not make the trade automatically."],
+    ["Change from your plan (drift)","How far your current percentages have moved away from the split you originally chose."],
+    ["Money left aside (cash reserve)","The part of your total value you choose not to assign to any company token."],
+    ["Limit for one company (concentration cap)","The maximum share of your basket you allow to sit in one company."],
     ["Stock code (also called a ticker)","A short code used to identify a stock. Apple’s stock code is AAPL."],
     ["Company behind a token","The business that a stock or stock-linked token relates to."],
     ["Companies you follow","A saved list of companies you want to keep an eye on. Some apps call this a watchlist."],
