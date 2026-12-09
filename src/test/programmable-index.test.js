@@ -15,7 +15,7 @@ test("rejects duplicate contract addresses and invalid total weights",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Short",constituents:[{address:a,weight:90}],cashReserve:0}),/total exactly 100/);
 });
 test("rejects allocations above concentration and per-asset caps",()=>{
- assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/Maximum concentration/);
+ assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/maximum concentration/);
  assert.throws(()=>validateProgrammableIndex({name:"Over cap",constituents:[{address:a,weight:60,maxWeight:50},{address:b,weight:40,maxWeight:100}]}),/maximum weight/);
 });
 test("calculates buy and sell deltas against current portfolio weights",()=>{
@@ -74,7 +74,7 @@ test("enforces the documented name, concentration and drift boundaries",()=>{
  assert.equal(valid.driftThreshold,0.5);
  assert.throws(()=>validateProgrammableIndex({name:"",constituents:[{address:a,weight:100}]}),/name between/);
  assert.throws(()=>validateProgrammableIndex({name:"x".repeat(49),constituents:[{address:a,weight:100}]}),/name between/);
- assert.throws(()=>validateProgrammableIndex({name:"Bad cap",maxConcentration:0,constituents:[{address:a,weight:100}]}),/maximum concentration/);
+ assert.throws(()=>validateProgrammableIndex({name:"Bad cap",maxConcentration:0,constituents:[{address:a,weight:100}]}),/Maximum concentration/);
  assert.throws(()=>validateProgrammableIndex({name:"Bad asset cap",constituents:[{address:a,weight:100,maxWeight:0}]}),/maximum weight/);
 });
 
