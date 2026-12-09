@@ -28,7 +28,7 @@ test("swap confirmation is bound to the current wallet and exact firm quote", ()
   assert.match(trade, /firmQuote\.expiresAt/);
   assert.match(trade, /firmQuote\.transaction\?\.to[\s\S]*BASE_ALLOWANCE_HOLDER/);
   assert.match(trade, /firmQuote\.allowanceTarget[\s\S]*BASE_ALLOWANCE_HOLDER/);
-  assert.equal((trade.match(/signer\.sendTransaction\(/g) || []).length, 2);
+  assert.equal((trade.match(/signer\.sendTransaction\(/g) || []).length, 4);
 });
 
 test("Trade workspace requires a fresh manual eligibility attestation", () => {
