@@ -37,7 +37,7 @@ function sourceWeight(item) {
 }
 function dedupeKey(item) {
   const url=String(item.url||"").trim().toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
-  return url || normalizedText(item.title);
+  return normalizedText(item.title) || url;
 }
 function labelFor(score) {
   if (score<=-60) return "Very bearish";
