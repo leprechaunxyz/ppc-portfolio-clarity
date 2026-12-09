@@ -64,5 +64,5 @@ test("Uniswap approval and Permit2 signing steps are bound to the current exact 
 
 test("Uniswap execution quote discloses the fixed one-percent slippage tolerance", () => {
   const trade = read("../app/trade/page.js");
-  assert.match(trade, /Maximum possible price change: 1%/);
+  assert.match(trade, /up to 1% lower than the estimate/);
 });
