@@ -388,6 +388,25 @@ test("never enables a paid-spend path even if a spend flag is present",async()=>
 });
 
 
+test("reports a missing Workers AI binding without attempting inference",async()=>{
+  let called=false;
+  const originalFetch=global.fetch;
+  global.fetch=async()=>{throw new Error("read-only source unavailable in test");};
+  try{
+    const env=envFor({enabled:true,freeTierConfirmed:true,aiRun:async()=>{called=true;return {response:"{}"};}});
+    delete env.AI;
+    const response=await worker.fetch(request(payload),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("Workers AI binding"));
+    assert.equal(called,false);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
 test("allows the separately confirmed Workers Free path without paid-spend approval and caps it at one request per UTC day",async()=>{
   let called=false,fetchCalls=0;
   const originalFetch=global.fetch;
