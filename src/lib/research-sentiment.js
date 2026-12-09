@@ -86,7 +86,7 @@ export function buildResearchSentiment({items=[],filings=[],evidence=[],windowDa
   const previousWindow=analyseWindow(records,end-2*days*DAY,end-days*DAY-1);
   const signalCount=currentWindow.positive+currentWindow.negative;
   const enough=currentWindow.count>=3&&signalCount>=2;
-  const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>days*DAY;
+  const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>Math.min(days,7)*DAY;
   let trend="Not enough history";
   if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3
     && previousWindow.positive+previousWindow.negative>=2) {
