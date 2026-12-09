@@ -14,7 +14,7 @@ const BASE_CHAIN_ID = 8453;
 const BASE_USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913".toLowerCase();
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
-const ISSUER_NAV_DISCLOSURE = "issuer NAV × multiplier is a valuation reference, not a DEX market price";
+const ISSUER_NAV_DISCLOSURE = "The company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at.";
 
 function policyStatus() {
   const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
