@@ -37,7 +37,7 @@ test("Uniswap wallet transactions are simulated, chain- and wallet-bound, then u
 
 test("Uniswap execution remains a distinct Classic lifecycle and does not mix UniswapX", () => {
   const execution = read("../lib/uniswap-execution.js");
-  assert.match(execution, /routing\)\.toUpperCase\(\) !== "CLASSIC"/);
+  assert.match(execution, /String\(payload\.routing \|\| ""\)\.toUpperCase\(\) !== "CLASSIC"/);
   assert.match(execution, /protocols:\["V2","V3","V4"\]/);
   assert.match(execution, /permitAmount:"EXACT"/);
   assert.doesNotMatch(execution, /DUTCH_V2|DUTCH_V3|PRIORITY/);
