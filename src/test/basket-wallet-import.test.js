@@ -8,7 +8,7 @@ const b="0x2222222222222222222222222222222222222222";
 test("uses recent DEX prices first and converts token balances into current weights",()=>{
  const result=buildWalletCurrentAllocation({
   holdings:[{address:a,symbol:"AAA",balance:2,referenceValue:100},{address:b,symbol:"BBB",balance:1,referenceValue:50}],
-  marketPairs:[{address:a,priceUsd:20},{address:b,priceUsd:10}]
+  marketPairs:[{address:a,priceUsd:20,liquidityUsd:1000},{address:b,priceUsd:10,liquidityUsd:500}]
  });
  assert.equal(result.totalValue,50);
  assert.equal(result.weights[a],80);
@@ -21,6 +21,12 @@ test("falls back to fresh issuer reference values when a DEX price is unavailabl
  assert.equal(result.totalValue,80);
  assert.equal(result.weights[a],100);
  assert.equal(result.referencePricedCount,1);
+});
+test("falls back to issuer reference value when a DEX pair has no usable liquidity",()=>{
+ const result=buildWalletCurrentAllocation({holdings:[{address:a,symbol:"AAA",balance:2,referenceValue:80}],marketPairs:[{address:a,priceUsd:20,liquidityUsd:null}]});
+ assert.equal(result.totalValue,80);
+ assert.equal(result.referencePricedCount,1);
+ assert.equal(result.dexPricedCount,0);
 });
 test("rejects a partial import when any holding has no usable price",()=>{
  assert.throws(()=>buildWalletCurrentAllocation({holdings:[{address:a,symbol:"AAA",balance:2,referenceValue:80},{address:b,symbol:"BBB",balance:1,referenceValue:null}],marketPairs:[]}),/did not import partial/);
