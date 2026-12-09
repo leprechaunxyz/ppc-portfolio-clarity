@@ -146,6 +146,85 @@ export function buildAgentReasoningMessages({ asset = {}, evidence = [], portfol
   };
 }
 
+
+
+/**
+ * Produces a conservative evidence review when model inference is disabled.
+ * It summarizes source types and verified identity only; it does not infer
+ * materiality, causation, price direction, eligibility, or trade instructions.
+ */
+export function buildDeterministicAgentAnalysis({ asset = {}, evidence = [], portfolio = {} } = {}) {
+  const prepared = buildAgentReasoningMessages({ asset, evidence, portfolio });
+  const sources = prepared.evidence;
+  if (!sources.length) return null;
+  const symbol = cleanText(asset.symbol, 20).toUpperCase();
+  const name = cleanText(asset.name, 100) || symbol || "This asset";
+  const statements = sources.slice(0, 8).map(item => {
+    const title = item.title || item.id;
+    switch (item.kind) {
+      case "issuer_registry":
+        return "The issuer registry returned an exact Base contract record for " + (symbol || name) + ".";
+      case "filing":
+      case "sec_filing":
+        return "A primary filing record is available: " + title + ".";
+      case "news":
+      case "publisher_news":
+        return "A publisher discovery lead is available: " + title + "; it is not independently verified.";
+      case "market_observation":
+        return "A Base DEX market observation is available: " + title + "; it is not an executable quote.";
+      case "issuer_monitor_snapshot":
+        return "A scheduled issuer-monitor snapshot is available; its status and timestamps determine whether its values are current.";
+      case "market_monitor_snapshot":
+        return "A scheduled market-monitor snapshot is available; its values are observations, not executable quotes.";
+      case "transfer_monitor_status":
+        return "A global Base Transfer scan checkpoint is available; it does not establish that this wallet made or received a transfer.";
+      case "token_contract_policy_state":
+        return "Read-only B20 policy configuration is available; it does not establish wallet- or route-specific authorization.";
+      default:
+        return "A source record is available: " + title + ".";
+    }
+  });
+  const exactAddress = String(asset.contractAddress || asset.address || "").toLowerCase();
+  const positions = compactPortfolio(portfolio).positions.filter(position =>
+    position.contractAddress === exactAddress && position.symbol === symbol
+  );
+  const uncertainties = [
+    "No AI inference was run; this is a deterministic inventory of supplied source records, not a causal or materiality assessment.",
+    "The financial effect and any effect on token value are not established by source presence alone.",
+  ];
+  if (sources.some(item => item.kind === "news" || item.kind === "publisher_news")) {
+    uncertainties.push("Publisher headlines remain discovery leads until corroborated by an issuer filing or other primary source.");
+  }
+  if (sources.some(item => item.kind === "market_observation" || item.kind === "market_monitor_snapshot")) {
+    uncertainties.push("DEX and scheduled market observations are time-bound and are not firm executable quotes.");
+  }
+  if (sources.some(item => item.kind === "transfer_monitor_status")) {
+    uncertainties.push("The transfer checkpoint describes global scan health, not a wallet-specific transfer event.");
+  }
+  const analysis = normalizeAnalysis({
+    summary: "Deterministic evidence review for " + name + (symbol ? " (" + symbol + ")" : "") + " includes " + sources.length + " source-linked record(s).",
+    whatChanged: statements.join(" "),
+    whyItMatters: "These records provide identity and research context for verification. They do not establish financial impact, causation, shareholder rights, or trade eligibility.",
+    affectedPositions: positions.map(position => ({
+      symbol: position.symbol,
+      contractAddress: position.contractAddress,
+      reason: "The supplied portfolio context contains this exact verified Base contract; balances and exposure were not used.",
+    })),
+    supportingEvidenceIds: sources.slice(0, 8).map(item => item.id),
+    contraryEvidenceIds: [],
+    uncertainties,
+    invalidationConditions: [
+      "A newer primary issuer filing or official issuer notice may supersede the records summarized here.",
+      "A later successful monitor snapshot may change the current issuer, market, or transfer-monitor status.",
+    ],
+    nextStep: "investigate",
+  }, sources, portfolio);
+  return {
+    ...analysis,
+    caveat: "Deterministic, source-linked evidence synthesis. No AI inference was run. Verify the original records; this is not a causal conclusion, price prediction, or trade instruction.",
+  };
+}
+
 export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], portfolio = {}, model = DEFAULT_AGENT_MODEL } = {}) {
   const prepared = buildAgentReasoningMessages({ asset, evidence, portfolio });
   if (!prepared.evidence.length) {
