@@ -418,7 +418,7 @@ export default {
     let verifiedPortfolio={positions:[]};
     let enrichedEvidence=allowedEvidence.slice(0,12);
     let readOnlyTools={registry:"not_run",market:"not_run",monitoring:"not_run",transferMonitoring:"not_run",b20Policy:"not_run"};
-    if(!aiEnabled){
+    if(!aiEnabled||allowedEvidence.length===0){
      toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
      verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
      monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
