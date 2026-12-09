@@ -84,9 +84,10 @@ export function buildResearchSentiment({items=[],filings=[],windowDays=7,now=Dat
   const enough=currentWindow.count>=3&&signalCount>=2;
   const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>Math.min(days,7)*DAY;
   let trend="Not enough history";
-  if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3) {
+  if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3
+    && previousWindow.positive+previousWindow.negative>=2) {
     const delta=currentWindow.score-previousWindow.score;
-    trend=delta>=12?"Improving":delta<=-12?"Deteriorating":"Unchanged";
+    trend=delta>=12?"More bullish":delta<=-12?"More bearish":"Little change";
   }
   const score=enough&&!stale?currentWindow.score:null;
   const insufficientReason=currentWindow.count<3
