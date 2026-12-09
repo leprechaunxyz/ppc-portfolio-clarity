@@ -9,7 +9,7 @@ test("workspace resets page scroll on route changes while preserving sidebar and
   assert.doesNotMatch(shell, /ppc:page-scroll:|rememberedPageScroll|writePageScroll/);
   assert.match(shell, /ppc:sidebar-scroll/);
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
-  assert.match(shell, /window\\.scrollTo\\(\\{top:0,left:0,behavior:"instant"\\}\\)/);
+  assert.match(shell, /window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /mobileMenuScroll\.current=event\.currentTarget\.scrollTop/);
 });
 
