@@ -3479,3 +3479,14 @@ html[data-theme="dark"] .mobile-nav-card.active small{color:#c7dcff!important}
   .main{padding-bottom:calc(104px + env(safe-area-inset-bottom, 0px))!important}
 }
 html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.35)!important}
+
+
+/* Keep mobile form controls at the iOS no-auto-zoom threshold on every route. */
+@media (max-width: 720px) {
+  html body input,
+  html body textarea,
+  html body select,
+  html body [contenteditable="true"] {
+    font-size: 16px !important;
+  }
+}
