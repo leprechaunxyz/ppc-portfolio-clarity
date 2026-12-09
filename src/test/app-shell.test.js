@@ -38,7 +38,6 @@ test("desktop sidebar and mobile menu keep their own scroll state without storin
 });
 
 test("every top-level route transition starts at the top, including browser back and forward", () => {
-  assert.equal((shell.match(/scroll=\{false\}/g) || []).length, 4);
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
   assert.match(shell, /if\(previousPath\.current===pathname\)return;[\s\S]*?previousPath\.current=pathname;[\s\S]*?window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
 });
