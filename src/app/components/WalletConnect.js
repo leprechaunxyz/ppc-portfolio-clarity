@@ -30,7 +30,10 @@ export default function WalletConnect() {
         unsubscribe=appKit.subscribeAccount((state)=>{
           const nextAddress=state?.isConnected && state?.address ? state.address : "";
           setAddress(nextAddress);
-          if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("ppc:wallet-account-changed",{detail:{address:nextAddress}}));
+          if(typeof window!=="undefined"){
+            try{if(nextAddress)localStorage.setItem("ppc:connected-wallet-address",nextAddress);else localStorage.removeItem("ppc:connected-wallet-address");}catch{}
+            window.dispatchEvent(new CustomEvent("ppc:wallet-account-changed",{detail:{address:nextAddress}}));
+          }
           setError("");
         });
       } catch {}
