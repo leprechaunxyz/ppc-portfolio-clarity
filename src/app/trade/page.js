@@ -173,7 +173,7 @@ export default function TradePage() {
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
-  const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy);
+  const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy && !uniswapBusy);
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
@@ -689,13 +689,13 @@ export default function TradePage() {
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
         <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Indicative price → exact allowance → firm quote → wallet confirmation</p></div>
         <div style={{display:"flex",gap:5,background:"var(--surface2)",padding:4,borderRadius:9}}>
-          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"var(--brand-contrast, #fff)":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
+          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"var(--brand-contrast, #fff)":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
         {asset&&<div style={{gridColumn:"1 / -1",padding:"2px 0 4px"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon||asset.iconUrl} size={38}/></div>}
         <label style={label}>TOKENIZED STOCK
-          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy}>
+          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}>
             {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
         </label>
@@ -709,7 +709,7 @@ export default function TradePage() {
           <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"var(--brand)":"var(--dim)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
         </div>
         <label style={{gridColumn:"1 / -1",display:"flex",gap:9,alignItems:"flex-start",fontSize:10,lineHeight:1.65,color:"var(--muted)"}}>
-          <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy} style={{marginTop:2}}/>
+          <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{marginTop:2}}/>
           <span>For the current Coinbase tokenized-stock offering, I confirm that I am not a U.S. person and am accessing this asset from a jurisdiction where the issuer permits me to trade. This self-attestation does not replace issuer eligibility checks.</span>
         </label>
       </form>
