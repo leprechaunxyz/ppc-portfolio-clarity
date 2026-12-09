@@ -233,7 +233,7 @@ export default function AppShell({ title, children }) {
       <section id="mobile-workspace-navigation" ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div>
         <div className="mobile-nav-sections">{[
-          {title:"Overview",items:NAV.slice(0,1)},
+          {title:"Home",items:NAV.slice(0,1)},
           {title:"Portfolio",items:NAV.slice(1,4)},
           {title:"Research",items:NAV.slice(4,5)},
           {title:"Workspace",items:NAV.slice(5,6)}
