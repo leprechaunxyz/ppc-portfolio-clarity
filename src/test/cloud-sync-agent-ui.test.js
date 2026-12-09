@@ -123,6 +123,7 @@ test("Research renders evidence coverage and evidence-linked conditional scenari
   assert.match(research, /discoveryLeadCount/);
   assert.match(research, /Conditional scenario watchpoints/);
   assert.match(research, /scenarioConditions\.scenarios/);
-  assert.match(research, /scenario\.evidenceIds\.join/);
+  assert.match(research, /scenario\.evidenceIds\.map/);
+  assert.match(research, /href=\{source\.url\}/);
   assert.match(research, /coverageNote/);
 });
