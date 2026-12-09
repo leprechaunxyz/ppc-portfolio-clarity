@@ -94,9 +94,19 @@ test("reports trend only when a previous comparable window has enough dated sour
   {title:"Strong demand supports growth",publishedAt:"2026-11-30T10:00:00Z",url:"https://old.example/b"},
   {title:"Raises guidance and records profits",publishedAt:"2026-11-29T10:00:00Z",url:"https://old.example/c"},
  ],now});
- assert.notEqual(result.trend,"Not enough history");
+ assert.equal(result.trend,"More bearish");
  const noHistory=buildResearchSentiment({items:sample,now});
  assert.equal(noHistory.trend,"Not enough history");
+});
+
+test("historical neutral-only coverage cannot establish a sentiment trend",()=>{
+ const result=buildResearchSentiment({items:[
+  ...sample,
+  {title:"Company announces routine quarterly filing",publishedAt:"2026-12-01T10:00:00Z",url:"https://history.example/a"},
+  {title:"Company publishes investor presentation",publishedAt:"2026-11-30T10:00:00Z",url:"https://history.example/b"},
+  {title:"Company provides routine business update",publishedAt:"2026-11-29T10:00:00Z",url:"https://history.example/c"},
+ ],now});
+ assert.equal(result.trend,"Not enough history");
 });
 
 test("keeps article tone distinct from trading or investment advice",()=>{
