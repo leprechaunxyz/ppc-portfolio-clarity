@@ -35,15 +35,16 @@ export default function IndexStudioPage(){
  const [walletImportError,setWalletImportError]=useState("");
  const [walletImportNotice,setWalletImportNotice]=useState("");
  const [hasImportedCurrentPortfolio,setHasImportedCurrentPortfolio]=useState(false);
+ const [importedWalletAddress,setImportedWalletAddress]=useState("");
  const [currentCashWeight,setCurrentCashWeight]=useState(null);
  const [simulated,setSimulated]=useState(false);
 
  useEffect(()=>{
   try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
-  const syncConnectedWallet=event=>{const address=String(event?.detail?.address||"");if(/^0x[a-fA-F0-9]{40}$/.test(address))setWalletAddress(address);};
+  const syncConnectedWallet=event=>{const address=String(event?.detail?.address||"");if(/^0x[a-fA-F0-9]{40}$/.test(address)){setWalletAddress(address);if(importedWalletAddress&&importedWalletAddress!==address.toLowerCase()){setWalletImportNotice("Connected wallet changed. Import the new wallet's holdings again before simulating.");setSimulated(false);}}};
   window.addEventListener("ppc:wallet-account-changed",syncConnectedWallet);
   return()=>window.removeEventListener("ppc:wallet-account-changed",syncConnectedWallet);
- },[]);
+ },[importedWalletAddress]);
 
  useEffect(()=>{
   try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(saved))setIndexes(saved);}
@@ -75,6 +76,7 @@ export default function IndexStudioPage(){
  const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
  const simulate=()=>{
   try{
+   if(importedWalletAddress&&walletAddress.trim().toLowerCase()!==importedWalletAddress)throw new Error("The wallet address changed after import. Import current holdings again before simulating.");
    if(!validation)throw new Error("Fix the index allocation rules before simulating.");
    const current=buildCurrentWeights();
    const result=calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:current,targetCashReserve:cashReserve,driftThreshold});
@@ -107,13 +109,13 @@ export default function IndexStudioPage(){
    const allocation=buildWalletCurrentAllocation({holdings,marketPairs:pairs});
    const nextAssets=allocation.holdings.map(item=>({address:item.address,symbol:item.symbol,name:item.name,decimals:item.decimals,icon:item.icon}));
    setAssets(existing=>{const byAddress=new Map(existing.map(item=>[item.address.toLowerCase(),item]));nextAssets.forEach(item=>byAddress.set(item.address.toLowerCase(),{...byAddress.get(item.address.toLowerCase()),...item}));return [...byAddress.values()];});
-   setCurrentWeights(allocation.weights);setCurrentCashWeight(0);setTotalValue(allocation.totalValue.toFixed(2));setHasImportedCurrentPortfolio(true);setRegistryStatus("live");setSimulated(false);
+   setCurrentWeights(allocation.weights);setCurrentCashWeight(0);setTotalValue(allocation.totalValue.toFixed(2));setHasImportedCurrentPortfolio(true);setImportedWalletAddress(wallet.toLowerCase());setRegistryStatus("live");setSimulated(false);
    const sources=[allocation.dexPricedCount?allocation.dexPricedCount+" recent DEX prices":null,allocation.referencePricedCount?allocation.referencePricedCount+" fresh issuer reference values":null].filter(Boolean).join(" and ");
    setWalletImportNotice("Imported "+allocation.holdings.length+" verified holdings · estimated value "+money(allocation.totalValue)+" · "+sources+". Read-only; no wallet signature requested.");
   }catch(cause){setWalletImportError(cause.message||"Wallet holdings could not be imported.");}
   finally{setWalletImporting(false);}
  };
- const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setSimulated(false);};
+ const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
  const deleteIndex=(id)=>{const next=indexes.filter(item=>item.id!==id);localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");};
 
@@ -140,7 +142,7 @@ export default function IndexStudioPage(){
     </section>
     <section className={styles.simulator}><p className={styles.fieldLabel}>This preview compares what you have now with the split you chose. It only shows a possible adjustment. It will not buy or sell anything.</p><div className={styles.sectionHead}><div><span>03 / REBALANCE</span><h2>Preview possible changes</h2></div></div>
      <label className={styles.fieldLabel}>Estimated basket value (USD)<input inputMode="decimal" value={totalValue} onChange={event=>{setTotalValue(event.target.value);setSimulated(false);}}/></label>
-     <div className={styles.walletImport}><div className={styles.walletImportTitle}><b>Import current holdings from a Base wallet</b><small>Read-only scan. Requires a complete verified scan and usable prices for every holding.</small></div><form className={styles.walletImportForm} onSubmit={event=>{event.preventDefault();importWalletHoldings();}}><input aria-label="Base wallet address to import" value={walletAddress} onChange={event=>{setWalletAddress(event.target.value);setWalletImportError("");}} placeholder="0x wallet address" autoComplete="off"/><button type="submit" disabled={walletImporting}>{walletImporting?"Importing…":"Import current split"}</button></form>{walletImportError&&<p className={styles.walletImportError} role="alert">{walletImportError}</p>}{walletImportNotice&&<p className={styles.walletImportNotice} role="status">{walletImportNotice}</p>}</div>
+     <div className={styles.walletImport}><div className={styles.walletImportTitle}><b>Import current holdings from a Base wallet</b><small>Read-only scan. Requires a complete verified scan and usable prices for every holding.</small></div><form className={styles.walletImportForm} onSubmit={event=>{event.preventDefault();importWalletHoldings();}}><input aria-label="Base wallet address to import" value={walletAddress} onChange={event=>{setWalletAddress(event.target.value);setWalletImportError("");if(importedWalletAddress&&event.target.value.trim().toLowerCase()!==importedWalletAddress){setWalletImportNotice("Wallet address changed. Import the new wallet's holdings again before simulating.");setSimulated(false);}}} placeholder="0x wallet address" autoComplete="off"/><button type="submit" disabled={walletImporting}>{walletImporting?"Importing…":"Import current split"}</button></form>{walletImportError&&<p className={styles.walletImportError} role="alert">{walletImportError}</p>}{walletImportNotice&&<p className={styles.walletImportNotice} role="status">{walletImportNotice}</p>}</div>
      <div className={styles.currentHead}><b>Your current split</b><button type="button" onClick={setAllCurrentToYourSplit}>Match my chosen split</button></div>
      {selected.map(item=><label className={styles.currentRow} key={item.address}><span>{item.symbol}</span><div><input type="number" min="0" max="100" step="0.5" value={currentWeights[item.address.toLowerCase()]??(hasImportedCurrentPortfolio?0:item.weight)} onChange={event=>{setCurrentWeights(values=>({...values,[item.address.toLowerCase()]:event.target.value}));setSimulated(false);}}/><small>%</small></div></label>)}<label className={styles.currentRow}><span>Money left aside</span><div><input type="number" min="0" max="100" step="0.5" value={currentCashWeight??(hasImportedCurrentPortfolio?0:cashReserve)} onChange={event=>{setCurrentCashWeight(event.target.value);setSimulated(false);}}/><small>%</small></div></label>
      <div className={styles.currentHead}><b>Other current holdings</b><small>Include assets you plan to remove from this basket.</small></div>
