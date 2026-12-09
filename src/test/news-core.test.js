@@ -85,7 +85,7 @@ test("GDELT discovery uses one combined English-language query for all matched i
   assert.equal(result.items.length,1);
   assert.equal(requested.searchParams.get("mode"),"ArtList");
   assert.equal(requested.searchParams.get("format"),"rss");
-  assert.equal(requested.searchParams.get("timespan"),"1month");
+  assert.equal(requested.searchParams.get("timespan"),"30d");
   assert.equal(requested.searchParams.get("maxrecords"),"75");
   assert.equal(requested.searchParams.get("sort"),"DateDesc");
   const query=requested.searchParams.get("query");
@@ -111,7 +111,7 @@ test("GDELT discovery uses the one-week window when explicitly requested", async
   });
   assert.equal(result.lookbackDays,7);
   assert.equal(result.afterDate,"2026-12-02");
-  assert.equal(requested.searchParams.get("timespan"),"1week");
+  assert.equal(requested.searchParams.get("timespan"),"7d");
 });
 
 test("GDELT discovery clamps requested lookback to 30 days", async () => {
@@ -128,7 +128,7 @@ test("GDELT discovery clamps requested lookback to 30 days", async () => {
     },
   });
   assert.equal(result.lookbackDays,30);
-  assert.equal(requested.searchParams.get("timespan"),"1month");
+  assert.equal(requested.searchParams.get("timespan"),"30d");
 });
 
 test("GDELT discovery does not retry rate limits and exposes HTTP diagnostics", async () => {
