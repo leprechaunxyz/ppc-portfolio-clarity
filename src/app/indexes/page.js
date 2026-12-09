@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex } from "../../lib/programmable-index.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
+import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import styles from "./indexes.module.css";
 
 const DEMO_ASSETS = [
@@ -60,7 +61,7 @@ export default function IndexStudioPage(){
  const currentIndex=indexes.find(item=>item.id===activeId)||null;
  const validation=useMemo(()=>{try{return validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});}catch{return null;}},[name,selected,cashReserve,maxConcentration,driftThreshold]);
  const selectedIds=new Set(selected.map(item=>item.address.toLowerCase()));
- const visibleAssets=assets.filter(asset=>!assetSearch.trim()||[asset.name,asset.symbol].some(value=>String(value||"").toLowerCase().includes(assetSearch.trim().toLowerCase())));
+ const visibleAssets=filterBasketAssets(assets,assetSearch);
 
  const addAsset=(asset)=>{
   setError("");setNotice("");setSimulated(false);
