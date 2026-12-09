@@ -1,10 +1,10 @@
 const FORM_GUIDANCE = {
-  "8-K": { label: "Current report", review: "Review promptly", note: "A current report can disclose a significant company event. Read the relevant item and exhibits before assessing impact." },
-  "10-K": { label: "Annual report", review: "Periodic disclosure", note: "Review annual financial statements, risk factors, management discussion and any material changes." },
-  "10-Q": { label: "Quarterly report", review: "Periodic disclosure", note: "Compare quarterly financial statements, liquidity, guidance and risk disclosures with prior periods." },
-  "4": { label: "Insider ownership filing", review: "Inspect transaction details", note: "Read the transaction code, quantity, price and footnotes. A Form 4 alone does not establish an insider's rationale." },
-  "SC 13D": { label: "Beneficial ownership filing", review: "Inspect ownership change", note: "Review reported beneficial ownership, stated purpose and any amendments." },
-  "SC 13G": { label: "Beneficial ownership filing", review: "Inspect ownership change", note: "Review reported beneficial ownership and filing basis; do not infer intent from the form alone." },
+  "8-K": { label: "Current report", review: "Review promptly", note: "This report may describe an important company event. Read the details and attached documents before deciding what it means." },
+  "10-K": { label: "Annual report", review: "Periodic disclosure", note: "Read the company's yearly financial results, risks, management's explanation and important changes." },
+  "10-Q": { label: "Quarterly report", review: "Periodic disclosure", note: "Compare the latest three-month results, available cash, company outlook and risks with earlier reports." },
+  "4": { label: "Insider ownership filing", review: "Inspect transaction details", note: "Check what was bought or sold, how much, the price and the notes. The filing alone does not explain why the person made the trade." },
+  "SC 13D": { label: "Report about large shareholdings", review: "Inspect ownership change", note: "Check how many shares the person or group reports owning, why they say they own them and whether the report was updated." },
+  "SC 13G": { label: "Report about large shareholdings", review: "Inspect ownership change", note: "Check the reported shareholding and why the form was filed. Do not guess the person's intentions." },
 };
 
 function timestamp(value) {
@@ -23,11 +23,11 @@ export function buildResearchBrief({ asset = null, items = [], filings = [], now
   ].filter(value => value !== null);
   const latest = latestTimes.length ? Math.max(...latestTimes) : null;
   const ageHours = latest === null ? null : Math.max(0, (now - latest) / 3600000);
-  const freshness = latest === null ? "Timestamp unavailable" : ageHours <= 24 ? "Evidence updated within 24 hours" : ageHours <= 72 ? "Evidence updated within 3 days" : "Latest evidence is older than 3 days";
+  const freshness = latest === null ? "Timestamp unavailable" : ageHours <= 24 ? "Sources checked within the last 24 hours" : ageHours <= 72 ? "Sources checked within the last 3 days" : "The latest source is more than 3 days old";
   const findings = [
     ...orderedFilings.map(item => {
       const form = String(item.form || "").toUpperCase();
-      const guidance = FORM_GUIDANCE[form] || { label: "SEC filing", review: "Read primary source", note: "Inspect the original filing and supporting exhibits before drawing conclusions." };
+      const guidance = FORM_GUIDANCE[form] || { label: "Official company filing", review: "Read the original document", note: "Open the original filing and any attached documents before deciding what it means." };
       return {
         kind: "filing",
         title: item.title || ((item.company || item.ticker || "Issuer") + " · " + form),
@@ -45,31 +45,31 @@ export function buildResearchBrief({ asset = null, items = [], filings = [], now
       date: item.publishedAt || null,
       url: item.url || null,
       source: item.source || item.publisher || "Publisher",
-      label: "News discovery lead",
-      review: "Verify against primary source",
-      note: "Treat this headline as a discovery lead, not a verified conclusion about company or token value.",
+      label: "News story to check",
+      review: "Check the original company source",
+      note: "This headline is a starting point for research, not proof that the claim is true or that the token's value has changed.",
     })),
   ].sort((a,b) => (timestamp(b.date) || 0) - (timestamp(a.date) || 0)).slice(0,5);
   const name = asset?.name || asset?.symbol || "";
   const symbol = asset?.symbol || "";
   const summary = safeFilings.length || safeItems.length
-    ? "Research found " + safeFilings.length + " SEC filing(s) and " + safeItems.length + " publisher lead(s)" + (name ? " for " + name + (symbol ? " (" + symbol + ")" : "") : "") + ". Review primary disclosures first; publisher headlines remain unverified leads."
-    : "No source material was returned for this query. Try the issuer's full name or ticker.";
+    ? "Found " + safeFilings.length + " official company filing(s) and " + safeItems.length + " news story/stories to check" + (name ? " for " + name + (symbol ? " (" + symbol + ")" : "") : "") + ". Start with the official company documents. News stories still need to be checked."
+    : "No information was found for this search. Try the company's full name or stock code.";
   return {
     summary,
     freshness,
     findings,
     scenarios: safeFilings.length || safeItems.length ? [
-      { label: "Upside conditions", condition: "A verified issuer disclosure confirms a catalyst and indicates improving business outlook, earnings, cash flow or strategic position.", verify: "Compare the disclosure with prior guidance and financial statements; separately verify token liquidity and transfer eligibility." },
-      { label: "Base conditions", condition: "New information does not materially change disclosed guidance, operating performance or known risks.", verify: "Compare with prior disclosures and monitor the next issuer reporting milestone." },
-      { label: "Downside conditions", condition: "Primary evidence shows weaker outlook, liquidity stress, legal or regulatory exposure, dilution, or token transfer/eligibility restrictions.", verify: "Read the filing and exhibits; check issuer notices, contract pause/transfer controls and executable market depth." },
+      { label: "What could go well", condition: "An official company update confirms good news, such as a stronger outlook, better results, more cash coming in or an improved business position.", verify: "Compare the update with earlier company reports. Separately check how easy the token is to trade and whether your wallet is allowed to transfer it." },
+      { label: "What may stay the same", condition: "New information does not significantly change the company's outlook, results or known risks.", verify: "Compare with earlier company updates and check the next company report." },
+      { label: "What could go wrong", condition: "Official information shows a weaker outlook, money problems, legal or regulatory trouble, more shares or tokens being created, or new limits on token transfers.", verify: "Read the original documents and company notices. Check whether token transfers are paused or limited and whether there is enough trading activity to sell." },
     ] : [],
-    scenarioNote: "Conditional paths for investigation only. No probabilities, target prices or trade instructions are generated.",
+    scenarioNote: "These are possible outcomes to investigate, not predictions. PPC does not assign odds, set price targets or tell you what to trade.",
     verificationSteps: [
-      "Open the original SEC filing or issuer announcement and inspect relevant sections and exhibits.",
-      "Compare the development with prior guidance, financial statements and previously disclosed risks.",
-      "Check token contract status, transfer eligibility, pause controls and executable liquidity separately before considering a trade.",
+      "Open the original company filing or announcement and read the relevant sections and attachments.",
+      "Compare the update with earlier company outlooks, financial reports and known risks.",
+      "Before considering a trade, check the token's status, whether your wallet can transfer it, whether transfers are paused and whether there is enough trading activity.",
     ],
-    limitation: "This evidence synthesis ranks sources for review. It does not establish causation, predict price movement or make a personalized trade recommendation.",
+    limitation: "This summary helps you review the available sources. It does not prove what caused a change, predict prices or recommend a trade.",
   };
 }
