@@ -28,7 +28,7 @@ test("swap confirmation is bound to the current wallet and exact firm quote", ()
   assert.match(trade, /firmQuote\.expiresAt/);
   assert.match(trade, /firmQuote\.transaction\?\.to[\s\S]*BASE_ALLOWANCE_HOLDER/);
   assert.match(trade, /firmQuote\.allowanceTarget[\s\S]*BASE_ALLOWANCE_HOLDER/);
-  assert.equal((trade.match(/signer\.sendTransaction\(/g) || []).length, 2);
+  assert.equal((trade.match(/signer\.sendTransaction\(/g) || []).length, 4);
 });
 
 test("Trade workspace requires a fresh manual eligibility attestation", () => {
@@ -50,8 +50,8 @@ test("Trade workspace requires manual eligibility attestation and invalidates qu
 test("trade inputs and eligibility attestation cannot change while wallet transactions are pending", () => {
   const trade = read("../app/trade/page.js");
   assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\}/);
-  assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\}/);
-  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\} style=\{\{marginTop:2\}\}/);
+  assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\|\|uniswapBusy\}/);
+  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\|\|uniswapBusy\} style=\{\{marginTop:2\}\}/);
 });
 
 
