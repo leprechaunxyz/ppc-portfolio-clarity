@@ -8,14 +8,14 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   const component = read("../app/components/CloudSync.js");
   const worker = read("../workers/ppc-clarity-data.js");
   const research = read("../app/components/NativePage.js");
-  assert.match(component, /Recent agent findings/);
+  assert.match(component, /Recent company updates/);
   assert.match(component, /Disconnect Cloud Sync/);
   assert.match(component, /clientRef\.current\.signOut\(\)/);
   assert.match(component, /Automatic check status/);
   assert.match(component, /sync\.monitoringStatus/);
   assert.match(component, /PPC research helper/);
   assert.match(component, /AssetIdentity/);
-  assert.match(component, /Base wallet transfers/);
+  assert.match(component, /Wallet activity on Base/);
   assert.match(component, /transferMonitoringIntervalMinutes/);
   assert.match(component, /Wallet activity on Base checked every/);
   assert.match(component, /const asset=watchlist\.find/);
