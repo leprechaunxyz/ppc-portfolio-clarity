@@ -58,6 +58,9 @@ test("trade inputs and eligibility attestation cannot change while wallet transa
 test("Trade status explains that person and wallet screening blocks firm quotes and execution", () => {
   const trade = read("../app/trade/page.js");
   assert.match(trade, /config\.counterpartyScreening\?\.configured/);
-  assert.match(trade, /trade offers and trades stay turned off/);
-  assert.match(trade, /Trading is turned off — required safety checks are not ready/);
+  assert.match(trade, /Live execution readiness is incomplete — review the remaining prerequisites/);
+  assert.match(trade, /firm quotes and execution remain unavailable/);
+  assert.match(trade, /Required screening check: \{check\}/);
+  assert.match(trade, /owner-approved screening provider/);
+  assert.match(trade, /readiness dependencies, not environment-flag switches/);
 });
