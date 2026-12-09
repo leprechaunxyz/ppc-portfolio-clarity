@@ -366,8 +366,15 @@ async function reserveAgentAiRequest(env){
  const configured=Number(freeTier?(env.PPC_AI_FREE_DAILY_LIMIT||1):(env.PPC_AI_DAILY_LIMIT||3));
  const hardLimit=freeTier?1:3;
  const limit=Math.min(hardLimit,Math.max(1,Number.isFinite(configured)?Math.floor(configured):hardLimit));
+ const configuredMonthly=Number(freeTier?(env.PPC_AI_FREE_MONTHLY_LIMIT||30):(env.PPC_AI_MONTHLY_LIMIT||90));
+ const hardMonthlyLimit=freeTier?30:90;
+ const monthlyLimit=Math.min(hardMonthlyLimit,Math.max(1,Number.isFinite(configuredMonthly)?Math.floor(configuredMonthly):hardMonthlyLimit));
  const day=new Date().toISOString().slice(0,10);
- const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) VALUES(?,1) ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? RETURNING request_count").bind(day,limit).first();
+ const monthStart=day.slice(0,7)+"-01";
+ const [year,month]=day.slice(0,7).split("-").map(Number);
+ const nextMonth=new Date(Date.UTC(year,month,1)).toISOString().slice(0,10);
+ // One atomic D1 statement enforces both the per-day and calendar-month request ceilings.
+ const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) SELECT ?,1 WHERE (SELECT COALESCE(SUM(request_count),0) FROM agent_ai_usage WHERE usage_date>=? AND usage_date<?)<? ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? AND (SELECT COALESCE(SUM(request_count),0) FROM agent_ai_usage WHERE usage_date>=? AND usage_date<?)<? RETURNING request_count").bind(day,monthStart,nextMonth,monthlyLimit,limit,monthStart,nextMonth,monthlyLimit).first();
  return Boolean(row);
 }
 
