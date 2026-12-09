@@ -49,3 +49,15 @@ test("Uniswap Permit2 approval is blocked when the issuer B20 transfer preflight
   assert.match(approvalFlow, /checkB20TransferPreflight/);
   assert.match(approvalFlow, /if \(!transferPreflight\.allowed\)/);
 });
+
+test("Uniswap approval and Permit2 signing steps are bound to the current exact quote state", () => {
+  const trade = read("../app/trade/page.js");
+  const approvalFlow = trade.slice(trade.indexOf("async function submitUniswapApproval"), trade.indexOf("async function prepareUniswapSwap"));
+  const permitFlow = trade.slice(trade.indexOf("async function prepareUniswapSwap"), trade.indexOf("async function confirmUniswapSwap"));
+  assert.match(approvalFlow, /uniswapApproval\.wallet/);
+  assert.match(approvalFlow, /uniswapApproval\.token/);
+  assert.match(approvalFlow, /uniswapApproval\.amount/);
+  assert.match(permitFlow, /uniswapQuote\.providerId !== "uniswap"/);
+  assert.match(permitFlow, /uniswapQuote\.routing !== "CLASSIC"/);
+  assert.match(permitFlow, /uniswapQuote\.sellAmount/);
+});
