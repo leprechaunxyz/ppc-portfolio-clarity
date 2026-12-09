@@ -68,7 +68,7 @@ export default function MarketsPage() {
     window.addEventListener("ppc:watchlist-updated", syncSaved);
     fetch("/api/assets", { cache: "no-store" })
       .then(async response => {
-        if (!response.ok) throw new Error("Verified asset registry is unavailable.");
+        if (!response.ok) throw new Error("The supported company list is unavailable.");
         return response.json();
       })
       .then(payload => {
@@ -86,7 +86,7 @@ export default function MarketsPage() {
       })
       .catch(cause => {
         if (!active) return;
-        setRegistryError(cause.message || "Could not load verified assets.");
+        setRegistryError(cause.message || "Could not load the supported company list.");
         setRegistryLoading(false);
       });
     return () => {
@@ -144,7 +144,7 @@ export default function MarketsPage() {
         const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
-          const error = new Error(payload.error || "Market data is temporarily unavailable.");
+          const error = new Error(payload.error || "Recent trading-pool prices are temporarily unavailable.");
           error.code = payload.code || "UPSTREAM_UNAVAILABLE";
           error.retryAfterSeconds = payload.retryAfterSeconds;
           throw error;
@@ -154,14 +154,14 @@ export default function MarketsPage() {
       const merged = mergeMarketBatchResults(results, {}, batches);
       if (!merged.successfulCount) {
         const firstFailure = results.find(result => result.status === "rejected");
-        throw new Error(firstFailure?.reason?.message || "Market data is temporarily unavailable.");
+        throw new Error(firstFailure?.reason?.message || "Recent trading-pool prices are temporarily unavailable.");
       }
       setMarket(current => mergeMarketBatchResults(results, current, batches).market);
       setUpdatedAt(merged.fetchedAt || new Date().toISOString());
       if (merged.failedCount) {
         const limitedCount = results.filter(result => result.status === "rejected" && result.reason?.code === "UPSTREAM_RATE_LIMITED").length;
         const rateLimitNote = limitedCount ? " " + limitedCount + " request(s) were rate-limited; retained observations keep their original freshness and are not relabelled as current." : "";
-        setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing." + rateLimitNote);
+        setPartialMessage("Some price information is missing: " + merged.failedCount + " of " + batches.length + " requests failed. The supported company list is still available, but some recent prices may be missing." + rateLimitNote);
       }
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
@@ -194,8 +194,8 @@ export default function MarketsPage() {
     <section className={styles.metrics} aria-label="Market summary">
       <article><small>Companies listed</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Companies you follow" : "Supported company list"}</span></article>
       <article><small>Price found</small><b>{loading ? "—" : pricedCount}</b><span>Price seen in a trading pool</span></article>
-      <article><small>Money in trading pools</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>Across the companies shown</span></article>
-      <article><small>Trading in the last 24 hours</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>Across the companies shown</span></article>
+      <article><small>Money in trading pools</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>For the companies shown</span></article>
+      <article><small>Trading in the last 24 hours</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>For the companies shown</span></article>
     </section>
 
     <section className={styles.panel}>
