@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex } from "../../lib/programmable-index.js";
+import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import styles from "./indexes.module.css";
 
 const DEMO_ASSETS = [
@@ -29,6 +30,11 @@ export default function IndexStudioPage(){
  const [totalValue,setTotalValue]=useState("10000");
  const [currentWeights,setCurrentWeights]=useState({});
  const [otherCurrentAddress,setOtherCurrentAddress]=useState("");
+ const [walletAddress,setWalletAddress]=useState("");
+ const [walletImporting,setWalletImporting]=useState(false);
+ const [walletImportError,setWalletImportError]=useState("");
+ const [walletImportNotice,setWalletImportNotice]=useState("");
+ const [hasImportedCurrentPortfolio,setHasImportedCurrentPortfolio]=useState(false);
  const [currentCashWeight,setCurrentCashWeight]=useState(null);
  const [simulated,setSimulated]=useState(false);
 
@@ -50,6 +56,7 @@ export default function IndexStudioPage(){
   setError("");setNotice("");setSimulated(false);
   if(selectedIds.has(asset.address.toLowerCase()))return;
   setSelected(items=>{const count=items.length+1;const weight=Number(((100-Number(cashReserve||0))/count).toFixed(2));return [...items.map(item=>({...item,weight})),{...asset,weight,maxWeight:100}];});
+  if(hasImportedCurrentPortfolio)setCurrentWeights(values=>({...values,[asset.address]:values[asset.address]??0}));
  };
  const updateAsset=(address,field,value)=>{setSelected(items=>items.map(item=>item.address===address?{...item,[field]:value}:item));setSimulated(false);};
  const removeAsset=(address)=>{setSelected(items=>items.filter(item=>item.address!==address));setSimulated(false);};
@@ -58,7 +65,7 @@ export default function IndexStudioPage(){
   try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record={...valid,id,updatedAt:new Date().toISOString(),version:1};const next=[record,...indexes.filter(item=>item.id!==id)];localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
   catch(cause){setError(cause.message);}
  };
- const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
+ const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
  const simulate=()=>{
   try{
    if(!validation)throw new Error("Fix the index allocation rules before simulating.");
@@ -67,10 +74,38 @@ export default function IndexStudioPage(){
    setSimulated(true);setNotice(result.trades.length||Math.abs(result.cashAdjustmentUsd)>0.01?("Simulation ready · "+result.trades.length+" proposed asset actions · "+(result.rebalanceRequired?"drift trigger reached":"within drift tolerance")+" · no transactions sent."):"Your current allocation already matches this index.");setError("");
   }catch(cause){setError(cause.message);setSimulated(false);}
  };
- const buildCurrentWeights=()=>{const selectedAddresses=new Set(selected.map(item=>item.address.toLowerCase()));return [...selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??item.weight)})),...Object.entries(currentWeights).filter(([address,weight])=>!selectedAddresses.has(address.toLowerCase())&&Number(weight)>0).map(([address,weight])=>{const asset=assets.find(item=>item.address.toLowerCase()===address.toLowerCase());return {address,symbol:asset?.symbol,name:asset?.name,weight:Number(weight)};}),{address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)}];};
- const rebalance=useMemo(()=>{if(!simulated||!validation)return null;try{return calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:buildCurrentWeights(),targetCashReserve:cashReserve,driftThreshold});}catch{return null;}},[simulated,validation,totalValue,currentWeights,selected,cashReserve,currentCashWeight,driftThreshold]);
+ const buildCurrentWeights=()=>{const selectedAddresses=new Set(selected.map(item=>item.address.toLowerCase()));return [...selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??(hasImportedCurrentPortfolio?0:item.weight))})),...Object.entries(currentWeights).filter(([address,weight])=>!selectedAddresses.has(address.toLowerCase())&&Number(weight)>0).map(([address,weight])=>{const asset=assets.find(item=>item.address.toLowerCase()===address.toLowerCase());return {address,symbol:asset?.symbol,name:asset?.name,weight:Number(weight)};}),{address:"cash-reserve",weight:Number(currentCashWeight??(hasImportedCurrentPortfolio?0:cashReserve))}];};
+ const rebalance=useMemo(()=>{if(!simulated||!validation)return null;try{return calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:buildCurrentWeights(),targetCashReserve:cashReserve,driftThreshold});}catch{return null;}},[simulated,validation,totalValue,currentWeights,selected,cashReserve,currentCashWeight,driftThreshold,hasImportedCurrentPortfolio]);
  const addOtherCurrentHolding=()=>{if(!otherCurrentAddress)return;setCurrentWeights(values=>({...values,[otherCurrentAddress]:values[otherCurrentAddress]??0}));setOtherCurrentAddress("");setSimulated(false);};
- const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setSimulated(false);};
+ const importWalletHoldings=async()=>{
+  const wallet=walletAddress.trim();
+  if(!/^0x[a-fA-F0-9]{40}$/.test(wallet)){setWalletImportError("Enter a valid 0x Base wallet address.");return;}
+  setWalletImporting(true);setWalletImportError("");setWalletImportNotice("");
+  try{
+   const response=await fetch("/api/portfolio?address="+encodeURIComponent(wallet),{cache:"no-store"});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok)throw new Error(payload.error||payload.message||"The wallet scan could not be completed.");
+   if(payload.scanComplete!==true||payload.registryComplete!==true||!Array.isArray(payload.holdings)){
+    const failures=Number(payload.scanStats?.failedReads??payload.failures?.length??0);
+    throw new Error("The wallet scan is incomplete ("+failures+" checks failed). No current weights were imported.");
+   }
+   const holdings=payload.holdings.filter(item=>/^0x[a-fA-F0-9]{40}$/i.test(String(item.address||item.tokenAddress||"")));
+   if(!holdings.length)throw new Error("No supported tokenized-stock holdings were found in this wallet.");
+   const addresses=holdings.map(item=>String(item.address||item.tokenAddress).toLowerCase());
+   const pairs=[];
+   for(let offset=0;offset<addresses.length;offset+=30){
+    try{const quoteResponse=await fetch("/api/market?addresses="+encodeURIComponent(addresses.slice(offset,offset+30).join(",")),{cache:"no-store"});if(quoteResponse.ok){const quotePayload=await quoteResponse.json().catch(()=>({}));if(Array.isArray(quotePayload.pairs))pairs.push(...quotePayload.pairs);}}catch{}
+   }
+   const allocation=buildWalletCurrentAllocation({holdings,marketPairs:pairs});
+   const nextAssets=allocation.holdings.map(item=>({address:item.address,symbol:item.symbol,name:item.name,decimals:item.decimals,icon:item.icon}));
+   setAssets(existing=>{const byAddress=new Map(existing.map(item=>[item.address.toLowerCase(),item]));nextAssets.forEach(item=>byAddress.set(item.address.toLowerCase(),{...byAddress.get(item.address.toLowerCase()),...item}));return [...byAddress.values()];});
+   setCurrentWeights(allocation.weights);setCurrentCashWeight(0);setTotalValue(allocation.totalValue.toFixed(2));setHasImportedCurrentPortfolio(true);setSimulated(false);
+   const sources=[allocation.dexPricedCount?allocation.dexPricedCount+" recent DEX prices":null,allocation.referencePricedCount?allocation.referencePricedCount+" fresh issuer reference values":null].filter(Boolean).join(" and ");
+   setWalletImportNotice("Imported "+allocation.holdings.length+" verified holdings · estimated value "+money(allocation.totalValue)+" · "+sources+". Read-only; no wallet signature requested.");
+  }catch(cause){setWalletImportError(cause.message||"Wallet holdings could not be imported.");}
+  finally{setWalletImporting(false);}
+ };
+ const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setSimulated(false);};
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
  const deleteIndex=(id)=>{const next=indexes.filter(item=>item.id!==id);localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");};
 
@@ -97,8 +132,9 @@ export default function IndexStudioPage(){
     </section>
     <section className={styles.simulator}><p className={styles.fieldLabel}>This preview compares what you have now with the split you chose. It only shows a possible adjustment. It will not buy or sell anything.</p><div className={styles.sectionHead}><div><span>03 / REBALANCE</span><h2>Preview possible changes</h2></div></div>
      <label className={styles.fieldLabel}>Estimated basket value (USD)<input inputMode="decimal" value={totalValue} onChange={event=>{setTotalValue(event.target.value);setSimulated(false);}}/></label>
+     <div className={styles.walletImport}><div className={styles.walletImportTitle}><b>Import current holdings from a Base wallet</b><small>Read-only scan. Requires a complete verified scan and usable prices for every holding.</small></div><form className={styles.walletImportForm} onSubmit={event=>{event.preventDefault();importWalletHoldings();}}><input aria-label="Base wallet address to import" value={walletAddress} onChange={event=>{setWalletAddress(event.target.value);setWalletImportError("");}} placeholder="0x wallet address" autoComplete="off"/><button type="submit" disabled={walletImporting}>{walletImporting?"Importing…":"Import current split"}</button></form>{walletImportError&&<p className={styles.walletImportError} role="alert">{walletImportError}</p>}{walletImportNotice&&<p className={styles.walletImportNotice} role="status">{walletImportNotice}</p>}</div>
      <div className={styles.currentHead}><b>Your current split</b><button type="button" onClick={setAllCurrentToYourSplit}>Match my chosen split</button></div>
-     {selected.map(item=><label className={styles.currentRow} key={item.address}><span>{item.symbol}</span><div><input type="number" min="0" max="100" step="0.5" value={currentWeights[item.address]??item.weight} onChange={event=>{setCurrentWeights(values=>({...values,[item.address]:event.target.value}));setSimulated(false);}}/><small>%</small></div></label>)}<label className={styles.currentRow}><span>Money left aside</span><div><input type="number" min="0" max="100" step="0.5" value={currentCashWeight??cashReserve} onChange={event=>{setCurrentCashWeight(event.target.value);setSimulated(false);}}/><small>%</small></div></label>
+     {selected.map(item=><label className={styles.currentRow} key={item.address}><span>{item.symbol}</span><div><input type="number" min="0" max="100" step="0.5" value={currentWeights[item.address]??(hasImportedCurrentPortfolio?0:item.weight)} onChange={event=>{setCurrentWeights(values=>({...values,[item.address]:event.target.value}));setSimulated(false);}}/><small>%</small></div></label>)}<label className={styles.currentRow}><span>Money left aside</span><div><input type="number" min="0" max="100" step="0.5" value={currentCashWeight??(hasImportedCurrentPortfolio?0:cashReserve)} onChange={event=>{setCurrentCashWeight(event.target.value);setSimulated(false);}}/><small>%</small></div></label>
      <div className={styles.currentHead}><b>Other current holdings</b><small>Include assets you plan to remove from this basket.</small></div>
      {assets.filter(asset=>!selectedIds.has(String(asset.address).toLowerCase())&&Object.prototype.hasOwnProperty.call(currentWeights,asset.address)).map(asset=><div className={styles.currentRow} key={asset.address}><span>{asset.symbol} · outside basket</span><div><input aria-label={asset.symbol+" current weight outside basket"} type="number" min="0" max="100" step="0.5" value={currentWeights[asset.address]} onChange={event=>{setCurrentWeights(values=>({...values,[asset.address]:event.target.value}));setSimulated(false);}}/><small>%</small><button type="button" aria-label={"Remove "+asset.symbol+" from current holdings"} onClick={()=>{setCurrentWeights(values=>{const next={...values};delete next[asset.address];return next;});setSimulated(false);}}>×</button></div></div>)}
      <div className={styles.currentHead}><select aria-label="Choose another current holding" value={otherCurrentAddress} onChange={event=>setOtherCurrentAddress(event.target.value)}><option value="">Choose a holding to include…</option>{assets.filter(asset=>!selectedIds.has(String(asset.address).toLowerCase())&&!Object.prototype.hasOwnProperty.call(currentWeights,asset.address)).map(asset=><option key={asset.address} value={asset.address}>{asset.name||asset.symbol} ({asset.symbol})</option>)}</select><button type="button" onClick={addOtherCurrentHolding} disabled={!otherCurrentAddress}>Add holding</button></div>
