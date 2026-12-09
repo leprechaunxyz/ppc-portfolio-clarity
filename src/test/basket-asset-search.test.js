@@ -17,7 +17,7 @@ test("filters company names and tickers case-insensitively",()=>{
  assert.deepEqual(filterBasketAssets(assets,"aApL").map(x=>x.name),["Apple Inc."]);
 });
 test("trims the search query and preserves registry order",()=>{
- assert.deepEqual(filterBasketAssets(assets,"  a  ").map(x=>x.symbol),["AAPL","AMZN"]);
+ assert.deepEqual(filterBasketAssets(assets,"  inc  ").map(x=>x.symbol),["AAPL","AMZN"]);
 });
 test("returns an empty list for no matches and handles malformed input",()=>{
  assert.deepEqual(filterBasketAssets(assets,"not a company"),[]);
