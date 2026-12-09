@@ -158,7 +158,7 @@ export default function WatchlistPage() {
     <>
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
-        <h1>Watchlist</h1>
+        <h1>Companies you follow</h1>
         <p>Find supported stock-linked tokens and save the companies you want to follow.</p>
       </section>
 
@@ -171,7 +171,7 @@ export default function WatchlistPage() {
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {query.trim() && <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Search results</h2><span>{loading ? "Loading registry…" : results.length + " matches"}</span></div>
+        <div className={styles.panelHead}><h2>Search results</h2><span>{loading ? "Loading company list…" : results.length + " matches"}</span></div>
         {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
@@ -183,7 +183,7 @@ export default function WatchlistPage() {
       </section>}
 
       <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Your Watchlist</h2><span>{saved.length} saved on this device</span></div>
+        <div className={styles.panelHead}><h2>Your followed companies</h2><span>{saved.length} saved on this device</span></div>
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => {
           const symbol = String(company.symbol || "").toUpperCase();
           const alertsEnabled = !!alertSubscriptions[symbol];
@@ -205,7 +205,7 @@ export default function WatchlistPage() {
             </div>
             <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
           </div>;
-        }) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}
+        }) : <p className={styles.empty}>You are not following any companies yet. Search above and select Add.</p>}
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
