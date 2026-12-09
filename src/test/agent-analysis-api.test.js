@@ -57,15 +57,16 @@ test("keeps AI disabled when the server-side worker configuration is absent",asy
   assert.equal(called,false);
 });
 
-test("propagates the worker's daily quota response without attempting a paid fallback",async()=>{
+test("passes through the deterministic fallback when Cloudflare Free AI quota is exhausted",async()=>{
   const handler=createAgentAnalysisHandler({
     env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
-    fetchImpl:async()=>new Response(JSON.stringify({status:"quota_exhausted",mode:"deterministic_fallback"}),{status:429}),
+    fetchImpl:async()=>new Response(JSON.stringify({status:"complete",mode:"deterministic",reason:"Cloudflare Workers Free daily Neuron allocation is exhausted; no paid fallback was attempted."}),{status:200}),
   });
   const res=responseRecorder();
   await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{title:"Filing"}]}),res);
-  assert.equal(res.statusCode,429);
-  assert.equal(res.body.status,"quota_exhausted");
+  assert.equal(res.statusCode,200);
+  assert.equal(res.body.mode,"deterministic");
+  assert.match(res.body.reason,/no paid fallback/);
 });
 
 test("rejects missing or unverified Base asset identity before contacting the data worker",async()=>{

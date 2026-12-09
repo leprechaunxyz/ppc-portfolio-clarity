@@ -1,7 +1,8 @@
 import { compareTokenRegistrySnapshots, indexMarketPairsByAddress, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
-import { analyzeEvidenceWithWorkersAI, buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
+import { buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
+import { runBoundedAgentInvestigation } from "../lib/agent-investigation-loop.js";
 import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
@@ -359,23 +360,6 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
  }
 }
 
-async function reserveAgentAiRequest(env){
- await env.DB.prepare("CREATE TABLE IF NOT EXISTS agent_ai_usage (usage_date TEXT PRIMARY KEY,request_count INTEGER NOT NULL DEFAULT 0)").run();
- const freeTier=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
- const configured=Number(freeTier?(env.PPC_AI_FREE_DAILY_LIMIT||1):(env.PPC_AI_DAILY_LIMIT||3));
- const hardLimit=freeTier?1:3;
- const limit=Math.min(hardLimit,Math.max(1,Number.isFinite(configured)?Math.floor(configured):hardLimit));
- const configuredMonthly=Number(freeTier?(env.PPC_AI_FREE_MONTHLY_LIMIT||30):(env.PPC_AI_MONTHLY_LIMIT||90));
- const hardMonthlyLimit=freeTier?30:90;
- const monthlyLimit=Math.min(hardMonthlyLimit,Math.max(1,Number.isFinite(configuredMonthly)?Math.floor(configuredMonthly):hardMonthlyLimit));
- const day=new Date().toISOString().slice(0,10);
- const monthStart=day.slice(0,7)+"-01";
- const [year,month]=day.slice(0,7).split("-").map(Number);
- const nextMonth=new Date(Date.UTC(year,month,1)).toISOString().slice(0,10);
- // One atomic D1 statement enforces both the per-day and calendar-month request ceilings.
- const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) SELECT ?,1 WHERE (SELECT COALESCE(SUM(request_count),0) FROM agent_ai_usage WHERE usage_date>=? AND usage_date<?)<? ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? AND (SELECT COALESCE(SUM(request_count),0) FROM agent_ai_usage WHERE usage_date>=? AND usage_date<?)<? RETURNING request_count").bind(day,monthStart,nextMonth,monthlyLimit,limit,monthStart,nextMonth,monthlyLimit).first();
- return Boolean(row);
-}
 
 
 export default {
@@ -411,15 +395,66 @@ export default {
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
     const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
-    const paidSpendApproved=env.PPC_AI_SPEND_APPROVED==="true";
-    const aiEnabled=env.PPC_AI_ENABLED==="true"&&(freeTierConfirmed||paidSpendApproved)&&env.AI&&typeof env.AI.run==="function";
-    const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
-    const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
-    const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
-    const transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
-    let b20PolicyRun={evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
-    if(toolRun.tools.registry==="success"){
-     if(env.BASE_RPC_URL){
+    const featureEnabled=env.PPC_AI_ENABLED==="true";
+    const bindingAvailable=Boolean(env.AI&&typeof env.AI.run==="function");
+    const aiGateBlockers=[...(!featureEnabled?["PPC_AI_ENABLED flag"]:[]),...(!freeTierConfirmed?["PPC_AI_FREE_TIER_CONFIRMED flag"]:[]),...(!bindingAvailable?["Workers AI binding"]:[])];
+    const aiGate={
+     status:aiGateBlockers.length?"blocked":"ready",
+     featureEnabled,
+     freeTierConfirmed,
+     bindingAvailable,
+     blockers:aiGateBlockers,
+     message:aiGateBlockers.length?"Workers AI is blocked in this preview. Missing configuration: "+aiGateBlockers.join(", ")+".":"Workers AI is configured behind the free-tier-only request budget."
+    };
+    const aiEnabled=featureEnabled&&freeTierConfirmed&&bindingAvailable;
+    let toolRun=null,monitoringRun=null,transferMonitoringRun=null,b20PolicyRun=null;
+    let verifiedPortfolio={positions:[]};
+    let enrichedEvidence=allowedEvidence.slice(0,12);
+    let readOnlyTools={registry:"not_run",market:"not_run",monitoring:"not_run",transferMonitoring:"not_run",b20Policy:"not_run"};
+    if(!aiEnabled||allowedEvidence.length===0){
+     toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
+     verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
+     monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
+     transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
+     b20PolicyRun={evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
+     if(toolRun.tools.registry==="success"){
+      if(env.BASE_RPC_URL){
+       let chainCheck;
+       const provider={call:async({to,data})=>{
+        if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
+         if(Number(BigInt(value))!==8453)throw new Error("Configured RPC is not Base");
+        });
+        await chainCheck;
+        return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
+       }};
+       b20PolicyRun=await collectAgentB20PolicyEvidence({asset,provider});
+      }else{
+       b20PolicyRun=await collectAgentB20PolicyEvidence({asset});
+      }
+     }
+     const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
+     enrichedEvidence=[...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),...toolEvidence].slice(0,12);
+     readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
+     const analysis=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     if(!analysis)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
+     return json({
+      status:"complete",mode:"deterministic",analysis,
+      reason:"AI inference is disabled; deterministic evidence synthesis was used.",
+      evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
+      readOnlyTools,aiGate,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
+     });
+    }
+    // Workers Free enforces the hard 10,000-Neuron daily ceiling; over-limit inference fails closed at the platform. No D1 usage ledger or paid fallback is used.
+    let registryMarketPromise=null,monitoringPromise=null,transferPromise=null,policyPromise=null;
+    const getRegistryMarket=()=>registryMarketPromise||(registryMarketPromise=collectAgentReadOnlyEvidence({asset,portfolio}));
+    const getMonitoring=()=>monitoringPromise||(monitoringPromise=collectAgentMonitoringEvidence({db:env.DB,asset}));
+    const getTransfer=()=>transferPromise||(transferPromise=collectAgentTransferMonitoringEvidence({db:env.DB,asset}));
+    const getPolicy=async()=>{
+     if(!policyPromise)policyPromise=(async()=>{
+      const registry=await getRegistryMarket();
+      verifiedPortfolio.positions=registry.verifiedPortfolio||[];
+      if(registry.tools.registry!=="success")return {evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
+      if(!env.BASE_RPC_URL)return collectAgentB20PolicyEvidence({asset});
       let chainCheck;
       const provider={call:async({to,data})=>{
        if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
@@ -428,34 +463,81 @@ export default {
        await chainCheck;
        return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
       }};
-      b20PolicyRun=await collectAgentB20PolicyEvidence({asset,provider});
-     }else{
-      b20PolicyRun=await collectAgentB20PolicyEvidence({asset});
+      return collectAgentB20PolicyEvidence({asset,provider});
+     })();
+     return policyPromise;
+    };
+    const investigation=await runBoundedAgentInvestigation({
+     ai:env.AI,
+     model:"@cf/zai-org/glm-4.7-flash",
+     asset,
+     initialEvidence:allowedEvidence,
+     portfolio:verifiedPortfolio,
+     maxSteps:3,
+     tools:{
+      inspect_registry:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
+      inspect_market:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
+      inspect_issuer_monitor:async()=>{const result=await getMonitoring();return {status:result.status,evidence:result.evidence};},
+      inspect_transfer_monitor:async()=>{const result=await getTransfer();return {status:result.status,evidence:result.evidence};},
+      inspect_token_policy:async()=>{const result=await getPolicy();return {status:result.status,evidence:result.evidence};}
      }
-    }
-    const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
-    const enrichedEvidence=[
-     ...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),
-     ...toolEvidence
-    ].slice(0,12);
-    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
-    if(!aiEnabled){
-     const analysis=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
-     if(!analysis)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
+    });
+    if(investigation.status!=="complete"){
+     [toolRun,monitoringRun,transferMonitoringRun,b20PolicyRun]=await Promise.all([getRegistryMarket(),getMonitoring(),getTransfer(),getPolicy()]);
+     verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
+     const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
+     enrichedEvidence=[...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),...toolEvidence].slice(0,12);
+     readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
+     const fallback=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     const freeQuotaExhausted=/3036|daily free allocation|neuron.*limit|quota/i.test(String(investigation.reason||""));
      return json({
-      status:"complete",mode:"deterministic",analysis,
-      reason:"AI inference is disabled; deterministic evidence synthesis was used.",
+      status:fallback?"complete":"insufficient_evidence",mode:"deterministic",analysis:fallback,
+      aiRuntimeStatus:freeQuotaExhausted?"free_quota_exhausted":"fallback",
+      reason:freeQuotaExhausted?"Workers Free AI daily allocation is exhausted. No paid fallback was attempted; deterministic source synthesis is shown.":"The bounded AI investigation did not produce a validated evidence-backed assessment; deterministic source synthesis is shown.",
       evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
+      investigation:{status:investigation.status,mode:investigation.mode,steps:investigation.steps,reason:investigation.reason},
       readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
-     });
+     },fallback?200:503);
     }
-    if(!enrichedEvidence.length){
-     return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
-    }
-    const allowed=await reserveAgentAiRequest(env);
-    if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
-    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt});
+    readOnlyTools={registry:"not_requested",market:"not_requested",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"};
+    for(const step of investigation.steps){if(step.tool==="inspect_registry")readOnlyTools.registry=step.status;if(step.tool==="inspect_market")readOnlyTools.market=step.status;if(step.tool==="inspect_issuer_monitor")readOnlyTools.monitoring=step.status;if(step.tool==="inspect_transfer_monitor")readOnlyTools.transferMonitoring=step.status;if(step.tool==="inspect_token_policy")readOnlyTools.b20Policy=step.status;}
+    const structuredBase=buildDeterministicAgentAnalysis({asset,evidence:investigation.evidence,portfolio:verifiedPortfolio});
+    const recommendationLabels={monitor:"Keep monitoring for a material change",investigate:"Investigate the original sources further",human_review:"Request a human review before acting"};
+    const nextStep=investigation.analysis.nextStep;
+    const uncertainties=investigation.analysis.uncertainties;
+    const supportingEvidenceIds=[...new Set(investigation.analysis.findings.flatMap(item=>item.evidenceIds))];
+    const analysis={
+     ...(structuredBase||{}),
+     summary:investigation.analysis.summary,
+     whatChanged:investigation.analysis.findings.map(item=>item.claim).join(" "),
+     whyItMatters:investigation.analysis.whyItMatters||investigation.analysis.recommendationRationale||"Review the cited evidence and uncertainty before deciding what to do.",
+     affectedPositions:investigation.analysis.affectedPositions.length?investigation.analysis.affectedPositions:(structuredBase?.affectedPositions||[]),
+     supportingEvidenceIds,
+     contraryEvidenceIds:investigation.analysis.contraryEvidenceIds,
+     uncertainties,
+     invalidationConditions:investigation.analysis.invalidationConditions,
+     nextStep,
+     recommendation:{
+      ...(structuredBase?.recommendation||{}),
+      action:nextStep,
+      label:recommendationLabels[nextStep],
+      rationale:investigation.analysis.recommendationRationale||investigation.analysis.whyItMatters||"Review the cited evidence before deciding.",
+      risks:uncertainties,
+      requiresUserReview:true,
+      executionAllowed:false
+     },
+     caveat:"AI-generated summary of the supplied sources. It may be wrong; open the original documents to check it. This is not a price prediction or a buy/sell instruction. No trade is authorized or executed."
+    };
+    return json({
+     status:"complete",
+     mode:"workers_ai_agent",
+     model:"@cf/zai-org/glm-4.7-flash",
+     analysis,
+     evidence:investigation.evidence,
+     evidenceCount:investigation.evidence.length,
+     investigation:{status:"complete",mode:investigation.mode,steps:investigation.steps,executionAllowed:false},
+     readOnlyTools,toolsRetrievedAt:toolRun?.retrievedAt||null,monitoringRetrievedAt:monitoringRun?.retrievedAt||null,transferMonitoringRetrievedAt:transferMonitoringRun?.retrievedAt||null,b20PolicyRetrievedAt:b20PolicyRun?.retrievedAt||null
+    });
    }
 
 

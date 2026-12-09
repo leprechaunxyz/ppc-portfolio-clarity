@@ -123,7 +123,11 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     }).then(payload=>{
       if(controller.signal.aborted)return;
       setAgentAnalysis(payload);
-      if(payload.status==="complete")setAgentAnalysisStatus(payload.mode==="deterministic"?"Source-based summary ready. Check the original sources below.":"AI-generated summary ready. Check the original sources below.");
+      if(payload.status==="complete"){
+        const gateNote=payload.mode==="deterministic"&&payload.aiGate&&payload.aiGate.status!=="ready"?" "+payload.aiGate.message+" No paid fallback is available.":"";
+        const quotaNote=payload.aiRuntimeStatus==="free_quota_exhausted"?" Workers Free AI daily allowance reached; no paid fallback was attempted.":"";
+        setAgentAnalysisStatus(payload.mode==="deterministic"?"Source-based summary ready. Check the original sources below."+gateNote+quotaNote:payload.mode==="workers_ai_agent"?"PPC agent completed a bounded, read-only investigation. Review its tool trace and sources below.":"AI-generated summary ready. Check the original sources below.");
+      }
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview has reached its daily AI limit. The source-based summary is still available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough information for an AI summary.");
       else if(payload.status==="unavailable"&&payload.readOnlyTools){const hasToolEvidence=payload.evidence?.some(item=>["TREG1","TDEX1","TMON1","TMON2","TMON3"].includes(item.id));setAgentAnalysisStatus(hasToolEvidence?"PPC found company, price and automatic-check information. AI summaries are turned off.":"AI summaries are turned off. Information check status · supported tokens: "+payload.readOnlyTools.registry+" · trading-pool prices: "+payload.readOnlyTools.market+" · company updates: "+(payload.readOnlyTools.monitoring||"not run")+" · wallet activity: "+(payload.readOnlyTools.transferMonitoring||"not run")+".");}
@@ -476,8 +480,15 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"3px 0"}}>{source.excerpt||"Source record retrieved."}</p>
           </div>)}
         </article>}
+        {agentAnalysis?.investigation?.steps?.length>0&&<article aria-label="Agent investigation activity" style={{border:"1px solid var(--line2)",borderRadius:7,padding:12,margin:"10px 0 14px",background:"var(--surface)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>PPC AGENT · INVESTIGATION TRACE</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.investigation.mode==="workers_ai_agent"?"Model-directed · read-only":"Fallback investigation"}</span></div>
+          <p style={{fontSize:9,color:"var(--muted)",lineHeight:1.5,margin:"5px 0 8px"}}>The model selected from approved evidence checks. Every step is read-only; no wallet, transaction or signing action is available.</p>
+          <ol style={{fontSize:10,color:"var(--muted)",lineHeight:1.6,margin:"0 0 0 17px",padding:0}}>
+            {agentAnalysis.investigation.steps.map((step,index)=><li key={step.tool||"step"+index} style={{padding:"3px 0"}}><b style={{color:"var(--text)"}}>{String(step.tool||"Agent decision").replace(/_/g," ")}</b> · {step.status}{step.reason?" · "+step.reason:""}{step.evidenceIds?.length?" · evidence "+step.evidenceIds.join(", "):""}</li>)}
+          </ol>
+        </article>}
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"SUMMARY FROM AVAILABLE SOURCES":"SUMMARY WRITTEN BY AI"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"SUMMARY FROM AVAILABLE SOURCES":agentAnalysis.mode==="workers_ai_agent"?"AI AGENT · INVESTIGATION RESULT":"SUMMARY WRITTEN BY AI"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
           {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Information checks · supported token list: {agentAnalysis.readOnlyTools.registry||"not run"} · Base trading-pool prices: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
           {agentAnalysis.analysis.evidenceAssessment&&<section aria-label="Sources found" style={{borderTop:"1px solid var(--line)",paddingTop:9,marginTop:8}}>
             <b style={{fontSize:10}}>Sources found</b>

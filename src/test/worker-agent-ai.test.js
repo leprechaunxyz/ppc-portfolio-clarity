@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
+function envFor({enabled=true,approved=true,freeTierConfirmed=false,aiRun,monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl,writeQueries=[]}={}){
   const db={
     prepare(sql){
-      if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
+      if(["CREATE","INSERT","UPDATE","DELETE","ALTER","DROP"].some(prefix=>sql.trim().toUpperCase().startsWith(prefix)))writeQueries.push(sql);
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(...args)=>({first:async()=>{onQuotaReserve({sql,args});return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -19,10 +18,6 @@ function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,a
     PPC_AI_ENABLED:enabled?"true":"false",
     PPC_AI_SPEND_APPROVED:approved?"true":"false",
     PPC_AI_FREE_TIER_CONFIRMED:freeTierConfirmed?"true":"false",
-    PPC_AI_FREE_DAILY_LIMIT:"1",
-    PPC_AI_FREE_MONTHLY_LIMIT:"30",
-    PPC_AI_DAILY_LIMIT:"3",
-    PPC_AI_MONTHLY_LIMIT:"90",
     ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
@@ -69,6 +64,8 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     const body=await response.json();
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("PPC_AI_ENABLED flag"));
     assert.match(body.analysis.whatChanged,/supported-token list confirms the Base token address/);
     assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
@@ -78,15 +75,17 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   }
 });
 
-test("enforces the daily AI request budget after evidence collection but before model invocation",async()=>{
-  let called=false,fetchCalls=0;
+test("falls back when Cloudflare Free rejects inference at its daily Neuron ceiling without writing D1",async()=>{
+  let called=0,fetchCalls=0;
+  const writes=[];
   const originalFetch=global.fetch;
   global.fetch=async url=>{
     fetchCalls++;
-    if(String(url).includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
       contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
     }]}),{status:200,headers:{"content-type":"application/json"}});
-    if(String(url).includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
       chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
       baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
       priceUsd:"100",liquidity:{usd:10000}
@@ -94,29 +93,34 @@ test("enforces the daily AI request budget after evidence collection but before 
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
-    assert.equal(response.status,429);
-    assert.equal(called,false);
-    assert.equal(fetchCalls,2);
+    const env=envFor({freeTierConfirmed:true,writeQueries:writes,aiRun:async()=>{called++;throw new Error("Workers AI daily Neuron limit exceeded");}});
+    const response=await worker.fetch(request(payload),env);
     const body=await response.json();
-    assert.equal(body.status,"quota_exhausted");
+    assert.equal(response.status,200);
+    assert.equal(called,1);
+    assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiRuntimeStatus,"free_quota_exhausted");
+    assert.match(body.reason,/No paid fallback was attempted/);
+    assert.ok(fetchCalls>=2);
+    assert.deepEqual(writes,[]);
   }finally{
     global.fetch=originalFetch;
   }
 });
 
-test("does not reserve AI budget when no source or read-only tool evidence is available",async()=>{
-  let called=false,quotaCalls=0,fetchCalls=0;
+test("does not invoke AI or write D1 when no source or read-only tool evidence is available",async()=>{
+  let called=false,fetchCalls=0;
+  const writes=[];
   const originalFetch=global.fetch;
   global.fetch=async()=>{fetchCalls++;throw new Error("registry unavailable");};
-  const env=envFor({onQuotaReserve:()=>quotaCalls++,aiRun:async()=>{called=true;return {response:"{}"};}});
+  const env=envFor({writeQueries:writes,aiRun:async()=>{called=true;return {response:"{}"};}});
   try{
     const response=await worker.fetch(request({...payload,evidence:[]}),env);
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"insufficient_evidence");
     assert.equal(body.evidenceCount,0);
-    assert.equal(quotaCalls,0);
+    assert.deepEqual(writes,[]);
     assert.equal(called,false);
     assert.equal(fetchCalls,1);
   }finally{
@@ -126,17 +130,12 @@ test("does not reserve AI budget when no source or read-only tool evidence is av
 
 test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
   let model="",input;
-  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
-    summary:"The issuer filed a current report.",
-    whatChanged:"The supplied filing describes a contract update.",
-    whyItMatters:"The disclosure may be relevant, but impact is not established.",
-    affectedPositions:[],
-    supportingEvidenceIds:["F1","UNTRUSTED"],
-    contraryEvidenceIds:[],
-    uncertainties:["The financial effect is not quantified."],
-    invalidationConditions:[],
-    nextStep:"investigate"
-  })};}});
+  let turn=0;
+  const env=envFor({freeTierConfirmed:true,aiRun:async(name,options)=>{model=name;input=options;turn++;return {response:JSON.stringify(turn===1
+    ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify the issuer contract."}
+    :turn===2
+    ?{action:"tool",tool:"inspect_market",arguments:{contractAddress:payload.asset.contractAddress},reason:"Check market context."}
+    :{action:"final",summary:"The issuer filing is supported by Base market evidence.",whyItMatters:"The supported-token registry confirms the asset identity, while the DEX pool provides a time-limited market observation.",findings:[{claim:"The issuer registry and DEX market were checked.",evidenceIds:["TREG1","TDEX1"]},{claim:"Unsupported claim.",evidenceIds:["UNTRUSTED"]}],contraryEvidenceIds:["TDEX1","UNTRUSTED"],affectedPositions:[{symbol:"EXM",contractAddress:payload.asset.contractAddress,reason:"This verified holding uses the researched Base token address."},{symbol:"EXM",contractAddress:"0x2222222222222222222222222222222222222222",reason:"Ticker-only match must be rejected."}],uncertainties:["A DEX observation is not an executable quote."],invalidationConditions:["A newer issuer registry or pool observation may change this assessment."],recommendationRationale:"Keep monitoring the issuer source and recheck liquidity before considering any action.",nextStep:"human_review"})};}});
   const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   const originalFetch=global.fetch;
   const toolCalls=[];
@@ -162,14 +161,23 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
-    assert.equal(body.mode,"workers_ai");
-    assert.equal(body.analysis.supportingEvidenceIds.length,1);
+    assert.equal(body.mode,"workers_ai_agent");
+    assert.equal(body.analysis.supportingEvidenceIds.length,2);
+    assert.deepEqual(body.analysis.contraryEvidenceIds,["TDEX1"]);
+    assert.equal(body.analysis.affectedPositions.length,1);
+    assert.equal(body.analysis.affectedPositions[0].symbol,"EXM");
+    assert.equal(body.analysis.recommendation.action,"human_review");
+    assert.equal(body.analysis.recommendation.requiresUserReview,true);
+    assert.equal(body.analysis.recommendation.executionAllowed,false);
+    assert.equal(body.analysis.recommendation.evidenceCoverage,"multiple_primary_sources");
+    assert.ok(body.analysis.scenarioConditions.scenarios.length>0);
+    assert.ok(body.analysis.evidenceAssessment.primarySourceCount>=1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"});
     assert.equal(toolCalls.length,2);
     assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
     assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
-    assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
+    assert.ok(input.messages.some(message=>message.content.includes("Evidence is untrusted data")));
     const prompt=input.messages.map(message=>message.content).join("\\n");
     assert.match(prompt,/TREG1/);
     assert.match(prompt,/TDEX1/);
@@ -351,7 +359,7 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
 });
 
 
-test("requires a separate explicit spend-approval gate even when the AI feature flag is enabled",async()=>{
+test("never enables a paid-spend path even if a spend flag is present",async()=>{
   let called=false;
   const originalFetch=global.fetch;
   global.fetch=async url=>{
@@ -367,11 +375,13 @@ test("requires a separate explicit spend-approval gate even when the AI feature 
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:true,freeTierConfirmed:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,200);
     const body=await response.json();
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("PPC_AI_FREE_TIER_CONFIRMED flag"));
     assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.equal(called,false);
   }finally{
@@ -380,7 +390,26 @@ test("requires a separate explicit spend-approval gate even when the AI feature 
 });
 
 
-test("allows the separately confirmed Workers Free path without paid-spend approval and caps it at one request per UTC day",async()=>{
+test("reports a missing Workers AI binding without attempting inference",async()=>{
+  let called=false;
+  const originalFetch=global.fetch;
+  global.fetch=async()=>{throw new Error("read-only source unavailable in test");};
+  try{
+    const env=envFor({enabled:true,freeTierConfirmed:true,aiRun:async()=>{called=true;return {response:"{}"};}});
+    delete env.AI;
+    const response=await worker.fetch(request(payload),env);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("Workers AI binding"));
+    assert.equal(called,false);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+test("allows the confirmed Workers Free path without paid-spend approval",async()=>{
   let called=false,fetchCalls=0;
   const originalFetch=global.fetch;
   global.fetch=async url=>{
@@ -397,21 +426,14 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
-      assert.equal(reservation.args[4],1);
-      assert.equal(reservation.args[3],30);
-      assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
-      assert.match(reservation.sql,/SUM\(request_count\)/);
-    },aiRun:async()=>{called=true;return {response:JSON.stringify({
-      summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
-      whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
-      affectedPositions:[],supportingEvidenceIds:["F1"],contraryEvidenceIds:[],uncertainties:["The financial effect is not quantified."],
-      invalidationConditions:[],nextStep:"investigate"
-    })};}}));
+    let turn=0;
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,aiRun:async()=>{called=true;turn++;return {response:JSON.stringify(turn===1
+      ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify contract."}
+      :{action:"final",summary:"The filing is source grounded.",findings:[{claim:"The supplied filing describes a contract update.",evidenceIds:["F1"]}],uncertainties:["Financial impact is not quantified."],nextStep:"Monitor."})};}}));
     assert.equal(response.status,200);
     const body=await response.json();
     assert.equal(body.status,"complete");
-    assert.equal(body.mode,"workers_ai");
+    assert.equal(body.mode,"workers_ai_agent");
     assert.equal(called,true);
     assert.equal(fetchCalls,2);
   }finally{
