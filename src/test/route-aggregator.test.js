@@ -121,7 +121,7 @@ test("net output subtracts gas only with fresh reference pricing and verified fe
   const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"0.01",assetNavUpdatedAt:new Date().toISOString(),assetDecimals:18,outputDecimals:18});
   assert.equal(result.netOutputComparable,true);
   assert.equal(BigInt(result.netOutputAmount)<BigInt(quote.buyAmount),true);
-  assert.equal(result.priceReference,"Coinbase issuer NAV × token multiplier");
+  assert.equal(result.priceReference,"Company reference price × share amount");
   const stale=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"0.01",assetNavUpdatedAt:"2020-01-01T00:00:00.000Z",assetDecimals:18,outputDecimals:18});
   assert.equal(stale.netOutputComparable,false);
   assert.match(stale.netOutputReason,/older than 24 hours/);
@@ -131,7 +131,7 @@ test("does not rank tokenized-stock net output when issuer multiplier is missing
   const quote={providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08",routeEconomics:normalizeRouteEconomics({providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08"})};
   const result=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:null,assetNavUpdatedAt:new Date().toISOString(),outputDecimals:18});
   assert.equal(result.netOutputComparable,false);
-  assert.match(result.netOutputReason,/NAV reference is missing/);
+  assert.match(result.netOutputReason,/company reference price is missing/);
 });
 
 test("unknown provider fee denomination blocks net-output comparison",()=>{
@@ -216,13 +216,13 @@ test("firm quote binding pins provider, Base request, wallet, and verified Allow
 test("trade route comparison discloses unavailable cross-provider price impact instead of inferring it from issuer NAV", () => {
   const source = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
   assert.match(source, /Some providers do not share enough information to compare how much the price could move during a trade/);
-  assert.match(source, /does not infer one from issuer NAV or gross quote output/);
+  assert.match(source, /PPC will not guess/);
 });
 
 test("trade route valuation identifies issuer NAV as a reference, not a DEX market price",()=>{
   const economics=readFileSync(new URL("../lib/route-aggregator.js",import.meta.url),"utf8");
   const ui=readFileSync(new URL("../app/trade/page.js",import.meta.url),"utf8");
-  assert.match(economics,/issuer NAV × multiplier is a valuation reference, not a DEX market price/);
+  assert.match(economics,/the company reference price multiplied by the share amount is only a comparison value/);
   assert.match(ui,/quote\.valuationDisclosure&&<p/);
   assert.doesNotMatch(ui,/priceReference\?\.includes\("Coinbase"\)/);
 });
@@ -230,13 +230,13 @@ test("trade route valuation identifies issuer NAV as a reference, not a DEX mark
 
 test("route comparison basis explicitly limits partial provider coverage to successful responses",()=>{
   const partialNet=buildRouteComparisonBasis({netComparable:true,coverageComplete:false});
-  assert.match(partialNet,/reference-adjusted estimated output/);
-  assert.match(partialNet,/successful provider responses only/);
+  assert.match(partialNet,/estimated amount after the Base network fee/);
+  assert.match(partialNet,/only providers that returned a price/);
   assert.match(partialNet,/not a guarantee of execution price/);
   const completeNet=buildRouteComparisonBasis({netComparable:true,coverageComplete:true});
   assert.doesNotMatch(completeNet,/providers were unavailable/);
   const partialGross=buildRouteComparisonBasis({netComparable:false,coverageComplete:false});
-  assert.match(partialGross,/quoted output among successful provider responses/);
+  assert.match(partialGross,/estimated amount shown by providers that returned a price/);
   assert.match(partialGross,/comparison covers successful provider responses only/);
 });
 
