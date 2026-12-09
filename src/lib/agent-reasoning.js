@@ -119,6 +119,21 @@ function normalizeAnalysis(value, evidence, portfolio) {
   const ids = key => (Array.isArray(value?.[key]) ? value[key] : [])
     .map(item => cleanText(item, 40)).filter(id => allowedIds.has(id)).slice(0, 8);
   const nextStep = ["monitor", "investigate", "human_review"].includes(value?.nextStep) ? value.nextStep : "investigate";
+  const evidenceAssessment = buildEvidenceAssessment(evidence);
+  const nextStepLabels = {
+    monitor: "Keep monitoring for a material change",
+    investigate: "Investigate the original sources further",
+    human_review: "Request a human review before acting",
+  };
+  const recommendation = {
+    action: nextStep,
+    label: nextStepLabels[nextStep],
+    rationale: cleanText(value?.whyItMatters, 500) || "The available evidence does not yet support a more specific next step.",
+    risks: stringList(value?.uncertainties, 4),
+    evidenceCoverage: evidenceAssessment.primarySourceCount >= 2 ? "multiple_primary_sources" : evidenceAssessment.primarySourceCount === 1 ? "one_primary_source" : "no_primary_source",
+    requiresUserReview: true,
+    executionAllowed: false,
+  };
   return {
     summary: cleanText(value?.summary, 700),
     whatChanged: cleanText(value?.whatChanged, 900),
@@ -137,7 +152,8 @@ function normalizeAnalysis(value, evidence, portfolio) {
     uncertainties: stringList(value?.uncertainties, 6),
     invalidationConditions: stringList(value?.invalidationConditions, 6),
     nextStep,
-    evidenceAssessment: buildEvidenceAssessment(evidence),
+    recommendation,
+    evidenceAssessment,
     scenarioConditions: buildScenarioConditions(evidence),
     caveat: "AI-generated summary of the supplied sources. It may be wrong; open the original documents to check it. It is not a price prediction or a trade recommendation.",
   };
