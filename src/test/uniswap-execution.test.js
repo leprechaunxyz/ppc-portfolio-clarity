@@ -220,3 +220,14 @@ test("rejects Classic quotes that redirect output away from the connected swappe
     swapper:WALLET, tokenIn:TOKEN_IN, tokenOut:TOKEN_OUT, amount:AMOUNT,
   }), /exact Base wallet, token pair and input amount/);
 });
+
+
+test("rejects Permit2 amounts outside the uint160 allowance range", () => {
+  const payload = classicPayload();
+  const amount = (1n << 160n).toString();
+  payload.quote.input.amount = amount;
+  payload.permitData.values.details.amount = amount;
+  assert.throws(() => normalizeUniswapClassicQuote(payload, {
+    swapper:WALLET, tokenIn:TOKEN_IN, tokenOut:TOKEN_OUT, amount,
+  }), /Permit2 data/);
+});
