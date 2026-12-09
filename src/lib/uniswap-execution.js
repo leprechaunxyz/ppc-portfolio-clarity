@@ -110,7 +110,6 @@ export function normalizeUniswapClassicQuote(payload, request) {
         Number(permit.domain.chainId) !== BASE_CHAIN_ID ||
         String(permit.values.details?.token || "").toLowerCase() !== sellToken ||
         String(permit.values.details?.amount || "") !== sellAmount ||
-        String(permit.values.spender || "").toLowerCase() !== String(permit.values.spender || "").toLowerCase() ||
         !ADDRESS.test(String(permit.values.spender || ""))) {
       throw new Error("Uniswap returned Permit2 data that does not match the requested Base token and exact amount.");
     }
