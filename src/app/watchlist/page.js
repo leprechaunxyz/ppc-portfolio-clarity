@@ -159,13 +159,13 @@ export default function WatchlistPage() {
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
         <h1>Watchlist</h1>
-        <p>Search the supported Base asset registry and keep the companies you want to follow in one place.</p>
+        <p>Find supported stock-linked tokens and save the companies you want to follow.</p>
       </section>
 
       <section className={styles.searchPanel}>
         <label htmlFor="company-search">Find a supported company</label>
         <input id="company-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company name or ticker…" autoComplete="off" />
-        <small>Verified Base Mainnet registry · No wallet connection required</small>
+        <small>Supported tokens on Base · No wallet connection needed</small>
       </section>
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
@@ -175,7 +175,7 @@ export default function WatchlistPage() {
         {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
-            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified Base Mainnet contract</small></div>
+            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified token on Base</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
         }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
@@ -190,7 +190,7 @@ export default function WatchlistPage() {
           return <div className={styles.row} key={company.address}>
             <div className={styles.assetDetails}>
               <AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon || registry.find(token => token.address === company.address)?.icon} size={34}/>
-              <small>Base Mainnet verified</small>
+              <small>Verified on Base</small>
               <label className={styles.alertToggle}>
                 <input
                   type="checkbox"
@@ -209,7 +209,7 @@ export default function WatchlistPage() {
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
-      <footer className={styles.footer}>PPC · Tokenized-equity discovery and trading watchlist on Base</footer>
+      <footer className={styles.footer}>PPC · Find and follow stock-linked tokens on Base</footer>
     </>
   );
 }
