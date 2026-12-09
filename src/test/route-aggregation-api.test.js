@@ -20,11 +20,11 @@ test("firm quote and wallet execution remain pinned to the 0x adapter until othe
   assert.match(api,/normalizeZeroExFirmQuote/);
   assert.match(ui,/quote\?\.quote\?\.providerId === "0x"/);
   assert.match(ui,/quote\.quote\.providerId==="0x"&&quote\.quote\.approvalRequired/);
-  assert.match(ui,/Indicative comparison only/);
+  assert.match(ui,/Price estimate only/);
 });
 
 test("trade workspace discloses configured route sources and partial provider failures",()=>{
-  assert.match(ui,/Compare trade providers/);
+  assert.match(ui,/Compare available options/);
   assert.match(ui,/quote\.sourceCoverage\?\.providers/);
   assert.match(ui,/comparisonBasis/);
 });
