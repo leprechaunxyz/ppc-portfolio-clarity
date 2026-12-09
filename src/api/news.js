@@ -23,6 +23,10 @@ function normalizeNewsFailure(result) {
   return "network_error";
 }
 const DEFAULT_NEWS_STATE = { lastRequestAt: 0, queue: Promise.resolve(), cache: new Map() };
+export function buildResearchSourceLabel(provider) {
+  const normalized = String(provider || "").trim();
+  return normalized ? "SEC EDGAR + " + normalized : "SEC EDGAR";
+}
 export async function loadNewsDiscovery(companies, symbols, query, {
   fetchImpl = (...args) => fetch(...args),
   sleep = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds)),
@@ -173,7 +177,7 @@ export default async function handler(req, res) {
     const partial = Boolean(secError || newsFailures);
     if (partial) res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=120");
     return res.status(200).json({
-      items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
+      items, filings, fetchedAt: new Date().toISOString(), source: buildResearchSourceLabel(news.status === "fulfilled" ? news.value.provider : null),
       diagnostics: {
         symbolsRequested: symbols.length,
         companiesMatched: companies.length,
