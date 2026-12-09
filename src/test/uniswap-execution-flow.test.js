@@ -42,3 +42,10 @@ test("Uniswap execution remains a distinct Classic lifecycle and does not mix Un
   assert.match(execution, /permitAmount:"EXACT"/);
   assert.doesNotMatch(execution, /DUTCH_V2|DUTCH_V3|PRIORITY/);
 });
+
+test("Uniswap Permit2 approval is blocked when the issuer B20 transfer preflight fails", () => {
+  const trade = read("../app/trade/page.js");
+  const approvalFlow = trade.slice(trade.indexOf("async function submitUniswapApproval"), trade.indexOf("async function prepareUniswapSwap"));
+  assert.match(approvalFlow, /checkB20TransferPreflight/);
+  assert.match(approvalFlow, /if \(!transferPreflight\.allowed\)/);
+});
