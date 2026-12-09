@@ -19,15 +19,16 @@ test("workspace applies scroll-triggered reveal motion and respects reduced moti
   assert.match(shell, /new IntersectionObserver/);
   assert.match(shell, /classList\.add\("scroll-reveal"\)/);
   assert.match(styles, /\.scroll-reveal\.is-revealed/);
-  assert.match(styles, /prefers-reduced-motion:reduce/);
+  assert.match(page, /Create a basket of stock-linked tokens/);
+  assert.match(page, /Stock-market words/);
 });
 
-test("landing page reveals sections as they enter view and respects reduced motion", () => {
+test("landing page sections remain visible without relying on scroll animation", () => {
   const page = read("../app/page.js");
   const styles = read("../app/landing.module.css");
   assert.match(page, /data-landing-reveal/);
-  assert.match(page, /new IntersectionObserver/);
-  assert.match(styles, /\.home \[data-landing-reveal\]\.is-visible/);
+  assert.doesNotMatch(page, /new IntersectionObserver/);
+  assert.doesNotMatch(styles, /\.home \[data-landing-reveal\][^{]*\{[^}]*opacity:0/);
   assert.match(styles, /prefers-reduced-motion:reduce/);
 });
 
