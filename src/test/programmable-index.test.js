@@ -39,7 +39,7 @@ test("rejects an invalid rebalance drift threshold",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Bad threshold",driftThreshold:0,constituents:[{address:a,weight:100}]}),/drift threshold/);
 });
 test("includes positions omitted from the target basket as proposed sells",()=>{
- const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:70}],currentWeights:[{address:a,weight:70},{address:b,symbol:"BBB",name:"Legacy holding",weight:20},{address:"cash-reserve",weight:10}],targetCashReserve:10,driftThreshold:5});
+ const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:70}],currentWeights:[{address:a,weight:70},{address:b,symbol:"BBB",name:"Legacy holding",weight:20},{address:"cash-reserve",weight:10}],targetCashReserve:30,driftThreshold:5});
  assert.equal(result.outOfScope.length,1);
  assert.equal(result.outOfScope[0],b);
  assert.equal(result.trades.length,1);
@@ -50,6 +50,7 @@ test("includes positions omitted from the target basket as proposed sells",()=>{
  assert.equal(result.grossTurnoverUsd,2000);
  assert.equal(result.maxDrift,20);
  assert.equal(result.rebalanceRequired,true);
+ assert.equal(result.cashAdjustmentUsd,2000);
 });
 test("rejects duplicate, malformed or out-of-range current holdings even when their sum appears valid",()=>{
  assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:50},{address:a,weight:50}]}),/only appear once/);
