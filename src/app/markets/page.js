@@ -202,7 +202,7 @@ export default function MarketsPage() {
       <div className={styles.toolbar}>
         <div><h2>Market prices</h2><p>{updatedAt ? "Last updated " + new Date(updatedAt).toLocaleTimeString() : "Waiting for prices"} · Prices refresh every 60 seconds</p></div>
         <div className={styles.actions}>
-          <div className={styles.tabs} role="group" aria-label="Asset selection">
+          <div className={styles.tabs} role="group" aria-label="Choose which companies to show">
             <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Watchlist</button>
             <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => changeScope("all")}>All companies</button>
           </div>
@@ -229,8 +229,8 @@ export default function MarketsPage() {
         <table>
           <thead><tr>
             {[
-              ["name", "Asset"], ["priceUsd", "Market price"], ["priceChange24h", "24h change"],
-              ["liquidityUsd", "Liquidity"], ["volume24h", "24h volume"], ["dexId", "Observed venue"], ["freshness", "Data freshness"]
+              ["name", "Company / token"], ["priceUsd", "Recent price"], ["priceChange24h", "Change in 24h"],
+              ["liquidityUsd", "Money available to trade"], ["volume24h", "Trading in 24h"], ["dexId", "Trading pool"], ["freshness", "When checked"]
             ].map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
               <button type="button" className={styles.sortButton} onClick={() => changeSort(key)} title={sortLabel(key)}>
                 {label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : " ↕"}</span>
@@ -256,7 +256,7 @@ export default function MarketsPage() {
         </table>
       </div>}
       {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={page => updateView({ marketPage: page })}/>}
-      {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
+      {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No companies match “{searchTerm}”. Try another company name or stock code.</div>}
       <div className={styles.footnote}>Trading-pool prices are estimates, not guaranteed trade prices. Before a trade, PPC checks the available options and shows the price offer. You approve any transaction in your wallet; PPC never holds your funds.</div>
     </section>
     <footer className={styles.footer}>Price information: DexScreener · Supported token list: Coinbase · Base network. For information only, not investment advice.</footer>
