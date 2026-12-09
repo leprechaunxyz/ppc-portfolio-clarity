@@ -16,7 +16,7 @@ function buildHolding(token, rawBalance, nowMs = Date.now()) {
   const balance = Number(balanceExact);
   if (!Number.isFinite(balance)) throw new Error("Token balance exceeds supported numeric range");
   const multiplierText = String(token.multiplier ?? "1");
-  if (!/^(?:0|[1-9]\\d*)(?:\\.\\d{1,18})?$/.test(multiplierText) || Number(multiplierText) <= 0 || !Number.isFinite(Number(multiplierText))) {
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(multiplierText) || Number(multiplierText) <= 0 || !Number.isFinite(Number(multiplierText))) {
     throw new Error("Invalid token share multiplier");
   }
   const multiplierValue = Number(multiplierText);
