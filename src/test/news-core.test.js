@@ -86,7 +86,7 @@ test("GDELT discovery uses one combined English-language query for all matched i
   assert.equal(requested.searchParams.get("mode"),"ArtList");
   assert.equal(requested.searchParams.get("format"),"rss");
   assert.equal(requested.searchParams.get("timespan"),"30d");
-  assert.equal(requested.searchParams.get("maxrecords"),"75");
+  assert.equal(requested.searchParams.get("maxrecords"),"40");
   assert.equal(requested.searchParams.get("sort"),"DateDesc");
   const query=requested.searchParams.get("query");
   assert.ok(query.includes('"Apple Inc."'));
