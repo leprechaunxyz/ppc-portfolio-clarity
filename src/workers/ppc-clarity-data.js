@@ -362,8 +362,10 @@ async function monitorBaseTransfers(env,symbols,bySymbol,checkedAt,maxPages=5){
 
 async function reserveAgentAiRequest(env){
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS agent_ai_usage (usage_date TEXT PRIMARY KEY,request_count INTEGER NOT NULL DEFAULT 0)").run();
- const configured=Number(env.PPC_AI_DAILY_LIMIT||3);
- const limit=Math.min(3,Math.max(1,Number.isFinite(configured)?Math.floor(configured):3));
+ const freeTier=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
+ const configured=Number(freeTier?(env.PPC_AI_FREE_DAILY_LIMIT||1):(env.PPC_AI_DAILY_LIMIT||3));
+ const hardLimit=freeTier?1:3;
+ const limit=Math.min(hardLimit,Math.max(1,Number.isFinite(configured)?Math.floor(configured):hardLimit));
  const day=new Date().toISOString().slice(0,10);
  const row=await env.DB.prepare("INSERT INTO agent_ai_usage(usage_date,request_count) VALUES(?,1) ON CONFLICT(usage_date) DO UPDATE SET request_count=request_count+1 WHERE request_count<? RETURNING request_count").bind(day,limit).first();
  return Boolean(row);
@@ -402,7 +404,9 @@ export default {
      url:String(item?.url||"").slice(0,500),
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
-    const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.PPC_AI_SPEND_APPROVED==="true"&&env.AI&&typeof env.AI.run==="function";
+    const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
+    const paidSpendApproved=env.PPC_AI_SPEND_APPROVED==="true";
+    const aiEnabled=env.PPC_AI_ENABLED==="true"&&(freeTierConfirmed||paidSpendApproved)&&env.AI&&typeof env.AI.run==="function";
     const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
     const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
