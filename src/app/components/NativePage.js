@@ -54,7 +54,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
   const [sentimentWindowDays,setSentimentWindowDays]=useState(7);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
-  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,evidence:agentAnalysis?.evidence||[],windowDays:sentimentWindowDays}),[items,filings,agentAnalysis,sentimentWindowDays]);
+  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,agentEvidence:agentAnalysis?.evidence||[],windowDays:sentimentWindowDays}),[items,filings,agentAnalysis,sentimentWindowDays]);
   const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
