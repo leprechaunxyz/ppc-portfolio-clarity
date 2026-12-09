@@ -180,6 +180,7 @@ export default async function handler(req, res) {
         secFailures: secError ? 1 : 0,
         secError,
         newsProvider: "GDELT DOC 2.0",
+        newsLanguageScope: "English-language",
         newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
         newsAfterDate: news.status === "fulfilled" ? news.value.afterDate : null,
         newsSearchFailures: newsFailures,
@@ -189,7 +190,7 @@ export default async function handler(req, res) {
         newsDiscoveryAvailable: news.status === "fulfilled" && hasNewsDiscoveryCoverage(news.value),
       },
       newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
-      note: "GDELT Project article metadata is used for news discovery. Open original publisher links to verify claims; GDELT is an index, not an endorsement. Attribution: https://www.gdeltproject.org/.",
+      note: "English-language article metadata from the GDELT Project is used for news discovery. Open original publisher links to verify claims; GDELT is an index, not an endorsement. Attribution: https://www.gdeltproject.org/.",
       partial,
     });
   } catch (error) {
