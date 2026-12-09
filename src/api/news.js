@@ -12,7 +12,8 @@ async function loadSecFilings(companies) {
 }
 export function hasNewsDiscoveryCoverage(result) {
   const total = Array.isArray(result?.searchDiagnostics) ? result.searchDiagnostics.length : 0;
-  return total > 0 && Number(result?.failures || 0) < total;
+  const successful = result.searchDiagnostics.filter((item) => item?.status === "success").length;
+  return total > 0 && successful > 0;
 }
 function normalizeNewsFailure(result) {
   const message = String(result?.reason?.message || "");
