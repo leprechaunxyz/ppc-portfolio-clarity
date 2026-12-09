@@ -4,11 +4,11 @@ import { useState } from "react";
 import NativePage from "./NativePage";
 
 const TABS = [
-  { id: "research", label: "Research", title: "Research", eyebrow: "ISSUER & MARKET DISCOVERY", description: "Search any company, ticker or question across available publisher feeds and issuer records.", mode: "research" },
-  { id: "dossiers", label: "Dossiers", title: "Dossiers", eyebrow: "COMPANY INTELLIGENCE", description: "Build a focused view from independently searched issuer details, filings and source material.", mode: "dossiers" },
-  { id: "connections", label: "Connections", title: "Connections", eyebrow: "VERIFIED ASSET RELATIONSHIPS", description: "Inspect verified Base token contracts. Only source-backed relationships are displayed; no ownership graph is inferred.", mode: "connections" },
-  { id: "evidence", label: "Evidence", title: "Evidence", eyebrow: "SOURCE REGISTER", description: "Review publisher and primary-source records, then save a private assessment to a wallet-scoped account.", mode: "evidence" },
-  { id: "signals", label: "Signals", title: "Signals", eyebrow: "ISSUER & MARKET DEVELOPMENTS", description: "Search independently for issuer developments. Headlines are discovery leads, not verified conclusions.", mode: "signals" }
+  { id: "research", label: "Research", title: "Research", eyebrow: "SEARCH COMPANIES & STOCKS", description: "Search for a company, its stock code or a question. Review company announcements, official filings and news in one place.", mode: "research" },
+  { id: "dossiers", label: "Company reports", title: "Company reports", eyebrow: "COMPANY INFORMATION", description: "Bring together company details, official filings and news for a company you choose.", mode: "dossiers" },
+  { id: "connections", label: "Related tokens", title: "Related tokens", eyebrow: "VERIFIED TOKEN LINKS", description: "See supported tokens on Base and the records that identify them. PPC does not guess who owns what.", mode: "connections" },
+  { id: "evidence", label: "Sources", title: "Sources", eyebrow: "CHECK THE INFORMATION", description: "Open company filings and news stories, decide how reliable each source is, and save your private notes.", mode: "evidence" },
+  { id: "signals", label: "Updates", title: "Updates", eyebrow: "COMPANY & MARKET NEWS", description: "Find company and market updates. News headlines are leads to check, not confirmed facts.", mode: "signals" }
 ];
 
 export default function IntelligenceWorkspace({ initialTab = "research", initialSearchQuery = "" }) {
