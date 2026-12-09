@@ -8,6 +8,7 @@ const b="0x2222222222222222222222222222222222222222";
 test("validates a 100% weighted index with cash reserve",()=>{
  const result=validateProgrammableIndex({name:"Base Innovators",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]});
  assert.equal(result.totalWeight,100);
+ assert.equal(result.driftThreshold,5);
 });
 test("rejects duplicate contract addresses and invalid total weights",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Duplicate",constituents:[{address:a,weight:50},{address:a,weight:50}]}),/once/);
@@ -22,7 +23,19 @@ test("calculates buy and sell deltas against current portfolio weights",()=>{
  assert.equal(result.trades[0].side,"BUY"); assert.equal(result.trades[0].amountUsd,2000);
  assert.equal(result.trades[1].side,"SELL"); assert.equal(result.trades[1].amountUsd,-2000);
  assert.equal(result.grossTurnoverUsd,4000);
+ assert.equal(result.rebalanceRequired,true);
+ assert.equal(result.maxDrift,20);
 });
 test("rejects current allocations that do not total 100%",()=>{
  assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:80}]}),/total 100/);
+});
+
+test("tracks cash-reserve target changes and drift thresholds",()=>{
+ const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:90}],currentWeights:[{address:a,weight:95},{address:b,weight:0},{address:"cash-reserve",weight:5}],targetCashReserve:10,driftThreshold:6});
+ assert.equal(result.cashAdjustmentUsd,500);
+ assert.equal(result.maxDrift,5);
+ assert.equal(result.rebalanceRequired,false);
+});
+test("rejects an invalid rebalance drift threshold",()=>{
+ assert.throws(()=>validateProgrammableIndex({name:"Bad threshold",driftThreshold:0,constituents:[{address:a,weight:100}]}),/drift threshold/);
 });
