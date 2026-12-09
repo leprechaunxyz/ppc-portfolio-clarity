@@ -38,7 +38,7 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const body = req.body || {};
   const mode = String(body.mode || "price");
-  if (!["price", "firm", "uniswap-approval", "uniswap-firm", "uniswap-swap"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
+  if (!["price", "firm", "uniswap-approval", "uniswap-quote", "uniswap-swap"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
   if (mode === "firm" && String(body.providerId || "") !== "0x") return res.status(400).json({ error:"The selected quote source does not have a verified execution adapter. Select an explicitly execution-capable route before requesting a firm quote." });
   if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The selected 0x execution adapter is not configured. No provider-specific firm quote can be prepared." });
   if (mode.startsWith("uniswap-") && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"The Uniswap Trading API is not configured. No Uniswap execution step can be prepared." });
@@ -59,7 +59,7 @@ export default async function handler(req, res) {
   if (body.nonUsPersonAttested !== true) {
     return res.status(403).json({ error: "The issuer requires eligible non-U.S.-person status. Confirm the required eligibility attestation before requesting a trade route." });
   }
-  if (["firm", "uniswap-approval", "uniswap-firm", "uniswap-swap"].includes(mode)) {
+  if (["firm", "uniswap-approval", "uniswap-quote", "uniswap-swap"].includes(mode)) {
     const screening = getRwaCounterpartyScreeningStatus();
     if (!screening.configured) return res.status(403).json({ error: screening.reason, code: screening.code, requiredChecks: screening.requiredChecks });
   }
@@ -98,7 +98,7 @@ export default async function handler(req, res) {
       return res.status(200).json({approval,providerId:"uniswap",asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},eligibility:{allowed:true,country:eligibility.country}});
     }
 
-    if (mode === "uniswap-firm") {
+    if (mode === "uniswap-quote") {
       const uniswapQuote = await fetchUniswapClassicQuote({
         request:{sellToken,buyToken,sellAmount,taker},
         apiKey:process.env.UNISWAP_API_KEY,
