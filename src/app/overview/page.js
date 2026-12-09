@@ -70,17 +70,17 @@ useEffect(() => {
     Promise.allSettled(batches.map(async batch => {
       const response = await fetch("/api/market?addresses="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
       const payload = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error(payload.error || "Trading-pool prices are unavailable");
+      if (!response.ok) throw new Error(payload.error || "Recent trading-pool prices are unavailable");
       return payload;
     })).then(results => {
       if (!active) return;
       const merged=mergeMarketBatchResults(results);
-      if(!merged.successfulCount)throw new Error("Trading-pool prices are unavailable right now.");
+      if(!merged.successfulCount)throw new Error("Recent trading-pool prices are unavailable right now.");
       setMarketQuotes(merged.market);
       setMarketStatus(merged.failedCount
         ? "Some trading-pool prices are missing · "+merged.failedCount+" batch request(s) failed"
         : "Recent trading-pool prices · refresh when you return here");
-    }).catch(error => { if(active) setMarketStatus(error.message || "Trading-pool prices are unavailable"); });
+    }).catch(error => { if(active) setMarketStatus(error.message || "Recent trading-pool prices are unavailable"); });
     return () => { active = false; };
   }, [saved]);
   function assetForSymbol(symbol) {
@@ -108,13 +108,13 @@ useEffect(() => {
               <h1>Overview</h1>
               <p>A quick look at supported tokens, companies you follow and the latest company updates.</p>
             </div>
-            <div className="headmeta">BASE MAINNET<br/>BASE MARKET PRICES</div>
+            <div className="headmeta">BASE NETWORK<br/>RECENT PRICES</div>
           </div>
 
           <section className="metricgrid overview-summary-metrics" aria-label="Portfolio summary">
             <article className="metric"><div className="metriclabel">Companies you follow</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
             <article className="metric"><div className="metriclabel">Price coverage</div><div className="metricvalue">{marketCoverage}</div><div className="metricnote">{marketCoveragePct.toFixed(0)}% of tracked assets</div></article>
-            <article className="metric"><div className="metriclabel">Supported tokens</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Company and token records</div></article>
+            <article className="metric"><div className="metriclabel">Supported stock-linked tokens</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Company and token records</div></article>
             <article className="metric"><div className="metriclabel">Company updates</div><div className="metricvalue">{news.length}</div><div className="metricnote">Latest company and news updates</div></article>
           </section>
 
@@ -156,7 +156,7 @@ useEffect(() => {
               <table>
                 <thead><tr><th>Company</th><th>Stock code</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>View holding ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Follow a supported company to see it here and include it in automatic checks.</td></tr>}
+                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Following</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>View holding ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Follow a supported company to see it here and include it in automatic checks.</td></tr>}
                 </tbody>
               </table>
             </div>
