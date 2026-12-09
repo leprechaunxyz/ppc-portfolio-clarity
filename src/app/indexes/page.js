@@ -39,6 +39,12 @@ export default function IndexStudioPage(){
  const [simulated,setSimulated]=useState(false);
 
  useEffect(()=>{
+  const syncConnectedWallet=event=>{const address=String(event?.detail?.address||"");if(/^0x[a-fA-F0-9]{40}$/.test(address))setWalletAddress(address);};
+  window.addEventListener("ppc:wallet-account-changed",syncConnectedWallet);
+  return()=>window.removeEventListener("ppc:wallet-account-changed",syncConnectedWallet);
+ },[]);
+
+ useEffect(()=>{
   try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(saved))setIndexes(saved);}
   catch{setIndexes([]);}
   let active=true;
@@ -100,7 +106,7 @@ export default function IndexStudioPage(){
    const allocation=buildWalletCurrentAllocation({holdings,marketPairs:pairs});
    const nextAssets=allocation.holdings.map(item=>({address:item.address,symbol:item.symbol,name:item.name,decimals:item.decimals,icon:item.icon}));
    setAssets(existing=>{const byAddress=new Map(existing.map(item=>[item.address.toLowerCase(),item]));nextAssets.forEach(item=>byAddress.set(item.address.toLowerCase(),{...byAddress.get(item.address.toLowerCase()),...item}));return [...byAddress.values()];});
-   setCurrentWeights(allocation.weights);setCurrentCashWeight(0);setTotalValue(allocation.totalValue.toFixed(2));setHasImportedCurrentPortfolio(true);setSimulated(false);
+   setCurrentWeights(allocation.weights);setCurrentCashWeight(0);setTotalValue(allocation.totalValue.toFixed(2));setHasImportedCurrentPortfolio(true);setRegistryStatus("live");setSimulated(false);
    const sources=[allocation.dexPricedCount?allocation.dexPricedCount+" recent DEX prices":null,allocation.referencePricedCount?allocation.referencePricedCount+" fresh issuer reference values":null].filter(Boolean).join(" and ");
    setWalletImportNotice("Imported "+allocation.holdings.length+" verified holdings · estimated value "+money(allocation.totalValue)+" · "+sources+". Read-only; no wallet signature requested.");
   }catch(cause){setWalletImportError(cause.message||"Wallet holdings could not be imported.");}
