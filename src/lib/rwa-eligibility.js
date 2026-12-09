@@ -57,7 +57,8 @@ export function validateRwaAssetEligibilityPolicy({ policy, expectedAssetAddress
   const allowed = parseCountryList(policy.allowedCountries);
   const excluded = parseCountryList(policy.excludedCountries);
   if (!isCountryArray(policy.allowedCountries, false) || !isCountryArray(policy.excludedCountries, true)
-    || allowed.length !== policy.allowedCountries.length || excluded.length !== policy.excludedCountries.length) {
+    || allowed.length !== policy.allowedCountries.length || excluded.length !== policy.excludedCountries.length
+    || [...allowed, ...excluded].some(country => INVALID_COUNTRY_CODES.has(country))) {
     return fail("ASSET_POLICY_COUNTRIES_INVALID", "Allowed and excluded country lists must contain unique two-letter country codes.");
   }
   if (allowed.some(country => POLICY_RESTRICTED_COUNTRIES.has(country))) {
