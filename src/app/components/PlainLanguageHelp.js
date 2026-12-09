@@ -8,6 +8,12 @@ export default function PlainLanguageHelp() {
     ["SEC filing","An official document a company sends to the U.S. Securities and Exchange Commission, the U.S. securities regulator."],
     ["B20 token","A type of stock-linked token used by some Base stock products. Its exact rules and share calculation depend on the token."],
     ["Trade provider","A service that offers a price or helps carry out a token trade."],
+    ["USDC","A digital token designed to stay worth about one U.S. dollar. It is used to pay for some trades."],
+    ["Cloud Sync","An optional feature that saves selected research notes and settings online for the wallet you connect."],
+    ["Blockchain","A shared digital record that stores token balances and transactions."],
+    ["Wallet address","The public code that identifies a wallet. Sharing it does not reveal your password or private key."],
+    ["Trading activity","How much of a token has been bought and sold during a period. High activity does not guarantee you can sell at the displayed price."],
+    ["Gas","Another name for the fee paid to process an action on a blockchain. PPC calls this the network fee."];
     ["Tokenized stock","A digital token linked to a stock or company-related asset. Its rights depend on the product; it is not automatically the same as owning company shares."],
     ["Token contract","The unique Base address that identifies a token. It helps PPC tell similar-looking tokens apart."],
     ["Base","The blockchain network where these tokens and transactions are recorded."],
