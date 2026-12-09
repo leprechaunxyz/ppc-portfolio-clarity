@@ -3,12 +3,31 @@ import assert from "node:assert/strict";
 import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured, validateRwaAssetEligibilityPolicy } from "../lib/rwa-eligibility.js";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
+
+function makeAssetPolicy(assetAddress, allowedCountries = ["GB"], excludedCountries = ["CA"]) {
+  const now = Date.now();
+  return {
+    version: 1,
+    policyId: "policy-test-1",
+    issuerId: "issuer-test-1",
+    assetAddress,
+    chainId: 8453,
+    status: "active",
+    allowedCountries,
+    excludedCountries,
+    sourceUrl: "https://issuer.example/legal/token-eligibility",
+    sourceReviewedAt: new Date(now - 3 * 86400000).toISOString(),
+    reviewedAt: new Date(now - 2 * 86400000).toISOString(),
+    approvedBy: "owner-approval-reference",
+    approvedAt: new Date(now - 86400000).toISOString(),
+    expiresAt: new Date(now + 30 * 86400000).toISOString(),
+  };
+}
+
 const validEnv = {
   RWA_ALLOWED_COUNTRIES: "GB,CA",
   RWA_BLOCKED_COUNTRIES: "",
-  RWA_ASSET_RULES: JSON.stringify({
-    [TOKEN]: { allowedCountries: ["GB", "CA"], excludedCountries: ["CA"] },
-  }),
+  RWA_ASSET_RULES: JSON.stringify({ [TOKEN]: makeAssetPolicy(TOKEN) }),
 };
 
 test("allows a country only when platform and issuer both explicitly allow it", () => {
@@ -91,7 +110,7 @@ test("fails closed when issuer policy is missing or incomplete", () => {
       env: { ...validEnv, RWA_ASSET_RULES: rules },
     });
     assert.equal(result.allowed, false);
-    assert.ok(["ASSET_RULES_MISSING", "ASSET_RULES_INVALID"].includes(result.code));
+    assert.ok(["ASSET_RULES_MISSING", "ASSET_POLICY_VERSION_UNSUPPORTED", "ASSET_POLICY_COUNTRIES_INVALID"].includes(result.code));
   }
 });
 
@@ -105,6 +124,23 @@ test("fails closed when the operator blocklist is malformed", () => {
   assert.equal(result.code, "BLOCKLIST_POLICY_INVALID");
 });
 
+test("fails closed when an issuer policy is stale, unapproved or bound to a different chain", () => {
+  const stale = makeAssetPolicy(TOKEN);
+  stale.reviewedAt = new Date(Date.now() - 120 * 86400000).toISOString();
+  const unapproved = makeAssetPolicy(TOKEN);
+  unapproved.approvedBy = "";
+  const wrongChain = makeAssetPolicy(TOKEN);
+  wrongChain.chainId = 1;
+
+  for (const policy of [stale, unapproved, wrongChain]) {
+    const env = { ...validEnv, RWA_ASSET_RULES: JSON.stringify({ [TOKEN]: policy }) };
+    assert.equal(isEligibilityPolicyConfigured(env), false);
+    const result = evaluateRwaEligibility({ countryHeader: "GB", assetAddress: TOKEN, env });
+    assert.equal(result.allowed, false);
+    assert.ok(result.code.startsWith("ASSET_POLICY_"));
+  }
+});
+
 test("reads geolocation only from the server-provided header map", () => {
   assert.equal(getRwaCountryFromRequest({ "cf-ipcountry": "GB" }), "GB");
   assert.equal(getRwaCountryFromRequest({ "cf-ipcountry": "" }), "");
@@ -116,10 +152,11 @@ test("eligibility readiness requires valid country lists and at least one valid 
     RWA_ALLOWED_COUNTRIES: "NG,GB",
     RWA_BLOCKED_COUNTRIES: "",
     RWA_ASSET_RULES: JSON.stringify({
-      "0x0000000000000000000000000000000000000001": {
-        allowedCountries: ["NG"],
-        excludedCountries: ["GB"],
-      },
+      "0x0000000000000000000000000000000000000001": makeAssetPolicy(
+        "0x0000000000000000000000000000000000000001",
+        ["NG"],
+        ["GB"],
+      ),
     }),
   };
   assert.equal(isEligibilityPolicyConfigured(base), true);
@@ -127,7 +164,11 @@ test("eligibility readiness requires valid country lists and at least one valid 
   assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ALLOWED_COUNTRIES: "NG,invalid" }), false);
   assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_BLOCKED_COUNTRIES: "bad" }), false);
   assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ASSET_RULES: JSON.stringify({
-    "0x0000000000000000000000000000000000000001": { allowedCountries: [], excludedCountries: [] },
+    "0x0000000000000000000000000000000000000001": makeAssetPolicy(
+      "0x0000000000000000000000000000000000000001",
+      [],
+      [],
+    ),
   }) }), false);
 });
 

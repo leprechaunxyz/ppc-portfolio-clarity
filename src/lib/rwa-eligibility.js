@@ -106,11 +106,9 @@ export function isEligibilityPolicyConfigured(env = process.env) {
   const operatorBlockedCountries = parseCountryCodes(env.RWA_BLOCKED_COUNTRIES);
   const rules = readAssetRules(env.RWA_ASSET_RULES);
   if (!platformCountries?.length || operatorBlockedCountries === null || !rules) return false;
-  return Object.entries(rules).some(([address, rule]) =>
+  return Object.entries(rules).some(([address, policy]) =>
     /^0x[a-f0-9]{40}$/i.test(address) &&
-    rule && typeof rule === "object" && !Array.isArray(rule) &&
-    isCountryArray(rule.allowedCountries, false) &&
-    isCountryArray(rule.excludedCountries, true)
+    validateRwaAssetEligibilityPolicy({ policy, expectedAssetAddress: address }).valid
   );
 }
 
@@ -153,16 +151,23 @@ export function evaluateRwaEligibility({ countryHeader, assetAddress, env = proc
     return { allowed: false, code: "ASSET_RULES_MISSING", reason: "This asset is not enabled because its issuer geographic restrictions have not been configured." };
   }
 
-  if (!isCountryArray(rule.allowedCountries, false) || !isCountryArray(rule.excludedCountries, true)) {
-    return { allowed: false, code: "ASSET_RULES_INVALID", reason: "This asset is disabled because its issuer geographic policy is incomplete or invalid." };
+  // Runtime eligibility must enforce the complete owner-approved policy schema,
+  // not merely the presence of country arrays. This binds the policy to Base and
+  // the exact token contract and checks issuer provenance, review, approval and expiry.
+  const policyValidation = validateRwaAssetEligibilityPolicy({
+    policy: rule,
+    expectedAssetAddress: key,
+  });
+  if (!policyValidation.valid) {
+    return { allowed: false, code: policyValidation.code, reason: policyValidation.reason };
   }
 
-  const issuerExcluded = parseCountryList(rule.excludedCountries);
+  const issuerExcluded = policyValidation.policy.excludedCountries;
   if (issuerExcluded.includes(country)) {
     return { allowed: false, code: "ISSUER_COUNTRY_EXCLUDED", reason: "The issuer does not permit this asset to be offered in your jurisdiction." };
   }
 
-  const assetAllowed = parseCountryList(rule.allowedCountries);
+  const assetAllowed = policyValidation.policy.allowedCountries;
   if (!assetAllowed.length || !assetAllowed.includes(country)) {
     return { allowed: false, code: "ASSET_COUNTRY_NOT_ALLOWED", reason: "This asset is not approved for offering in your jurisdiction." };
   }
