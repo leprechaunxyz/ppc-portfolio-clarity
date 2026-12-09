@@ -84,3 +84,18 @@ test("keeps article tone distinct from trading or investment advice",()=>{
  assert.match(result.methodology,/not price direction.*advice/);
  assert.equal(result.evidence.every(item=>item.url!==""),true);
 });
+
+
+test("includes the exact window start and current instant while excluding records outside the window",()=>{
+ const end=Date.parse(now);
+ const start=end-7*86400000;
+ const result=buildResearchSentiment({items:[
+  {title:"Positive growth at exact window start",publishedAt:new Date(start).toISOString(),url:"https://boundary.example/start"},
+  {title:"Positive growth at current instant",publishedAt:new Date(end).toISOString(),url:"https://boundary.example/end"},
+  {title:"Positive growth just before window start",publishedAt:new Date(start-1).toISOString(),url:"https://boundary.example/before"},
+  {title:"Positive growth in the future",publishedAt:new Date(end+1).toISOString(),url:"https://boundary.example/future"},
+ ],windowDays:7,now});
+ assert.equal(result.count,2);
+ assert.deepEqual(result.evidence.map(item=>item.url).sort(),["https://boundary.example/end","https://boundary.example/start"]);
+ assert.equal(result.score,null);
+});
