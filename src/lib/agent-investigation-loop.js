@@ -43,6 +43,7 @@ export async function runBoundedAgentInvestigation({
   model,
   asset = {},
   initialEvidence = [],
+  portfolio = { positions: [] },
   tools = {},
   maxSteps = MAX_STEPS,
   maxTokens = 900,
@@ -73,6 +74,7 @@ export async function runBoundedAgentInvestigation({
   for (let step = 0; step <= limit; step++) {
     const prompt = JSON.stringify({
       asset: { name: safeText(asset.name, 100), symbol: safeText(asset.symbol, 20), contractAddress: address, chainId: 8453 },
+      portfolio: { positions: (Array.isArray(portfolio?.positions) ? portfolio.positions : []).slice(0, 20).filter(item => Number(item?.chainId) === 8453 && /^0x[0-9a-f]{40}$/i.test(String(item?.contractAddress || "")) && /^[A-Z0-9.]{1,12}$/.test(String(item?.symbol || ""))).map(item => ({ symbol: safeText(item.symbol, 12).toUpperCase(), name: safeText(item.name, 100), contractAddress: String(item.contractAddress).toLowerCase(), chainId: 8453 })) },
       availableTools: available.filter(name => !used.has(name)),
       evidence,
       instruction: "Choose the single most useful next read-only investigation, or finalize if evidence is sufficient."
