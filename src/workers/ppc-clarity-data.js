@@ -414,33 +414,34 @@ export default {
     const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
     const paidSpendApproved=env.PPC_AI_SPEND_APPROVED==="true";
     const aiEnabled=env.PPC_AI_ENABLED==="true"&&(freeTierConfirmed||paidSpendApproved)&&env.AI&&typeof env.AI.run==="function";
-    const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
-    const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
-    const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
-    const transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
-    let b20PolicyRun={evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
-    if(toolRun.tools.registry==="success"){
-     if(env.BASE_RPC_URL){
-      let chainCheck;
-      const provider={call:async({to,data})=>{
-       if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
-        if(Number(BigInt(value))!==8453)throw new Error("Configured RPC is not Base");
-       });
-       await chainCheck;
-       return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
-      }};
-      b20PolicyRun=await collectAgentB20PolicyEvidence({asset,provider});
-     }else{
-      b20PolicyRun=await collectAgentB20PolicyEvidence({asset});
-     }
-    }
-    const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
-    const enrichedEvidence=[
-     ...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),
-     ...toolEvidence
-    ].slice(0,12);
-    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
+    let toolRun=null,monitoringRun=null,transferMonitoringRun=null,b20PolicyRun=null;
+    let verifiedPortfolio={positions:[]};
+    let enrichedEvidence=allowedEvidence.slice(0,12);
+    let readOnlyTools={registry:"not_run",market:"not_run",monitoring:"not_run",transferMonitoring:"not_run",b20Policy:"not_run"};
     if(!aiEnabled){
+     toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
+     verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
+     monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
+     transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
+     b20PolicyRun={evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
+     if(toolRun.tools.registry==="success"){
+      if(env.BASE_RPC_URL){
+       let chainCheck;
+       const provider={call:async({to,data})=>{
+        if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
+         if(Number(BigInt(value))!==8453)throw new Error("Configured RPC is not Base");
+        });
+        await chainCheck;
+        return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
+       }};
+       b20PolicyRun=await collectAgentB20PolicyEvidence({asset,provider});
+      }else{
+       b20PolicyRun=await collectAgentB20PolicyEvidence({asset});
+      }
+     }
+     const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
+     enrichedEvidence=[...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),...toolEvidence].slice(0,12);
+     readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
      const analysis=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
      if(!analysis)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
      return json({
@@ -450,11 +451,29 @@ export default {
       readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
      });
     }
-    if(!enrichedEvidence.length){
-     return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
-    }
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
+    let registryMarketPromise=null,monitoringPromise=null,transferPromise=null,policyPromise=null;
+    const getRegistryMarket=()=>registryMarketPromise||(registryMarketPromise=collectAgentReadOnlyEvidence({asset,portfolio}));
+    const getMonitoring=()=>monitoringPromise||(monitoringPromise=collectAgentMonitoringEvidence({db:env.DB,asset}));
+    const getTransfer=()=>transferPromise||(transferPromise=collectAgentTransferMonitoringEvidence({db:env.DB,asset}));
+    const getPolicy=async()=>{
+     if(!policyPromise)policyPromise=(async()=>{
+      const registry=await getRegistryMarket();
+      if(registry.tools.registry!=="success")return {evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
+      if(!env.BASE_RPC_URL)return collectAgentB20PolicyEvidence({asset});
+      let chainCheck;
+      const provider={call:async({to,data})=>{
+       if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
+        if(Number(BigInt(value))!==8453)throw new Error("Configured RPC is not Base");
+       });
+       await chainCheck;
+       return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
+      }};
+      return collectAgentB20PolicyEvidence({asset,provider});
+     })();
+     return policyPromise;
+    };
     const investigation=await runBoundedAgentInvestigation({
      ai:env.AI,
      model:"@cf/zai-org/glm-4.7-flash",
@@ -462,17 +481,30 @@ export default {
      initialEvidence:allowedEvidence,
      maxSteps:3,
      tools:{
-      inspect_registry:async()=>{const result=await collectAgentReadOnlyEvidence({asset,portfolio});return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
-      inspect_market:async()=>{const result=await collectAgentReadOnlyEvidence({asset,portfolio});return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
-      inspect_issuer_monitor:async()=>{const result=await collectAgentMonitoringEvidence({db:env.DB,asset});return {status:result.status,evidence:result.evidence};},
-      inspect_transfer_monitor:async()=>{const result=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});return {status:result.status,evidence:result.evidence};},
-      inspect_token_policy:async()=>({status:b20PolicyRun.status,evidence:b20PolicyRun.evidence})
+      inspect_registry:async()=>{const result=await getRegistryMarket();return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
+      inspect_market:async()=>{const result=await getRegistryMarket();return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
+      inspect_issuer_monitor:async()=>{const result=await getMonitoring();return {status:result.status,evidence:result.evidence};},
+      inspect_transfer_monitor:async()=>{const result=await getTransfer();return {status:result.status,evidence:result.evidence};},
+      inspect_token_policy:async()=>{const result=await getPolicy();return {status:result.status,evidence:result.evidence};}
      }
     });
     if(investigation.status!=="complete"){
-     const fallback=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
-     return json({...fallback,investigation:{status:investigation.status,mode:investigation.mode,steps:investigation.steps,reason:investigation.reason},readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt});
+     [toolRun,monitoringRun,transferMonitoringRun,b20PolicyRun]=await Promise.all([getRegistryMarket(),getMonitoring(),getTransfer(),getPolicy()]);
+     verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
+     const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
+     enrichedEvidence=[...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),...toolEvidence].slice(0,12);
+     readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
+     const fallback=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     return json({
+      status:fallback?"complete":"insufficient_evidence",mode:"deterministic",analysis:fallback,
+      reason:"The bounded AI investigation did not produce a validated evidence-backed assessment; deterministic source synthesis is shown instead.",
+      evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
+      investigation:{status:investigation.status,mode:investigation.mode,steps:investigation.steps,reason:investigation.reason},
+      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
+     },fallback?200:503);
     }
+    readOnlyTools={registry:"not_requested",market:"not_requested",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"};
+    for(const step of investigation.steps){if(step.tool==="inspect_registry")readOnlyTools.registry="success";if(step.tool==="inspect_market")readOnlyTools.market="success";if(step.tool==="inspect_issuer_monitor")readOnlyTools.monitoring="success";if(step.tool==="inspect_transfer_monitor")readOnlyTools.transferMonitoring="success";if(step.tool==="inspect_token_policy")readOnlyTools.b20Policy="success";}
     return json({
      status:"complete",
      mode:"workers_ai_agent",
