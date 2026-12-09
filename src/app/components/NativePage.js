@@ -6,6 +6,7 @@ import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
 import { buildResearchBrief } from "../../lib/research-brief.js";
 import { createResearchSnapshot } from "../../lib/research-snapshot.js";
+import { buildResearchSentiment } from "../../lib/research-sentiment.js";
 
 const KEY = "ppc-watchlist";
 const NOTES_KEY = "ppc-investigations";
@@ -49,7 +50,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewLoading,setReviewLoading] = useState(false);
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
+  const [sentimentWindowDays,setSentimentWindowDays]=useState(7);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
+  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,windowDays:sentimentWindowDays}),[items,filings,sentimentWindowDays]);
   const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
@@ -418,6 +421,37 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Verified token on Base. Before any trade, PPC checks whether it is available to you and asks your wallet to approve.</p>
       </section>}
       {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="PPC research summary">
+        <article aria-label="Research news sentiment" style={{border:"1px solid var(--line2)",borderRadius:10,padding:14,marginBottom:16,background:"var(--surface2)"}}>
+          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
+            <div><b style={{fontSize:11,letterSpacing:".12em"}}>NEWS SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated research sources · not a price forecast</p></div>
+            <div role="group" aria-label="Sentiment time window" style={{display:"flex",gap:5}}>
+              {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>setSentimentWindowDays(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
+            </div>
+          </div>
+          <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",margin:"12px 0 8px"}}>
+            <b style={{fontSize:22,letterSpacing:"-.04em"}}>{researchSentiment.label}</b>
+            {researchSentiment.score!==null&&<span style={{fontSize:12,color:"var(--muted)",fontVariantNumeric:"tabular-nums"}}>{researchSentiment.score>0?"+":""}{researchSentiment.score}/100</span>}
+            <span style={{fontSize:9,color:"var(--muted)"}}>{researchSentiment.count} unique sources</span>
+          </div>
+          <div role="img" aria-label={researchSentiment.score===null?"Sentiment unavailable":"Sentiment score "+researchSentiment.score+" from minus 100 to plus 100"} style={{height:9,borderRadius:99,position:"relative",background:"linear-gradient(90deg,#c65a61 0%,#d9a36b 28%,#8995a5 50%,#69ad91 72%,#24866b 100%)",opacity:researchSentiment.score===null?.28:1}}>
+            <span style={{position:"absolute",top:-4,left:(researchSentiment.score===null?50:(researchSentiment.score+100)/2)+"%",transform:"translateX(-50%)",height:17,width:4,borderRadius:4,background:"var(--text)",boxShadow:"0 0 0 2px var(--surface)"}}/>
+          </div>
+          <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"var(--muted)",marginTop:5}}><span>Bearish</span><span>Neutral</span><span>Bullish</span></div>
+          {researchSentiment.score===null?<p role="status" style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>{researchSentiment.insufficientReason||"Not enough dated source evidence for this window."}</p>:<div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:9,color:"var(--muted)",marginTop:10}}>
+            <span>Sentiment trend: {researchSentiment.trend}</span><span>Primary sources: {researchSentiment.primaryCount}</span>
+            <span>Positive / neutral / negative: {researchSentiment.positive} / {researchSentiment.neutral} / {researchSentiment.negative}</span>
+            {researchSentiment.latestAt&&<span>Latest: {new Date(researchSentiment.latestAt).toLocaleDateString()}</span>}
+          </div>}
+          <details style={{marginTop:10}}>
+            <summary style={{fontSize:9,color:"var(--brand)",cursor:"pointer"}}>Inspect sentiment evidence and methodology</summary>
+            <p style={{fontSize:9,color:"var(--muted)",lineHeight:1.55}}>{researchSentiment.methodology}</p>
+            {researchSentiment.evidence.length?researchSentiment.evidence.map((item,index)=><div key={(item.url||item.title)+index} style={{borderTop:"1px solid var(--line)",padding:"7px 0"}}>
+              <div style={{display:"flex",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}><b style={{fontSize:10}}>{item.title}</b><span style={{fontSize:9,color:"var(--muted)"}}>{item.score>0?"Positive tone":item.score<0?"Negative tone":"Neutral tone"}</span></div>
+              <p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>{item.source} · {new Date(item.publishedAt).toLocaleDateString()}{item.weight>1?" · primary source weight":""}</p>
+              {item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{fontSize:9,color:"var(--brand)"}}>Open source ↗</a>}
+            </div>):<p style={{fontSize:9,color:"var(--muted)"}}>No dated source evidence in this window.</p>}
+          </details>
+        </article>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>PPC research summary</h2>
           <span style={{fontSize:10,color:"var(--brand)"}}>{researchBrief.freshness}</span>
