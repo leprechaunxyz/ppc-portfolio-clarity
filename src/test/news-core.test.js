@@ -194,7 +194,7 @@ test("GDELT discovery reports timeout failures without inventing coverage", asyn
     fetchImpl:async()=>{throw new Error("The operation was aborted due to timeout");},
   });
   assert.equal(result.failures,2);
-  assert.deepEqual(result.failureCodes,["timeout","network_error"]);
+  assert.deepEqual(result.failureCodes,["timeout","timeout"]);
   assert.equal(result.items.length,0);
   assert.equal(hasNewsDiscoveryCoverage(result),false);
 });
