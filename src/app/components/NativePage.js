@@ -118,7 +118,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     }).then(payload=>{
       if(controller.signal.aborted)return;
       setAgentAnalysis(payload);
-      if(payload.status==="complete")setAgentAnalysisStatus("AI evidence interpretation generated. Verify the cited source records below.");
+      if(payload.status==="complete")setAgentAnalysisStatus(payload.mode==="deterministic"?"Deterministic source-linked evidence review generated. Verify the cited source records below.":"AI evidence interpretation generated. Verify the cited source records below.");
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview AI daily request budget has been reached. Deterministic evidence synthesis remains available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough source material for AI interpretation.");
       else if(payload.status==="unavailable"&&payload.readOnlyTools){const hasToolEvidence=payload.evidence?.some(item=>["TREG1","TDEX1","TMON1","TMON2","TMON3"].includes(item.id));setAgentAnalysisStatus(hasToolEvidence?"Read-only issuer, market, scheduled-monitor and Base Transfer checkpoint evidence retrieved. AI interpretation remains disabled.":"AI interpretation remains disabled. Read-only tool status · registry: "+payload.readOnlyTools.registry+" · Base DEX: "+payload.readOnlyTools.market+" · scheduled monitor: "+(payload.readOnlyTools.monitoring||"not run")+" · Base Transfer monitor: "+(payload.readOnlyTools.transferMonitoring||"not run")+".");}
@@ -436,7 +436,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           </div>)}
         </article>}
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>AI-GENERATED INTERPRETATION</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||"Workers AI"}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"DETERMINISTIC EVIDENCE SYNTHESIS":"AI-GENERATED INTERPRETATION"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
           {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Read-only research tools · issuer registry: {agentAnalysis.readOnlyTools.registry||"not run"} · Base DEX observations: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
           <p style={{fontSize:12,lineHeight:1.65,margin:"9px 0"}}>{agentAnalysis.analysis.summary}</p>
           <b style={{fontSize:10}}>What changed</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whatChanged}</p>
