@@ -19,7 +19,7 @@ test("builds a bounded evidence-only prompt and excludes wallet identifiers", ()
   assert.doesNotMatch(prompt, /0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/);
   assert.doesNotMatch(prompt, /12\.5/);
   assert.match(prompt, /"contractAddress":"0x1111111111111111111111111111111111111111"/);
-  assert.match(prompt,/Optional portfolio context contains only exact registry-verified Base contract addresses/);
+  assert.match(prompt,/Optional portfolio information contains only verified token addresses/);
   assert.equal(prepared.evidence.length, 2);
 });
 
@@ -65,7 +65,7 @@ test("falls back to source-linked deterministic analysis without a configured AI
   assert.deepEqual(analysis.supportingEvidenceIds, ["F1", "N1"]);
   assert.equal(analysis.affectedPositions.length, 1);
   assert.match(analysis.whatChanged, /not independently verified/);
-  assert.match(analysis.caveat, /No AI inference was run/);
+  assert.match(analysis.caveat, /No AI analysis was run/);
   assert.equal(JSON.stringify(analysis).includes("999"), false);
 });
 
@@ -207,9 +207,9 @@ test("adds evidence coverage counts and limitations without treating publisher l
     evidenceCount: 4,
     coverage: "primary_source_present",
     limitations: [
-      "Publisher items are discovery leads and are not independently verified by their presence here.",
-      "Market observations are time-bound and are not executable quotes or issuer NAV.",
-      "Scheduled monitor snapshots describe system or token state at retrieval time; they do not establish a holder-specific event.",
+      "News headlines need to be checked against an official company source before relying on them.",
+      "Trading-pool prices and automatic price checks can become outdated. They are not guaranteed trade offers.",
+      "Automatic checks show the system or token status when PPC checked it. They do not prove that a particular wallet sent or received tokens.", 
     ],
   });
 });
@@ -225,8 +225,8 @@ test("only emits evidence-linked baseline and downside watchpoints for an explic
   assert.deepEqual(analysis.scenarioConditions.scenarios.map(item => item.type), ["baseline", "downside_watch"]);
   assert.deepEqual(analysis.scenarioConditions.scenarios[1].evidenceIds, ["B20P1"]);
   assert.equal(analysis.scenarioConditions.upsideConditionAvailable, false);
-  assert.match(analysis.scenarioConditions.coverageNote, /No primary source.*upside catalyst/);
-  assert.match(analysis.scenarioConditions.caveat, /not probabilities.*predictions/);
+  assert.match(analysis.scenarioConditions.coverageNote, /None of the official sources.*positive event/);
+  assert.match(analysis.scenarioConditions.caveat, /not odds.*predictions/);
 });
 
 test("does not infer an upside scenario from generic positive-sounding headlines or market moves", () => {
