@@ -165,6 +165,7 @@ export default function AppShell({ title, children }) {
       </div>
       <div className="content" key={pathname}><PlainLanguageHelp />{children}</div>
     </main>
+    <div className="mobile-nav-safearea" aria-hidden="true"/>
     <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} aria-haspopup="dialog" aria-controls="mobile-workspace-navigation" onClick={toggleMenu}>
       <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
     </button>
