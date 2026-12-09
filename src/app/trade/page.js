@@ -419,6 +419,8 @@ export default function TradePage() {
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
       if (signerAddress !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap approval check.");
+      const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy does not authorize this route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
       const simulation = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
       if (approvalInterface.decodeFunctionResult("approve", simulation)[0] !== true) throw new Error("The Permit2 approval simulation did not return success.");
