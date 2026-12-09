@@ -72,16 +72,20 @@ test("rejects a final assessment with no valid evidence citations", async () => 
 test("enforces the three-tool ceiling and does not execute a fourth request", async () => {
   let inferenceCalls = 0;
   let toolCalls = 0;
+  const names = ["inspect_market", "inspect_registry", "inspect_issuer_monitor", "inspect_transfer_monitor"];
   const result = await runBoundedAgentInvestigation({
     ai: { run: async () => {
-      inferenceCalls++;
-      return { response: JSON.stringify({ action: "tool", tool: "inspect_market", arguments: { contractAddress: asset.contractAddress } }) };
+      const tool = names[inferenceCalls++];
+      return { response: JSON.stringify({ action: "tool", tool, arguments: { contractAddress: asset.contractAddress } }) };
     } },
     model: "model", asset, initialEvidence: seed, maxSteps: 99,
-    tools: { inspect_market: async () => { toolCalls++; return { status: "success", evidence: [{ id: "M" + toolCalls, kind: "market_observation", title: "Market", excerpt: "Observed." }] }; } },
+    tools: Object.fromEntries(names.map(name => [name, async () => {
+      toolCalls++;
+      return { status: "success", evidence: [{ id: "M" + toolCalls, kind: "market_observation", title: "Market", excerpt: "Observed." }] };
+    }])),
   });
-  assert.equal(toolCalls, 1);
-  assert.equal(inferenceCalls, 2);
+  assert.equal(toolCalls, 3);
+  assert.equal(inferenceCalls, 4);
   assert.equal(result.status, "incomplete");
   assert.equal(result.steps.at(-1).status, "rejected");
 });
