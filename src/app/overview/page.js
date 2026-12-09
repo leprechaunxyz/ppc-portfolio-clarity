@@ -154,7 +154,7 @@ useEffect(() => {
             <div className="tablehead"><div><div className="sectiontitle">Your tracking</div><div className="sectionmeta">Companies you follow</div></div><a href="/watchlist" className="btn primary">Explore companies ↗</a></div>
             <div className="tablewrap">
               <table>
-                <thead><tr><th>Company</th><th>Ticker</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
+                <thead><tr><th>Company</th><th>Stock code</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
                   {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>View holding ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Follow a supported company to see it here and include it in automatic checks.</td></tr>}
                 </tbody>
