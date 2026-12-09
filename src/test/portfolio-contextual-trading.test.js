@@ -28,7 +28,7 @@ test("optional Research portfolio context persists contract identity without bal
 });
 
 
-test("Portfolio holdings open Research with the exact ticker, including demo fixtures", () => {
+test("Portfolio holdings open Research using issuer names for demo and tickers for live data", () => {
   const portfolio = read("../app/portfolio/page.js");
   const researchRoute = read("../app/intelligence/page.js");
   const workspace = read("../app/components/IntelligenceWorkspace.js");
