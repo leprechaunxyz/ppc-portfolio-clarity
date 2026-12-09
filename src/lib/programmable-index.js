@@ -40,12 +40,24 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
   const currentTotal = currentWeights.reduce((sum, item) => sum + Number(item.weight || 0), 0);
   if (Math.abs(currentTotal - 100) > 0.01) throw new Error("Current portfolio weights must total 100% before simulating.");
   const currentByAddress = new Map(currentWeights.map((item) => [String(item.address).toLowerCase(), Number(item.weight)]));
-  const trades = targetWeights.map((target) => {
+  const targetAddresses = new Set(targetWeights.map((target) => String(target.address).toLowerCase()));
+  const targetTrades = targetWeights.map((target) => {
     const currentWeight = currentByAddress.get(String(target.address).toLowerCase()) || 0;
     const deltaWeight = Number(target.weight) - currentWeight;
     const amountUsd = value * deltaWeight / 100;
     return { address: target.address, symbol: target.symbol, name: target.name, targetWeight: Number(target.weight), currentWeight, deltaWeight, amountUsd, side: amountUsd > 0.005 ? "BUY" : amountUsd < -0.005 ? "SELL" : "HOLD" };
-  }).filter((trade) => trade.side !== "HOLD");
+  });
+  // Positions omitted from the target basket still need to be represented as
+  // proposed exits; otherwise the simulation silently leaves them invested.
+  const exitTrades = currentWeights
+    .filter((item) => String(item.address).toLowerCase() !== "cash-reserve" && !targetAddresses.has(String(item.address).toLowerCase()))
+    .map((item) => {
+      const currentWeight = Number(item.weight || 0);
+      const deltaWeight = -currentWeight;
+      const amountUsd = value * deltaWeight / 100;
+      return { address: item.address, symbol: item.symbol, name: item.name, targetWeight: 0, currentWeight, deltaWeight, amountUsd, side: currentWeight > 0.005 ? "SELL" : "HOLD" };
+    });
+  const trades = [...targetTrades, ...exitTrades].filter((trade) => trade.side !== "HOLD");
   const currentCashWeight = Number(currentWeights.find((item) => String(item.address).toLowerCase() === "cash-reserve")?.weight || 0);
   const cashDrift = Number(targetCashReserve || 0) - currentCashWeight;
   const cashAdjustmentUsd = value * cashDrift / 100;
