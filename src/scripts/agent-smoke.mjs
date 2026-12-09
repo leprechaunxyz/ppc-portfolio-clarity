@@ -36,7 +36,7 @@ const response = await fetch(base + "/api/agent-analysis", {
     portfolio: { positions: [] },
     evidence
   }),
-  signal: AbortSignal.timeout(60000)
+  signal: AbortSignal.timeout(120000)
 });
 const result = await response.json().catch(() => null);
 if (!response.ok || !result || result.mode !== "workers_ai_agent" ||
@@ -56,7 +56,8 @@ if (!response.ok || !result || result.mode !== "workers_ai_agent" ||
     status: result?.status || null,
     investigation: result?.investigation?.status || null,
     steps: (result?.investigation?.steps || []).map(step => ({ tool: step.tool, status: step.status, reason: step.reason })),
-    reason: result?.reason || result?.investigation?.reason || null
+    reason: result?.reason || result?.investigation?.reason || null,
+    detail: result?.detail || null
   }));
 }
 

@@ -47,13 +47,15 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
    method:"POST",
    headers:{"accept":"application/json","content-type":"application/json","x-ppc-service":secret},
    body:JSON.stringify(payload),
-   signal:AbortSignal.timeout(45000)
+   signal:AbortSignal.timeout(90000)
   });
   const result=await response.json().catch(()=>null);
   if(!result||typeof result!=="object")return res.status(502).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service returned an invalid response"});
   return res.status(response.status).json(result);
- }catch{
-  return res.status(502).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service is temporarily unavailable"});
+ }catch(error){
+  const detail=String(error?.name||"Error").slice(0,40);
+  console.error("[agent-analysis] data Worker request failed",detail);
+  return res.status(502).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service is temporarily unavailable",detail});
  }
  };
 }
