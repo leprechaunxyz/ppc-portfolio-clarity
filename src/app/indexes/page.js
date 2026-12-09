@@ -39,6 +39,7 @@ export default function IndexStudioPage(){
  const [simulated,setSimulated]=useState(false);
 
  useEffect(()=>{
+  try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
   const syncConnectedWallet=event=>{const address=String(event?.detail?.address||"");if(/^0x[a-fA-F0-9]{40}$/.test(address))setWalletAddress(address);};
   window.addEventListener("ppc:wallet-account-changed",syncConnectedWallet);
   return()=>window.removeEventListener("ppc:wallet-account-changed",syncConnectedWallet);
