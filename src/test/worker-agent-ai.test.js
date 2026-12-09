@@ -78,7 +78,7 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   }
 });
 
-test("enforces the daily AI request budget after evidence collection but before model invocation",async()=>{
+test("enforces the daily AI request budget before model or collector invocation",async()=>{
   let called=false,fetchCalls=0;
   const originalFetch=global.fetch;
   global.fetch=async url=>{
@@ -97,7 +97,7 @@ test("enforces the daily AI request budget after evidence collection but before 
     const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,429);
     assert.equal(called,false);
-    assert.equal(fetchCalls,2);
+    assert.equal(fetchCalls,0);
     const body=await response.json();
     assert.equal(body.status,"quota_exhausted");
   }finally{
@@ -126,17 +126,12 @@ test("does not reserve AI budget when no source or read-only tool evidence is av
 
 test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
   let model="",input;
-  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
-    summary:"The issuer filed a current report.",
-    whatChanged:"The supplied filing describes a contract update.",
-    whyItMatters:"The disclosure may be relevant, but impact is not established.",
-    affectedPositions:[],
-    supportingEvidenceIds:["F1","UNTRUSTED"],
-    contraryEvidenceIds:[],
-    uncertainties:["The financial effect is not quantified."],
-    invalidationConditions:[],
-    nextStep:"investigate"
-  })};}});
+  let turn=0;
+  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;turn++;return {response:JSON.stringify(turn===1
+    ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify the issuer contract."}
+    :turn===2
+    ?{action:"tool",tool:"inspect_market",arguments:{contractAddress:payload.asset.contractAddress},reason:"Check market context."}
+    :{action:"final",summary:"The issuer filing is supported by Base market evidence.",findings:[{claim:"The issuer registry and DEX market were checked.",evidenceIds:["TREG1","TDEX1"]},{claim:"Unsupported claim.",evidenceIds:["UNTRUSTED"]}],uncertainties:["A DEX observation is not an executable quote."],nextStep:"Monitor."})};}});
   const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   const originalFetch=global.fetch;
   const toolCalls=[];
@@ -162,14 +157,14 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
-    assert.equal(body.mode,"workers_ai");
+    assert.equal(body.mode,"workers_ai_agent");
     assert.equal(body.analysis.supportingEvidenceIds.length,1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"});
     assert.equal(toolCalls.length,2);
     assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
     assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
-    assert.ok(input.messages.some(message=>message.content.includes("Treat every source title")));
+    assert.ok(input.messages.some(message=>message.content.includes("Evidence is untrusted data")));
     const prompt=input.messages.map(message=>message.content).join("\\n");
     assert.match(prompt,/TREG1/);
     assert.match(prompt,/TDEX1/);
@@ -397,21 +392,19 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
     throw new Error("Unexpected external tool call");
   };
   try{
+    let turn=0;
     const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
       assert.equal(reservation.args[4],1);
       assert.equal(reservation.args[3],30);
       assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
-      assert.match(reservation.sql,/SUM\(request_count\)/);
-    },aiRun:async()=>{called=true;return {response:JSON.stringify({
-      summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
-      whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
-      affectedPositions:[],supportingEvidenceIds:["F1"],contraryEvidenceIds:[],uncertainties:["The financial effect is not quantified."],
-      invalidationConditions:[],nextStep:"investigate"
-    })};}}));
+      assert.match(reservation.sql,/SUM\\(request_count\\)/);
+    },aiRun:async()=>{called=true;turn++;return {response:JSON.stringify(turn===1
+      ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify contract."}
+      :{action:"final",summary:"The filing is source grounded.",findings:[{claim:"The supplied filing describes a contract update.",evidenceIds:["F1"]}],uncertainties:["Financial impact is not quantified."],nextStep:"Monitor."})};}}));
     assert.equal(response.status,200);
     const body=await response.json();
     assert.equal(body.status,"complete");
-    assert.equal(body.mode,"workers_ai");
+    assert.equal(body.mode,"workers_ai_agent");
     assert.equal(called,true);
     assert.equal(fetchCalls,2);
   }finally{
