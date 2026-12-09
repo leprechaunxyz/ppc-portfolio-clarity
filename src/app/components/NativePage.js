@@ -202,7 +202,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     window.addEventListener("ppc:watchlist-updated", syncSaved);
     window.addEventListener("ppc:watchlist-reconciled", syncSaved);
     window.addEventListener("storage", syncNotes);
-    if(["signals","research","dossiers","connections","evidence"].includes(mode)) setStatus("Search any company, ticker or question to load intelligence. Watchlist is optional.");
+    if(["signals","research","dossiers","connections","evidence"].includes(mode)) setStatus("Search any company, ticker or question to load intelligence. Companies you follow is optional.");
     return () => {
       window.removeEventListener("storage",syncSaved);
       window.removeEventListener("ppc:watchlist-updated",syncSaved);
@@ -282,7 +282,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     const next=notes.filter(x=>x.id!==id);setNotes(next);localStorage.setItem(NOTES_KEY,JSON.stringify(next));
   }
   function clearLocalData() {
-    if(!window.confirm("Clear this browser's Watchlist items and investigation notes? This cannot be undone.")) return;
+    if(!window.confirm("Clear this browser's Companies you follow items and investigation notes? This cannot be undone.")) return;
     persistSaved([]);setNotes([]);localStorage.removeItem(NOTES_KEY);setSettingsMessage("Browser workspace data cleared.");
   }
   useEffect(()=>{
@@ -331,7 +331,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(Number(diagnostics.newsSearchFailures||0)>0)failures.push("some news searches");
       const partial=failures.length>0||Boolean(newsPayload.partial);
       setResearchMeta({partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics});
-      setStatus(partial?"Partial results: "+(failures.join(", ")||"some research sources")+" unavailable or incomplete.":"Search completed independently of Watchlist.");
+      setStatus(partial?"Partial results: "+(failures.join(", ")||"some research sources")+" unavailable or incomplete.":"Search completed independently of Companies you follow.");
     } catch(error) {
       setResearchMeta({partial:true,error:error?.message||"Source request failed",diagnostics:{}});
       setStatus(error.message||"Search is temporarily unavailable.");
@@ -370,7 +370,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {["signals","research","dossiers","connections","evidence"].includes(mode)&&<form onSubmit={searchIndependently} style={{...panel,display:"flex",gap:10,alignItems:"end",flexWrap:"wrap"}}>
         <label style={{display:"grid",gap:6,flex:"1 1 280px",color:"var(--muted)",fontSize:10,fontWeight:700}}>SEARCH FOR A COMPANY OR STOCK<input value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Company name, stock code (e.g. AAPL), or question…" maxLength={120} style={field}/></label>
         <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
-        <span style={{color:"var(--dim)",fontSize:10}}>No Watchlist entry required</span>
+        <span style={{color:"var(--dim)",fontSize:10}}>No Companies you follow entry required</span>
       </form>}
       {mode==="research"&&<section style={panel} aria-label="Background stock intelligence agent">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
@@ -503,19 +503,19 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {(mode==="signals"||mode==="research")&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Latest company updates</h2><span style={{color:"var(--brand)",fontSize:10}}>{items.length} source items</span></div>
         <p style={{color:"var(--dim)",fontSize:10}}>{status}</p>
-        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>{(item.symbol||selectedSymbol)&&<AssetIdentity name={assetNameFor({symbol:item.symbol||selectedSymbol})} symbol={item.symbol||selectedSymbol} logoUrl={logoFor({symbol:item.symbol||selectedSymbol})} size={28}/>}<b>{item.title}</b><p style={{color:"var(--muted)",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>Review source ↗</a>}</article>):<p style={{color:"var(--muted)"}}>No publisher items were returned. Try a broader company name, ticker or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
+        {<div className="signals-results-list" aria-live="polite">{items.length?items.slice((issuerPage-1)*5,issuerPage*5).map((item,i)=><article key={item.url||i} className="signals-result-row" style={{padding:"13px 0",borderTop:"1px solid var(--line)"}}>{(item.symbol||selectedSymbol)&&<AssetIdentity name={assetNameFor({symbol:item.symbol||selectedSymbol})} symbol={item.symbol||selectedSymbol} logoUrl={logoFor({symbol:item.symbol||selectedSymbol})} size={28}/>}<b>{item.title}</b><p style={{color:"var(--muted)",fontSize:11}}>{item.symbol||""} · {item.source||item.publisher||"External source"} · {item.publishedAt||"Date unavailable"}</p>{item.url&&<a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>Review source ↗</a>}</article>):<p style={{color:"var(--muted)"}}>No news results were found. Try a different company name, stock code or question.</p>}</div>}<Pagination total={items.length} page={issuerPage} pageSize={5} onChange={setIssuerPage}/>
       </section>}
 
       {mode==="saved"&&<section style={panel}>
-        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"var(--brand)"}}>Watchlist</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} tracked</span></div>
-        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>No companies tracked yet. Open Watchlist to search the verified Base registry. Additions appear in Watchlist and related portfolio views.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
-        <p style={{fontSize:10,color:"var(--dim)",marginTop:18}}>The canonical Watchlist is shared across portfolio and research views in this browser.</p>
+        <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"var(--brand)"}}>Companies you follow</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} tracked</span></div>
+        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>No companies tracked yet. Open Companies you follow to search the verified Base registry. Additions appear in Companies you follow and related portfolio views.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <p style={{fontSize:10,color:"var(--dim)",marginTop:18}}>The canonical Companies you follow is shared across portfolio and research views in this browser.</p>
       </section>}
 
       {mode==="money-train"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center"}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0,color:"var(--brand)"}}>Contextual trading · tracked universe</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} companies</span></div>
-        <p style={{color:"var(--muted)",fontSize:11}}>Every company added from Watchlist is mirrored here. This is a tracking queue, not a trade execution or performance ledger.</p>
-        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>Your Contextual trading is empty. Add a supported company in Watchlist to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        <p style={{color:"var(--muted)",fontSize:11}}>Every company added from Companies you follow is mirrored here. This is a tracking queue, not a trade execution or performance ledger.</p>
+        {saved.length?companyRows:<p style={{color:"var(--muted)",fontSize:11}}>Your Contextual trading is empty. Add a supported company in Companies you follow to begin tracking.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
         <a href="/watchlist" style={{display:"inline-block",marginTop:16,color:"var(--brand)",fontSize:11}}>Add companies ↗</a>
       </section>}
 
@@ -580,7 +580,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       </section>}
       {mode==="dossiers"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Company report</h2>
-        <p style={{color:"var(--muted)",fontSize:11}}>Search for any company above. Watchlist entries are not required and are not used to populate this dossier.</p>
+        <p style={{color:"var(--muted)",fontSize:11}}>Search for any company above. Companies you follow entries are not required and are not used to populate this dossier.</p>
         {dossierSubject&&<div style={{marginTop:22,paddingTop:18,borderTop:"1px solid var(--line)"}}>
           <div style={{color:"var(--brand)",fontSize:10,letterSpacing:".12em"}}>SELECTED DOSSIER</div><div style={{margin:"7px 0"}}><AssetIdentity name={assetNameFor(dossierSubject)} symbol={dossierSubject.symbol} logoUrl={logoFor(dossierSubject)} size={38}/></div><div style={{color:"var(--muted)",fontSize:10,overflowWrap:"anywhere"}}>{dossierSubject.address}</div><p style={{color:"var(--muted)",fontSize:10}}>{status}</p>
           <h4 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",marginTop:20}}>Issuer developments</h4>
@@ -607,30 +607,30 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <section style={{borderTop:"1px solid var(--line)",marginTop:20,paddingTop:16}}><div style={{display:"flex",justifyContent:"space-between",gap:10}}><b style={{fontSize:11}}>Saved private reviews</b><span style={{color:"var(--muted)",fontSize:10}}>{reviewLoading?"Loading…":cloudReviews.length+" reviews"}</span></div>
           {cloudReviews.length?cloudReviews.slice((reviewsPage-1)*5,reviewsPage*5).map(review=><article key={review.review_key+review.wallet_address} style={{padding:"10px 0",borderTop:"1px solid var(--line)"}}><div style={{display:"flex",alignItems:"center",gap:7}}>{review.symbol&&<AssetIdentity name={assetNameFor({symbol:review.symbol})} symbol={review.symbol} logoUrl={logoFor({symbol:review.symbol})} size={26}/>}<b style={{fontSize:11}}>{review.source_title}</b></div><p style={{color:"var(--muted)",fontSize:10}}>{review.status} · {review.reviewed_at||"Review saved"} · {review.wallet_address}</p>{review.rationale&&<p style={{color:"var(--muted)",fontSize:11,whiteSpace:"pre-wrap"}}>{review.rationale}</p>}{review.source_url&&<a href={review.source_url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",fontSize:10}}>Original source ↗</a>}</article>):<p style={{color:"var(--muted)",fontSize:11}}>No private evidence reviews are saved for this account yet. Enable Cloud Sync to begin.</p>}<Pagination total={cloudReviews.length} page={reviewsPage} pageSize={5} onChange={setReviewsPage}/>
         </section>
-        <p style={{color:"var(--dim)",fontSize:10,marginTop:18}}>Company filings with the SEC (U.S. regulator) are primary-source records. News items are discovery leads and must be verified against the original publisher. Your source reviews are private to the wallet connected to Cloud Sync.</p>
+        <p style={{color:"var(--dim)",fontSize:10,marginTop:18}}>Company filings with the SEC (the U.S. securities regulator) are official records. News stories are useful starting points, but check the original source before relying on them. Your source reviews are private to the wallet connected to Cloud Sync.</p>
       </section>}
       {mode==="connections"&&<section style={panel}>
         <div style={{display:"flex",justifyContent:"space-between",gap:12}}><h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",color:"var(--brand)"}}>Supported tokens on Base</h2><span style={{color:"var(--brand)",fontSize:10}}>{saved.length} nodes</span></div>
         <p style={{color:"var(--muted)",fontSize:11}}>This list shows supported tokens on Base. It does not yet show who owns each token or how tokens move between wallets. A holder graph requires indexed transfer and balance data; none is being inferred here.</p>
-        {searchedAsset&&<article style={{border:"1px solid var(--line2)",padding:14,marginTop:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED BASE TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={36}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
-        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid var(--line2)",padding:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN CONTRACT</div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"var(--brand)",fontSize:10,marginTop:12}}>Inspect contract in portfolio ↗</a></article>)}</div>:<p style={{color:"var(--muted)",fontSize:11}}>Search above to inspect any supported Base token without adding it to Watchlist.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
+        {searchedAsset&&<article style={{border:"1px solid var(--line2)",padding:14,marginTop:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN ON BASE</div><AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={36}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{searchedAsset.address}</div></article>}
+        {saved.length?<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10,marginTop:18}}>{saved.slice((companiesPage-1)*5,companiesPage*5).map(company=><article key={company.address} style={{border:"1px solid var(--line2)",padding:14,background:"var(--surface2)"}}><div style={{color:"var(--brand)",fontSize:9,letterSpacing:".1em"}}>VERIFIED TOKEN ON BASE</div><AssetIdentity name={assetNameFor(company)} symbol={company.symbol} logoUrl={logoFor(company)} size={34}/><div style={{color:"var(--dim)",fontSize:9,overflowWrap:"anywhere",marginTop:9}}>{company.address}</div><a href={"/portfolio"} style={{display:"inline-block",color:"var(--brand)",fontSize:10,marginTop:12}}>View token in portfolio ↗</a></article>)}</div>:<p style={{color:"var(--muted)",fontSize:11}}>Search above to look up any supported token. You do not need to follow it first.</p>}<Pagination total={saved.length} page={companiesPage} pageSize={5} onChange={setCompaniesPage}/>
       </section>}
 
       {mode==="settings"&&<section style={panel}>
         <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase"}}>Workspace data controls</h2>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:10,margin:"16px 0"}}>
-          <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Watchlist items</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
+          <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Companies you follow items</small><div style={{fontSize:24,marginTop:6}}>{saved.length}</div></article>
           <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Investigation notes</small><div style={{fontSize:24,marginTop:6}}>{notes.length}</div></article>
           <article style={{border:"1px solid var(--line2)",padding:14}}><small style={{color:"var(--muted)"}}>Network</small><div style={{fontSize:14,marginTop:11,display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · Wallet controlled</div></article>
         </div>
-        <p style={{color:"var(--muted)",fontSize:11,lineHeight:1.7}}>Watchlist items and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
+        <p style={{color:"var(--muted)",fontSize:11,lineHeight:1.7}}>Companies you follow items and investigation notes are stored in this browser. Wallet connection is optional for public portfolio scans. Cloud Sync remains a separate authenticated feature.</p>
         <h3 style={{fontSize:10,letterSpacing:".12em",textTransform:"uppercase",color:"var(--brand)",margin:"22px 0 10px"}}>Workspace configuration</h3>
         <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:10}}>
           <article className="settings-config-card" style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Appearance</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 10px"}}>Choose the interface theme for this browser.</p><div className="theme-switch" role="group" aria-label="Appearance theme"><button type="button" aria-pressed={theme==="light"} className={theme==="light"?"selected":""} onClick={()=>setTheme("light")}>Light</button><button type="button" aria-pressed={theme==="dark"} className={theme==="dark"?"selected":""} onClick={()=>setTheme("dark")}>Dark</button></div></article>
           <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Network access</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0",display:"flex",alignItems:"center",gap:6}}><BaseMark/> Base Mainnet · read-only contract and balance reads</p></article>
           <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Research sources</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>SEC EDGAR filings and external publisher discovery feeds</p></article>
           <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Private sync</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>Optional wallet-authenticated Cloud Sync. Manage sign-in from the top bar.</p></article>
-          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>{saved.length} Watchlist items and {notes.length} investigation notes in this browser</p></article>
+          <article style={{border:"1px solid var(--line)",borderRadius:7,padding:13,background:"var(--surface)"}}><b style={{fontSize:11}}>Local workspace data</b><p style={{fontSize:10,color:"var(--muted)",margin:"6px 0 0"}}>{saved.length} Companies you follow items and {notes.length} investigation notes in this browser</p></article>
         </div>
         <button onClick={clearLocalData} style={{...btn,background:"var(--surface2)",color:"var(--red)",borderColor:"var(--line2)",marginTop:16}}>Clear browser workspace data</button>
         {settingsMessage&&<p role="status" style={{color:"var(--brand)",fontSize:11}}>{settingsMessage}</p>}
