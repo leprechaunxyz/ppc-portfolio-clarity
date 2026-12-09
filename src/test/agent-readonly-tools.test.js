@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
 const ADDRESS = "0x1111111111111111111111111111111111111111";
 const OTHER = "0x2222222222222222222222222222222222222222";
@@ -374,4 +374,37 @@ test("skips Base Transfer monitor reads for invalid chain and handles missing ro
   assert.equal(missing.status, "not_found");
   assert.deepEqual(missing.evidence, []);
   assert.equal(calls, 1);
+});
+
+
+test("collects direct Base ERC-20 total supply using exact integer arithmetic alongside B20 policy evidence", async () => {
+  const tokenCalls = new (await import("ethers")).Interface([
+    "function isPaused(uint8 feature) view returns (bool)",
+    "function policyId(bytes32 policyScope) view returns (uint64)"
+  ]);
+  const registryCalls = new (await import("ethers")).Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
+  const totalSupply = 12345678901234567890123456789n;
+  const calls = [];
+  const provider = { call: async ({ to, data }) => {
+    calls.push({ to, data });
+    if (data === "0x18160ddd") return "0x" + totalSupply.toString(16).padStart(64, "0");
+    if (data === "0x313ce567") return "0x" + (18n).toString(16).padStart(64, "0");
+    if (to.toLowerCase() === ADDRESS) {
+      const parsed = tokenCalls.parseTransaction({ data });
+      if (parsed.name === "isPaused") return tokenCalls.encodeFunctionResult("isPaused", [false]);
+      return tokenCalls.encodeFunctionResult("policyId", [0n]);
+    }
+    const parsed = registryCalls.parseTransaction({ data });
+    return registryCalls.encodeFunctionResult("policyExists", [true]);
+  }};
+  const result = await collectAgentB20PolicyEvidence({ asset: ASSET, provider, now: NOW });
+  assert.equal(result.status, "success");
+  const direct = result.evidence.find(item => item.id === "TSTATE1");
+  assert.ok(direct);
+  assert.match(direct.excerpt, /12345678901\\.234567890123456789 tokens/);
+  assert.match(direct.excerpt, /Raw totalSupply integer: 12345678901234567890123456789/);
+  assert.match(direct.excerpt, /not issuer NAV, circulating supply, holder concentration/);
+  assert.ok(result.evidence.some(item => item.id === "TB20P1"));
+  assert.equal(calls.filter(call => call.data === "0x18160ddd").length, 1);
+  assert.equal(calls.filter(call => call.data === "0x313ce567").length, 1);
 });
