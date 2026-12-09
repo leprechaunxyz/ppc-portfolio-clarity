@@ -11,23 +11,6 @@ import PlainLanguageHelp from "./PlainLanguageHelp";
 
 let rememberedSidebarScroll = 0;
 let rememberedSidebarScrollLeft = 0;
-const rememberedPageScroll = new Map();
-function readPageScroll(pathname) {
-  if (rememberedPageScroll.has(pathname)) return rememberedPageScroll.get(pathname);
-  try {
-    const value = sessionStorage.getItem("ppc:page-scroll:" + pathname);
-    if (value === null) return null;
-    const top = Math.max(0, Number(value) || 0);
-    rememberedPageScroll.set(pathname, top);
-    return top;
-  } catch { return null; }
-}
-function writePageScroll(pathname, top) {
-  const value = Math.max(0, Number(top) || 0);
-  rememberedPageScroll.set(pathname, value);
-  try { sessionStorage.setItem("ppc:page-scroll:" + pathname, String(value)); } catch {}
-}
-
 function readSidebarAxis(key) {
   try { return Math.max(0, Number(sessionStorage.getItem(key) || 0) || 0); }
   catch { return 0; }
@@ -79,7 +62,6 @@ export default function AppShell({ title, children }) {
   const mobilePanelRef = useRef(null);
   const mobileMenuScroll = useRef(0);
   const previousPath = useRef(pathname);
-  const pendingPageRestore = useRef(null);
   useLayoutEffect(() => {
     if (!isWorkspace || !sidebarRef.current) return;
     const sidebar=sidebarRef.current;
@@ -121,51 +103,11 @@ export default function AppShell({ title, children }) {
     window.history.scrollRestoration="manual";
     return ()=>{window.history.scrollRestoration=previousRestoration;};
   },[]);
-  useEffect(()=>{
-    const saveScroll=()=>{
-      const pending=pendingPageRestore.current;
-      if(pending?.pathname===pathname){
-        if(Math.abs(window.scrollY-pending.top)<=2) pendingPageRestore.current=null;
-        else return;
-      }
-      writePageScroll(pathname,window.scrollY);
-    };
-    saveScroll();
-    window.addEventListener("scroll",saveScroll,{passive:true});
-    return ()=>window.removeEventListener("scroll",saveScroll);
-  },[pathname]);
   useLayoutEffect(()=>{
     if(previousPath.current===pathname)return;
-    const destination=readPageScroll(pathname);
-    const target=destination===null?0:destination;
     previousPath.current=pathname;
-    pendingPageRestore.current={pathname,top:target};
     setMenuOpen(false);
-    let frame=0;
-    let observer;
-    const restore=()=>{
-      const pending=pendingPageRestore.current;
-      if(!pending||pending.pathname!==pathname)return;
-      window.scrollTo({top:pending.top,left:0,behavior:"instant"});
-      if(Math.abs(window.scrollY-pending.top)<=2){
-        pendingPageRestore.current=null;
-        observer?.disconnect();
-        window.removeEventListener("resize",restore);
-      }
-    };
-    frame=window.requestAnimationFrame(restore);
-    if("ResizeObserver" in window){
-      observer=new ResizeObserver(restore);
-      const content=document.querySelector(".content");
-      if(content)observer.observe(content);
-      observer.observe(document.documentElement);
-    }
-    window.addEventListener("resize",restore);
-    return ()=>{
-      window.cancelAnimationFrame(frame);
-      observer?.disconnect();
-      window.removeEventListener("resize",restore);
-    };
+    window.scrollTo({top:0,left:0,behavior:"instant"});
   },[pathname]);
   useLayoutEffect(()=>{
     if(menuOpen && mobilePanelRef.current) mobilePanelRef.current.scrollTop=mobileMenuScroll.current;
@@ -195,7 +137,6 @@ export default function AppShell({ title, children }) {
     };
   },[menuOpen]);
   function rememberNavPosition(){
-    writePageScroll(pathname,window.scrollY);
     if(sidebarRef.current)writeSidebarScroll(sidebarRef.current);
     try{sessionStorage.setItem("ppc:return-path",pathname+window.location.search+window.location.hash);}catch{}
     if (mobilePanelRef.current) mobileMenuScroll.current = mobilePanelRef.current.scrollTop;
