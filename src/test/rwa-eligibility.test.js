@@ -4,7 +4,7 @@ import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyCo
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 
-function makeAssetPolicy(assetAddress, allowedCountries = ["GB", "CA"], excludedCountries = ["CA"]) {
+function makeAssetPolicy(assetAddress, allowedCountries = ["GB"], excludedCountries = ["CA"]) {
   const now = Date.now();
   return {
     version: 1,
