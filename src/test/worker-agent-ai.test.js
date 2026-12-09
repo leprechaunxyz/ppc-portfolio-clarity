@@ -9,7 +9,7 @@ function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,a
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>{onQuotaReserve();return quota?{request_count:1}:null;}})};
+      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(day,limit)=>({first:async()=>{onQuotaReserve(limit);return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -395,7 +395,7 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,aiRun:async()=>{called=true;return {response:JSON.stringify({
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:limit=>assert.equal(limit,1),aiRun:async()=>{called=true;return {response:JSON.stringify({
       summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
       whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
       affectedPositions:[],supportingEvidenceIds:["F1"],contraryEvidenceIds:[],uncertainties:["The financial effect is not quantified."],
