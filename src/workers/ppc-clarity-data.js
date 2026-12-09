@@ -2,6 +2,7 @@ import { compareTokenRegistrySnapshots, indexMarketPairsByAddress, normalizeToke
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI, buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
+import { runBoundedAgentInvestigation } from "../lib/agent-investigation-loop.js";
 import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
@@ -454,8 +455,44 @@ export default {
     }
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
-    const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
-    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt});
+    const investigation=await runBoundedAgentInvestigation({
+     ai:env.AI,
+     model:"@cf/zai-org/glm-4.7-flash",
+     asset,
+     initialEvidence:enrichedEvidence,
+     maxSteps:3,
+     tools:{
+      inspect_registry:async()=>({status:toolRun.tools.registry,evidence:toolRun.evidence.filter(item=>item.kind==="issuer_registry")}),
+      inspect_market:async()=>({status:toolRun.tools.market,evidence:toolRun.evidence.filter(item=>item.kind==="market_observation")}),
+      inspect_issuer_monitor:async()=>({status:monitoringRun.status,evidence:monitoringRun.evidence}),
+      inspect_transfer_monitor:async()=>({status:transferMonitoringRun.status,evidence:transferMonitoringRun.evidence}),
+      inspect_token_policy:async()=>({status:b20PolicyRun.status,evidence:b20PolicyRun.evidence})
+     }
+    });
+    if(investigation.status!=="complete"){
+     const fallback=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     return json({...fallback,investigation:{status:investigation.status,mode:investigation.mode,steps:investigation.steps,reason:investigation.reason},readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt});
+    }
+    return json({
+     status:"complete",
+     mode:"workers_ai_agent",
+     model:"@cf/zai-org/glm-4.7-flash",
+     analysis:{
+      summary:investigation.analysis.summary,
+      whatChanged:investigation.analysis.findings.map(item=>item.claim).join(" "),
+      whyItMatters:"PPC's agent selected and ran bounded read-only investigations. Findings below are grounded in the returned evidence IDs; review the original sources and uncertainty before acting.",
+      supportingEvidenceIds:[...new Set(investigation.analysis.findings.flatMap(item=>item.evidenceIds))],
+      contraryEvidenceIds:[],
+      uncertainties:investigation.analysis.uncertainties,
+      invalidationConditions:["A newer issuer filing, policy read or market observation may supersede this investigation."],
+      nextStep:investigation.analysis.nextStep,
+      recommendation:{label:"Review the evidence before deciding",rationale:"No transaction or wallet action was performed.",evidenceCoverage:"agent-investigated"}
+     },
+     evidence:investigation.evidence,
+     evidenceCount:investigation.evidence.length,
+     investigation:{status:"complete",mode:investigation.mode,steps:investigation.steps,executionAllowed:false},
+     readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
+    });
    }
 
 
