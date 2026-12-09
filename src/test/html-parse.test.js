@@ -16,7 +16,9 @@ test("root route preserves the public product landing page in native React", () 
   assert.match(page, /Program every allocation/);
   assert.match(page, /href="\/overview"/);
   assert.match(page, /HOW IT WORKS/);
-  assert.match(page, /THE EVIDENCE STANDARD/);
+  assert.match(page, /WHAT PPC SHOWS YOU/);
+  assert.match(page, /Stock-market words/);
+  assert.match(page, /Rebalance/);
   assert.match(page, /assuranceTrack/);
   assert.match(page, /YOU APPROVE EVERY ACTION/);
   assert.doesNotMatch(page, /SAMPLE WORKSPACE/);
