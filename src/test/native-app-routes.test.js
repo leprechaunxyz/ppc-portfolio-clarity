@@ -176,3 +176,32 @@ test("Research presents the evidence-backed sentiment tracker before the article
   assert.match(engine,/deduplicates/i);
   assert.match(engine,/Insufficient evidence/);
 });
+
+
+test("merged agentic release features coexist behind explicit human and zero-spend gates",()=>{
+  const nativePage=readFileSync(resolve(root,"app","components","NativePage.js"),"utf8");
+  const workflowCard=readFileSync(resolve(root,"app","components","AgentWorkflowCard.js"),"utf8");
+  const reasoning=readFileSync(resolve(root,"lib","agent-reasoning.js"),"utf8");
+  const worker=readFileSync(resolve(root,"workers","ppc-clarity-data.js"),"utf8");
+  const screening=readFileSync(resolve(root,"lib","rwa-counterparty-screening.js"),"utf8");
+  const eligibility=readFileSync(resolve(root,"lib","rwa-eligibility.js"),"utf8");
+  const cloudSync=readFileSync(resolve(root,"app","components","CloudSync.js"),"utf8");
+
+  assert.match(nativePage,/buildResearchSentiment/);
+  assert.match(nativePage,/aria-label="Research news sentiment"/);
+  assert.match(nativePage,/AgentWorkflowCard/);
+  assert.match(nativePage,/Sentiment time window/);
+  assert.match(workflowCard,/aria-label="Stock intelligence agent workflow"/);
+  assert.match(reasoning,/requiresUserReview: true/);
+  assert.match(reasoning,/executionAllowed: false/);
+  assert.match(worker,/@cf\/zai-org\/glm-4\.7-flash/);
+  assert.match(worker,/PPC_AI_FREE_TIER_CONFIRMED/);
+  assert.match(worker,/PPC_AI_SPEND_APPROVED/);
+  assert.match(worker,/PPC_AI_ENABLED/);
+  assert.match(screening,/configured: false/);
+  assert.match(screening,/SCREENING_PROVIDER_NOT_APPROVED/);
+  assert.match(eligibility,/validateRwaAssetEligibilityPolicy/);
+  assert.match(eligibility,/ASSET_POLICY_REVIEW_STALE_OR_INVALID/);
+  assert.match(cloudSync,/delivery is not active because the email provider is not configured/);
+  assert.match(cloudSync,/Notifications are blocked for this site in your browser settings/);
+});
