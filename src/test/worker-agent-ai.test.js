@@ -126,7 +126,11 @@ test("does not reserve AI budget when no source or read-only tool evidence is av
 
 test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
   let model="",input;
-  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
+  const env=envFor({onQuotaReserve:reservation=>{
+    assert.equal(reservation.args[4],3);
+    assert.equal(reservation.args[3],90);
+    assert.match(reservation.sql,/SUM\\(request_count\\)/);
+  },aiRun:async(name,options)=>{model=name;input=options;return {response:JSON.stringify({
     summary:"The issuer filed a current report.",
     whatChanged:"The supplied filing describes a contract update.",
     whyItMatters:"The disclosure may be relevant, but impact is not established.",
