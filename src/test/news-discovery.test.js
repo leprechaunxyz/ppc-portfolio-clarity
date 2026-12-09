@@ -46,7 +46,7 @@ test("Research news discovery clamps requested lookback to the supported 7-to-30
  });
  assert.equal(result.lookbackDays,30);
  assert.equal(result.afterDate,"2026-11-09");
- assert.equal(requested.searchParams.get("timespan"),"1month");
+ assert.equal(requested.searchParams.get("timespan"),"30d");
 });
 
 test("Research news discovery can also request the narrower seven-day corpus",async()=>{
