@@ -125,7 +125,7 @@ test("normalizes only nonzero-calldata Base swap transactions bound to the quote
     swap:{ ...TX("0x5555555555555555555555555555555555555555", "0x12345678abcd"), chainId:1 },
   }, quote), /connected Base wallet/);
   assert.throws(() => normalizeUniswapSwapResponse({
-    swap:TX("0x5555555555555555555555555555555555555555", "0x12345678abcd"),
+    swap:{ ...TX("0x5555555555555555555555555555555555555555", "0x12345678abcd"), from:TOKEN_OUT },
   }, quote), /connected Base wallet/);
 });
 
