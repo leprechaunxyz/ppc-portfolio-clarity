@@ -127,3 +127,13 @@ test("Research renders evidence coverage and evidence-linked conditional scenari
   assert.match(research, /href=\{source\.url\}/);
   assert.match(research, /coverageNote/);
 });
+
+
+test("Cloud Sync clearly distinguishes saved email opt-in from active delivery and explains blocked push permission", () => {
+  const component = read("../app/components/CloudSync.js");
+  assert.match(component, /Email preferences saved, but delivery is not active because the email provider is not configured/);
+  assert.match(component, /no email will be delivered until the provider is configured/i);
+  assert.match(component, /Notification\.permission==="denied"/);
+  assert.match(component, /Notifications are blocked for this site in your browser settings/);
+  assert.match(component, /No push subscription was created/);
+});
