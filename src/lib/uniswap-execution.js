@@ -59,6 +59,8 @@ export function normalizeUniswapApprovalResponse(payload, request) {
   const approval = payload.approval == null ? null : normalizeTransaction(payload.approval, { wallet, token, allowZeroValue:true });
   for (const [kind, transaction] of [["cancel", cancel], ["approval", approval]]) {
     if (!transaction) continue;
+    if (transaction.value !== "0") throw new Error("Uniswap approval transactions cannot transfer native value.");
+    if (transaction.gasLimit && BigInt(transaction.gasLimit) > 10000000n) throw new Error("Uniswap approval gas limit exceeds the supported safety bound.");
     const decoded = decodeApprove(transaction.data);
     if (decoded.spender !== UNISWAP_PERMIT2 || (kind === "cancel" ? decoded.amount !== "0" : decoded.amount !== amount)) {
       throw new Error("Uniswap approval calldata does not match the exact Permit2 allowance request.");
