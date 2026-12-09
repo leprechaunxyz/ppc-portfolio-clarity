@@ -1,5 +1,5 @@
 import NativePage from "../components/NativePage";
 
 export default function Page(){
-  return <NativePage title="Investigation Notes" eyebrow="MANUAL RESEARCH LOG" description="Record research questions, hypotheses, evidence to verify and follow-up actions. Notes are stored locally in this browser." mode="investigations" />;
+  return <NativePage title="Research notes" eyebrow="YOUR NOTES" description="Write down questions, things to check and next steps. Your notes stay in this browser." mode="investigations" />;
 }
