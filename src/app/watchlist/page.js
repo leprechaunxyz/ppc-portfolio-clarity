@@ -164,8 +164,8 @@ export default function WatchlistPage() {
 
       <section className={styles.searchPanel}>
         <label htmlFor="company-search">Find a supported company</label>
-        <input id="company-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company name or ticker…" autoComplete="off" />
-        <small>Supported tokens on Base · No wallet connection needed</small>
+        <input id="company-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company name or stock code…" autoComplete="off" />
+        <small>Supported digital tokens on Base · No wallet connection needed</small>
       </section>
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
@@ -178,7 +178,7 @@ export default function WatchlistPage() {
             <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified token on Base</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
-        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
+        }) : <p className={styles.empty}>No supported match. Try another company name or stock code.</p>}
         <Pagination total={results.length} page={resultsPage} pageSize={5} onChange={setResultsPage}/>
       </section>}
 
