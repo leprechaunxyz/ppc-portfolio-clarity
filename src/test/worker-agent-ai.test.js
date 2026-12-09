@@ -157,7 +157,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(body.mode,"workers_ai");
     assert.equal(body.analysis.supportingEvidenceIds.length,1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
     assert.equal(toolCalls.length,2);
     assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
     assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
@@ -269,7 +269,7 @@ test("adds exact-contract scheduled monitor evidence through a read-only D1 quer
     const response = await worker.fetch(request({...payload,portfolio:{walletAddress,positions:[{symbol:"EXM",name:"Example Corp",walletAddress,balance:"999"}]}}),env);
     const body = await response.json();
     assert.equal(response.status,503);
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh",transferMonitoring:"success"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh",transferMonitoring:"success",b20Policy:"not_configured"});
     assert.deepEqual(monitorReads,[payload.asset.contractAddress]);
     assert.deepEqual(transferReads,[payload.asset.contractAddress]);
     assert.ok(body.evidence.some(item=>item.id==="TMON1"));
