@@ -203,6 +203,8 @@ test("merged agentic release features coexist behind explicit human and zero-spe
   assert.match(worker,/featureEnabled&&freeTierConfirmed&&bindingAvailable/);
   assert.match(worker,/aiGateBlockers/);
   assert.match(nativePage,/No paid fallback is available/);
+  assert.match(nativePage,/free_quota_exhausted/);
+  assert.match(nativePage,/no paid fallback was attempted/);
   assert.match(worker,/PPC_AI_ENABLED/);
   assert.match(screening,/configured: false/);
   assert.match(screening,/SCREENING_PROVIDER_NOT_APPROVED/);
