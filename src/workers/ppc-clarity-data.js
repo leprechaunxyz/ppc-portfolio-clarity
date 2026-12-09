@@ -473,7 +473,8 @@ export default {
      asset,
      initialEvidence:allowedEvidence,
      portfolio:verifiedPortfolio,
-     maxSteps:3,
+     maxSteps:2,
+     maxTokens:650,
      tools:{
       inspect_registry:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
       inspect_market:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
