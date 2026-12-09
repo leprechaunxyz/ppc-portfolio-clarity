@@ -282,7 +282,9 @@ export default function CloudSync({ compact = false }) {
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
       if(!payload)return;
       setSync(current=>({...current,emailPreferences:{...current.emailPreferences,...(payload.preferences||{}),providerConfigured:!!payload.providerConfigured}}));
-      setMessage(emailEnabled?"Email delivery settings saved.":"Email alerts disabled.");
+      setMessage(emailEnabled
+        ?payload.providerConfigured?"Email alerts enabled. Delivery provider is configured.":"Email preferences saved, but delivery is not active because the email provider is not configured. Your alerts will remain queued."
+        :"Email alerts disabled.");
     }catch(error){setMessage(error?.message||"Could not save email settings.");}
     finally{setPreferenceBusy(false);}
   }
@@ -307,7 +309,8 @@ export default function CloudSync({ compact = false }) {
         let created=false;
         if(!subscription){
           if(!("Notification" in window))throw new Error("This browser does not support notifications.");
-          if(await Notification.requestPermission()!=="granted")throw new Error("Allow browser notifications to enable background push.");
+          if(Notification.permission==="denied")throw new Error("Notifications are blocked for this site in your browser settings. Allow them there, then try again.");
+          if(await Notification.requestPermission()!=="granted")throw new Error("Browser notification permission was not granted. No push subscription was created.");
           const key=await cloudRequest("/api/reviews?action=push-public-key",{},requestedAccount);
           if(!key)return;
           subscription=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodeVapidKey(key.publicKey)});
@@ -393,6 +396,7 @@ export default function CloudSync({ compact = false }) {
           <label style={{fontSize:10,color:"var(--muted)"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
           <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
           <small style={muted}>Queue {sync.emailPreferences?.counts?.queued||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
+          {!sync.emailPreferences?.providerConfigured&&emailEnabled&&<small role="status" style={{...muted,color:"var(--amber)"}}>Email preferences can be saved, but no email will be delivered until the provider is configured. Nothing is sent by saving this setting.</small>}
         </section>
       </div>
     </details>}
