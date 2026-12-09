@@ -3463,3 +3463,19 @@ html[data-theme="dark"] .mobile-nav-card.active small{color:#c7dcff!important}
   .mobile-nav-mode>span{font-size:12px;font-weight:700;color:var(--text)}
   .mobile-nav-mode .demo-mode-toggle{background:var(--surface)!important;color:var(--brand)!important;border-color:var(--line2)!important}
 }
+
+
+/* Reserve a real mobile safe-area for the floating workspace launcher.
+   This keeps financial rows from rendering underneath the control. */
+@media(max-width:720px){
+  .mobile-nav-safearea{
+    position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+    height:calc(76px + env(safe-area-inset-bottom, 0px))!important;
+    background:var(--bg)!important;
+    border-top:1px solid var(--line)!important;
+    box-shadow:0 -8px 18px rgba(23,34,53,.05)!important;
+    z-index:54!important;pointer-events:none!important;
+  }
+  .main{padding-bottom:calc(104px + env(safe-area-inset-bottom, 0px))!important}
+}
+html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.35)!important}
