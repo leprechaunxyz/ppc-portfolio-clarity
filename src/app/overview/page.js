@@ -33,6 +33,8 @@ export default function OverviewPage() {
     const syncBaskets = () => setSavedBaskets(readSavedIndexes(localStorage,PROGRAMMABLE_INDEX_STORAGE_KEY));
     sync();
     syncBaskets();
+    window.addEventListener("storage", syncBaskets);
+    window.addEventListener("ppc:baskets-updated", syncBaskets);
     window.addEventListener("storage", sync);
     window.addEventListener("ppc:watchlist-updated", sync);
     let active = true;
