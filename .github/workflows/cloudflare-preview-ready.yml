@@ -49,10 +49,33 @@ jobs:
       - name: Verify preview data Worker AI binding and Free-only gates
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         run: |
-          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ppc-clarity-data-preview/settings" -o /tmp/ppc-data-worker-settings.json
-          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-data-worker-settings.json","utf8")); const b=p.result?.settings?.bindings||p.result?.bindings||[]; const has=(n,t)=>b.some(x=>x.name===n&&x.type===t); if(!p.success||!has("AI","ai")||!has("DB","d1")||!has("PPC_AI_ENABLED","plain_text")||!has("PPC_AI_FREE_TIER_CONFIRMED","plain_text")||!["BASE_RPC_URL","PPC_SERVICE_SECRET","PPC_VAPID_PRIVATE_KEY_TEXT"].every(n=>has(n,"secret_text"))) process.exit(1); const v=Object.fromEntries(b.filter(x=>x.type==="plain_text").map(x=>[x.name,x.text])); if(v.PPC_AI_ENABLED!=="true"||v.PPC_AI_FREE_TIER_CONFIRMED!=="true") process.exit(1); console.log("PASS preview AI binding, Free-only gates, D1 and retained secret bindings");'
-          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ppc-clarity-data-preview/schedules" -o /tmp/ppc-data-worker-schedules.json
-          node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-data-worker-schedules.json","utf8")); if(!p.success||!(p.result?.schedules||[]).some(x=>x.cron==="*/5 * * * *")) process.exit(1); console.log("PASS existing five-minute monitoring schedule retained");'
+          settings_ok=false
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ppc-clarity-data-preview/settings" -o /tmp/ppc-data-worker-settings.json && node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-data-worker-settings.json","utf8")); const b=p.result?.settings?.bindings||p.result?.bindings||[]; const has=(n,t)=>b.some(x=>x.name===n&&x.type===t); const required=[["AI","ai"],["DB","d1"],["PPC_AI_ENABLED","plain_text"],["PPC_AI_FREE_TIER_CONFIRMED","plain_text"],...["BASE_RPC_URL","PPC_SERVICE_SECRET","PPC_VAPID_PRIVATE_KEY_TEXT"].map(n=>[n,"secret_text"])]; const missing=required.filter(([n,t])=>!has(n,t)).map(([n])=>n); const v=Object.fromEntries(b.filter(x=>x.type==="plain_text").map(x=>[x.name,x.text])); if(!p.success||missing.length||v.PPC_AI_ENABLED!=="true"||v.PPC_AI_FREE_TIER_CONFIRMED!=="true"){console.error("Preview Worker settings are not ready; missing bindings:",missing.join(",")||"none","; Free-only gates:",v.PPC_AI_ENABLED,v.PPC_AI_FREE_TIER_CONFIRMED);process.exit(1);} console.log("PASS preview AI binding, Free-only gates, D1 and retained secret bindings");'; then
+              settings_ok=true
+              break
+            fi
+            echo "Preview Worker settings are not yet consistent (attempt $attempt/6); retrying after propagation."
+            sleep 5
+          done
+          if [ "$settings_ok" != "true" ]; then
+            echo "::error::Preview Worker settings did not converge to the required bindings and Free-only gates."
+            exit 1
+          fi
+
+          schedules_ok=false
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/ppc-clarity-data-preview/schedules" -o /tmp/ppc-data-worker-schedules.json && node -e 'const p=JSON.parse(require("node:fs").readFileSync("/tmp/ppc-data-worker-schedules.json","utf8")); if(!p.success||!(p.result?.schedules||[]).some(x=>x.cron==="*/5 * * * *")){console.error("Expected five-minute preview monitoring schedule is not yet visible.");process.exit(1);} console.log("PASS existing five-minute monitoring schedule retained");'; then
+              schedules_ok=true
+              break
+            fi
+            echo "Preview Worker schedule is not yet visible (attempt $attempt/6); retrying after propagation."
+            sleep 5
+          done
+          if [ "$schedules_ok" != "true" ]; then
+            echo "::error::Preview Worker five-minute monitoring schedule was not confirmed."
+            exit 1
+          fi
 
 
       - name: Initialize vinext for Cloudflare and run compatibility scan
