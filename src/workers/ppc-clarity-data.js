@@ -470,6 +470,7 @@ export default {
     const getPolicy=async()=>{
      if(!policyPromise)policyPromise=(async()=>{
       const registry=await getRegistryMarket();
+      verifiedPortfolio.positions=registry.verifiedPortfolio||[];
       if(registry.tools.registry!=="success")return {evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
       if(!env.BASE_RPC_URL)return collectAgentB20PolicyEvidence({asset});
       let chainCheck;
