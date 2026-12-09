@@ -9,6 +9,7 @@ const routes = [
   ["/overview", "Overview"],
   ["/watchlist", "Companies you follow"],
   ["/portfolio", "Portfolio"],
+  ["/indexes", "Index Studio"],
   ["/markets", "Prices"],
   ["/trade", "Buy or sell stock-linked tokens"],
   ["/intelligence", "Company research"],
