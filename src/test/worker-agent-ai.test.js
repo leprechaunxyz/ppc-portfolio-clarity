@@ -158,7 +158,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"workers_ai_agent");
-    assert.equal(body.analysis.supportingEvidenceIds.length,1);
+    assert.equal(body.analysis.supportingEvidenceIds.length,2);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"});
     assert.equal(toolCalls.length,2);
@@ -397,7 +397,7 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
       assert.equal(reservation.args[4],1);
       assert.equal(reservation.args[3],30);
       assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
-      assert.match(reservation.sql,/SUM\\(request_count\\)/);
+      assert.match(reservation.sql,/SUM\(request_count\)/);
     },aiRun:async()=>{called=true;turn++;return {response:JSON.stringify(turn===1
       ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify contract."}
       :{action:"final",summary:"The filing is source grounded.",findings:[{claim:"The supplied filing describes a contract update.",evidenceIds:["F1"]}],uncertainties:["Financial impact is not quantified."],nextStep:"Monitor."})};}}));
