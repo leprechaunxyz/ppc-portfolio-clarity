@@ -412,7 +412,17 @@ export default {
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
     const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
-    const aiEnabled=env.PPC_AI_ENABLED==="true"&&freeTierConfirmed&&env.AI&&typeof env.AI.run==="function";
+    const featureEnabled=env.PPC_AI_ENABLED==="true";
+    const bindingAvailable=Boolean(env.AI&&typeof env.AI.run==="function");
+    const aiGateStatus=!featureEnabled?"feature_disabled":!freeTierConfirmed?"free_tier_confirmation_missing":!bindingAvailable?"binding_missing":"ready";
+    const aiGate={
+     status:aiGateStatus,
+     featureEnabled,
+     freeTierConfirmed,
+     bindingAvailable,
+     message:aiGateStatus==="feature_disabled"?"AI inference is switched off in this preview.":aiGateStatus==="free_tier_confirmation_missing"?"AI inference is blocked until the free-tier-only confirmation is configured.":aiGateStatus==="binding_missing"?"The preview data Worker does not have a Workers AI binding.":"Workers AI is configured behind the free-tier-only request budget."
+    };
+    const aiEnabled=featureEnabled&&freeTierConfirmed&&bindingAvailable;
     let toolRun=null,monitoringRun=null,transferMonitoringRun=null,b20PolicyRun=null;
     let verifiedPortfolio={positions:[]};
     let enrichedEvidence=allowedEvidence.slice(0,12);
@@ -447,7 +457,7 @@ export default {
       status:"complete",mode:"deterministic",analysis,
       reason:"AI inference is disabled; deterministic evidence synthesis was used.",
       evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
-      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
+      readOnlyTools,aiGate,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
      });
     }
     const allowed=await reserveAgentAiRequest(env);
