@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ppc-clarity-data-preview",
+  "main": "workers/ppc-clarity-data.js",
+  "account_id": "2ee4edcffeec7bb0bfd5d6d48f36dccf",
+  "compatibility_date": "2026-12-07",
+  "compatibility_flags": ["nodejs_compat"],
+  "usage_model": "standard",
+  "keep_vars": true,
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ppc-portfolio-clarity-preview",
+      "database_id": "bb70c9b0-33bc-4b8e-9735-c6c62ae7d0cd"
+    }
+  ],
+  "vars": {
+    "PPC_AI_ENABLED": "true",
+    "PPC_AI_FREE_TIER_CONFIRMED": "true"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": false,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
+  }
+}
