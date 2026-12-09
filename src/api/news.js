@@ -25,6 +25,8 @@ export async function loadNewsDiscovery(companies, symbols, query, {
   fetchImpl = (...args) => fetch(...args),
   sleep = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds)),
   maxConcurrency = 2,
+  now = Date.now(),
+  lookbackDays = 30,
 } = {}) {
   const searches = companies.length
     ? companies.flatMap((company) => [
@@ -36,10 +38,12 @@ export async function loadNewsDiscovery(companies, symbols, query, {
         { symbol, query: '"' + String(symbol) + '"' },
       ]);
   const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
+  const safeLookbackDays = Math.min(30, Math.max(7, Math.floor(Number(lookbackDays) || 30)));
+  const afterDate = new Date((typeof now === "number" ? now : Date.parse(now)) - safeLookbackDays * 86400000).toISOString().slice(0,10);
   const batches = new Array(unique.length);
   let nextIndex = 0;
   async function runSearch(search) {
-    const params = new URLSearchParams({ q: search.query, hl: "en-US", gl: "US", ceid: "US:en" });
+    const params = new URLSearchParams({ q: search.query + " after:" + afterDate, hl: "en-US", gl: "US", ceid: "US:en" });
     const url = "https://news.google.com/rss/search?" + params.toString();
     const headers = { "user-agent": "PPC Portfolio Clarity/1.0 (+research discovery)", accept: "application/rss+xml, application/xml, text/xml" };
     let attempts = 0, response;
@@ -58,7 +62,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       throw error;
     }
     return {
-      items: parseNewsRss(await response.text(), search.symbol, 12),
+      items: parseNewsRss(await response.text(), search.symbol, 20),
       attempts,
       durationMs: Math.max(0, Date.now() - startedAt),
     };
@@ -92,6 +96,8 @@ export async function loadNewsDiscovery(companies, symbols, query, {
     failureCodes,
     searchDiagnostics,
     concurrency,
+    lookbackDays: safeLookbackDays,
+    afterDate,
   };
 }
 export default async function handler(req, res) {
@@ -137,12 +143,15 @@ export default async function handler(req, res) {
         secFailures: secError ? 1 : 0,
         secError,
         newsProvider: "Google News RSS",
+        newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
+        newsAfterDate: news.status === "fulfilled" ? news.value.afterDate : null,
         newsSearchFailures: newsFailures,
         newsFailureCodes: news.status === "fulfilled" ? news.value.failureCodes : ["network_error"],
         newsSearches: news.status === "fulfilled" ? news.value.searchDiagnostics : [],
         newsConcurrency: news.status === "fulfilled" ? news.value.concurrency : 0,
         newsDiscoveryAvailable: news.status === "fulfilled" && hasNewsDiscoveryCoverage(news.value),
       },
+      newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
       note: "SEC records are primary-source filings. News RSS results are discovery leads; verify claims against the linked publisher source.",
       partial,
     });
