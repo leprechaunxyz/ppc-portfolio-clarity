@@ -64,7 +64,7 @@ test("falls back to source-linked deterministic analysis without a configured AI
   assert.equal(analysis.nextStep, "investigate");
   assert.deepEqual(analysis.supportingEvidenceIds, ["F1", "N1"]);
   assert.equal(analysis.affectedPositions.length, 1);
-  assert.match(analysis.whatChanged, /not independently verified/);
+  assert.match(analysis.whatChanged, /not yet been checked against an official source/);
   assert.match(analysis.caveat, /No AI analysis was run/);
   assert.equal(JSON.stringify(analysis).includes("999"), false);
 });
