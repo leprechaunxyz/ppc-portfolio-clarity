@@ -489,9 +489,11 @@ export default {
      enrichedEvidence=[...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),...toolEvidence].slice(0,12);
      readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
      const fallback=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     const freeQuotaExhausted=/3036|daily free allocation|neuron.*limit|quota/i.test(String(investigation.reason||""));
      return json({
       status:fallback?"complete":"insufficient_evidence",mode:"deterministic",analysis:fallback,
-      reason:"The bounded AI investigation did not produce a validated evidence-backed assessment; deterministic source synthesis is shown instead.",
+      aiRuntimeStatus:freeQuotaExhausted?"free_quota_exhausted":"fallback",
+      reason:freeQuotaExhausted?"Workers Free AI daily allocation is exhausted. No paid fallback was attempted; deterministic source synthesis is shown.":"The bounded AI investigation did not produce a validated evidence-backed assessment; deterministic source synthesis is shown.",
       evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
       investigation:{status:investigation.status,mode:investigation.mode,steps:investigation.steps,reason:investigation.reason},
       readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
