@@ -133,6 +133,8 @@ test("does not treat prompt-injection text inside evidence as a tool instruction
     model: "model", asset, initialEvidence: injected,
     tools: { inspect_market: async () => { toolCalls++; return { evidence: [] }; } },
   });
-  assert.equal(result.status, "complete");
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.analysis, undefined);
   assert.equal(toolCalls, 0);
+  assert.match(result.steps[0].reason, /successful read-only evidence tool/);
 });
