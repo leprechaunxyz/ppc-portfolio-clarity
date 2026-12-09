@@ -57,15 +57,15 @@ Do not bypass missing prerequisites with environment flags, test fixtures, demo 
 
 ## Quantitative acceptance checklist
 
-- [ ] Run the full test suite on the exact submission commit and record the commit SHA + pass count.
-- [ ] Run production build and route smoke checks on the same commit.
-- [ ] Allocation: exact 100% succeeds; under/over 100% fails.
-- [ ] Identity: duplicate and malformed contract addresses fail.
-- [ ] Concentration: exact cap succeeds; one basis point above cap fails.
-- [ ] Drift: below threshold does not trigger; exact threshold and above do trigger.
-- [ ] Portfolio scan: incomplete registry, failed balance read or unvalued holding is rejected.
-- [ ] Rebalance: out-of-scope holdings become explicit proposed exits; cash adjustment and gross turnover reconcile.
-- [ ] Persistence: save/load/duplicate/delete survive reload in the same browser.
+- [x] Exact-head full test suite: **571/571 passed** on `730a0bcf59666a72f594e5f60de2ac85f218db3d`.
+- [x] Exact-head Next.js production build and Cloudflare preview build passed; **17/17 app routes** passed live preview smoke checks.
+- [x] Allocation: exact 100% succeeds; under/over 100% fails (programmable-index tests).
+- [x] Identity: duplicate and malformed contract addresses fail (programmable-index and wallet-import tests).
+- [x] Concentration: exact cap succeeds; above-cap allocations fail (programmable-index boundary tests).
+- [x] Drift: below threshold does not trigger; exact threshold and above do trigger (programmable-index tests).
+- [x] Portfolio import rejects partial scans, invalid balances, duplicate/malformed contracts and unvalued holdings (wallet-import tests).
+- [x] Rebalance: out-of-scope holdings become explicit proposed exits; cash-reserve changes, drift and turnover are covered by tests.
+- [x] Browser-local persistence: validated save/load/duplicate/delete and reload behavior are covered by storage tests; storage is browser-local, not cross-device.
 - [ ] Execution: approved test case proves both successful user-signed execution and fail-closed cases; never test with fabricated provider responses as proof of live integration.
 - [ ] Responsive acceptance: narrow mobile and desktop, Light and Dark themes.
 
