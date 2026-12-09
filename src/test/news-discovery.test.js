@@ -30,3 +30,16 @@ test("Research news discovery clamps requested lookback to the supported 7-to-30
  assert.equal(result.lookbackDays,30);
  assert.equal(result.afterDate,"2026-11-09");
 });
+
+
+test("Research news discovery can also request the narrower seven-day corpus",async()=>{
+ const result=await loadNewsDiscovery([],["EXM"],"",{
+  now:"2026-12-09T12:00:00.000Z",
+  lookbackDays:7,
+  maxConcurrency:1,
+  sleep:async()=>{},
+  fetchImpl:async()=>({ok:true,status:200,text:async()=>"<rss><channel></channel></rss>"}),
+ });
+ assert.equal(result.lookbackDays,7);
+ assert.equal(result.afterDate,"2026-12-02");
+});
