@@ -59,10 +59,13 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   };
   try{
     const response=await worker.fetch(request({...payload,evidence:[]}),envFor({enabled:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
-    assert.equal(response.status,503);
+    assert.equal(response.status,200);
     assert.equal(called,false);
     const body=await response.json();
-    assert.equal(body.status,"unavailable");
+    assert.equal(body.status,"complete");
+    assert.equal(body.mode,"deterministic");
+    assert.match(body.analysis.whatChanged,/exact Base contract record/);
+    assert.match(body.analysis.caveat,/No AI inference was run/);
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
     assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
   }finally{
@@ -268,7 +271,8 @@ test("adds exact-contract scheduled monitor evidence through a read-only D1 quer
   try {
     const response = await worker.fetch(request({...payload,portfolio:{walletAddress,positions:[{symbol:"EXM",name:"Example Corp",walletAddress,balance:"999"}]}}),env);
     const body = await response.json();
-    assert.equal(response.status,503);
+    assert.equal(response.status,200);
+    assert.equal(body.status,"complete");
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh",transferMonitoring:"success",b20Policy:"not_configured"});
     assert.deepEqual(monitorReads,[payload.asset.contractAddress]);
     assert.deepEqual(transferReads,[payload.asset.contractAddress]);
@@ -320,7 +324,8 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
   try{
     const response=await worker.fetch(request({...payload,evidence:[]}),envFor({enabled:false,baseRpcUrl:"https://base-rpc.example"}));
     const body=await response.json();
-    assert.equal(response.status,503);
+    assert.equal(response.status,200);
+    assert.equal(body.status,"complete");
     assert.equal(body.readOnlyTools.b20Policy,"success");
     const evidence=body.evidence.find(item=>item.id==="TB20P1");
     assert.ok(evidence);
