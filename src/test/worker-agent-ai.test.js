@@ -64,8 +64,8 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     const body=await response.json();
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"deterministic");
-    assert.match(body.analysis.whatChanged,/exact Base contract record/);
-    assert.match(body.analysis.caveat,/No AI inference was run/);
+    assert.match(body.analysis.whatChanged,/supported-token list confirms the Base token address/);
+    assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
     assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
   }finally{

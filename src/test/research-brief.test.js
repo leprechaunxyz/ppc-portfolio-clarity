@@ -9,18 +9,18 @@ test("prioritizes primary SEC filings and keeps news classified as discovery lea
     items: [{ title: "Example Corp announces product launch", source: "Publisher", publishedAt: "2026-12-07T11:00:00Z" }],
     now: Date.parse("2026-12-07T12:00:00Z"),
   });
-  assert.match(brief.summary, /1 SEC filing\(s\) and 1 publisher lead\(s\)/);
-  assert.equal(brief.freshness, "Evidence updated within 24 hours");
+  assert.match(brief.summary, /1 official company filing\(s\) and 1 news story\/stories to check/);
+  assert.equal(brief.freshness, "Sources checked within the last 24 hours");
   assert.ok(brief.findings.some(item => item.kind === "filing" && item.label === "Current report"));
-  assert.ok(brief.findings.some(item => item.kind === "news" && item.review === "Verify against primary source"));
-  assert.match(brief.limitation, /does not establish causation/);
+  assert.ok(brief.findings.some(item => item.kind === "news" && item.review === "Check the original company source"));
+  assert.match(brief.limitation, /does not prove what caused a change/);
   assert.equal(brief.scenarios.length, 3);
-  assert.match(brief.scenarioNote, /No probabilities/);
+  assert.match(brief.scenarioNote, /not predictions/);
 });
 
 test("does not invent a positive or negative impact when no source material exists", () => {
   const brief = buildResearchBrief({ asset: { symbol: "EXM" }, now: Date.parse("2026-12-07T12:00:00Z") });
-  assert.match(brief.summary, /No source material was returned/);
+  assert.match(brief.summary, /No information was found/);
   assert.equal(brief.freshness, "Timestamp unavailable");
   assert.equal(brief.findings.length, 0);
   assert.equal(brief.scenarios.length, 0);

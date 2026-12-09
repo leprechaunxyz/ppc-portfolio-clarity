@@ -158,39 +158,39 @@ export default function WatchlistPage() {
     <>
       <section className={styles.heading}>
         <div className={styles.eyebrow}>COMPANY DISCOVERY</div>
-        <h1>Watchlist</h1>
-        <p>Search the supported Base asset registry and keep the companies you want to follow in one place.</p>
+        <h1>Companies you follow</h1>
+        <p>Find supported stock-linked tokens and save the companies you want to follow.</p>
       </section>
 
       <section className={styles.searchPanel}>
         <label htmlFor="company-search">Find a supported company</label>
-        <input id="company-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company name or ticker…" autoComplete="off" />
-        <small>Verified Base Mainnet registry · No wallet connection required</small>
+        <input id="company-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search company name or stock code…" autoComplete="off" />
+        <small>Supported digital tokens on Base · No wallet connection needed</small>
       </section>
 
       {notice && <p className={styles.notice} role="status">{notice}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {query.trim() && <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Search results</h2><span>{loading ? "Loading registry…" : results.length + " matches"}</span></div>
+        <div className={styles.panelHead}><h2>Search results</h2><span>{loading ? "Loading company list…" : results.length + " matches"}</span></div>
         {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
-            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified Base Mainnet contract</small></div>
+            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Supported digital token on Base</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
-        }) : <p className={styles.empty}>No supported match. Try another company name or ticker.</p>}
+        }) : <p className={styles.empty}>No supported match. Try another company name or stock code.</p>}
         <Pagination total={results.length} page={resultsPage} pageSize={5} onChange={setResultsPage}/>
       </section>}
 
       <section className={styles.panel}>
-        <div className={styles.panelHead}><h2>Your Watchlist</h2><span>{saved.length} saved on this device</span></div>
+        <div className={styles.panelHead}><h2>Your followed companies</h2><span>{saved.length} saved on this device</span></div>
         {saved.length ? saved.slice((savedPage-1)*5,savedPage*5).map((company) => {
           const symbol = String(company.symbol || "").toUpperCase();
           const alertsEnabled = !!alertSubscriptions[symbol];
           return <div className={styles.row} key={company.address}>
             <div className={styles.assetDetails}>
               <AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon || registry.find(token => token.address === company.address)?.icon} size={34}/>
-              <small>Base Mainnet verified</small>
+              <small>Supported on Base</small>
               <label className={styles.alertToggle}>
                 <input
                   type="checkbox"
@@ -205,11 +205,11 @@ export default function WatchlistPage() {
             </div>
             <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
           </div>;
-        }) : <p className={styles.empty}>No companies saved yet. Search above and select Add to build your watchlist.</p>}
+        }) : <p className={styles.empty}>You are not following any companies yet. Search above and select Add.</p>}
         <Pagination total={saved.length} page={savedPage} pageSize={5} onChange={setSavedPage}/>
       </section>
 
-      <footer className={styles.footer}>PPC · Tokenized-equity discovery and trading watchlist on Base</footer>
+      <footer className={styles.footer}>PPC · Find and follow stock-linked tokens on Base</footer>
     </>
   );
 }

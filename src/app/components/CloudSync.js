@@ -120,7 +120,7 @@ export default function CloudSync({ compact = false }) {
   useEffect(()=>{
     let active=true;
     try { const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]"); setWatchlist(Array.isArray(local)?local:[]); } catch {}
-    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}clientRef.current?.syncWatchlistFromLocal?.().catch(error=>active&&setMessage(error?.message||"Could not sync Watchlist changes."));};
+    const syncLocalWatchlist=()=>{try{const local=JSON.parse(localStorage.getItem(WATCHLIST_KEY)||"[]");setWatchlist(Array.isArray(local)?local:[]);}catch{setWatchlist([]);}clientRef.current?.syncWatchlistFromLocal?.().catch(error=>active&&setMessage(error?.message||"Could not sync changes to your followed companies."));};
     const onWatchlistAlertUpdated=event=>{
       const symbol=String(event.detail?.symbol||"").toUpperCase();
       if(!symbol)return;
@@ -165,7 +165,7 @@ export default function CloudSync({ compact = false }) {
           setMessage(client.getState().authenticated?"Cloud Sync connected for this wallet.":next?"Wallet connected. Enable Cloud Sync to authenticate this account.":"Connect a wallet to enable Cloud Sync.");
         }).catch(error=>active&&setMessage(error?.message||"Could not restore the Cloud Sync session."));
       });
-    }).catch(()=>active&&setMessage("Cloud Sync could not initialize. Wallet connection may still be used for portfolio scans."));
+    }).catch(()=>active&&setMessage("Cloud Sync could not initialize. You can still connect a wallet to check its holdings."));
     return ()=>{
       active=false;
       window.removeEventListener("ppc:watchlist-updated",syncLocalWatchlist);
@@ -186,8 +186,8 @@ export default function CloudSync({ compact = false }) {
   async function signIn(){
     if(!account){setConsent(false);await openWallet();return;}
     if(!clientRef.current){setMessage("Cloud Sync is still initializing. Please retry.");return;}
-    if(!providerRef.current){setMessage("Wallet signing provider is not ready. Reconnect your wallet and retry.");return;}
-    setBusy(true);setConsent(false);setMessage("Requesting a one-time wallet message signature…");
+    if(!providerRef.current){setMessage("Your wallet is not ready to approve this message. Reconnect and try again.");return;}
+    setBusy(true);setConsent(false);setMessage("Asking your wallet to confirm a one-time message…");
     try{
       await clientRef.current.signIn();
       setMessage("Cloud Sync connected. Research reviews, Watchlist entries and agent alert settings are synced for this wallet.");
@@ -338,15 +338,15 @@ export default function CloudSync({ compact = false }) {
         <button type="button" disabled={busy} onClick={refresh} style={{...button,opacity:busy ? 0.6 : 1}}>{busy?"Refreshing…":"Refresh Cloud Sync"}</button>
         <button type="button" disabled={busy} onClick={disconnectCloudSync} style={{...button,background:"transparent",color:"var(--amber)",borderColor:"var(--line2)"}}>Disconnect Cloud Sync</button>
       </>}
-      {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} reviews · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} monitors</span>}
+      {sync.authenticated&&<span style={muted}>{Object.keys(sync.cloudReviews||{}).length} saved notes · {sync.alertEvents?.length||0} alerts · {sync.monitoringStatus?.length||0} automatic checks</span>}
     </div>
 
     {sync.authenticated&&<details style={{marginTop:14,borderTop:"1px solid var(--line)",paddingTop:10}}>
-      <summary style={{cursor:"pointer",color:"var(--brand)",fontSize:10}}>Stock Intelligence Agent · monitoring & notifications</summary>
+      <summary style={{cursor:"pointer",color:"var(--brand)",fontSize:10}}>PPC research helper · company updates</summary>
       <div style={{display:"grid",gap:14,marginTop:14}}>
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
-            <b style={{fontSize:10}}>Recent agent findings</b>
+            <b style={{fontSize:10}}>Recent company updates</b>
             {!!sync.alertEvents?.some(item=>!item.is_read)&&<button type="button" disabled={preferenceBusy} onClick={markAllAlertsRead} style={{...button,padding:"5px 8px"}}>Mark all read</button>}
           </div>
           {sync.alertEvents?.length?sync.alertEvents.slice((alertsPage-1)*5,alertsPage*5).map(item=><article key={item.event_key} style={{padding:"9px 0",borderTop:"1px solid var(--line)",opacity:item.is_read?0.65:1}}>
@@ -355,31 +355,31 @@ export default function CloudSync({ compact = false }) {
               {!item.is_read&&<button type="button" disabled={preferenceBusy} onClick={()=>markAlertRead(item.event_key)} style={{...button,padding:"4px 7px",flex:"0 0 auto"}}>Mark read</button>}
             </div>
             <small style={muted}>{item.priority||"Company development"} · {item.created_at||item.published_at||"Recent"}</small>
-            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"var(--brand)",fontSize:10,marginTop:4}}>Review source ↗</a>}
-          </article>):<p style={muted}>No agent findings have been recorded yet.</p>}
+            {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",color:"var(--brand)",fontSize:10,marginTop:4}}>Open original source ↗</a>}
+          </article>):<p style={muted}>No company updates have been recorded yet.</p>}
           <Pagination total={sync.alertEvents?.length||0} page={alertsPage} pageSize={5} onChange={setAlertsPage}/>
         </section>
         <section>
-          <b style={{fontSize:10}}>Monitored assets</b>
-          <p style={muted}>Choose which tracked assets the background agent should monitor for company developments.</p>
+          <b style={{fontSize:10}}>Companies with automatic updates</b>
+          <p style={muted}>Choose which companies PPC should check for new company information.</p>
           {watchlist.length?watchlist.slice((watchlistPage-1)*5,watchlistPage*5).map(item=><label key={item.address} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"var(--text)"}}>
             <input type="checkbox" checked={!!sync.alertSubscriptions?.[String(item.symbol).toUpperCase()]} disabled={preferenceBusy} onChange={event=>toggleAlert(String(item.symbol).toUpperCase(),event.target.checked)} />
             <span style={{minWidth:0,display:"flex",alignItems:"center"}}><AssetIdentity name={item.name||item.symbol} symbol={item.symbol} logoUrl={item.icon} size={26}/></span>
-          </label>):<p style={muted}>Add companies in Watchlist to configure alerts.</p>}
+          </label>):<p style={muted}>Add companies in Following to turn on alerts.</p>}
           <Pagination total={watchlist.length} page={watchlistPage} pageSize={5} onChange={setWatchlistPage}/>
         </section>
         <section>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8}}>
-            <b style={{fontSize:10}}>Background monitoring health</b>
-            <small style={muted}>Company/news and token registry: every {sync.monitoringIntervalHours||1} hour{(sync.monitoringIntervalHours||1)===1?"":"s"} · Base transfers: every {sync.transferMonitoringIntervalMinutes||5} minutes</small>
+            <b style={{fontSize:10}}>Automatic check status</b>
+            <small style={muted}>Company updates and supported tokens checked every {sync.monitoringIntervalHours||1} hour{(sync.monitoringIntervalHours||1)===1?"":"s"} · Wallet activity on Base checked every {sync.transferMonitoringIntervalMinutes||5} minutes</small>
           </div>
           {sync.monitoringStatus?.length?sync.monitoringStatus.map(item=><article key={item.symbol} style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",padding:"8px 0",borderTop:"1px solid var(--line)"}}>
-            <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Company sources checked "+new Date(item.last_checked_at).toLocaleString():"Company check pending"} · {Number(item.items_seen||0)} source items</small><small style={{display:"block",...muted}}>Token registry / DEX: {item.token_status==="success"?"checked":item.token_status==="error"?"error":"pending"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{display:"block",...muted}}>Base wallet transfers: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"error":"pending"}{Number.isSafeInteger(Number(item.transfer_last_scanned_block))&&item.transfer_last_scanned_block!==null?" · through block "+Number(item.transfer_last_scanned_block).toLocaleString():""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{display:"block",...muted,color:"var(--amber)"}}>{item.transfer_error}</small>}</div>
+            <div><AssetIdentity name={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.name||item.symbol} symbol={item.symbol} logoUrl={watchlist.find(asset=>String(asset.symbol).toUpperCase()===String(item.symbol).toUpperCase())?.icon} size={26}/><small style={{display:"block",...muted}}>{item.last_checked_at?"Company sources checked "+new Date(item.last_checked_at).toLocaleString():"Company check pending"} · {Number(item.items_seen||0)} source items</small><small style={{display:"block",...muted}}>Supported tokens and trading-pool prices: {item.token_status==="success"?"checked":item.token_status==="error"?"error":"pending"}{item.token_last_checked_at?" · "+new Date(item.token_last_checked_at).toLocaleString():""}</small><small style={{display:"block",...muted}}>Wallet activity on Base: {item.transfer_status==="success"?"checked":item.transfer_status==="catching_up"?"catching up":item.transfer_status==="baseline"?"baseline set":item.transfer_status==="not_configured"?"RPC not configured":item.transfer_status==="error"?"error":"pending"}{Number.isSafeInteger(Number(item.transfer_last_scanned_block))&&item.transfer_last_scanned_block!==null?" · through block "+Number(item.transfer_last_scanned_block).toLocaleString():""}{item.transfer_last_checked_at?" · "+new Date(item.transfer_last_checked_at).toLocaleString():""}</small>{item.transfer_error&&<small style={{display:"block",...muted,color:"var(--amber)"}}>{item.transfer_error}</small>}</div>
             <span style={{fontSize:10,fontWeight:700,color:item.status==="success"?"var(--positive, #16805d)":"var(--amber)"}}>{item.status==="success"?"Checked":"Needs review"}</span>
-          </article>):<p style={muted}>The agent has not completed its first scheduled check for these assets yet.</p>}
+          </article>):<p style={muted}>PPC has not completed its first automatic check for these companies yet.</p>}
         </section>
         <section style={{borderTop:"1px solid var(--line)",paddingTop:12}}>
-          <b style={{fontSize:10}}>Browser notifications</b>
+          <b style={{fontSize:10}}>Notifications on this device</b>
           {["notifyElevated","notifyStandard"].map(key=><label key={key} style={{display:"flex",alignItems:"center",gap:9,padding:"6px 0",fontSize:11,color:"var(--text)"}}>
             <input type="checkbox" checked={!!sync.notificationPreferences?.[key]} disabled={preferenceBusy} onChange={event=>saveNotificationPreferences({[key]:event.target.checked})} />
             {key==="notifyElevated"?"Notify on elevated-priority developments":"Notify on standard-priority developments"}
@@ -399,14 +399,14 @@ export default function CloudSync({ compact = false }) {
 
     {consent&&<div role="dialog" aria-modal="true" aria-labelledby="cloud-sync-consent-title" style={{position:"fixed",inset:0,zIndex:10050,background:"rgba(23,34,53,.35)",display:"grid",placeItems:"center",padding:18}}>
       <div style={{maxWidth:520,width:"100%",background:"var(--surface)",border:"1px solid var(--line2)",padding:22,boxShadow:"0 20px 80px rgba(0,0,0,.5)"}}>
-        <div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / WALLET AUTHENTICATION</div>
-        <h2 id="cloud-sync-consent-title" style={{fontSize:22,margin:"10px 0"}}>One message signature required</h2>
-        <p style={{color:"var(--text)",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to sign a one-time authentication message to prove you control this address and enable private account sync.</p>
+        <div style={{color:"var(--brand)",fontSize:9,letterSpacing:".14em"}}>PPC CLOUD SYNC / CONNECT YOUR WALLET</div>
+        <h2 id="cloud-sync-consent-title" style={{fontSize:22,margin:"10px 0"}}>Confirm your wallet</h2>
+        <p style={{color:"var(--text)",fontSize:12,lineHeight:1.65}}>Your wallet will ask you to approve a one-time message to prove you control this address and turn on private Cloud Sync.</p>
         <div style={{borderTop:"1px solid var(--line)",borderBottom:"1px solid var(--line)",padding:"12px 0",margin:"14px 0",fontSize:11,color:"var(--muted)"}}>
-          <p><b style={{color:"var(--text)"}}>What it does:</b> authenticates your wallet for private Cloud Sync.</p>
-          <p><b style={{color:"var(--text)"}}>What it does not do:</b> no transaction, no gas fee, no token approval, and no transfer of funds.</p>
+          <p><b style={{color:"var(--text)"}}>What it does:</b> confirms you control this wallet and lets you save selected information privately.</p>
+          <p><b style={{color:"var(--text)"}}>What it does not do:</b> no transaction, no network fee, no permission to use tokens and no transfer of funds.</p>
         </div>
-        <p style={{color:"var(--amber)",fontSize:10}}>Only continue if your wallet requests a message signature. Reject any transaction or token-approval request.</p>
+        <p style={{color:"var(--amber)",fontSize:10}}>Only continue if your wallet asks you to approve a message. Do not approve a transaction or a request to use your tokens.</p>
         <div style={{display:"flex",justifyContent:"flex-end",gap:8,marginTop:18}}>
           <button type="button" onClick={()=>setConsent(false)} style={{...button,background:"transparent",color:"var(--text)"}}>Cancel</button>
           <button type="button" onClick={signIn} disabled={busy} style={button}>Continue to wallet</button>

@@ -68,7 +68,7 @@ export default function MarketsPage() {
     window.addEventListener("ppc:watchlist-updated", syncSaved);
     fetch("/api/assets", { cache: "no-store" })
       .then(async response => {
-        if (!response.ok) throw new Error("Verified asset registry is unavailable.");
+        if (!response.ok) throw new Error("The supported company list is unavailable.");
         return response.json();
       })
       .then(payload => {
@@ -86,7 +86,7 @@ export default function MarketsPage() {
       })
       .catch(cause => {
         if (!active) return;
-        setRegistryError(cause.message || "Could not load verified assets.");
+        setRegistryError(cause.message || "Could not load the supported company list.");
         setRegistryLoading(false);
       });
     return () => {
@@ -144,7 +144,7 @@ export default function MarketsPage() {
         const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) {
-          const error = new Error(payload.error || "Market data is temporarily unavailable.");
+          const error = new Error(payload.error || "Recent trading-pool prices are temporarily unavailable.");
           error.code = payload.code || "UPSTREAM_UNAVAILABLE";
           error.retryAfterSeconds = payload.retryAfterSeconds;
           throw error;
@@ -154,14 +154,14 @@ export default function MarketsPage() {
       const merged = mergeMarketBatchResults(results, {}, batches);
       if (!merged.successfulCount) {
         const firstFailure = results.find(result => result.status === "rejected");
-        throw new Error(firstFailure?.reason?.message || "Market data is temporarily unavailable.");
+        throw new Error(firstFailure?.reason?.message || "Recent trading-pool prices are temporarily unavailable.");
       }
       setMarket(current => mergeMarketBatchResults(results, current, batches).market);
       setUpdatedAt(merged.fetchedAt || new Date().toISOString());
       if (merged.failedCount) {
         const limitedCount = results.filter(result => result.status === "rejected" && result.reason?.code === "UPSTREAM_RATE_LIMITED").length;
         const rateLimitNote = limitedCount ? " " + limitedCount + " request(s) were rate-limited; retained observations keep their original freshness and are not relabelled as current." : "";
-        setPartialMessage("Partial market data: " + merged.failedCount + " of " + batches.length + " requests failed. The verified asset registry remains available; some market observations may be missing." + rateLimitNote);
+        setPartialMessage("Some price information is missing: " + merged.failedCount + " of " + batches.length + " requests failed. The supported company list is still available, but some recent prices may be missing." + rateLimitNote);
       }
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
@@ -186,25 +186,25 @@ export default function MarketsPage() {
 
   return <>
     <section className={styles.heading}>
-      <div className={styles.eyebrow}>BASE MAINNET · AGGREGATED MARKET DATA</div>
+      <div className={styles.eyebrow}>BASE NETWORK · LIVE PRICE CHECKS</div>
       <h1>Markets</h1>
-      <p>Explore verified tokenized stocks and compare observed Base DEX prices and liquidity. Select any asset to open its source-backed Research workspace.</p>
+      <p>Explore supported digital tokens linked to stocks. Compare recent prices seen in Base trading pools and how much money is available to trade. These prices are not guaranteed sale prices. Select a company to read more.</p>
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
-      <article><small>Assets covered</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Watchlist assets" : "Verified registry sample"}</span></article>
-      <article><small>With market price</small><b>{loading ? "—" : pricedCount}</b><span>At least one pool observed</span></article>
-      <article><small>Observed liquidity</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>Across selected assets</span></article>
-      <article><small>24h pool volume</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>Across selected assets</span></article>
+      <article><small>Companies listed</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Companies you follow" : "Supported company list"}</span></article>
+      <article><small>Price found</small><b>{loading ? "—" : pricedCount}</b><span>Price seen in a trading pool</span></article>
+      <article><small>Money in trading pools</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>For the companies shown</span></article>
+      <article><small>Trading in the last 24 hours</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>For the companies shown</span></article>
     </section>
 
     <section className={styles.panel}>
       <div className={styles.toolbar}>
-        <div><h2>Market watch</h2><p>{updatedAt ? "Last updated " + new Date(updatedAt).toLocaleTimeString() : "Waiting for market observations"} · Refreshes every 60 seconds</p></div>
+        <div><h2>Market prices</h2><p>{updatedAt ? "Last updated " + new Date(updatedAt).toLocaleTimeString() : "Waiting for prices"} · Prices refresh every 60 seconds</p></div>
         <div className={styles.actions}>
-          <div className={styles.tabs} role="group" aria-label="Asset selection">
-            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Watchlist</button>
-            <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => changeScope("all")}>Registry</button>
+          <div className={styles.tabs} role="group" aria-label="Choose which companies to show">
+            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Following</button>
+            <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => changeScope("all")}>All companies</button>
           </div>
           <button type="button" className={styles.refresh} onClick={() => loadMarket(true)} disabled={refreshing || loading}>{refreshing ? "Updating…" : "Refresh ↻"}</button>
         </div>
@@ -213,24 +213,24 @@ export default function MarketsPage() {
       <div className={styles.tableTools}>
         <label className={styles.searchBox}>
           <span aria-hidden="true">⌕</span>
-          <input type="search" value={searchTerm} onChange={event => updateView({ searchTerm: event.target.value, marketPage: 1 })} placeholder="Search name, ticker or address…" aria-label="Search markets" />
+          <input type="search" value={searchTerm} onChange={event => updateView({ searchTerm: event.target.value, marketPage: 1 })} placeholder="Search company name or stock code…" aria-label="Search markets" />
         </label>
         <span className={styles.resultCount}>{sortedAssets.length.toLocaleString()} {sortedAssets.length === 1 ? "asset" : "assets"}</span>
       </div>
       {registryError && <p className={styles.error}>{registryError}</p>}
       {error && <p className={styles.error}>{error}</p>}
       {partialMessage && <p style={{fontSize:12,color:"var(--amber)",background:"var(--surface2)",border:"1px solid var(--line2)",padding:"9px 12px",borderRadius:6}} role="status">{partialMessage}</p>}
-      {registryLoading && scope === "all" && <div className={styles.empty}>Loading verified Base stock directory…</div>}
-      {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No verified assets are available yet. Try again after the asset directory loads.</div>}
-      {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
+      {registryLoading && scope === "all" && <div className={styles.empty}>Loading supported companies…</div>}
+      {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No supported companies are available right now. Try again shortly.</div>}
+      {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>You are not following any companies yet. Add them on <a href="/watchlist">Following</a>, or choose All companies to browse.</div>}
       {loading && <div className={styles.empty}>Loading live market observations…</div>}
 
       {!loading && sortedAssets.length > 0 && <div className={styles.tableWrap}>
         <table>
           <thead><tr>
             {[
-              ["name", "Asset"], ["priceUsd", "Market price"], ["priceChange24h", "24h change"],
-              ["liquidityUsd", "Liquidity"], ["volume24h", "24h volume"], ["dexId", "Observed venue"], ["freshness", "Data freshness"]
+              ["name", "Company / token"], ["priceUsd", "Recent price"], ["priceChange24h", "Change in 24h"],
+              ["liquidityUsd", "Money available to trade"], ["volume24h", "Trading in 24h"], ["dexId", "Trading service"], ["freshness", "When checked"]
             ].map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
               <button type="button" className={styles.sortButton} onClick={() => changeSort(key)} title={sortLabel(key)}>
                 {label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : " ↕"}</span>
@@ -245,7 +245,7 @@ export default function MarketsPage() {
             const freshness = getMarketFreshness(quote);
             return <tr key={asset.address}>
               <td><Link href={"/intelligence?tab=research&q="+encodeURIComponent(asset.symbol)} aria-label={"Research "+asset.name+" ("+asset.symbol+")"} style={{display:"inline-flex",color:"inherit",textDecoration:"none"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon} size={32}/></Link></td>
-              <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No pool observation</span>}</td>
+              <td>{price > 0 ? money(price, price < 1 ? 6 : 2) : <span className={styles.muted}>No trading-pool price found</span>}</td>
               <td>{hasChange ? <span className={change > 0 ? styles.positive : change < 0 ? styles.negative : ""}>{change > 0 ? "+" : ""}{change.toFixed(2)}%</span> : "—"}</td>
               <td>{quote?.liquidityUsd != null ? money(quote.liquidityUsd, 0) : "—"}</td>
               <td>{quote?.volume24h != null ? money(quote.volume24h, 0) : "—"}</td>
@@ -256,9 +256,9 @@ export default function MarketsPage() {
         </table>
       </div>}
       {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={page => updateView({ marketPage: page })}/>}
-      {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No assets match “{searchTerm}”. Try another name, ticker or address.</div>}
-      <div className={styles.footnote}>DEX pool observations are not executable quotes. Research can hand off to a contextual route for a supported asset; firm quotes and wallet-confirmed execution remain separate stages. PPC never takes custody of user funds.</div>
+      {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No companies match “{searchTerm}”. Try another company name or stock code.</div>}
+      <div className={styles.footnote}>Prices from trading services are estimates, not guaranteed sale prices. Before a trade, PPC checks the available options and shows the price offer. You approve any transaction in your wallet; PPC never holds your funds.</div>
     </section>
-    <footer className={styles.footer}>Market observations: DexScreener · Asset identity: Coinbase tokenized-stock registry · Base Mainnet. Informational only; not investment advice.</footer>
+    <footer className={styles.footer}>Price information: DexScreener · Supported token list: Coinbase · Base network. For information only. This is not a recommendation to buy or sell.</footer>
   </>;
 }

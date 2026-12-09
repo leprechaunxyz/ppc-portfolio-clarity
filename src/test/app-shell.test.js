@@ -7,7 +7,7 @@ const styles = readFileSync(new URL("../app/globals.css", import.meta.url), "utf
 
 test("workspace shell remains shared while route content remounts for a subtle enter transition", () => {
   assert.match(shell, /<div className="app">/);
-  assert.match(shell, /<div className="content" key=\{pathname\}>\{children\}<\/div>/);
+  assert.match(shell, /<div className="content" key=\{pathname\}><PlainLanguageHelp \/>\{children\}<\/div>/);
   assert.match(styles, /\.content\{animation:pageIn/);
   assert.match(styles, /@keyframes pageIn/);
 });

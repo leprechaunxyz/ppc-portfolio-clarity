@@ -23,12 +23,12 @@ test("optional Research portfolio context persists contract identity without bal
   assert.match(portfolio, /return \[contractAddress,/);
   assert.match(research, /contractAddress:\/\^0x\[0-9a-f\]\{40\}\$\/i\.test/);
   assert.match(research, /chainId:item\?\.chainId===8453\?8453:null/);
-  assert.match(research, /exact-contract verified positions/);
+  assert.match(research, /verified holdings matched by their unique token addresses/);
   assert.doesNotMatch(portfolio.slice(portfolio.indexOf("const positions="),portfolio.indexOf("try { localStorage.setItem")), /balance|walletAddress|exposure/);
 });
 
 
-test("Portfolio holdings open Research using issuer names for demo and tickers for live data", () => {
+test("Portfolio holdings open Research using company names in demo and stock codes for live data", () => {
   const portfolio = read("../app/portfolio/page.js");
   const researchRoute = read("../app/intelligence/page.js");
   const workspace = read("../app/components/IntelligenceWorkspace.js");

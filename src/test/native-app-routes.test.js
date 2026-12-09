@@ -48,24 +48,24 @@ test("Watchlist is independent from Intelligence and the local investigation not
   assert.match(nativePage, /ppc:watchlist-updated/);
   assert.match(nativePage, /storage/);
   assert.match(nativePage, /searchIndependently/);
-  assert.match(nativePage, /No Watchlist entry required/);
+  assert.match(nativePage, /You do not need to follow a company first/);
   assert.match(nativePage, /mode==="investigations"/);
   assert.match(nativePage, /function saveNote/);
   assert.match(nativePage, /General investigation/);
   const intelligence = readFileSync(resolve(root, "app", "components", "IntelligenceWorkspace.js"), "utf8");
-  for (const tab of ["Research", "Dossiers", "Connections", "Evidence", "Signals"]) assert.ok(intelligence.includes(tab));
+  for (const tab of ["Research", "Company reports", "Related tokens", "Sources", "Updates"]) assert.ok(intelligence.includes(tab));
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
-  assert.ok(shell.includes('["Intelligence","/intelligence"'));
+  assert.ok(shell.includes('["Research","/intelligence"'));
   assert.doesNotMatch(shell, /\["Trade","\/trade"/);
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
   assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
   assert.match(shell, /readPageScroll\(pathname\)/);
   assert.match(shell, /scrollRestoration="manual"/);
   assert.doesNotMatch(shell, /window\.scrollTo\(\{top:0/);
-  assert.match(shell, /title:"Overview",items:NAV\.slice\(0,1\)/);
-  assert.match(shell, /title:"Portfolio",items:NAV\.slice\(1,4\)/);
-  assert.match(shell, /title:"Research",items:NAV\.slice\(4,5\)/);
-  assert.match(shell, /title:"Workspace",items:NAV\.slice\(5,6\)/);
+  assert.match(shell, /title:"Home",\s*items:NAV\.slice\(0,1\)/);
+  assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,4\)/);
+  assert.match(shell, /title:"Research",\s*items:NAV\.slice\(4,5\)/);
+  assert.match(shell, /title:"Workspace",\s*items:NAV\.slice\(5,6\)/);
 });
 
 
@@ -80,8 +80,8 @@ test("Markets hands verified assets into Research and contextual route preparati
   assert.match(intelligencePage, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery/);
   assert.match(nativePage, /searchIndependently\(\{preventDefault\(\)\{\}\},query\)/);
-  assert.match(nativePage, /Prepare buy route/);
-  assert.match(nativePage, /Prepare sell route/);
+  assert.match(nativePage, /Prepare to buy/);
+  assert.match(nativePage, /Prepare to sell/);
   assert.match(nativePage, /\/trade\?assetAddress=/);
   assert.match(tradePage, /params\.get\("assetAddress"\)/);
   assert.match(tradePage, /params\.get\("side"\)/);
@@ -124,8 +124,8 @@ test("Research surfaces scheduled token-registry and DEX monitoring separately f
   assert.match(worker, /token_monitoring_state/);
   assert.match(worker, /token_last_checked_at/);
   assert.match(worker, /market_price_usd/);
-  assert.match(nativePage, /Token registry:/);
-  assert.match(nativePage, /Issuer NAV:/);
-  assert.match(nativePage, /DEX liquidity:/);
-  assert.match(nativePage, /Paused features:/);
+  assert.match(nativePage, /Supported token list:/);
+  assert.match(nativePage, /Company reference price:/);
+  assert.match(nativePage, /Money available in trading pool:/);
+  assert.match(nativePage, /Features the company has paused:/);
 });

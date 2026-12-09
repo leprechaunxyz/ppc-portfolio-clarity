@@ -7,6 +7,7 @@ import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
 import DemoModeToggle from "./DemoModeToggle";
+import PlainLanguageHelp from "./PlainLanguageHelp";
 
 let rememberedSidebarScroll = 0;
 let rememberedSidebarScrollLeft = 0;
@@ -40,11 +41,11 @@ function writeSidebarScroll(element) {
   } catch {}
 }
 const NAV = [
-  ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
+  ["Home","/overview","⌂","A quick look at your portfolio and company updates"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
-  ["Markets","/markets","↗","Aggregated market prices, liquidity and venue observations"],
-  ["Watchlist","/watchlist","＋","Find and track verified companies"],
-  ["Intelligence","/intelligence","⌕","Research, dossiers, connections, evidence and signals"],
+  ["Prices","/markets","↗","Recent prices and trading activity"],
+  ["Following","/watchlist","＋","Find and follow companies"],
+  ["Research","/intelligence","⌕","Company information, sources and updates"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
 
@@ -215,7 +216,7 @@ export default function AppShell({ title, children }) {
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
       </div>
-      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · DEX AGGREGATION</div><div className="sidehint">Non-custodial trading. You review and authorize every transaction in your wallet.</div></div>
+      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE NETWORK · TRADE OPTIONS</div><div className="sidehint">You stay in control. Your wallet asks before any trade is approved.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
@@ -223,7 +224,7 @@ export default function AppShell({ title, children }) {
         <Link className="topbrand" href="/" scroll={false} aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
-      <div className="content" key={pathname}>{children}</div>
+      <div className="content" key={pathname}><PlainLanguageHelp />{children}</div>
     </main>
     <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} aria-haspopup="dialog" aria-controls="mobile-workspace-navigation" onClick={toggleMenu}>
       <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
@@ -232,7 +233,7 @@ export default function AppShell({ title, children }) {
       <section id="mobile-workspace-navigation" ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div>
         <div className="mobile-nav-sections">{[
-          {title:"Overview",items:NAV.slice(0,1)},
+          {title:"Home",items:NAV.slice(0,1)},
           {title:"Portfolio",items:NAV.slice(1,4)},
           {title:"Research",items:NAV.slice(4,5)},
           {title:"Workspace",items:NAV.slice(5,6)}
