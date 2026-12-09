@@ -133,7 +133,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify the issuer contract."}
     :turn===2
     ?{action:"tool",tool:"inspect_market",arguments:{contractAddress:payload.asset.contractAddress},reason:"Check market context."}
-    :{action:"final",summary:"The issuer filing is supported by Base market evidence.",findings:[{claim:"The issuer registry and DEX market were checked.",evidenceIds:["TREG1","TDEX1"]},{claim:"Unsupported claim.",evidenceIds:["UNTRUSTED"]}],uncertainties:["A DEX observation is not an executable quote."],nextStep:"Monitor."})};}});
+    :{action:"final",summary:"The issuer filing is supported by Base market evidence.",whyItMatters:"The supported-token registry confirms the asset identity, while the DEX pool provides a time-limited market observation.",findings:[{claim:"The issuer registry and DEX market were checked.",evidenceIds:["TREG1","TDEX1"]},{claim:"Unsupported claim.",evidenceIds:["UNTRUSTED"]}],contraryEvidenceIds:["TDEX1","UNTRUSTED"],affectedPositions:[{symbol:"EXM",contractAddress:payload.asset.contractAddress,reason:"This verified holding uses the researched Base token address."},{symbol:"EXM",contractAddress:"0x2222222222222222222222222222222222222222",reason:"Ticker-only match must be rejected."}],uncertainties:["A DEX observation is not an executable quote."],invalidationConditions:["A newer issuer registry or pool observation may change this assessment."],recommendationRationale:"Keep monitoring the issuer source and recheck liquidity before considering any action.",nextStep:"human_review"})};}});
   const privateWallet="0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
   const originalFetch=global.fetch;
   const toolCalls=[];
@@ -161,6 +161,15 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"workers_ai_agent");
     assert.equal(body.analysis.supportingEvidenceIds.length,2);
+    assert.deepEqual(body.analysis.contraryEvidenceIds,["TDEX1"]);
+    assert.equal(body.analysis.affectedPositions.length,1);
+    assert.equal(body.analysis.affectedPositions[0].symbol,"EXM");
+    assert.equal(body.analysis.recommendation.action,"human_review");
+    assert.equal(body.analysis.recommendation.requiresUserReview,true);
+    assert.equal(body.analysis.recommendation.executionAllowed,false);
+    assert.equal(body.analysis.recommendation.evidenceCoverage,"one_primary_source");
+    assert.ok(body.analysis.scenarioConditions.scenarios.length>0);
+    assert.ok(body.analysis.evidenceAssessment.primarySourceCount>=1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"});
     assert.equal(toolCalls.length,2);
