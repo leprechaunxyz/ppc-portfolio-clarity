@@ -211,3 +211,12 @@ test("Uniswap provider failures are bounded and missing credentials fail before 
     fetchImpl:async()=>new Response(JSON.stringify({detail:"x".repeat(500)}),{status:429}),
   }), /request failed \(429\)/);
 });
+
+
+test("rejects Classic quotes that redirect output away from the connected swapper", () => {
+  const payload = classicPayload({ permit:false });
+  payload.quote.output.recipient = TOKEN_OUT;
+  assert.throws(() => normalizeUniswapClassicQuote(payload, {
+    swapper:WALLET, tokenIn:TOKEN_IN, tokenOut:TOKEN_OUT, amount:AMOUNT,
+  }), /exact Base wallet, token pair and input amount/);
+});
