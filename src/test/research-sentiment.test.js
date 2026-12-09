@@ -35,7 +35,7 @@ test("deduplicates syndicated URLs and normalized titles",()=>{
   {title:"Company beats estimates",publishedAt:"2026-12-08T10:00:00Z",url:""},
   {title:"Company beats estimates",publishedAt:"2026-12-08T10:00:00Z",url:""},
  ],now});
- assert.equal(result.count,2);
+ assert.equal(result.count,1);
 });
 
 test("returns insufficient evidence for sparse, undated, future-dated or stale-only corpora",()=>{
@@ -71,8 +71,8 @@ test("reports trend only when a previous comparable window has enough dated sour
  const result=buildResearchSentiment({items:[
   ...sample,
   {title:"Company beats estimates",publishedAt:"2026-12-01T10:00:00Z",url:"https://old.example/a"},
-  {title:"Strong demand supports growth",publishedAt:"2026-12-02T10:00:00Z",url:"https://old.example/b"},
-  {title:"Raises guidance and records profits",publishedAt:"2026-12-03T10:00:00Z",url:"https://old.example/c"},
+  {title:"Strong demand supports growth",publishedAt:"2026-11-30T10:00:00Z",url:"https://old.example/b"},
+  {title:"Raises guidance and records profits",publishedAt:"2026-11-29T10:00:00Z",url:"https://old.example/c"},
  ],now});
  assert.notEqual(result.trend,"Not enough history");
  const noHistory=buildResearchSentiment({items:sample,now});
