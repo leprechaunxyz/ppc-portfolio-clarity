@@ -139,7 +139,7 @@ export default function AppShell({ title, children }) {
     const previous=previousPath.current;
     const carried=readPageScroll(previous);
     const destination=readPageScroll(pathname);
-    const target=destination===null?(carried===null?0:carried):destination;
+    const target=destination===null?0:destination;
     previousPath.current=pathname;
     pendingPageRestore.current={pathname,top:target};
     setMenuOpen(false);
