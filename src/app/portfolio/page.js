@@ -311,7 +311,7 @@ export default function PortfolioPage() {
         </div>
         <div className={styles.assetMetrics}>
           <div><small>Tokens held</small><b>{quantity(activeHolding.balanceExact,activeHolding.balance)}</b></div>
-          <div><small>Shares represented</small><b>{quantity(activeHolding.sharesExact,activeHolding.shares??activeHolding.balance)}</b></div>
+          <div><small>Shares represented</small><b>{activeHolding.sharesExact!=null||activeHolding.shares!=null?quantity(activeHolding.sharesExact,activeHolding.shares):"Unavailable"}</b></div>
           <div><small>Recent token price</small><b>{activeHoldingPrice>0?money(activeHoldingPrice):"Unavailable"}</b></div>
           <div><small>24h change</small><b className={Number.isFinite(activeHoldingChange)?activeHoldingChange>0?styles.positive:activeHoldingChange<0?styles.negative:"":""}>{Number.isFinite(activeHoldingChange)?(activeHoldingChange>0?"+":"")+activeHoldingChange.toFixed(2)+"%":"Unavailable"}</b></div>
           <div><small>7D change</small><b>{activeHoldingQuote?.priceChange7d!=null&&Number.isFinite(Number(activeHoldingQuote.priceChange7d))?((Number(activeHoldingQuote.priceChange7d)>0?"+":"")+Number(activeHoldingQuote.priceChange7d).toFixed(2)+"%"):"Unavailable"}</b></div>
