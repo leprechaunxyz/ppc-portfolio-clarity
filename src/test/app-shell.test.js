@@ -37,7 +37,11 @@ test("desktop sidebar and mobile menu keep their own scroll state without storin
   assert.doesNotMatch(shell, /rememberedPageScroll|ppc:page-scroll|writePageScroll/);
 });
 
-
+test("every top-level route transition starts at the top, including browser back and forward", () => {
+  assert.equal((shell.match(/scroll=\{false\}/g) || []).length, 4);
+  assert.match(shell, /window\.history\.scrollRestoration="manual"/);
+  assert.match(shell, /if\(previousPath\.current===pathname\)return;[\s\S]*?previousPath\.current=pathname;[\s\S]*?window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
+});
 
 test("Markets keeps its own Watchlist and Registry scope scroll positions within the same route", () => {
   const markets = readFileSync(new URL("../app/markets/page.js", import.meta.url), "utf8");
@@ -91,10 +95,4 @@ test("mobile workspace launcher reserves a safe area instead of covering financi
   assert.match(styles, /\.mobile-nav-safearea\{[\s\S]*?height:calc\(76px/);
   assert.match(styles, /\.main\{padding-bottom:calc\(104px/);
   assert.match(styles, /\.mobile-nav-backdrop/);
-});
-
-test("top-level route navigation disables browser scroll restoration and resets the destination", () => {
-  assert.ok(shell.includes('window.history.scrollRestoration="manual"'));
-  assert.ok(shell.includes('window.scrollTo({top:0,left:0,behavior:"instant"})'));
-  assert.ok(shell.includes("if(previousPath.current===pathname)return;"));
 });
