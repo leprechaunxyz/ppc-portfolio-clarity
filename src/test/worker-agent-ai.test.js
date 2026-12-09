@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
+function envFor({enabled=true,approved=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
   const db={
     prepare(sql){
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
@@ -17,6 +17,7 @@ function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=
     DB:db,
     PPC_SERVICE_SECRET:"test-service-secret",
     PPC_AI_ENABLED:enabled?"true":"false",
+    PPC_AI_SPEND_APPROVED:approved?"true":"false",
     PPC_AI_DAILY_LIMIT:"3",
     ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
@@ -340,6 +341,35 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
     assert.match(evidence.excerpt,/does not establish that a wallet or route is authorized/);
     assert.equal(calls.filter(method=>method==="eth_chainId").length,1);
     assert.equal(calls.filter(method=>method==="eth_call").length,9);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+
+test("requires a separate explicit spend-approval gate even when the AI feature flag is enabled",async()=>{
+  let called=false;
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    assert.equal(response.status,200);
+    const body=await response.json();
+    assert.equal(body.status,"complete");
+    assert.equal(body.mode,"deterministic");
+    assert.match(body.analysis.caveat,/No AI analysis was run/);
+    assert.equal(called,false);
   }finally{
     global.fetch=originalFetch;
   }

@@ -240,3 +240,44 @@ test("does not infer an upside scenario from generic positive-sounding headlines
   assert.equal(analysis.scenarioConditions.upsideConditionAvailable, false);
   assert.equal(analysis.scenarioConditions.scenarios.some(item => item.type === "upside_watch"), false);
 });
+
+
+test("produces a constrained, evidence-aware next-step recommendation without trade instructions", () => {
+  const analysis = buildDeterministicAgentAnalysis({
+    asset: { name: "Example Corp", symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453 },
+    evidence: [
+      { id: "F1", kind: "filing", title: "Current report", url: "https://www.sec.gov/filing", excerpt: "Primary issuer filing." },
+      { id: "N1", kind: "news", title: "Publisher headline", url: "https://publisher.example/news", excerpt: "Unverified discovery lead." },
+    ],
+  });
+  assert.deepEqual(analysis.recommendation, {
+    action: "investigate",
+    label: "Investigate the original sources further",
+    rationale: analysis.whyItMatters,
+    risks: analysis.uncertainties.slice(0, 4),
+    evidenceCoverage: "one_primary_source",
+    requiresUserReview: true,
+    executionAllowed: false,
+  });
+  assert.doesNotMatch(JSON.stringify(analysis.recommendation), /buy|sell|swap|execute/i);
+});
+
+test("downgrades the recommended next step to source investigation when primary evidence is absent", async () => {
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai: { run: async () => ({ response: JSON.stringify({
+      summary: "A publisher headline was found.",
+      whatChanged: "A news story reports a product launch.",
+      whyItMatters: "The headline is not confirmed by an official source.",
+      supportingEvidenceIds: ["N1"],
+      contraryEvidenceIds: [],
+      uncertainties: ["The story has not been verified."],
+      invalidationConditions: [],
+      nextStep: "monitor",
+    }) }) },
+    evidence: [{ id: "N1", kind: "news", title: "Publisher headline", url: "https://publisher.example/news", excerpt: "Unverified lead." }],
+  });
+  assert.equal(result.analysis.recommendation.action, "monitor");
+  assert.equal(result.analysis.recommendation.evidenceCoverage, "no_primary_source");
+  assert.equal(result.analysis.recommendation.requiresUserReview, true);
+  assert.equal(result.analysis.recommendation.executionAllowed, false);
+});
