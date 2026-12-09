@@ -22,7 +22,6 @@ export function evaluateRwaCounterpartyScreeningResult({
   expectedSubject,
   approvedProviderIds = [],
   now = Date.now(),
-  maxAgeMs = MAX_SCREENING_AGE_MS,
 } = {}) {
   const providerId = String(result?.providerId || "").trim();
   if (!providerId || !approvedProviderIds.includes(providerId)) {
@@ -35,7 +34,7 @@ export function evaluateRwaCounterpartyScreeningResult({
   }
 
   const checkedAt = Date.parse(result?.checkedAt || "");
-  if (!Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt > maxAgeMs) {
+  if (!Number.isFinite(checkedAt) || checkedAt > now || now - checkedAt > MAX_SCREENING_AGE_MS) {
     return { allowed: false, code: "SCREENING_RESULT_STALE", reason: "The screening result is missing, future-dated or older than the permitted freshness window." };
   }
 
@@ -67,7 +66,7 @@ export function evaluateRwaCounterpartyScreeningResult({
     providerId,
     referenceId,
     checkedAt: new Date(checkedAt).toISOString(),
-    validUntil: new Date(checkedAt + maxAgeMs).toISOString(),
+    validUntil: new Date(checkedAt + MAX_SCREENING_AGE_MS).toISOString(),
     completedChecks: [...REQUIRED_COUNTERPARTY_CHECKS],
   };
 }
