@@ -42,7 +42,7 @@ export default function IndexStudioPage(){
  const totalWeight=selected.reduce((sum,item)=>sum+Number(item.weight||0),0)+Number(cashReserve||0);
  const remaining=100-totalWeight;
  const currentIndex=indexes.find(item=>item.id===activeId)||null;
- const validation=useMemo(()=>{try{return validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});}catch{return null;}},[name,selected,cashReserve,maxConcentration]);
+ const validation=useMemo(()=>{try{return validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});}catch{return null;}},[name,selected,cashReserve,maxConcentration,driftThreshold]);
  const selectedIds=new Set(selected.map(item=>item.address.toLowerCase()));
 
  const addAsset=(asset)=>{
