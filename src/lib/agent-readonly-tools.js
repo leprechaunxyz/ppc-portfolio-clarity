@@ -370,9 +370,13 @@ export async function collectAgentB20PolicyEvidence({ asset = {}, provider, now 
   if (!provider || typeof provider.call !== "function") {
     return { evidence:[], status:"not_configured", retrievedAt };
   }
-  const state = await readB20TransferPolicyState({ provider, tokenAddress:address });
-  if (state.status !== "success") return { evidence:[], status:state.status, retrievedAt };
+  // Standard ERC-20 state is independent of the optional B20 policy interface.
+  // Preserve totalSupply evidence even when a token does not implement B20 reads.
   const directState = await collectDirectErc20State({ provider, address, symbol:String(asset.symbol || "Token").slice(0, 20), retrievedAt });
+  const state = await readB20TransferPolicyState({ provider, tokenAddress:address });
+  if (state.status !== "success") {
+    return { evidence:directState ? [directState] : [], status:state.status, retrievedAt };
+  }
   const policyText = state.policies.map(item =>
     item.role + ": policy ID " + item.policyId + (item.policyExists ? " exists in the Base Policy Registry" : " is not present in the Base Policy Registry")
   ).join("; ");
