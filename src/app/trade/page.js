@@ -177,7 +177,7 @@ export default function TradePage() {
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
-  const canGetFirmQuote = Boolean(tradingEnabled && quote?.quote?.providerId === "0x" && quote.quote.tradeSupported === true && attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.test runIncomplete && quote.quote.tokenMetadata && quote.quote.tokenMetadata.buyTaxBps === "0" && quote.quote.tokenMetadata.sellTaxBps === "0" && !busy && !approvalBusy && !swapBusy);
+  const canGetFirmQuote = Boolean(tradingEnabled && quote?.quote?.providerId === "0x" && quote.quote.executionSupported === true && attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && quote.quote.tokenMetadata.buyTaxBps === "0" && quote.quote.tokenMetadata.sellTaxBps === "0" && !busy && !approvalBusy && !swapBusy);
 
   function recordActivity(entry, ownerOverride) {
     const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
@@ -319,17 +319,17 @@ export default function TradePage() {
         account:signerAddress,
         accountRole:side === "buy" ? "receiver" : "sender"
       });
-      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The company's current token rules no longer allow this trade.");
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
       const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
       const approvalRequest = { to:quote.quote.sellToken, data, value:0n };
       const approvalSimulation = await provider.call({ from:signerAddress, ...approvalRequest });
       const approvalResult = approvalInterface.decodeFunctionResult("approve", approvalSimulation)[0];
-      if (approvalResult !== true) throw new Error("The exact token approval test run did not return success.");
+      if (approvalResult !== true) throw new Error("The exact token approval simulation did not return success.");
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
-        throw new Error("The wallet or network changed during approval test run. Reconnect and request a fresh route.");
+        throw new Error("The wallet or network changed during approval simulation. Reconnect and request a fresh route.");
       }
       const transaction = await signer.sendTransaction(approvalRequest);
       setApprovalHash(transaction.hash);
@@ -366,13 +366,13 @@ export default function TradePage() {
       const { response, payload } = await postQuote({ ...quoteRequest, providerId:quote?.quote?.providerId, mode:"firm" });
       if (response.status === 409 && payload.approvalRequired && payload.approvalSpender) {
         setQuote(current => current ? { ...current, quote:{ ...current.quote, approvalRequired:true, approvalSpender:payload.approvalSpender } } : current);
-        throw new Error("The provider requires an exact token allowance before it can issue a current trade offer.");
+        throw new Error("The provider requires an exact token allowance before it can issue a firm quote.");
       }
-      if (!response.ok) throw new Error(payload.error || "Could not retrieve a current trade offer.");
+      if (!response.ok) throw new Error(payload.error || "Could not retrieve a firm quote.");
       setFirmQuote(payload.firmQuote || null);
-      if (!payload.firmQuote) throw new Error("The provider returned no current trade offer.");
+      if (!payload.firmQuote) throw new Error("The provider returned no firm quote.");
     } catch (cause) {
-      setError(cause.message || "Could not retrieve a current trade offer.");
+      setError(cause.message || "Could not retrieve a firm quote.");
     } finally { setBusy(false); }
   }
 
@@ -426,11 +426,11 @@ export default function TradePage() {
       const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy does not authorize this route.");
       const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
-      const test run = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
-      if (approvalInterface.decodeFunctionResult("approve", test run)[0] !== true) throw new Error("The Permit2 approval test run did not return success.");
+      const simulation = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
+      if (approvalInterface.decodeFunctionResult("approve", simulation)[0] !== true) throw new Error("The Permit2 approval simulation did not return success.");
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
-      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Permit2 approval test run.");
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Permit2 approval simulation.");
       const approvalRequest = { to:tx.to, data:tx.data, value:0n };
       if (tx.gasLimit) {
         const gasLimit = BigInt(tx.gasLimit);
@@ -479,7 +479,7 @@ export default function TradePage() {
         if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before signing Permit2.");
         const signer = await provider.getSigner();
         const signerAddress = (await signer.getAddress()).toLowerCase();
-        if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Please get a new Uniswap trade offer.");
+        if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
         signature = await signer.signTypedData(uniswapQuote.permitData.domain, uniswapQuote.permitData.types, uniswapQuote.permitData.values);
         if (String(walletAddressRef.current || "").toLowerCase() !== signerAddress) throw new Error("The wallet changed after Permit2 signing. Request a fresh quote.");
       }
@@ -514,7 +514,7 @@ export default function TradePage() {
     const expiryTime = Date.parse(uniswapTransaction.expiresAt || "");
     if (!Number.isFinite(expiryTime) || Date.now() >= expiryTime) {
       setUniswapTransaction(null);
-      setError("This Uniswap trade offer has expired. Please check the trade options again.");
+      setError("The Uniswap transaction freshness window has expired. Request a new route.");
       return;
     }
     setError("");
@@ -529,18 +529,18 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the Uniswap swap.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== transactionWallet) throw new Error("The connected wallet changed. Please get a new Uniswap trade offer.");
+      if (signerAddress !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
       const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
-      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The company's current token rules no longer allow this trade.");
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const value = BigInt(tx.value || "0");
       const gasLimit = tx.gasLimit ? BigInt(tx.gasLimit) : await provider.estimateGas({ from:signerAddress, to:tx.to, data:tx.data, value });
       if (value !== 0n || gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The Uniswap transaction contains unsafe native value or gas-limit parameters.");
-      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired before test run.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired before simulation.");
       await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value });
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
-      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Uniswap transaction test run.");
-      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired during test run.");
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Uniswap transaction simulation.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired during simulation.");
       const request = { to:tx.to, data:tx.data, value, gasLimit };
       if (tx.gasPrice) request.gasPrice = BigInt(tx.gasPrice);
       else {
@@ -586,9 +586,9 @@ export default function TradePage() {
   async function confirmSwap() {
     if (!tradingEnabled || !attested || !firmQuote?.transaction || !quoteRequest) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
-    const binding = firmQuote.tradeBinding || {};
+    const binding = firmQuote.executionBinding || {};
     const requestMatchesFirmQuote =
-      firmQuote.providerId === "0x" && firmQuote.tradeAdapterId === "0x-allowance-holder" && firmQuote.tradeSupported === true &&
+      firmQuote.providerId === "0x" && firmQuote.executionAdapterId === "0x-allowance-holder" && firmQuote.executionSupported === true &&
       Number(binding.chainId) === 8453 && String(binding.taker || "").toLowerCase() === transactionWallet &&
       String(binding.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
       String(binding.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
@@ -599,7 +599,7 @@ export default function TradePage() {
       String(firmQuote.sellAmount || "") === String(quoteRequest.sellAmount || "");
     if (!requestMatchesFirmQuote || String(quoteRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase() || String(firmQuote.allowanceTarget || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(firmQuote.transaction?.to || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(firmQuote.transaction?.data || "")) || String(firmQuote.transaction?.value ?? "0") !== "0") {
       setFirmQuote(null);
-      setError("Your wallet or trade details changed. Please check the trade options again.");
+      setError("The wallet or trade details changed after this quote was prepared. Request a fresh route.");
       return;
     }
     setError("");
@@ -609,7 +609,7 @@ export default function TradePage() {
       const expiryTime = Date.parse(firmQuote.expiresAt || "");
       if (!Number.isFinite(expiryTime) || Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The current trade offer has expired. Request a fresh indicative route.");
+        throw new Error("The firm quote has expired. Request a fresh indicative route.");
       }
       const { appKit } = await import("../../appkit.js");
       const walletProvider = appKit.getWalletProvider();
@@ -619,24 +619,24 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the swap.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Please get a new trade offer.");
+      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh quote.");
       const transferPreflight = await checkB20TransferPreflight({
         provider,
         tokenAddress:assetAddress,
         account:signerAddress,
         accountRole:side === "buy" ? "receiver" : "sender"
       });
-      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The company's current token rules no longer allow this trade.");
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const txData = firmQuote.transaction;
       const txValue = BigInt(txData.value || "0");
       const txGas = BigInt(txData.gas);
       const txGasPrice = BigInt(txData.gasPrice);
       if (txGas <= 0n || txGas > 10000000n || txGasPrice <= 0n || txValue !== 0n) {
-        throw new Error("The current trade offer contains unsafe transaction fee or value parameters.");
+        throw new Error("The firm quote contains unsafe transaction fee or value parameters.");
       }
       if (Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The current trade offer expired before test run. Request a fresh route.");
+        throw new Error("The firm quote expired before simulation. Request a fresh route.");
       }
       // Simulate the exact provider transaction from the connected wallet against current Base state.
       await provider.call({ from: signerAddress, to: txData.to, data: txData.data, value: txValue });
@@ -644,11 +644,11 @@ export default function TradePage() {
       const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
         setFirmQuote(null);
-        throw new Error("The wallet or network changed during transaction test run. Request a fresh quote.");
+        throw new Error("The wallet or network changed during transaction simulation. Request a fresh quote.");
       }
       if (Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The current trade offer expired during test run. Request a fresh route.");
+        throw new Error("The firm quote expired during simulation. Request a fresh route.");
       }
       const transaction = await signer.sendTransaction({
         to: txData.to,
@@ -738,15 +738,15 @@ export default function TradePage() {
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading supported tokens and trade settings…</p>}
       {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
-        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x trade service and required checks are ready":config?.uniswapExecutionAvailable?"Uniswap Classic trade gate configured":"Trading is turned off — required safety checks are not ready"}</b>
+        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x routing, eligibility and screening configuration detected":config?.uniswapExecutionAvailable?"Uniswap Classic execution gate configured":"Trading is turned off — required safety checks are not ready"}</b>
         <ul style={{fontSize:10,lineHeight:1.8,color:"var(--muted)",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x broad aggregation adapter: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Uniswap independent comparison adapter: {config.uniswapConfigured?"configured":"not configured"}</li>
-          <li>Price comparison: {config.quoteAggregationConfigured?"available":"no provider keys configured"}</li>
-          <li>Wallet trade adapter: {config.executableProviders?.join(", ")||"none configured"}</li>
-          <li>Uniswap Classic trade gate: {config.uniswapExecutionAvailable?"configured":"fail-closed until eligibility policy, screening and API credentials are available"}</li>
+          <li>Quote aggregation: {config.quoteAggregationConfigured?"available":"no provider keys configured"}</li>
+          <li>Wallet execution adapter: {config.executableProviders?.join(", ")||"none configured"}</li>
+          <li>Uniswap Classic execution gate: {config.uniswapExecutionAvailable?"configured":"fail-closed until eligibility policy, screening and API credentials are available"}</li>
           <li>Trading rules for the platform and this token: {config.eligibilityPolicyConfigured?"configured":"not configured — fail-closed"}</li>
-          <li>Checks for the user, wallet owners, sanctions lists and sending/receiving wallets: {config.trading providerScreening?.configured?"configured":config.trading providerScreening?.reason||"not configured — current trade offers and trade fail-closed"}</li>
+          <li>Checks for the user, wallet owners, sanctions lists and sending/receiving wallets: {config.counterpartyScreening?.configured?"configured":config.counterpartyScreening?.reason||"not configured — firm quotes and execution fail-closed"}</li>
           <li>Every trade needs your wallet approval. PPC never holds your money.</li>
         </ul>
       </div>}
@@ -763,12 +763,12 @@ export default function TradePage() {
       {quote.valuationDisclosure&&<p style={{fontSize:9,color:"var(--muted)",lineHeight:1.55,margin:"0 0 10px"}}>{quote.valuationDisclosure}</p>}
       <div style={{display:"grid",gap:8}}>
         {quote.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>{setQuote(current=>current?{...current,quote:route}:current);setFirmQuote(null);setUniswapApproval(null);setUniswapQuote(null);setUniswapTransaction(null);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:quote.quote?.providerId===route.providerId?"1px solid var(--brand)":"1px solid var(--line)",background:quote.quote?.providerId===route.providerId?"color-mix(in srgb,var(--brand) 8%,var(--surface))":"var(--surface)",color:"var(--text)",cursor:"pointer"}}>
-          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"Provider trade option"} · {route.tradeSupported?"0x trade adapter":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Classic trade adapter · requires safety checks":"Classic trade adapter · safety checks not ready"):"Indicative comparison only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Base network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Price estimate "+new Date(route.fetchedAt).toLocaleTimeString():"Price check time unavailable"}</small></span>
-          <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Estimated amount after network fee":"Estimated amount before fees"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
+          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"Provider route"} · {route.executionSupported?"0x execution adapter":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Classic execution adapter · compliance-gated":"Classic execution adapter · compliance gate closed"):"Indicative comparison only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Base network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Quoted "+new Date(route.fetchedAt).toLocaleTimeString():"Quote time unavailable"}</small></span>
+          <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Est. net after gas":"Gross quote"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
         </button>)}
       </div>
       {quote.sourceCoverage?.providers?.some(provider=>provider.status==="unavailable")&&<p style={{fontSize:9,color:"var(--amber)",marginTop:10}}>Some configured providers did not return a valid quote: {quote.sourceCoverage.providers.filter(provider=>provider.status==="unavailable").map(provider=>provider.name+": "+provider.reason).join(" · ")}</p>}
-      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,marginTop:10}}>{quote.sourceCoverage?.comparisonBasis||"Provider costs are shown in their original currencies. PPC cannot compare final amounts until it can reliably convert all costs to the same currency."}</p>
+      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,marginTop:10}}>{quote.sourceCoverage?.comparisonBasis||"Provider costs are displayed in their source denominations. PPC does not calculate net output across providers until a verified output-token price and consistent fee valuation are available."}</p>
     </section>}
 
     {quote&&<section style={shell}>
@@ -782,37 +782,37 @@ export default function TradePage() {
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Estimated network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.gasEstimate||"—"}</b></div>
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Base network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.totalNetworkFeeWei?formatUnits(quote.quote.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
       </div>
-      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {quote.quote.provider} · Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>We cannot compare the final amount because: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
+      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {quote.quote.provider} · Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>Net-output ranking unavailable: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
       {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"var(--red)"}}>This wallet may not have enough tokens or USDC for this trade.</p>}
-      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider could not confirm the wallet balance, so PPC will not request a trade offer.</p>}
-      {quote.quote.test runIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not finish checking the trade, so PPC will not request a trade offer.</p>}
+      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
+      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not finish checking the trade, so PPC will not request a trade offer.</p>}
       {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum amount could change by more than the 1% limit. PPC will not request a trade offer.</p>}
-      {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>The token's transfer fees could not be checked. PPC will not assume they are zero, so trading stays turned off.</p>}
-      {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer fee information: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Current trade offer is disabled in this initial flow.</p>}
+      {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; firm quote and execution remain disabled.</p>}
+      {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
       {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Token permission needed</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will ask your wallet to allow exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not ask for unlimited permission.</p>
         <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Allow this exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic trade code is implemented, but eligibility policy and trading-provider checks are not configured. Approval, Permit2 signing and swap trade remain fail-closed.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic execution code is implemented, but trading rules and provider checks are not ready. Token permission and trading remain turned off.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap trade setup</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks whether Uniswap has permission to use only the amount needed. It tests the permission request before asking your wallet to approve it. Approving token use is separate from approving the trade.</p>
-        {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking token permission…":"Check token permission and prepare Uniswap trade offer"}</button>}
+        {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking Permit2 approval…":"Check token permission and prepare Uniswap trade offer"}</button>}
         {uniswapApproval?.cancel&&<div style={{marginTop:10}}>
-          <p style={{fontSize:10,color:"var(--amber)"}}>The token requires its existing Permit2 allowance to be reset before a new exact allowance can be granted.</p>
-          <button type="button" onClick={()=>submitUniswapApproval("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset Permit2 allowance in wallet"}</button>
+          <p style={{fontSize:10,color:"var(--amber)"}}>This token's previous permission must be reset before a new exact permission can be given.</p>
+          <button type="button" onClick={()=>submitUniswapApproval("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset token permission in wallet"}</button>
         </div>}
         {!uniswapApproval?.cancel&&uniswapApproval?.approval&&<div style={{marginTop:10}}>
           <p style={{fontSize:10,color:"var(--muted)"}}>Exact token permission needed: {formatUnits(uniswapApproval.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
-          <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Approve exact Permit2 amount in wallet"}</button>
+          <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Allow this exact amount in wallet"}</button>
         </div>}
         {uniswapApproval&&!uniswapApproval.approvalRequired&&<div style={{marginTop:8}}>
           <p style={{fontSize:10,color:"var(--positive, #287449)"}}>Token permission checked for this exact amount.</p>
-          <button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||swapBusy} style={{border:"1px solid var(--line2)",borderRadius:7,padding:"8px 11px",background:"var(--surface)",color:"var(--text)",fontSize:9,fontWeight:750}}>{uniswapQuote?"Refresh Classic trade quote":"Retry Classic trade quote"}</button>
+          <button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||swapBusy} style={{border:"1px solid var(--line2)",borderRadius:7,padding:"8px 11px",background:"var(--surface)",color:"var(--text)",fontSize:9,fontWeight:750}}>{uniswapQuote?"Refresh Uniswap trade offer":"Try Uniswap trade offer again"}</button>
         </div>}
       </div>)}
-      {quote.quote.providerId!=="0x"&&quote.quote.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only and has no verified trade lifecycle.</p>}
-      {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
+      {quote.quote.providerId!=="0x"&&quote.quote.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider only gives a price estimate. PPC has not verified that it can complete a trade through this provider.</p>}
+      {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Token permission confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
       {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Getting current trade offer…":"Get current trade offer →"}</button>}
       {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
         <b style={{fontSize:11}}>Uniswap trade offer</b>
@@ -822,19 +822,19 @@ export default function TradePage() {
       </div>}
       {uniswapTransaction&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
         <b style={{fontSize:11}}>Uniswap trade ready for your approval</b>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Target: {shortAddress(uniswapTransaction.transaction.to)} · PPC tested the trade details on Base before asking your wallet · PPC will keep this offer current until {new Date(uniswapTransaction.expiresAt).toLocaleTimeString()}.</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Target: {shortAddress(uniswapTransaction.transaction.to)} · PPC tested the trade details on Base before asking your wallet · PPC freshness cap ends {new Date(uniswapTransaction.expiresAt).toLocaleTimeString()}.</p>
         <p style={{fontSize:10,color:"var(--amber)",lineHeight:1.6}}>This trade has not been approved yet. No money moves unless you approve it in your wallet.</p>
-        <button type="button" onClick={confirmUniswapSwap} disabled={swapBusy||uniswapBusy} style={{border:0,borderRadius:8,padding:"11px 15px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm Uniswap swap in wallet"}</button>
+        <button type="button" onClick={confirmUniswapSwap} disabled={swapBusy||uniswapBusy} style={{border:0,borderRadius:8,padding:"11px 15px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Approve Uniswap trade in wallet"}</button>
       </div>}
-      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best trade: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
+      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Provider price estimates can change quickly. PPC does not claim to find the best possible price: some providers do not share enough fee information for a complete comparison.</p>
     </section>}
 
     {firmQuote&&<section style={{...shell,borderColor:"var(--line2)"}}>
       <div style={{fontSize:9,color:"var(--positive, #287449)",fontWeight:850,letterSpacing:".14em"}}>CURRENT TRADE OFFER · YOUR WALLET APPROVAL REQUIRED</div>
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
-      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You pay: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum amount you may receive: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You spend: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum amount you may receive: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
-      <p style={{fontSize:10,color:"var(--amber)"}}>PPC will keep this offer current until {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not an expiry time promised by the trading provider. Ask for a new offer if the time limit is reached.</p>
+      <p style={{fontSize:10,color:"var(--amber)"}}>PPC will keep this offer current until {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not an expiry time promised by the provider. Ask for a new offer if the time limit is reached.</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Token permission address: {shortAddress(firmQuote.allowanceTarget)} · Base network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
       <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Approve trade in wallet"}</button>
       <p style={{fontSize:9,color:"var(--dim)",marginTop:10}}>Your wallet will ask you to approve this trade. PPC cannot approve or send it for you.</p>
