@@ -28,7 +28,9 @@ export default function WalletConnect() {
       });
       try {
         unsubscribe=appKit.subscribeAccount((state)=>{
-          setAddress(state?.isConnected && state?.address ? state.address : "");
+          const nextAddress=state?.isConnected && state?.address ? state.address : "";
+          setAddress(nextAddress);
+          if(typeof window!=="undefined")window.dispatchEvent(new CustomEvent("ppc:wallet-account-changed",{detail:{address:nextAddress}}));
           setError("");
         });
       } catch {}
