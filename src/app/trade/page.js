@@ -47,6 +47,10 @@ export default function TradePage() {
   const [quote, setQuote] = useState(null);
   const [quoteRequest, setQuoteRequest] = useState(null);
   const [firmQuote, setFirmQuote] = useState(null);
+  const [uniswapApproval, setUniswapApproval] = useState(null);
+  const [uniswapQuote, setUniswapQuote] = useState(null);
+  const [uniswapTransaction, setUniswapTransaction] = useState(null);
+  const [uniswapBusy, setUniswapBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [approvalBusy, setApprovalBusy] = useState(false);
   const [swapBusy, setSwapBusy] = useState(false);
@@ -160,6 +164,9 @@ export default function TradePage() {
       setQuote(null);
       setQuoteRequest(null);
       setFirmQuote(null);
+      setUniswapApproval(null);
+      setUniswapQuote(null);
+      setUniswapTransaction(null);
     }
   }, [walletAddress, quoteRequest]);
 
@@ -227,6 +234,9 @@ export default function TradePage() {
     setQuote(null);
     setQuoteRequest(null);
     setFirmQuote(null);
+    setUniswapApproval(null);
+    setUniswapQuote(null);
+    setUniswapTransaction(null);
     setApprovalHash("");
     setSwapHash("");
     setSwapStatus("");
@@ -364,6 +374,184 @@ export default function TradePage() {
     } catch (cause) {
       setError(cause.message || "Could not retrieve a firm quote.");
     } finally { setBusy(false); }
+  }
+
+  async function requestUniswapApproval() {
+    if (!config?.uniswapExecutionAvailable || !attested || quote?.quote?.providerId !== "uniswap" || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    setError("");
+    setUniswapBusy(true);
+    setUniswapApproval(null);
+    setUniswapQuote(null);
+    setUniswapTransaction(null);
+    try {
+      const { response, payload } = await postQuote({ ...quoteRequest, mode:"uniswap-approval" });
+      if (!response.ok) throw new Error(payload.error || "Could not check Uniswap Permit2 approval.");
+      setUniswapApproval(payload.approval);
+      if (!payload.approval?.approvalRequired) {
+        const fresh = await postQuote({ ...quoteRequest, mode:"uniswap-firm" });
+        if (!fresh.response.ok) throw new Error(fresh.payload.error || "Could not prepare a Uniswap Classic quote.");
+        setUniswapQuote(fresh.payload.uniswapQuote);
+      }
+    } catch (cause) {
+      setError(cause.message || "Could not check Uniswap Permit2 approval.");
+    } finally { setUniswapBusy(false); }
+  }
+
+  async function submitUniswapApproval(kind) {
+    if (!config?.uniswapExecutionAvailable || !uniswapApproval || !quoteRequest) return;
+    const tx = kind === "cancel" ? uniswapApproval.cancel : uniswapApproval.approval;
+    if (!tx || String(tx.from || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
+        Number(tx.chainId) !== 8453 || String(tx.to || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
+        !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(tx.data || "")) || String(tx.value || "0") !== "0") {
+      setError("The Uniswap Permit2 approval transaction no longer matches this Base wallet and input token.");
+      return;
+    }
+    const transactionWallet = String(walletAddress || "").toLowerCase();
+    setError("");
+    setUniswapBusy(true);
+    try {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect your wallet before approving Permit2.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before approving Permit2.");
+      const signer = await provider.getSigner();
+      const signerAddress = (await signer.getAddress()).toLowerCase();
+      if (signerAddress !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap approval check.");
+      const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
+      const simulation = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
+      if (approvalInterface.decodeFunctionResult("approve", simulation)[0] !== true) throw new Error("The Permit2 approval simulation did not return success.");
+      const latestNetwork = await provider.getNetwork();
+      const latestSigner = await (await provider.getSigner()).getAddress();
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Permit2 approval simulation.");
+      const transaction = await signer.sendTransaction({ to:tx.to, data:tx.data, value:0n, gasLimit:tx.gasLimit ? BigInt(tx.gasLimit) : undefined, gasPrice:tx.gasPrice ? BigInt(tx.gasPrice) : undefined, maxFeePerGas:tx.maxFeePerGas ? BigInt(tx.maxFeePerGas) : undefined, maxPriorityFeePerGas:tx.maxPriorityFeePerGas ? BigInt(tx.maxPriorityFeePerGas) : undefined });
+      setApprovalHash(transaction.hash);
+      recordActivity({ hash:transaction.hash, type:"approval", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset Permit2 allowance · " : "Permit2 allowance · ") + formatUnits(quoteRequest.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
+      const receipt = await transaction.wait();
+      if (!receipt || receipt.status !== 1) {
+        updateActivity(transaction.hash, "failed", null, transactionWallet);
+        throw new Error("The Permit2 approval transaction did not confirm successfully.");
+      }
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
+      await requestUniswapApproval();
+    } catch (cause) {
+      setError(cause.message || "The Permit2 approval was not completed.");
+    } finally { setUniswapBusy(false); }
+  }
+
+  async function prepareUniswapSwap() {
+    if (!config?.uniswapExecutionAvailable || !uniswapQuote || !quoteRequest || !attested || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    setError("");
+    setUniswapBusy(true);
+    setUniswapTransaction(null);
+    try {
+      let signature;
+      if (uniswapQuote.permitData) {
+        const { appKit } = await import("../../appkit.js");
+        const walletProvider = appKit.getWalletProvider();
+        if (!walletProvider) throw new Error("Reconnect your wallet before signing the Permit2 message.");
+        const provider = new BrowserProvider(walletProvider);
+        const network = await provider.getNetwork();
+        if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before signing Permit2.");
+        const signer = await provider.getSigner();
+        const signerAddress = (await signer.getAddress()).toLowerCase();
+        if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
+        signature = await signer.signTypedData(uniswapQuote.permitData.domain, uniswapQuote.permitData.types, uniswapQuote.permitData.values);
+        if (String(walletAddressRef.current || "").toLowerCase() !== signerAddress) throw new Error("The wallet changed after Permit2 signing. Request a fresh quote.");
+      }
+      const { response, payload } = await postQuote({ ...quoteRequest, mode:"uniswap-swap", quoteState:uniswapQuote, signature });
+      if (!response.ok) throw new Error(payload.error || "Uniswap could not prepare the Classic swap transaction.");
+      setUniswapTransaction(payload.uniswapTransaction);
+    } catch (cause) {
+      setError(cause.message || "Could not prepare the Uniswap Classic swap transaction.");
+    } finally { setUniswapBusy(false); }
+  }
+
+  async function confirmUniswapSwap() {
+    if (!config?.uniswapExecutionAvailable || !uniswapTransaction?.transaction || !uniswapQuote || !quoteRequest || !attested) return;
+    const transactionWallet = String(walletAddress || "").toLowerCase();
+    const tx = uniswapTransaction.transaction;
+    if (uniswapTransaction.providerId !== "uniswap" || uniswapTransaction.chainId !== 8453 ||
+        String(uniswapTransaction.swapper || "").toLowerCase() !== transactionWallet ||
+        String(uniswapTransaction.sellToken || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
+        String(uniswapTransaction.buyToken || "").toLowerCase() !== String(quoteRequest.buyToken || "").toLowerCase() ||
+        String(uniswapTransaction.sellAmount || "") !== String(quoteRequest.sellAmount || "") ||
+        String(tx.from || "").toLowerCase() !== transactionWallet || Number(tx.chainId) !== 8453 ||
+        !/^0x[a-fA-F0-9]{40}$/.test(String(tx.to || "")) ||
+        !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(tx.data || "")) || String(tx.value || "0") !== "0") {
+      setUniswapTransaction(null);
+      setError("The Uniswap transaction does not match the current wallet, Base network and exact trade request.");
+      return;
+    }
+    const expiryTime = Date.parse(uniswapTransaction.expiresAt || "");
+    if (!Number.isFinite(expiryTime) || Date.now() >= expiryTime) {
+      setUniswapTransaction(null);
+      setError("The Uniswap transaction freshness window has expired. Request a new route.");
+      return;
+    }
+    setError("");
+    setSwapBusy(true);
+    setSwapStatus("");
+    try {
+      const { appKit } = await import("../../appkit.js");
+      const walletProvider = appKit.getWalletProvider();
+      if (!walletProvider) throw new Error("Reconnect your wallet before confirming the Uniswap swap.");
+      const provider = new BrowserProvider(walletProvider);
+      const network = await provider.getNetwork();
+      if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the Uniswap swap.");
+      const signer = await provider.getSigner();
+      const signerAddress = (await signer.getAddress()).toLowerCase();
+      if (signerAddress !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
+      const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
+      if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
+      const value = BigInt(tx.value || "0");
+      const gasLimit = tx.gasLimit ? BigInt(tx.gasLimit) : await provider.estimateGas({ from:signerAddress, to:tx.to, data:tx.data, value });
+      if (value !== 0n || gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The Uniswap transaction contains unsafe native value or gas-limit parameters.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired before simulation.");
+      await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value });
+      const latestNetwork = await provider.getNetwork();
+      const latestSigner = await (await provider.getSigner()).getAddress();
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Uniswap transaction simulation.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired during simulation.");
+      const request = { to:tx.to, data:tx.data, value, gasLimit };
+      if (tx.gasPrice) request.gasPrice = BigInt(tx.gasPrice);
+      else {
+        if (tx.maxFeePerGas) request.maxFeePerGas = BigInt(tx.maxFeePerGas);
+        if (tx.maxPriorityFeePerGas) request.maxPriorityFeePerGas = BigInt(tx.maxPriorityFeePerGas);
+      }
+      const transaction = await signer.sendTransaction(request);
+      setSwapHash(transaction.hash);
+      recordActivity({ hash:transaction.hash, type:"swap", status:"submitted", side, assetSymbol:asset?.symbol || "TOKEN", summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(uniswapTransaction.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(uniswapTransaction.minBuyAmount, outputDecimals) + " " + outputSymbol + " · Uniswap Classic", createdAt:new Date().toISOString() }, transactionWallet);
+      const receipt = await transaction.wait();
+      if (!receipt || receipt.status !== 1) {
+        updateActivity(transaction.hash, "failed", null, transactionWallet);
+        throw new Error("The Uniswap swap transaction reverted. Check the transaction on BaseScan.");
+      }
+      updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
+      setSwapStatus("confirmed");
+      setUniswapTransaction(null);
+      setPortfolioSync({ status:"refreshing", message:"Uniswap swap confirmed. Reconciling the wallet's Base holdings…" });
+      try {
+        const portfolioResponse = await fetch("/api/portfolio?address=" + encodeURIComponent(transactionWallet), { cache:"no-store" });
+        const portfolioPayload = await portfolioResponse.json().catch(() => ({}));
+        if (!portfolioResponse.ok) throw new Error(portfolioPayload.error || portfolioPayload.message || "Portfolio scan unavailable.");
+        if (String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
+          setPortfolioSync({ status:"wallet-changed", message:"Uniswap swap confirmed for the previous wallet. Reconnect it to view refreshed holdings." });
+        } else if (portfolioPayload.scanComplete !== true) {
+          setPortfolioSync({ status:"partial", message:"Uniswap swap confirmed. Portfolio scan returned partial data; refresh the Portfolio workspace to review remaining reads." });
+        } else {
+          const holdings = Array.isArray(portfolioPayload.holdings) ? portfolioPayload.holdings : [];
+          setPortfolioSync({ status:"complete", message:"Portfolio reconciled after Uniswap confirmation · " + holdings.length + " supported holdings detected.", holdingsCount:holdings.length });
+          window.dispatchEvent(new CustomEvent("ppc:portfolio-refresh", { detail:{ walletAddress:transactionWallet, transactionHash:transaction.hash } }));
+        }
+      } catch (syncError) {
+        setPortfolioSync({ status:"unavailable", message:"Uniswap swap confirmed, but the portfolio refresh could not complete: " + (syncError.message || "scan unavailable") });
+      }
+    } catch (cause) {
+      const b20Failure = decodeB20TransferRevertWithContext(cause);
+      setError(b20Failure?.message || cause.message || "The Uniswap swap was not submitted or confirmed.");
+    } finally { setSwapBusy(false); }
   }
 
   async function confirmSwap() {
