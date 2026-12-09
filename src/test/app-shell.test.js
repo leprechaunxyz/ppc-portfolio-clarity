@@ -93,5 +93,8 @@ test("mobile workspace launcher reserves a safe area instead of covering financi
   assert.match(styles, /\.mobile-nav-backdrop/);
 });
 
- 
-
+test("top-level route navigation disables browser scroll restoration and resets the destination", () => {
+  assert.ok(shell.includes('window.history.scrollRestoration="manual"'));
+  assert.ok(shell.includes('window.scrollTo({top:0,left:0,behavior:"instant"})'));
+  assert.ok(shell.includes("if(previousPath.current===pathname)return;"));
+});
