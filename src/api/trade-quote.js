@@ -5,6 +5,7 @@ import { getRwaCounterpartyScreeningStatus } from "../lib/rwa-counterparty-scree
 import { BASE_ALLOWANCE_HOLDER, normalizeZeroExPrice, normalizeZeroExFirmQuote } from "../lib/zeroex-quote.js";
 import { verifyZeroExSignedResponse } from "../lib/zeroex-signature.js";
 import { fetchUniswapIndicativeQuote } from "../lib/uniswap-quote.js";
+import { fetchUniswapApproval, fetchUniswapClassicQuote, fetchUniswapClassicSwap } from "../lib/uniswap-execution.js";
 import { compareIndicativeRoutes, buildRouteSourceCoverage, buildRouteComparisonBasis, normalizeRouteEconomics, applyNetOutputEconomics } from "../lib/route-aggregator.js";
 import { fetchBaseUsdReferences } from "../lib/chainlink-prices.js";
 import { bindFirmQuoteToExecutionAdapter, listExecutionAdapters } from "../lib/trade-execution-adapters.js";
@@ -21,7 +22,7 @@ function policyStatus() {
   const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
   const executionAdapters = listExecutionAdapters(process.env);
   const counterpartyScreening = getRwaCounterpartyScreeningStatus();
-  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, tradingEnabled:routingConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, tradingEnabled:routingConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, uniswapExecutionAvailable:uniswapConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
 }
 
 export default async function handler(req, res) {
@@ -29,7 +30,7 @@ export default async function handler(req, res) {
   if (req.method === "GET") {
     return res.status(200).json({
       chainId: BASE_CHAIN_ID,
-      providers:[{id:"0x",name:"0x Swap API",configured:Boolean(process.env.ZERO_EX_API_KEY),role:"indicative quotes and AllowanceHolder execution adapter"},{id:"uniswap",name:"Uniswap Trading API",configured:Boolean(process.env.UNISWAP_API_KEY),role:"independent Uniswap liquidity comparison; indicative only"}],
+      providers:[{id:"0x",name:"0x Swap API",configured:Boolean(process.env.ZERO_EX_API_KEY),role:"indicative quotes and AllowanceHolder execution adapter"},{id:"uniswap",name:"Uniswap Trading API",configured:Boolean(process.env.UNISWAP_API_KEY),role:"independent Uniswap liquidity comparison and Classic execution adapter; compliance-gated"}],
       ...policyStatus(),
       supportedSpendTokens: [{ address: BASE_USDC, symbol: "USDC", decimals: 6 }],
     });
@@ -37,9 +38,10 @@ export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
   const body = req.body || {};
   const mode = String(body.mode || "price");
-  if (!["price", "firm"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
+  if (!["price", "firm", "uniswap-approval", "uniswap-firm", "uniswap-swap"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
   if (mode === "firm" && String(body.providerId || "") !== "0x") return res.status(400).json({ error:"The selected quote source does not have a verified execution adapter. Select an explicitly execution-capable route before requesting a firm quote." });
   if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The selected 0x execution adapter is not configured. No provider-specific firm quote can be prepared." });
+  if (mode.startsWith("uniswap-") && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"The Uniswap Trading API is not configured. No Uniswap execution step can be prepared." });
   if (mode === "price" && !process.env.ZERO_EX_API_KEY && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"No quote providers are configured. Add provider API keys as server-side Worker secrets." });
   const chainId = Number(body.chainId || BASE_CHAIN_ID);
   const sellToken = String(body.sellToken || "").toLowerCase();
@@ -57,7 +59,7 @@ export default async function handler(req, res) {
   if (body.nonUsPersonAttested !== true) {
     return res.status(403).json({ error: "The issuer requires eligible non-U.S.-person status. Confirm the required eligibility attestation before requesting a trade route." });
   }
-  if (mode === "firm") {
+  if (["firm", "uniswap-approval", "uniswap-firm", "uniswap-swap"].includes(mode)) {
     const screening = getRwaCounterpartyScreeningStatus();
     if (!screening.configured) return res.status(403).json({ error: screening.reason, code: screening.code, requiredChecks: screening.requiredChecks });
   }
@@ -86,6 +88,32 @@ export default async function handler(req, res) {
     });
     if (!eligibility.allowed) {
       return res.status(403).json({ error: eligibility.reason, code: eligibility.code });
+    }
+
+    if (mode === "uniswap-approval") {
+      const approval = await fetchUniswapApproval({
+        request:{walletAddress:taker,token:sellToken,amount:sellAmount,tokenOut:buyToken,chainId:BASE_CHAIN_ID},
+        apiKey:process.env.UNISWAP_API_KEY,
+      });
+      return res.status(200).json({approval,providerId:"uniswap",asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},eligibility:{allowed:true,country:eligibility.country}});
+    }
+
+    if (mode === "uniswap-firm") {
+      const uniswapQuote = await fetchUniswapClassicQuote({
+        request:{sellToken,buyToken,sellAmount,taker},
+        apiKey:process.env.UNISWAP_API_KEY,
+      });
+      return res.status(200).json({uniswapQuote,providerId:"uniswap",asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},eligibility:{allowed:true,country:eligibility.country}});
+    }
+
+    if (mode === "uniswap-swap") {
+      const uniswapTransaction = await fetchUniswapClassicSwap({
+        quoteState:body.quoteState,
+        signature:body.signature,
+        request:{sellToken,buyToken,sellAmount,taker},
+        apiKey:process.env.UNISWAP_API_KEY,
+      });
+      return res.status(200).json({uniswapTransaction,providerId:"uniswap",asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},eligibility:{allowed:true,country:eligibility.country}});
     }
 
     if (mode === "price") {
