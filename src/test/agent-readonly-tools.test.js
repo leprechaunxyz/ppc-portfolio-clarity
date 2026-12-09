@@ -408,3 +408,28 @@ test("collects direct Base ERC-20 total supply using exact integer arithmetic al
   assert.equal(calls.filter(call => call.data === "0x18160ddd").length, 1);
   assert.equal(calls.filter(call => call.data === "0x313ce567").length, 1);
 });
+
+
+test("omits malformed direct ERC-20 supply reads without suppressing valid B20 policy evidence", async () => {
+  const { Interface } = await import("ethers");
+  const tokenCalls = new Interface([
+    "function isPaused(uint8 feature) view returns (bool)",
+    "function policyId(bytes32 policyScope) view returns (uint64)"
+  ]);
+  const registryCalls = new Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
+  const provider = { call: async ({ to, data }) => {
+    if (data === "0x18160ddd") return "0x1234";
+    if (data === "0x313ce567") return "0x" + (18n).toString(16).padStart(64, "0");
+    if (to.toLowerCase() === ADDRESS) {
+      const parsed = tokenCalls.parseTransaction({ data });
+      if (parsed.name === "isPaused") return tokenCalls.encodeFunctionResult("isPaused", [false]);
+      return tokenCalls.encodeFunctionResult("policyId", [0n]);
+    }
+    const parsed = registryCalls.parseTransaction({ data });
+    return registryCalls.encodeFunctionResult("policyExists", [true]);
+  }};
+  const result = await collectAgentB20PolicyEvidence({ asset: ASSET, provider, now: NOW });
+  assert.equal(result.status, "success");
+  assert.equal(result.evidence.some(item => item.id === "TSTATE1"), false);
+  assert.equal(result.evidence.some(item => item.id === "TB20P1"), true);
+});
