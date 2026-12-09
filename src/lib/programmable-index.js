@@ -37,32 +37,62 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
   const value = Number(totalValue);
   if (!Number.isFinite(value) || value <= 0) throw new Error("Enter a portfolio value greater than zero.");
   if (!Array.isArray(targetWeights) || !targetWeights.length) throw new Error("No target allocations are configured.");
-  const currentTotal = currentWeights.reduce((sum, item) => sum + Number(item.weight || 0), 0);
+  if (!Array.isArray(currentWeights) || !currentWeights.length) throw new Error("Current portfolio weights are unavailable.");
+
+  const targetReserve = Number(targetCashReserve);
+  const threshold = Number(driftThreshold);
+  const tradeLimit = Number(maxTradeUsd);
+  if (!Number.isFinite(targetReserve) || targetReserve < 0 || targetReserve > 100) throw new Error("Target cash reserve must be between 0 and 100%.");
+  if (!Number.isFinite(threshold) || threshold < 0.5 || threshold > 50) throw new Error("Rebalance drift threshold must be between 0.5 and 50 percentage points.");
+  if (!(tradeLimit === Infinity || (Number.isFinite(tradeLimit) && tradeLimit >= 0))) throw new Error("Maximum trade value must be zero or greater.");
+
+  const targetByAddress = new Map();
+  const normalizedTargets = targetWeights.map((item) => {
+    const address = String(item?.address || "").toLowerCase();
+    const weight = Number(item?.weight);
+    if (!ADDRESS.test(address)) throw new Error("Every target allocation must have a verified Base contract address.");
+    if (targetByAddress.has(address)) throw new Error("A target asset can only appear once.");
+    if (!Number.isFinite(weight) || weight < 0 || weight > 100) throw new Error("Target allocation weights must be between 0 and 100%.");
+    targetByAddress.set(address, weight);
+    return { ...item, address, weight };
+  });
+  const targetTotal = normalizedTargets.reduce((sum, item) => sum + item.weight, 0) + targetReserve;
+  if (Math.abs(targetTotal - 100) > 0.01) throw new Error("Target allocations plus cash reserve must total 100%.");
+
+  const currentByAddress = new Map();
+  const normalizedCurrent = currentWeights.map((item) => {
+    const address = String(item?.address || "").toLowerCase();
+    const weight = Number(item?.weight);
+    if (address !== "cash-reserve" && !ADDRESS.test(address)) throw new Error("Every current holding must have a verified Base contract address.");
+    if (currentByAddress.has(address)) throw new Error("A current holding can only appear once.");
+    if (!Number.isFinite(weight) || weight < 0 || weight > 100) throw new Error("Current holding weights must be between 0 and 100%.");
+    currentByAddress.set(address, weight);
+    return { ...item, address, weight };
+  });
+  const currentTotal = normalizedCurrent.reduce((sum, item) => sum + item.weight, 0);
   if (Math.abs(currentTotal - 100) > 0.01) throw new Error("Current portfolio weights must total 100% before simulating.");
-  const currentByAddress = new Map(currentWeights.map((item) => [String(item.address).toLowerCase(), Number(item.weight)]));
-  const targetAddresses = new Set(targetWeights.map((target) => String(target.address).toLowerCase()));
-  const targetTrades = targetWeights.map((target) => {
-    const currentWeight = currentByAddress.get(String(target.address).toLowerCase()) || 0;
-    const deltaWeight = Number(target.weight) - currentWeight;
+
+  const targetTrades = normalizedTargets.map((target) => {
+    const currentWeight = currentByAddress.get(target.address) || 0;
+    const deltaWeight = target.weight - currentWeight;
     const amountUsd = value * deltaWeight / 100;
-    return { address: target.address, symbol: target.symbol, name: target.name, targetWeight: Number(target.weight), currentWeight, deltaWeight, amountUsd, side: amountUsd > 0.005 ? "BUY" : amountUsd < -0.005 ? "SELL" : "HOLD" };
+    return { address: target.address, symbol: target.symbol, name: target.name, targetWeight: target.weight, currentWeight, deltaWeight, amountUsd, side: amountUsd > 0.005 ? "BUY" : amountUsd < -0.005 ? "SELL" : "HOLD" };
   });
   // Positions omitted from the target basket still need to be represented as
   // proposed exits; otherwise the simulation silently leaves them invested.
-  const exitTrades = currentWeights
-    .filter((item) => String(item.address).toLowerCase() !== "cash-reserve" && !targetAddresses.has(String(item.address).toLowerCase()))
+  const exitTrades = normalizedCurrent
+    .filter((item) => item.address !== "cash-reserve" && !targetByAddress.has(item.address))
     .map((item) => {
-      const currentWeight = Number(item.weight || 0);
-      const deltaWeight = -currentWeight;
+      const deltaWeight = -item.weight;
       const amountUsd = value * deltaWeight / 100;
-      return { address: item.address, symbol: item.symbol, name: item.name, targetWeight: 0, currentWeight, deltaWeight, amountUsd, side: currentWeight > 0.005 ? "SELL" : "HOLD" };
+      return { address: item.address, symbol: item.symbol, name: item.name, targetWeight: 0, currentWeight: item.weight, deltaWeight, amountUsd, side: item.weight > 0.005 ? "SELL" : "HOLD" };
     });
   const trades = [...targetTrades, ...exitTrades].filter((trade) => trade.side !== "HOLD");
-  const currentCashWeight = Number(currentWeights.find((item) => String(item.address).toLowerCase() === "cash-reserve")?.weight || 0);
-  const cashDrift = Number(targetCashReserve || 0) - currentCashWeight;
+  const currentCashWeight = currentByAddress.get("cash-reserve") || 0;
+  const cashDrift = targetReserve - currentCashWeight;
   const cashAdjustmentUsd = value * cashDrift / 100;
   const maxDrift = Math.max(Math.abs(cashDrift), ...trades.map((trade) => Math.abs(trade.deltaWeight)), 0);
-  const rebalanceRequired = maxDrift >= Number(driftThreshold || 5);
-  const outOfScope = [...currentByAddress.keys()].filter((address) => address !== "cash-reserve" && !targetWeights.some((target) => String(target.address).toLowerCase() === address));
-  return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: Number(targetCashReserve || 0), currentCashWeight, maxDrift, driftThreshold: Number(driftThreshold || 5), rebalanceRequired, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= maxTradeUsd) };
+  const rebalanceRequired = maxDrift >= threshold;
+  const outOfScope = [...currentByAddress.keys()].filter((address) => address !== "cash-reserve" && !targetByAddress.has(address));
+  return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: targetReserve, currentCashWeight, maxDrift, driftThreshold: threshold, rebalanceRequired, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= tradeLimit) };
 }
