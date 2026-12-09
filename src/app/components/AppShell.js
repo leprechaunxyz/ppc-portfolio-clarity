@@ -125,7 +125,7 @@ export default function AppShell({ title, children }) {
     const saveScroll=()=>{
       const pending=pendingPageRestore.current;
       if(pending?.pathname===pathname){
-        if(window.scrollY>=pending.top-2) pendingPageRestore.current=null;
+        if(Math.abs(window.scrollY-pending.top)<=2) pendingPageRestore.current=null;
         else return;
       }
       writePageScroll(pathname,window.scrollY);
@@ -147,7 +147,7 @@ export default function AppShell({ title, children }) {
       const pending=pendingPageRestore.current;
       if(!pending||pending.pathname!==pathname)return;
       window.scrollTo({top:pending.top,left:0,behavior:"instant"});
-      if(window.scrollY>=pending.top-2){
+      if(Math.abs(window.scrollY-pending.top)<=2){
         pendingPageRestore.current=null;
         observer?.disconnect();
         window.removeEventListener("resize",restore);
