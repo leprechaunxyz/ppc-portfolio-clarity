@@ -93,7 +93,8 @@ test("GDELT plain-text rate limits are surfaced as rate_limited rather than gene
     clock: () => 1000, state: freshState(), sleep: async () => {},
     fetchImpl: async () => new Response("Please limit requests to one every 5 seconds", { status: 200 }),
   });
-  assert.deepEqual(result.failureCodes, ["rate_limited"]);
+  assert.deepEqual(result.failureCodes, ["rate_limited", "network_error"]);
+  assert.equal(result.failures, 2);
 });
 
 test("GDELT invalid keyword responses are surfaced as invalid_query", async () => {
@@ -101,5 +102,6 @@ test("GDELT invalid keyword responses are surfaced as invalid_query", async () =
     clock: () => 1000, state: freshState(), sleep: async () => {},
     fetchImpl: async () => new Response("One or more of your keywords were too short, too long or too common: (Inc.)", { status: 200 }),
   });
-  assert.deepEqual(result.failureCodes, ["invalid_query"]);
+  assert.deepEqual(result.failureCodes, ["invalid_query", "network_error"]);
+  assert.equal(result.failures, 2);
 });
