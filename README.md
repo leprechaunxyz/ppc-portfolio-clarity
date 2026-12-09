@@ -24,6 +24,10 @@ The preview is built from the `preview/cloudflare-workers-ready` branch. The cur
 6. Compare the current allocation with the target basket and run the rebalance simulation. Explain the proposed BUY/SELL deltas, cash adjustment, drift status and gross turnover.
 7. Open Trade to show provider quote comparison and the safety status. Be explicit that an indicative quote is not an executable firm quote.
 
+## Differentiation evidence
+
+See [`src/docs/differentiation-evidence.md`](src/docs/differentiation-evidence.md) for the dated, source-backed competitor comparison, claim-to-implementation map, repeatable judge journey and explicit evidence boundaries. PPC's defensible focus is user-authored portfolio constraints plus wallet-specific exposure and rebalance analysis—not an issuer-managed onchain index token.
+
 ## Product guardrails
 
 - Base Mainnet only (chain ID 8453); token identity is contract-address based, not ticker based.
@@ -32,7 +36,7 @@ The preview is built from the `preview/cloudflare-workers-ready` branch. The cur
 - Issuer NAV is a reference value, not an executable bid/ask or a guarantee of the price people are trading at.
 - Rebalance outputs are simulations, not executable quotes or submitted orders.
 - Any real trade requires a configured supported provider, a fresh firm quote, issuer policy and eligibility checks, exact transaction simulation and an explicit wallet signature.
-- **Trade execution is currently fail-closed.** The required person, beneficial-owner, sanctions, source-wallet and destination-wallet screening provider has not yet been approved or integrated server-side. Provider API credentials alone do not enable execution. Do not bypass this gate with environment flags.
+- **Live execution is readiness-gated, not a permanent product prohibition.** The 0x/Uniswap execution lifecycle is implemented, but firm quotes and execution remain fail-closed until an owner-approved person, beneficial-owner, sanctions, source-wallet and destination-wallet screening provider is integrated server-side and exact-contract issuer eligibility policy is populated and approved. Provider API credentials alone do not enable execution. Do not bypass required checks with environment flags.
 - No custody, private-key handling, standing approvals or autonomous execution.
 
 ## MVP boundaries
