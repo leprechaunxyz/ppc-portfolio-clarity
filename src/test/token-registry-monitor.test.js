@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
+import { compareTokenRegistrySnapshots, indexMarketPairsByAddress, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 
 const token = {
   address: "0x1111111111111111111111111111111111111111",
@@ -18,7 +18,27 @@ test("normalizes verified registry, issuer and DEX observations separately", () 
   assert.equal(snapshot.navPrice, "200.00");
   assert.equal(snapshot.marketPriceUsd, "201.5");
   assert.equal(snapshot.liquidityUsd, "500000");
+  assert.equal(snapshot.marketObservedAt, "2026-12-07T12:00:00Z");
   assert.deepEqual(snapshot.pausedFeatures, []);
+});
+
+test("indexes DEX pairs with the response-level retrieval timestamp", () => {
+  const fetchedAt = "2026-12-09T12:00:00Z";
+  const indexed = indexMarketPairsByAddress([
+    { address: token.address, priceUsd: "201.5", liquidityUsd: "100000" },
+    { address: token.address.toUpperCase(), priceUsd: "202", liquidityUsd: "200000" },
+    { address: "invalid", priceUsd: "1", liquidityUsd: "1" },
+  ], fetchedAt);
+  assert.equal(indexed.size, 1);
+  assert.equal(indexed.get(token.address).fetchedAt, fetchedAt);
+  assert.equal(indexed.get(token.address).priceUsd, "202");
+});
+
+test("preserves a pair-specific retrieval timestamp when available", () => {
+  const indexed = indexMarketPairsByAddress([
+    { address: token.address, priceUsd: "201.5", liquidityUsd: "100000", fetchedAt: "2026-12-09T11:59:00Z" },
+  ], "2026-12-09T12:00:00Z");
+  assert.equal(indexed.get(token.address).fetchedAt, "2026-12-09T11:59:00Z");
 });
 
 test("does not create alerts for the first baseline snapshot", () => {
