@@ -161,6 +161,10 @@ test("eligibility policy contract rejects restricted, duplicate and conflicting 
  assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,excludedCountries:["GB"]},now:policyNow}).code,"ASSET_POLICY_COUNTRY_CONFLICT");
 });
 
+test("eligibility policy contract rejects reserved unknown country codes",()=>{
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,allowedCountries:["GB","ZZ"]},now:policyNow}).code,"ASSET_POLICY_COUNTRIES_INVALID");
+});
+
 test("eligibility policy contract requires safe HTTPS provenance and fresh owner approval",()=>{
  assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,sourceUrl:"http://issuer.example/policy"},now:policyNow}).code,"ASSET_POLICY_SOURCE_INVALID");
  assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,sourceUrl:"https://user:secret@issuer.example/policy"},now:policyNow}).code,"ASSET_POLICY_SOURCE_INVALID");
