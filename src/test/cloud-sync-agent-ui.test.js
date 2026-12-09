@@ -100,11 +100,11 @@ test("Research discloses read-only registry and DEX tool status with retrieval t
 });
 
 
-test("Research surfaces wallet transfer checks status and source evidence", () => {
+test("Research surfaces wallet activity status and source evidence", () => {
   const source = read("../app/components/NativePage.js");
   assert.ok(source.includes("transferMonitoring"));
   assert.ok(source.includes('"TMON3"'));
-  assert.ok(source.includes("wallet transfer checks"));
+  assert.ok(source.includes("wallet activity"));
 });
 
 
