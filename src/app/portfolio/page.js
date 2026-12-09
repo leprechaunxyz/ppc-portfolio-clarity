@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildPortfolioMonitoringPlan } from "../../lib/portfolio-monitoring.js";
 import styles from "./portfolio.module.css";
-import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const DEMO_WALLET = "0x1111111111111111111111111111111111111111";
@@ -34,7 +33,6 @@ export default function PortfolioPage() {
   const [data,setData]=useState(null);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
-  const [holdingsPage,setHoldingsPage]=useState(1);
   const [holdingSearch,setHoldingSearch]=useState("");
   const [holdingSort,setHoldingSort]=useState({key:"name",direction:"asc"});
   const [inspectToken,setInspectToken]=useState(null);
@@ -261,8 +259,6 @@ export default function PortfolioPage() {
       return cmp * (holdingSort.direction === "asc" ? 1 : -1);
     });
   },[holdings,marketQuotes,holdingSearch,holdingSort]);
-  const changeHoldingSort = key => { setHoldingSort(current => ({key,direction:current.key === key && current.direction === "asc" ? "desc" : "asc"})); setHoldingsPage(1); };
-  useEffect(() => setHoldingsPage(1),[holdingSearch]);
   useEffect(() => {
     if (!displayedHoldings.some(item => String(item.address || item.tokenAddress || "").toLowerCase() === activeHoldingAddress)) {
       setActiveHoldingAddress(String(displayedHoldings[0]?.address || displayedHoldings[0]?.tokenAddress || "").toLowerCase());
