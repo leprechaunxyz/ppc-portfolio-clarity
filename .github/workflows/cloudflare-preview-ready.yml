@@ -89,6 +89,12 @@ jobs:
             echo "PASS retired /api/$endpoint remains unavailable"
           done
 
+      - name: Run one bounded Workers Free agent smoke test
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'PPC agentic AI integration') }}
+        env:
+          PREVIEW_URL: https://ppc-portfolio-clarity-preview.leprechaunxyz.workers.dev
+        run: node scripts/agent-smoke.mjs
+
       - name: Probe live Research publisher-news coverage (non-blocking)
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
         env:
