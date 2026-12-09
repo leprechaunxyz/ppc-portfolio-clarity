@@ -8,7 +8,8 @@ export function buildWalletCurrentAllocation({ holdings, marketPairs = [] }) {
   for (const pair of Array.isArray(marketPairs) ? marketPairs : []) {
     const address = String(pair?.address || "").toLowerCase();
     const price = Number(pair?.priceUsd);
-    if (ADDRESS.test(address) && Number.isFinite(price) && price > 0 && !prices.has(address)) {
+    const liquidity = Number(pair?.liquidityUsd);
+    if (ADDRESS.test(address) && Number.isFinite(price) && price > 0 && Number.isFinite(liquidity) && liquidity > 0 && !prices.has(address)) {
       prices.set(address, price);
     }
   }
