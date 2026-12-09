@@ -509,7 +509,7 @@ export default {
      summary:investigation.analysis.summary,
      whatChanged:investigation.analysis.findings.map(item=>item.claim).join(" "),
      whyItMatters:investigation.analysis.whyItMatters||investigation.analysis.recommendationRationale||"Review the cited evidence and uncertainty before deciding what to do.",
-     affectedPositions:investigation.analysis.affectedPositions,
+     affectedPositions:investigation.analysis.affectedPositions.length?investigation.analysis.affectedPositions:(structuredBase?.affectedPositions||[]),
      supportingEvidenceIds,
      contraryEvidenceIds:investigation.analysis.contraryEvidenceIds,
      uncertainties,
