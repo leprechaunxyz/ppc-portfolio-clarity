@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateProgrammableIndex, calculateRebalance } from "../lib/programmable-index.js";
+
+const a="0x1111111111111111111111111111111111111111";
+const b="0x2222222222222222222222222222222222222222";
+
+test("validates a 100% weighted index with cash reserve",()=>{
+ const result=validateProgrammableIndex({name:"Base Innovators",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]});
+ assert.equal(result.totalWeight,100);
+});
+test("rejects duplicate contract addresses and invalid total weights",()=>{
+ assert.throws(()=>validateProgrammableIndex({name:"Duplicate",constituents:[{address:a,weight:50},{address:a,weight:50}]}),/once/);
+ assert.throws(()=>validateProgrammableIndex({name:"Short",constituents:[{address:a,weight:90}],cashReserve:0}),/total exactly 100/);
+});
+test("rejects allocations above concentration and per-asset caps",()=>{
+ assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/maximum concentration/);
+ assert.throws(()=>validateProgrammableIndex({name:"Over cap",constituents:[{address:a,weight:60,maxWeight:50},{address:b,weight:40,maxWeight:100}]}),/maximum weight/);
+});
+test("calculates buy and sell deltas against current portfolio weights",()=>{
+ const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:60},{address:b,symbol:"BBB",weight:40}],currentWeights:[{address:a,weight:40},{address:b,weight:60}]});
+ assert.equal(result.trades[0].side,"BUY"); assert.equal(result.trades[0].amountUsd,2000);
+ assert.equal(result.trades[1].side,"SELL"); assert.equal(result.trades[1].amountUsd,-2000);
+ assert.equal(result.grossTurnoverUsd,4000);
+});
+test("rejects current allocations that do not total 100%",()=>{
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:80}]}),/total 100/);
+});
