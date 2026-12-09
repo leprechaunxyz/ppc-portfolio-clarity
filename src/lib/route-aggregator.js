@@ -4,17 +4,32 @@ const MAX_UINT256 = (1n << 256n) - 1n;
 function validUint256(value) { const text=String(value ?? ""); return text.length <= 78 && INTEGER.test(text) && BigInt(text) > 0n && BigInt(text) <= MAX_UINT256; }
 
 function collectProviderFees(value, path = "provider", depth = 0, output = []) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || depth > 3) return output;
+  if (value === null || value === undefined || value === false || value === 0 || value === "0" || value === "") return output;
+  if (Array.isArray(value)) {
+    if (value.length) output.push({ type:path, amount:"unknown", token:null });
+    return output;
+  }
+  if (typeof value !== "object") {
+    output.push({ type:path, amount:"unknown", token:null });
+    return output;
+  }
+  if (depth > 3) {
+    if (Object.keys(value).length) output.push({ type:path, amount:"unknown", token:null });
+    return output;
+  }
   const rawAmount = value.amount;
   const amount = String(rawAmount ?? "").trim();
   const token = String(value.token || "").toLowerCase();
   if (amount && amount !== "0") {
     output.push({ type:path, amount, token:ADDRESS.test(token)?token:null });
-    return output;
   }
   for (const [key, child] of Object.entries(value)) {
-    if (child && typeof child === "object" && !Array.isArray(child)) {
-      collectProviderFees(child, path === "provider" ? key : path + "." + key, depth + 1, output);
+    if (key === "amount" || key === "token" || child === null || child === undefined || child === false || child === 0 || child === "0" || child === "") continue;
+    const childPath = path === "provider" ? key : path + "." + key;
+    if (child && typeof child === "object") {
+      collectProviderFees(child, childPath, depth + 1, output);
+    } else if (/fee|amount/i.test(key)) {
+      output.push({ type:childPath, amount:"unknown", token:null });
     }
   }
   return output;
