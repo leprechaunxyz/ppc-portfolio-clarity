@@ -59,7 +59,7 @@ test("weights official filings above publisher stories and keeps neutral items i
  const result=buildResearchSentiment({items:[
   {title:"Business operations continue",source:"Publisher",publishedAt:"2026-12-08T10:00:00Z",url:"https://p.example/a"},
   {title:"Issuer beats estimates and raises guidance",source:"SEC EDGAR",kind:"filing",publishedAt:"2026-12-08T11:00:00Z",url:"https://sec.gov/a"},
-  {title:"Business operations continue",source:"Publisher",publishedAt:"2026-12-08T12:00:00Z",url:"https://p.example/b"},
+  {title:"Operations remain steady",source:"Publisher",publishedAt:"2026-12-08T12:00:00Z",url:"https://p.example/b"},
  ],now});
  assert.equal(result.count,3);
  assert.equal(result.primaryCount,1);
