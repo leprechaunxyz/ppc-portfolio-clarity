@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadNewsDiscovery } from "../api/news.js";
+import { buildResearchSourceLabel, loadNewsDiscovery } from "../api/news.js";
 
 const freshState = () => ({ lastRequestAt: 0, queue: Promise.resolve(), cache: new Map() });
 const rss = '<rss><channel><item><title>Example Corp reports results</title><link>https://publisher.example/example</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
@@ -65,4 +65,10 @@ test("Research news discovery can also request the narrower seven-day corpus",as
  assert.equal(result.lookbackDays,7);
  assert.equal(result.afterDate,"2026-12-02");
  assert.equal(requested.searchParams.get("timespan"),"7d");
+});
+
+test("Research source metadata names the actual news provider", () => {
+  assert.equal(buildResearchSourceLabel("GDELT DOC 2.0"), "SEC EDGAR + GDELT DOC 2.0");
+  assert.equal(buildResearchSourceLabel(""), "SEC EDGAR");
+  assert.equal(buildResearchSourceLabel(null), "SEC EDGAR");
 });
