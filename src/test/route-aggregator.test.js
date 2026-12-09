@@ -215,7 +215,7 @@ test("firm quote binding pins provider, Base request, wallet, and verified Allow
 
 test("trade route comparison discloses unavailable cross-provider price impact instead of inferring it from issuer NAV", () => {
   const source = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
-  assert.match(source, /current provider APIs do not expose a comparable price-impact field/);
+  assert.match(source, /Some providers do not share enough information to compare how much the price could move during a trade/);
   assert.match(source, /does not infer one from issuer NAV or gross quote output/);
 });
 
