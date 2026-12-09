@@ -277,7 +277,7 @@ export default function PortfolioPage() {
   const activeHoldingQuote=activeHolding?marketQuotes[activeHoldingAddressValue.toLowerCase()]:null;
   const activeHoldingPrice=Number(activeHoldingQuote?.priceUsd);
   const activeHoldingValue=activeHoldingPrice>0?Number(activeHolding?.balance||0)*activeHoldingPrice:null;
-  const activeHoldingChange=Number(activeHoldingQuote?.priceChange24h);
+  const activeHoldingChange=activeHoldingQuote?.priceChange24h==null?NaN:Number(activeHoldingQuote.priceChange24h);
   const allocationRows=holdings.map(h=>{const quote=marketQuotes[String(h.address||h.tokenAddress||"").toLowerCase()];const live=Number(quote?.priceUsd);const value=live>0?Number(h.balance||0)*live:Number(h.referenceValue||0);return {...h,chartValue:Number.isFinite(value)&&value>0?value:0,chartSource:live>0?"Trading pool":"Company-reported price"};}).filter(h=>h.chartValue>0).sort((a,b)=>b.chartValue-a.chartValue);
   const allocationTotal=allocationRows.reduce((sum,h)=>sum+h.chartValue,0);
   const scanLabel=data ? (data.scanComplete ? "Complete wallet check" : "Incomplete wallet check — review warnings") : "Wallet snapshot";
@@ -312,7 +312,7 @@ export default function PortfolioPage() {
           <div><small>Shares represented</small><b>{quantity(activeHolding.sharesExact,activeHolding.shares??activeHolding.balance)}</b></div>
           <div><small>Recent token price</small><b>{activeHoldingPrice>0?money(activeHoldingPrice):"Unavailable"}</b></div>
           <div><small>24h change</small><b className={Number.isFinite(activeHoldingChange)?activeHoldingChange>0?styles.positive:activeHoldingChange<0?styles.negative:"":""}>{Number.isFinite(activeHoldingChange)?(activeHoldingChange>0?"+":"")+activeHoldingChange.toFixed(2)+"%":"Unavailable"}</b></div>
-          <div><small>7D change</small><b>{Number.isFinite(Number(activeHoldingQuote?.priceChange7d))?((Number(activeHoldingQuote.priceChange7d)>0?"+":"")+Number(activeHoldingQuote.priceChange7d).toFixed(2)+"%"):"Unavailable"}</b></div>
+          <div><small>7D change</small><b>{activeHoldingQuote?.priceChange7d!=null&&Number.isFinite(Number(activeHoldingQuote.priceChange7d))?((Number(activeHoldingQuote.priceChange7d)>0?"+":"")+Number(activeHoldingQuote.priceChange7d).toFixed(2)+"%"):"Unavailable"}</b></div>
           <div><small>Company reference price</small><b>{activeHolding.navPrice!==null&&activeHolding.navPrice!==undefined?money(activeHolding.navPrice):"Unavailable"}</b></div>
           <div><small>Reference holding value</small><b>{activeHolding.referenceValue!==null&&activeHolding.referenceValue!==undefined?money(activeHolding.referenceValue):"Unavailable"}</b></div>
           <div><small>Market data</small><b>{activeHoldingPrice>0?"Trading pool observed":marketLoading?"Updating":"No pool observation"}</b></div>
