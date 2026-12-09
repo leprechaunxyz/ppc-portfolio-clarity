@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
-import { checkB20TransferPreflight, decodeB20TransferRevert, decodeB20TransferRevertWithContext } from "../lib/b20-transfer-policy.js";
+import { checkB20TransferPreflight, decodeB20TransferRevert, decodeB20TransferRevertWithContext, readB20TransferPolicyState } from "../lib/b20-transfer-policy.js";
 
 const iface = new Interface([
   "error PolicyForbids(bytes32 policyScope,uint64 policyId)",
@@ -127,4 +127,43 @@ test("trade flow rechecks wallet B20 policy and simulates the exact route before
   assert.ok(simulation>preflight,"exact route simulation must follow B20 preflight");
   assert.ok(signing>simulation,"wallet signing must occur only after successful simulation");
   assert.match(source,/decodeB20TransferRevertWithContext\(cause\)/);
+});
+
+
+test("reads exact B20 transfer pause and all three policy IDs without claiming wallet authorization",async()=>{
+  const tokenCalls = new Interface([
+    "function isPaused(uint8 feature) view returns (bool)",
+    "function policyId(bytes32 policyScope) view returns (uint64)"
+  ]);
+  const registryCalls = new Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
+  const calls = [];
+  const provider = { call:async({to,data})=>{
+    calls.push({to,data});
+    if(to.toLowerCase()===tokenAddress.toLowerCase()){
+      const parsed=tokenCalls.parseTransaction({data});
+      if(parsed.name==="isPaused")return tokenCalls.encodeFunctionResult("isPaused",[true]);
+      const scope=String(parsed.args.policyScope).toLowerCase();
+      const ids={
+        [keccak256(toUtf8Bytes("TRANSFER_EXECUTOR_POLICY")).toLowerCase()]:3n,
+        [keccak256(toUtf8Bytes("TRANSFER_SENDER_POLICY")).toLowerCase()]:4n,
+        [keccak256(toUtf8Bytes("TRANSFER_RECEIVER_POLICY")).toLowerCase()]:5n
+      };
+      return tokenCalls.encodeFunctionResult("policyId",[ids[scope]]);
+    }
+    const parsed=registryCalls.parseTransaction({data});
+    return registryCalls.encodeFunctionResult("policyExists",[BigInt(parsed.args.policyId)!==4n]);
+  }};
+  const result=await readB20TransferPolicyState({provider,tokenAddress});
+  assert.equal(result.status,"success");
+  assert.equal(result.transferPaused,true);
+  assert.deepEqual(result.policies.map(item=>item.policyId),["3","4","5"]);
+  assert.equal(result.policies[1].policyExists,false);
+  assert.equal(result.authorizationChecked,false);
+  assert.equal(result.routeSimulationRequired,true);
+  assert.equal(calls.length,7);
+});
+
+test("fails closed when live B20 policy state cannot be read",async()=>{
+  const result=await readB20TransferPolicyState({provider:{call:async()=>{throw new Error("RPC unavailable");}},tokenAddress});
+  assert.deepEqual(result,{status:"unavailable"});
 });

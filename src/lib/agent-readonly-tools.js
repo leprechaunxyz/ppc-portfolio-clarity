@@ -1,4 +1,5 @@
 import { fetchCoinbaseTokenRegistry } from "./token-registry.js";
+import { readB20TransferPolicyState } from "./b20-transfer-policy.js";
 
 const BASE_CHAIN_ID = 8453;
 const ADDRESS = /^0x[0-9a-f]{40}$/i;
@@ -307,4 +308,46 @@ export async function collectAgentReadOnlyEvidence({ asset = {}, portfolio = {},
   } catch {
     return { evidence, verifiedPortfolio, tools: { registry: "success", market: "unavailable" }, retrievedAt };
   }
+}
+
+
+/**
+ * Adds direct Base B20 token-wide pause/policy configuration evidence.
+ * Call only after the exact contract has been matched in the complete issuer registry.
+ * Wallet authorization remains route-specific and must be checked before signing.
+ */
+export async function collectAgentB20PolicyEvidence({ asset = {}, provider, now = Date.now() } = {}) {
+  const address = String(asset.contractAddress || asset.address || "").toLowerCase();
+  const retrievedAt = new Date(now).toISOString();
+  if (Number(asset.chainId) !== BASE_CHAIN_ID || !ADDRESS.test(address)) {
+    return { evidence:[], status:"skipped_invalid_asset", retrievedAt };
+  }
+  if (!provider || typeof provider.call !== "function") {
+    return { evidence:[], status:"not_configured", retrievedAt };
+  }
+  const state = await readB20TransferPolicyState({ provider, tokenAddress:address });
+  if (state.status !== "success") return { evidence:[], status:state.status, retrievedAt };
+  const policyText = state.policies.map(item =>
+    item.role + ": policy ID " + item.policyId + (item.policyExists ? " exists in the Base Policy Registry" : " is not present in the Base Policy Registry")
+  ).join("; ");
+  return {
+    status:"success",
+    retrievedAt,
+    evidence:[{
+      id:"TB20P1",
+      kind:"token_contract_policy_state",
+      title:String(asset.symbol || "Token") + " Base B20 transfer policy state",
+      source:"Base token contract and canonical Policy Registry · read-only eth_call",
+      publishedAt:"",
+      retrievedAt,
+      url:"https://basescan.org/address/" + address,
+      excerpt:[
+        "Read directly from Base at " + retrievedAt + ".",
+        "Transfer pause feature: " + (state.transferPaused ? "PAUSED" : "not paused") + ".",
+        policyText + ".",
+        "This reports token-wide pause and policy configuration only; it does not establish that a wallet or route is authorized.",
+        "Sender, receiver and execution-adapter authorization must be checked for the exact route before any wallet signature. Exact route simulation remains required."
+      ].join(" ").slice(0,1200)
+    }]
+  };
 }

@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[]}={}){
+function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
   const db={
     prepare(sql){
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
@@ -17,6 +18,7 @@ function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=
     PPC_SERVICE_SECRET:"test-service-secret",
     PPC_AI_ENABLED:enabled?"true":"false",
     PPC_AI_DAILY_LIMIT:"3",
+    ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
       whatChanged:"The supplied filing describes a contract update.",
@@ -61,7 +63,7 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     assert.equal(called,false);
     const body=await response.json();
     assert.equal(body.status,"unavailable");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
     assert.deepEqual(body.evidence.map(item=>item.id),["TREG1","TDEX1"]);
   }finally{
     global.fetch=originalFetch;
@@ -155,7 +157,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(body.mode,"workers_ai");
     assert.equal(body.analysis.supportingEvidenceIds.length,1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
     assert.equal(toolCalls.length,2);
     assert.ok(toolCalls[0].includes("api.coinbase.com/v1/tokenized-stocks"));
     assert.ok(toolCalls[1].includes("api.dexscreener.com/latest/dex/tokens"));
@@ -267,7 +269,7 @@ test("adds exact-contract scheduled monitor evidence through a read-only D1 quer
     const response = await worker.fetch(request({...payload,portfolio:{walletAddress,positions:[{symbol:"EXM",name:"Example Corp",walletAddress,balance:"999"}]}}),env);
     const body = await response.json();
     assert.equal(response.status,503);
-    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh",transferMonitoring:"success"});
+    assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"fresh",transferMonitoring:"success",b20Policy:"not_configured"});
     assert.deepEqual(monitorReads,[payload.asset.contractAddress]);
     assert.deepEqual(transferReads,[payload.asset.contractAddress]);
     assert.ok(body.evidence.some(item=>item.id==="TMON1"));
@@ -277,5 +279,58 @@ test("adds exact-contract scheduled monitor evidence through a read-only D1 quer
     assert.equal(JSON.stringify(body).includes('"balance":"999"'),false);
   } finally {
     global.fetch = originalFetch;
+  }
+});
+
+
+test("adds live exact-contract B20 transfer pause and policy configuration to read-only agent evidence",async()=>{
+  const tokenIface=new Interface([
+    "function isPaused(uint8 feature) view returns (bool)",
+    "function policyId(bytes32 policyScope) view returns (uint64)"
+  ]);
+  const registryIface=new Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
+  const calls=[];
+  const originalFetch=global.fetch;
+  global.fetch=async (url,init={})=>{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.startsWith("https://base-rpc.example")){
+      const body=JSON.parse(init.body);
+      calls.push(body.method);
+      if(body.method==="eth_chainId")return new Response(JSON.stringify({result:"0x2105"}),{status:200});
+      if(body.method==="eth_call"){
+        const {to,data}=body.params[0];
+        if(to.toLowerCase()===payload.asset.contractAddress.toLowerCase()){
+          const parsed=tokenIface.parseTransaction({data});
+          if(parsed.name==="isPaused")return new Response(JSON.stringify({result:tokenIface.encodeFunctionResult("isPaused",[true])}),{status:200});
+          const ids={"TRANSFER_EXECUTOR_POLICY":3n,"TRANSFER_SENDER_POLICY":4n,"TRANSFER_RECEIVER_POLICY":5n};
+          const decoded=tokenIface.decodeFunctionData("policyId",data);
+          const known=Object.keys(ids).find(name=>keccak256(toUtf8Bytes(name)).toLowerCase()===String(decoded[0]).toLowerCase());
+          return new Response(JSON.stringify({result:tokenIface.encodeFunctionResult("policyId",[ids[known]])}),{status:200});
+        }
+        const parsed=registryIface.parseTransaction({data});
+        return new Response(JSON.stringify({result:registryIface.encodeFunctionResult("policyExists",[BigInt(parsed.args.policyId)!==4n])}),{status:200});
+      }
+    }
+    throw new Error("Unexpected external request: "+target);
+  };
+  try{
+    const response=await worker.fetch(request({...payload,evidence:[]}),envFor({enabled:false,baseRpcUrl:"https://base-rpc.example"}));
+    const body=await response.json();
+    assert.equal(response.status,503);
+    assert.equal(body.readOnlyTools.b20Policy,"success");
+    const evidence=body.evidence.find(item=>item.id==="TB20P1");
+    assert.ok(evidence);
+    assert.match(evidence.excerpt,/Transfer pause feature: PAUSED/);
+    assert.match(evidence.excerpt,/execution adapter: policy ID 3 exists/);
+    assert.match(evidence.excerpt,/sending wallet: policy ID 4 is not present/);
+    assert.match(evidence.excerpt,/does not establish that a wallet or route is authorized/);
+    assert.equal(calls.filter(method=>method==="eth_chainId").length,1);
+    assert.equal(calls.filter(method=>method==="eth_call").length,7);
+  }finally{
+    global.fetch=originalFetch;
   }
 });

@@ -114,3 +114,35 @@ export async function checkB20TransferPreflight({ provider, tokenAddress, accoun
     return {allowed:false,code:"B20_POLICY_STATE_UNAVAILABLE",reason:"The token's live Base B20 transfer pause or policy state could not be verified. Trading is disabled until the issuer controls can be read."};
   }
 }
+
+
+/**
+ * Read token-wide Base B20 transfer pause and policy configuration.
+ * This deliberately does not evaluate wallet authorization or declare a route eligible;
+ * those checks require the actual sender, receiver and executor at firm-quote simulation.
+ */
+export async function readB20TransferPolicyState({ provider, tokenAddress } = {}) {
+  if (!provider || typeof provider.call !== "function" || !/^0x[a-fA-F0-9]{40}$/.test(String(tokenAddress || ""))) {
+    return { status:"invalid_input" };
+  }
+  try {
+    const pausedData = B20_PREFLIGHT.encodeFunctionData("isPaused", [0]);
+    const pausedRaw = await provider.call({ to:tokenAddress, data:pausedData });
+    const transferPaused = B20_PREFLIGHT.decodeFunctionResult("isPaused", pausedRaw)[0];
+    if (typeof transferPaused !== "boolean") throw new Error("Invalid transfer pause state");
+
+    const policies = await Promise.all(POLICY_ROLES.map(async item => {
+      const policyData = B20_PREFLIGHT.encodeFunctionData("policyId", [item.id]);
+      const policyRaw = await provider.call({ to:tokenAddress, data:policyData });
+      const policyId = B20_PREFLIGHT.decodeFunctionResult("policyId", policyRaw)[0];
+      const existsData = POLICY_REGISTRY.encodeFunctionData("policyExists", [policyId]);
+      const existsRaw = await provider.call({ to:POLICY_REGISTRY_ADDRESS, data:existsData });
+      const exists = POLICY_REGISTRY.decodeFunctionResult("policyExists", existsRaw)[0];
+      if (typeof exists !== "boolean") throw new Error("Invalid policy registry state");
+      return { scope:item.scope, role:item.role, policyId:String(policyId), policyExists:exists };
+    }));
+    return { status:"success", transferPaused, policies, authorizationChecked:false, routeSimulationRequired:true };
+  } catch {
+    return { status:"unavailable" };
+  }
+}

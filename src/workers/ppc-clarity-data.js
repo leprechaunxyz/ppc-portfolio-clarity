@@ -2,7 +2,7 @@ import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from ".
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
 import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
-import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence } from "../lib/agent-readonly-tools.js";
+import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
 const enc=new TextEncoder();
@@ -407,17 +407,33 @@ export default {
     const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
     const transferMonitoringRun=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});
-    const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence];
+    let b20PolicyRun={evidence:[],status:"skipped_registry_unavailable",retrievedAt:new Date().toISOString()};
+    if(toolRun.tools.registry==="success"){
+     if(env.BASE_RPC_URL){
+      let chainCheck;
+      const provider={call:async({to,data})=>{
+       if(!chainCheck)chainCheck=baseRpcRequest(env.BASE_RPC_URL,"eth_chainId",[]).then(value=>{
+        if(Number(BigInt(value))!==8453)throw new Error("Configured RPC is not Base");
+       });
+       await chainCheck;
+       return baseRpcRequest(env.BASE_RPC_URL,"eth_call",[{to,data},"latest"]);
+      }};
+      b20PolicyRun=await collectAgentB20PolicyEvidence({asset,provider});
+     }else{
+      b20PolicyRun=await collectAgentB20PolicyEvidence({asset});
+     }
+    }
+    const toolEvidence=[...toolRun.evidence,...monitoringRun.evidence,...transferMonitoringRun.evidence,...b20PolicyRun.evidence];
     const enrichedEvidence=[
      ...allowedEvidence.slice(0,Math.max(0,12-toolEvidence.length)),
      ...toolEvidence
     ].slice(0,12);
-    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status};
+    const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
     if(!aiEnabled){
      return json({
       status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
       analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
-      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt
+      readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
      },503);
     }
     if(!enrichedEvidence.length){
@@ -426,7 +442,7 @@ export default {
     const allowed=await reserveAgentAiRequest(env);
     if(!allowed)return json({status:"quota_exhausted",mode:"deterministic_fallback",reason:"PPC preview AI daily request budget reached"},429);
     const result=await analyzeEvidenceWithWorkersAI({ai:env.AI,asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
-    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt});
+    return json({...result,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt});
    }
 
 
