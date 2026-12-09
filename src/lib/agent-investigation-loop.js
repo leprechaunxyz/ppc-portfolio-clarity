@@ -95,6 +95,10 @@ export async function runBoundedAgentInvestigation({
         claim: safeText(item?.claim, 500),
         evidenceIds: Array.isArray(item?.evidenceIds) ? item.evidenceIds.filter(id => validIds.has(String(id))).slice(0, 8) : [],
       })).filter(item => item.claim && item.evidenceIds.length > 0) : [];
+      if (!findings.length) {
+        steps.push({ status: "rejected", reason: "Final assessment contained no findings with valid evidence references" });
+        break;
+      }
       final = {
         summary: safeText(decision.summary, 1000),
         findings,
