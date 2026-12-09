@@ -308,6 +308,8 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
       if(body.method==="eth_call"){
         const {to,data}=body.params[0];
         if(to.toLowerCase()===payload.asset.contractAddress.toLowerCase()){
+          if(data==="0x18160ddd")return new Response(JSON.stringify({result:"0x"+(12345678901234567890123456789n).toString(16).padStart(64,"0")}),{status:200});
+          if(data==="0x313ce567")return new Response(JSON.stringify({result:"0x"+(18n).toString(16).padStart(64,"0")}),{status:200});
           const parsed=tokenIface.parseTransaction({data});
           if(parsed.name==="isPaused")return new Response(JSON.stringify({result:tokenIface.encodeFunctionResult("isPaused",[true])}),{status:200});
           const ids={"TRANSFER_EXECUTOR_POLICY":3n,"TRANSFER_SENDER_POLICY":4n,"TRANSFER_RECEIVER_POLICY":5n};
@@ -327,6 +329,9 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
     assert.equal(response.status,200);
     assert.equal(body.status,"complete");
     assert.equal(body.readOnlyTools.b20Policy,"success");
+    const direct=body.evidence.find(item=>item.id==="TSTATE1");
+    assert.ok(direct);
+    assert.match(direct.excerpt,/12345678901\\.234567890123456789 tokens/);
     const evidence=body.evidence.find(item=>item.id==="TB20P1");
     assert.ok(evidence);
     assert.match(evidence.excerpt,/Transfer pause feature: PAUSED/);
@@ -334,7 +339,7 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
     assert.match(evidence.excerpt,/sending wallet: policy ID 4 is not present/);
     assert.match(evidence.excerpt,/does not establish that a wallet or route is authorized/);
     assert.equal(calls.filter(method=>method==="eth_chainId").length,1);
-    assert.equal(calls.filter(method=>method==="eth_call").length,7);
+    assert.equal(calls.filter(method=>method==="eth_call").length,9);
   }finally{
     global.fetch=originalFetch;
   }
