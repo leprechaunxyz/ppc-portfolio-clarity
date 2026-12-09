@@ -30,27 +30,23 @@ test("landing hero remains centered and shares the workspace blue accent", () =>
   assert.match(globalStyles, /--brand:#245bd6/);
 });
 
-test("desktop sidebar, mobile navigation and per-route page scroll positions are restored", () => {
-  assert.match(shell, /rememberedPageScroll = new Map\(\)/);
-  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
+test("desktop sidebar and mobile menu keep their own scroll state without storing page scroll offsets", () => {
   assert.match(shell, /writeSidebarScroll\(sidebarRef\.current\)/);
   assert.match(shell, /mobileMenuScroll\.current = mobilePanelRef\.current\.scrollTop/);
   assert.match(shell, /mobilePanelRef\.current\.scrollTop=mobileMenuScroll\.current/);
+  assert.doesNotMatch(shell, /rememberedPageScroll|ppc:page-scroll|writePageScroll/);
 });
 
-test("workspace navigation disables Next.js automatic scroll and restores after layout growth", () => {
+test("every top-level route transition starts at the top, including browser back and forward", () => {
   assert.equal((shell.match(/scroll=\{false\}/g) || []).length, 4);
-  assert.match(shell, /pendingPageRestore\.current=\{pathname,top:target\}/);
-  assert.match(shell, /new ResizeObserver\(restore\)/);
-  assert.match(shell, /if\(pending\?\.pathname===pathname\)/);
+  assert.match(shell, /window\.history\.scrollRestoration="manual"/);
+  assert.match(shell, /if\(previousPath\.current===pathname\)return;[\s\S]*?previousPath\.current=pathname;[\s\S]*?window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
 });
 
-test("new workspace routes start at the top while previously visited routes restore their own scroll", () => {
-  assert.match(shell, /const destination=readPageScroll\(pathname\);\s*const target=destination===null\?0:destination;/);
-  assert.doesNotMatch(shell, /const target=destination===null\?\(carried===null\?0:carried\):destination/);
-  const exactRestoreGuard = "if(Math.abs(window.scrollY-pending.top)<=2)";
-  assert.equal(shell.split(exactRestoreGuard).length - 1, 2);
-  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
+test("Markets keeps its own Watchlist and Registry scope scroll positions within the same route", () => {
+  const markets = readFileSync(new URL("../app/markets/page.js", import.meta.url), "utf8");
+  assert.match(markets, /scopeScroll\.current\[scope\] = window\.scrollY/);
+  assert.match(markets, /window\.scrollTo\(\{ top: savedScroll, left: 0, behavior: "instant" \}\)/);
 });
 
 test("dark sidebar footer retains theme surface and readable network copy", () => {
