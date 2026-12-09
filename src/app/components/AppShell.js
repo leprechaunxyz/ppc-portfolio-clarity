@@ -136,8 +136,6 @@ export default function AppShell({ title, children }) {
   },[pathname]);
   useLayoutEffect(()=>{
     if(previousPath.current===pathname)return;
-    const previous=previousPath.current;
-    const carried=readPageScroll(previous);
     const destination=readPageScroll(pathname);
     const target=destination===null?0:destination;
     previousPath.current=pathname;
