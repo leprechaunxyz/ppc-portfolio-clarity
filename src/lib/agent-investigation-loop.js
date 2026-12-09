@@ -7,7 +7,7 @@ function safeText(value, limit = 1200) {
 }
 
 function parseDecision(result) {
-  const text = typeof result === "string" ? result : result?.response ?? result?.output_text ?? result?.choices?.[0]?.message?.content ?? "";
+  const text = typeof result === "string" ? result : result?.response ?? result?.result?.response ?? result?.output_text ?? result?.choices?.[0]?.message?.content ?? "";
   const cleaned = String(text).replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim();
   const parsed = JSON.parse(cleaned);
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Invalid agent decision");
@@ -94,7 +94,7 @@ export async function runBoundedAgentInvestigation({
       const findings = Array.isArray(decision.findings) ? decision.findings.slice(0, 8).map(item => ({
         claim: safeText(item?.claim, 500),
         evidenceIds: Array.isArray(item?.evidenceIds) ? item.evidenceIds.filter(id => validIds.has(String(id))).slice(0, 8) : [],
-      })).filter(item => item.claim) : [];
+      })).filter(item => item.claim && item.evidenceIds.length > 0) : [];
       final = {
         summary: safeText(decision.summary, 1000),
         findings,
