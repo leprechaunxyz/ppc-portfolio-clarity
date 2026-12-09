@@ -459,13 +459,13 @@ export default {
      ai:env.AI,
      model:"@cf/zai-org/glm-4.7-flash",
      asset,
-     initialEvidence:enrichedEvidence,
+     initialEvidence:allowedEvidence,
      maxSteps:3,
      tools:{
-      inspect_registry:async()=>({status:toolRun.tools.registry,evidence:toolRun.evidence.filter(item=>item.kind==="issuer_registry")}),
-      inspect_market:async()=>({status:toolRun.tools.market,evidence:toolRun.evidence.filter(item=>item.kind==="market_observation")}),
-      inspect_issuer_monitor:async()=>({status:monitoringRun.status,evidence:monitoringRun.evidence}),
-      inspect_transfer_monitor:async()=>({status:transferMonitoringRun.status,evidence:transferMonitoringRun.evidence}),
+      inspect_registry:async()=>{const result=await collectAgentReadOnlyEvidence({asset,portfolio});return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
+      inspect_market:async()=>{const result=await collectAgentReadOnlyEvidence({asset,portfolio});return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
+      inspect_issuer_monitor:async()=>{const result=await collectAgentMonitoringEvidence({db:env.DB,asset});return {status:result.status,evidence:result.evidence};},
+      inspect_transfer_monitor:async()=>{const result=await collectAgentTransferMonitoringEvidence({db:env.DB,asset});return {status:result.status,evidence:result.evidence};},
       inspect_token_policy:async()=>({status:b20PolicyRun.status,evidence:b20PolicyRun.evidence})
      }
     });
