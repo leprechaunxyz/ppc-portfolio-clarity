@@ -7,6 +7,7 @@ import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
 import DemoModeToggle from "./DemoModeToggle";
+import PlainLanguageHelp from "./PlainLanguageHelp";
 
 let rememberedSidebarScroll = 0;
 let rememberedSidebarScrollLeft = 0;
@@ -223,7 +224,7 @@ export default function AppShell({ title, children }) {
         <Link className="topbrand" href="/" scroll={false} aria-label="PPC home"><span className="mark">PPC</span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
-      <div className="content" key={pathname}>{children}</div>
+      <div className="content" key={pathname}><PlainLanguageHelp />{children}</div>
     </main>
     <button type="button" className={`mobile-nav-fab${menuOpen?" is-open":""}`} aria-label={menuOpen?"Close workspace navigation":"Open workspace navigation"} aria-expanded={menuOpen} aria-haspopup="dialog" aria-controls="mobile-workspace-navigation" onClick={toggleMenu}>
       <span className="hamburger-lines" aria-hidden="true"><i/><i/><i/></span>
