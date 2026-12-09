@@ -24,19 +24,21 @@ function normalizeNewsFailure(result) {
 export async function loadNewsDiscovery(companies, symbols, query, {
   fetchImpl = (...args) => fetch(...args),
   sleep = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds)),
-  maxConcurrency = 2,
+  maxConcurrency = 1,
   now = Date.now(),
   lookbackDays = 30,
 } = {}) {
+  // One combined company-name/ticker query avoids parallel duplicate requests
+  // to Google News RSS, which can trigger upstream throttling for the same issuer.
   const searches = companies.length
-    ? companies.flatMap((company) => [
-        { symbol: company.ticker, query: '"' + company.title + '"' },
-        { symbol: company.ticker, query: String(company.ticker) },
-      ])
-    : (symbols.length ? symbols : [query]).flatMap((symbol) => [
-        { symbol, query: String(symbol) },
-        { symbol, query: '"' + String(symbol) + '"' },
-      ]);
+    ? companies.map((company) => ({
+        symbol: company.ticker,
+        query: '"' + company.title + '" OR ' + String(company.ticker),
+      }))
+    : (symbols.length ? symbols : [query]).map((symbol) => ({
+        symbol,
+        query: String(symbol),
+      }));
   const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
   const safeLookbackDays = Math.min(30, Math.max(7, Math.floor(Number(lookbackDays) || 30)));
   const suppliedNow = typeof now === "number" ? now : Date.parse(now);
@@ -52,7 +54,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
     const startedAt = Date.now();
     do {
       attempts++;
-      response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(8000), cache: "no-store" });
+      response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10000), cache: "no-store" });
       if (response.status !== 503 || attempts >= 2) break;
       // A single bounded retry is reserved for transient 503s. Never retry a 429.
       await sleep(750);
@@ -136,7 +138,7 @@ export default async function handler(req, res) {
     const secError = registryError || (sec.status === "rejected" ? sec.reason?.message || "SEC unavailable" : null);
     const newsFailures = news.status === "fulfilled" ? news.value.failures : 1;
     const partial = Boolean(secError || newsFailures);
-    if (partial) res.setHeader("Cache-Control", "no-store");
+    if (partial) res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=120");
     return res.status(200).json({
       items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
       diagnostics: {
