@@ -132,7 +132,7 @@ test("GDELT discovery clamps requested lookback to 30 days", async () => {
 });
 
 test("GDELT HTTP 429 falls back to Google News RSS and preserves partial-source diagnostics", async () => {
-  let calls=0;
+  let calls=0, requestedHosts=[];
   const result=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",{
     clock:()=>1000,
     state:freshState(),
