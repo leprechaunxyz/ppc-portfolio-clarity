@@ -123,7 +123,10 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     }).then(payload=>{
       if(controller.signal.aborted)return;
       setAgentAnalysis(payload);
-      if(payload.status==="complete")setAgentAnalysisStatus(payload.mode==="deterministic"?"Source-based summary ready. Check the original sources below.":payload.mode==="workers_ai_agent"?"PPC agent completed a bounded, read-only investigation. Review its tool trace and sources below.":"AI-generated summary ready. Check the original sources below.");
+      if(payload.status==="complete"){
+        const gateNote=payload.mode==="deterministic"&&payload.aiGate&&payload.aiGate.status!=="ready"?" "+payload.aiGate.message+" No paid fallback is available.":"";
+        setAgentAnalysisStatus(payload.mode==="deterministic"?"Source-based summary ready. Check the original sources below."+gateNote:payload.mode==="workers_ai_agent"?"PPC agent completed a bounded, read-only investigation. Review its tool trace and sources below.":"AI-generated summary ready. Check the original sources below.");
+      }
       else if(payload.status==="quota_exhausted")setAgentAnalysisStatus("The preview has reached its daily AI limit. The source-based summary is still available.");
       else if(payload.status==="insufficient_evidence")setAgentAnalysisStatus("There is not enough information for an AI summary.");
       else if(payload.status==="unavailable"&&payload.readOnlyTools){const hasToolEvidence=payload.evidence?.some(item=>["TREG1","TDEX1","TMON1","TMON2","TMON3"].includes(item.id));setAgentAnalysisStatus(hasToolEvidence?"PPC found company, price and automatic-check information. AI summaries are turned off.":"AI summaries are turned off. Information check status · supported tokens: "+payload.readOnlyTools.registry+" · trading-pool prices: "+payload.readOnlyTools.market+" · company updates: "+(payload.readOnlyTools.monitoring||"not run")+" · wallet activity: "+(payload.readOnlyTools.transferMonitoring||"not run")+".");}
