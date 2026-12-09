@@ -23,6 +23,24 @@ function percentChange(previous, current) {
   return ((after - before) / before) * 100;
 }
 
+export function indexMarketPairsByAddress(pairs, fetchedAt = null) {
+  const byAddress = new Map();
+  for (const pair of Array.isArray(pairs) ? pairs : []) {
+    const address = String(pair?.address || "").toLowerCase();
+    if (!/^0x[a-f0-9]{40}$/.test(address)) continue;
+    const normalized = {
+      ...pair,
+      address,
+      fetchedAt: value(pair?.fetchedAt) ?? value(fetchedAt),
+    };
+    const existing = byAddress.get(address);
+    if (!existing || Number(normalized.liquidityUsd || 0) > Number(existing.liquidityUsd || 0)) {
+      byAddress.set(address, normalized);
+    }
+  }
+  return byAddress;
+}
+
 export function normalizeTokenRegistrySnapshot(token, market = null, checkedAt = new Date().toISOString()) {
   const address = String(token?.address || token?.contract_address || "").toLowerCase();
   if (!/^0x[a-f0-9]{40}$/.test(address)) throw new Error("A verified token contract address is required.");
