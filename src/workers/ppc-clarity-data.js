@@ -1,7 +1,7 @@
 import { compareTokenRegistrySnapshots, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
-import { analyzeEvidenceWithWorkersAI } from "../lib/agent-reasoning.js";
+import { analyzeEvidenceWithWorkersAI, buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
 import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
 const VAPID_PUBLIC_KEY="BHgGAPA9zhVb7Re8SVGMocngGN2Hs4rCe1PoKIgX5aG7p4yX3uBhUrZe7tfrgcaCPMyQDmldCFTdLGgLYi4SYcQ";
@@ -430,11 +430,14 @@ export default {
     ].slice(0,12);
     const readOnlyTools={...toolRun.tools,monitoring:monitoringRun.status,transferMonitoring:transferMonitoringRun.status,b20Policy:b20PolicyRun.status};
     if(!aiEnabled){
+     const analysis=buildDeterministicAgentAnalysis({asset,evidence:enrichedEvidence,portfolio:verifiedPortfolio});
+     if(!analysis)return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
      return json({
-      status:"unavailable",mode:"deterministic_fallback",reason:"Preview AI inference is not enabled",
-      analysis:null,evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
+      status:"complete",mode:"deterministic",analysis,
+      reason:"AI inference is disabled; deterministic evidence synthesis was used.",
+      evidence:enrichedEvidence,evidenceCount:enrichedEvidence.length,
       readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
-     },503);
+     });
     }
     if(!enrichedEvidence.length){
      return json({status:"insufficient_evidence",mode:"deterministic",analysis:null,evidenceCount:0,readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt});
