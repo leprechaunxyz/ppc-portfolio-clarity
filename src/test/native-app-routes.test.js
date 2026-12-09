@@ -83,6 +83,13 @@ test("production route smoke test expects the corrected Prices heading", () => {
   assert.ok(!smoke.includes('["/markets", "Markets"]'));
 });
 
+test("mobile workspace launcher stays bottom-centre with a compact touch target and safe-area clearance", () => {
+  const css = readFileSync(resolve(root, "app", "globals.css"), "utf8");
+  assert.ok(css.includes("left:50%!important;right:auto!important;top:auto!important;"));
+  assert.ok(css.includes("bottom:calc(8px + env(safe-area-inset-bottom, 0px))!important;"));
+  assert.ok(css.includes("width:48px!important;height:48px!important;flex:0 0 48px!important;"));
+});
+
 test("Markets hands verified assets into Research and contextual route preparation", () => {
   const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
   const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
