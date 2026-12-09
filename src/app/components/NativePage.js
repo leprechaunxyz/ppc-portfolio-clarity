@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import BaseMark from "./BaseMark";
 import Pagination from "./Pagination";
 import AssetIdentity from "./AssetIdentity";
+import AgentWorkflowCard from "./AgentWorkflowCard";
 import { buildResearchBrief } from "../../lib/research-brief.js";
 import { createResearchSnapshot } from "../../lib/research-snapshot.js";
 
@@ -417,6 +418,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         <p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Verified token on Base. Before any trade, PPC checks whether it is available to you and asks your wallet to approve.</p>
       </section>}
+      {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<AgentWorkflowCard asset={searchedAsset} analysisPayload={agentAnalysis} analysisStatus={agentAnalysisStatus} readOnlyTools={agentAnalysis?.readOnlyTools}/>}
       {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="PPC research summary">
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
           <h2 style={{fontSize:12,letterSpacing:".12em",textTransform:"uppercase",margin:0}}>PPC research summary</h2>
