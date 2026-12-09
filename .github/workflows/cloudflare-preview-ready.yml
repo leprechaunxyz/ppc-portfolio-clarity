@@ -77,6 +77,37 @@ jobs:
             echo "PASS retired /api/$endpoint remains unavailable"
           done
 
+      - name: Probe live Research publisher-news coverage (non-blocking)
+        if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          PREVIEW_URL: https://ppc-portfolio-clarity-preview.leprechaunxyz.workers.dev
+        run: |
+          set +e
+          status=$(curl --max-time 25 -sS -o /tmp/ppc-news-probe.json -w "%{http_code}" "$PREVIEW_URL/api/news?q=Apple")
+          curl_status=$?
+          set -e
+          NEWS_HTTP_STATUS="$status" NEWS_CURL_STATUS="$curl_status" node <<'NODE'
+          const fs = require("node:fs");
+          let data = {};
+          try { data = JSON.parse(fs.readFileSync("/tmp/ppc-news-probe.json", "utf8")); } catch {}
+          const items = Array.isArray(data.items) ? data.items : [];
+          const filings = Array.isArray(data.filings) ? data.filings : [];
+          const diagnostics = data.diagnostics || {};
+          const codes = Array.isArray(diagnostics.failureCodes) ? diagnostics.failureCodes.join(",") : "";
+          console.log(
+            `Research live probe: HTTP ${process.env.NEWS_HTTP_STATUS || "unknown"}; ` +
+            `curlExit=${process.env.NEWS_CURL_STATUS || "unknown"}; ` +
+            `publisherItems=${items.length}; SEC filings=${filings.length}; ` +
+            `partial=${Boolean(data.partial)}; failureCodes=${codes || "none"}; ` +
+            `source=${data.source || "unknown"}`
+          );
+          if (items.length === 0) {
+            console.log("::warning::Research publisher-news coverage is not accepted: no live publisher items were returned. Keep the provider-health issue open.");
+          } else {
+            console.log("PASS Research endpoint returned live publisher-news items.");
+          }
+          NODE
+
       - name: Explain deployment secret requirement
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' }}
         run: |
