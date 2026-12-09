@@ -41,6 +41,7 @@ test("parses RSS news with publisher, timestamp and secure source link", () => {
   assert.equal(items[0].source, "Publisher Daily");
   assert.equal(items[0].title, "Apple reports strong results & outlook");
   assert.equal(items[0].publishedAt, "2026-12-04T12:00:00.000Z");
+  assert.equal(items[0].provider, "GDELT DOC 2.0");
 });
 test("accepts publisher RSS link elements without a closing tag", () => {
   const xml = '<rss><item><title>Nvidia announces a new product</title><link>https://publisher.example/nvidia<pubDate>Mon, 07 Dec 2026 08:00:00 GMT</pubDate></item></rss>';
@@ -56,73 +57,142 @@ test("rejects malformed or insecure RSS links and invalid dates", () => {
 
 import { hasNewsDiscoveryCoverage, loadNewsDiscovery } from "../api/news.js";
 
-const rss = '<rss><channel><item><title>Issuer update</title><link>https://publisher.example/update</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
+const rss = '<rss><channel><item><title>Apple reports strong results</title><link>https://publisher.example/update</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
+const freshState = () => ({ lastRequestAt: 0, queue: Promise.resolve(), cache: new Map() });
 
-test("publisher discovery serializes RSS requests by default to reduce upstream throttling", async () => {
-  let active = 0, maximum = 0;
-  const result = await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."},{ticker:"SNDK",title:"Sandisk"}], [], "", {
-    fetchImpl: async () => {
-      active++; maximum = Math.max(maximum, active);
-      await new Promise(resolve => setTimeout(resolve, 2));
-      active--;
-      return new Response(rss, {status:200});
-    },
-    sleep: async () => {},
-  });
-  assert.equal(result.concurrency, 1);
-  assert.equal(maximum, 1);
-  assert.equal(result.failures, 0);
-  assert.ok(result.searchDiagnostics.every(item => item.status === "success" && item.attempts === 1));
-});
-
-test("publisher discovery retries one transient 503 and retains successful results", async () => {
-  let calls = 0, waits = 0;
-  const result = await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}], [], "", {
-    fetchImpl: async () => {
-      calls++;
-      return calls === 1 ? new Response("temporarily unavailable", {status:503}) : new Response(rss, {status:200});
-    },
-    sleep: async milliseconds => { waits += milliseconds; },
-  });
-  assert.equal(calls, 2);
-  assert.equal(waits, 750);
-  assert.equal(result.failures, 0);
-  assert.equal(result.items.length, 1);
-  assert.equal(result.searchDiagnostics.filter(item => item.attempts === 2).length, 1);
-});
-
-test("publisher discovery does not retry HTTP 429 and exposes provider status", async () => {
-  let calls = 0;
-  const result = await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}], [], "", {
-    fetchImpl: async () => { calls++; return new Response("rate limited", {status:429}); },
-    sleep: async () => {},
-  });
-  assert.equal(calls, 1);
-  assert.equal(result.failures, 1);
-  assert.deepEqual(result.failureCodes, ["http_429"]);
-  assert.ok(result.searchDiagnostics.every(item => item.httpStatus === 429 && item.attempts === 1));
-});
-
-test("publisher discovery reports timeout/network failures without discarding independent issuer successes", async () => {
-  let calls = 0;
+test("GDELT discovery uses one combined English-language query for all matched issuers", async () => {
+  let calls = 0, active = 0, peak = 0, requested;
   const result = await loadNewsDiscovery([
     {ticker:"AAPL",title:"Apple Inc."},
     {ticker:"SNDK",title:"Sandisk"},
   ], [], "", {
-    fetchImpl: async () => {
-      calls++;
-      if (calls === 1) throw new Error("The operation was aborted due to timeout");
-      return new Response(rss, {status:200});
+    now:"2026-12-09T12:00:00.000Z",
+    clock:()=>1000,
+    state:freshState(),
+    sleep:async()=>{},
+    fetchImpl:async url=>{
+      calls++; active++; peak=Math.max(peak,active); requested=new URL(url);
+      await new Promise(resolve=>setTimeout(resolve,2));
+      active--;
+      return new Response(rss,{status:200});
     },
-    sleep: async () => {},
   });
-  assert.equal(calls, 2);
-  assert.equal(result.failures, 1);
-  assert.deepEqual(result.failureCodes, ["timeout"]);
-  assert.equal(result.items.length, 1);
-  assert.deepEqual(result.searchDiagnostics.map(item => item.status), ["failed", "success"]);
+  assert.equal(calls,1);
+  assert.equal(peak,1);
+  assert.equal(result.concurrency,1);
+  assert.equal(result.provider,"GDELT DOC 2.0");
+  assert.equal(result.failures,0);
+  assert.equal(result.items.length,1);
+  assert.equal(requested.searchParams.get("mode"),"ArtList");
+  assert.equal(requested.searchParams.get("format"),"rss");
+  assert.equal(requested.searchParams.get("timespan"),"1month");
+  assert.equal(requested.searchParams.get("maxrecords"),"75");
+  assert.equal(requested.searchParams.get("sort"),"DateDesc");
+  const query=requested.searchParams.get("query");
+  assert.ok(query.includes('"Apple Inc."'));
+  assert.ok(query.includes("AAPL"));
+  assert.ok(query.includes('"Sandisk"'));
+  assert.ok(query.includes("SNDK"));
+  assert.ok(query.includes("sourcelang:english"));
 });
 
+test("GDELT discovery uses the one-week window when explicitly requested", async () => {
+  let requested;
+  const result=await loadNewsDiscovery([],["EXM"],"",{
+    now:"2026-12-09T12:00:00.000Z",
+    lookbackDays:7,
+    clock:()=>1000,
+    state:freshState(),
+    sleep:async()=>{},
+    fetchImpl:async url=>{
+      requested=new URL(url);
+      return new Response(rss,{status:200});
+    },
+  });
+  assert.equal(result.lookbackDays,7);
+  assert.equal(result.afterDate,"2026-12-02");
+  assert.equal(requested.searchParams.get("timespan"),"1week");
+});
+
+test("GDELT discovery clamps requested lookback to 30 days", async () => {
+  let requested;
+  const result=await loadNewsDiscovery([],["EXM"],"",{
+    now:"2026-12-09T12:00:00.000Z",
+    lookbackDays:365,
+    clock:()=>1000,
+    state:freshState(),
+    sleep:async()=>{},
+    fetchImpl:async url=>{
+      requested=new URL(url);
+      return new Response(rss,{status:200});
+    },
+  });
+  assert.equal(result.lookbackDays,30);
+  assert.equal(requested.searchParams.get("timespan"),"1month");
+});
+
+test("GDELT discovery does not retry rate limits and exposes HTTP diagnostics", async () => {
+  let calls=0;
+  const result=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",{
+    clock:()=>1000,
+    state:freshState(),
+    sleep:async()=>{},
+    fetchImpl:async()=>{calls++;return new Response("rate limited",{status:429});},
+  });
+  assert.equal(calls,1);
+  assert.equal(result.failures,1);
+  assert.deepEqual(result.failureCodes,["http_429"]);
+  assert.equal(result.searchDiagnostics[0].status,"failed");
+  assert.equal(result.searchDiagnostics[0].httpStatus,429);
+});
+
+test("GDELT discovery caches successful responses for five minutes", async () => {
+  let calls=0;
+  const state=freshState();
+  const options={
+    now:"2026-12-09T12:00:00.000Z",
+    clock:()=>1000,
+    state,
+    sleep:async()=>{},
+    fetchImpl:async()=>{calls++;return new Response(rss,{status:200});},
+  };
+  const first=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",options);
+  const second=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",options);
+  assert.equal(first.cacheHit,undefined);
+  assert.equal(second.cacheHit,true);
+  assert.equal(calls,1);
+});
+
+test("GDELT discovery spaces requests by five seconds within a Worker isolate", async () => {
+  const state=freshState();
+  let time=1000, waits=0, active=0, peak=0;
+  const options={
+    now:"2026-12-09T12:00:00.000Z",
+    clock:()=>time,
+    state,
+    sleep:async milliseconds=>{waits+=milliseconds;time+=milliseconds;},
+    fetchImpl:async()=>{active++;peak=Math.max(peak,active);await Promise.resolve();active--;return new Response(rss,{status:200});},
+  };
+  await Promise.all([
+    loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",options),
+    loadNewsDiscovery([{ticker:"SNDK",title:"Sandisk"}],[],"",options),
+  ]);
+  assert.equal(peak,1);
+  assert.equal(waits,5000);
+});
+
+test("GDELT discovery reports timeout failures without inventing coverage", async () => {
+  const result=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",{
+    clock:()=>1000,
+    state:freshState(),
+    sleep:async()=>{},
+    fetchImpl:async()=>{throw new Error("The operation was aborted due to timeout");},
+  });
+  assert.equal(result.failures,1);
+  assert.deepEqual(result.failureCodes,["timeout"]);
+  assert.equal(result.items.length,0);
+  assert.equal(hasNewsDiscoveryCoverage(result),false);
+});
 
 test("news discovery is available only when at least one individual search succeeds", () => {
   assert.equal(hasNewsDiscoveryCoverage({ failures: 1, searchDiagnostics: [{ status: "failed" }, { status: "success" }] }), true);
