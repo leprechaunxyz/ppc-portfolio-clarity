@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 const port = 3187;
 const origin = "http://127.0.0.1:" + port;
 const routes = [
-  ["/", "Know what you hold."],
+  ["/", "Build your stock index."],
   ["/overview", "Overview"],
   ["/watchlist", "Companies you follow"],
   ["/portfolio", "Portfolio"],
