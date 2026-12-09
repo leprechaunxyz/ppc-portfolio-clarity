@@ -8,13 +8,13 @@ on:
       - "src/**"
       - ".github/workflows/cloudflare-compatibility.yml"
       - ".github/workflows/cloudflare-preview-ready.yml"
-      - ".github/workflows/cloudflare-preview-ready.yml"
   pull_request:
     branches:
       - preview/cloudflare-workers-ready
     paths:
       - "src/**"
       - ".github/workflows/cloudflare-compatibility.yml"
+      - ".github/workflows/cloudflare-preview-ready.yml"
 
 permissions:
   contents: read
