@@ -167,7 +167,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.equal(body.analysis.recommendation.action,"human_review");
     assert.equal(body.analysis.recommendation.requiresUserReview,true);
     assert.equal(body.analysis.recommendation.executionAllowed,false);
-    assert.equal(body.analysis.recommendation.evidenceCoverage,"one_primary_source");
+    assert.equal(body.analysis.recommendation.evidenceCoverage,"multiple_primary_sources");
     assert.ok(body.analysis.scenarioConditions.scenarios.length>0);
     assert.ok(body.analysis.evidenceAssessment.primarySourceCount>=1);
     assert.equal(model,"@cf/zai-org/glm-4.7-flash");
