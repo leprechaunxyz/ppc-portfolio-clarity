@@ -398,7 +398,11 @@ export default function TradePage() {
   }
 
   async function submitUniswapApproval(kind) {
-    if (!config?.uniswapExecutionAvailable || !uniswapApproval || !quoteRequest) return;
+    if (!config?.uniswapExecutionAvailable || !uniswapApproval || !quoteRequest ||
+        String(uniswapApproval.wallet || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
+        String(uniswapApproval.token || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
+        String(uniswapApproval.amount || "") !== String(quoteRequest.sellAmount || "") ||
+        Number(uniswapApproval.chainId) !== 8453) return;
     const tx = kind === "cancel" ? uniswapApproval.cancel : uniswapApproval.approval;
     if (!tx || String(tx.from || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
         Number(tx.chainId) !== 8453 || String(tx.to || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
@@ -454,7 +458,13 @@ export default function TradePage() {
   }
 
   async function prepareUniswapSwap() {
-    if (!config?.uniswapExecutionAvailable || !uniswapQuote || !quoteRequest || !attested || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!config?.uniswapExecutionAvailable || !uniswapQuote || !quoteRequest || !attested ||
+        uniswapQuote.providerId !== "uniswap" || uniswapQuote.routing !== "CLASSIC" || uniswapQuote.chainId !== 8453 ||
+        String(uniswapQuote.swapper || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
+        String(uniswapQuote.sellToken || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
+        String(uniswapQuote.buyToken || "").toLowerCase() !== String(quoteRequest.buyToken || "").toLowerCase() ||
+        String(uniswapQuote.sellAmount || "") !== String(quoteRequest.sellAmount || "") ||
+        String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setUniswapBusy(true);
     setUniswapTransaction(null);
