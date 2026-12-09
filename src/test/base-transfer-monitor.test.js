@@ -198,3 +198,20 @@ test("bounds provider-supplied Alchemy amount, block and log-index integers befo
   assert.throws(() => decodeTransferLog(log), /Malformed ERC-20 Transfer log/);
   assert.throws(() => decodeTransferLog({ ...log, logIndex: "0x0", blockNumber: "0x" + "1".repeat(1000) }), /Malformed ERC-20 Transfer log/);
 });
+
+
+test("rejects non-canonical indexed addresses and extra topics in Transfer logs", () => {
+  const valid = {
+    address: token,
+    topics: [ERC20_TRANSFER_TOPIC, normalizeWalletTopic(wallet), normalizeWalletTopic(external)],
+    data: "0x" + "0".repeat(63) + "1",
+    transactionHash: "0x" + "c".repeat(64),
+    logIndex: "0x1",
+    blockNumber: "0x100",
+  };
+  const malformedFrom = { ...valid, topics: [valid.topics[0], "0x" + "1".repeat(24) + wallet.slice(2), valid.topics[2]] };
+  assert.throws(() => decodeTransferLog(malformedFrom), /Malformed ERC-20 Transfer log/);
+  const malformedTo = { ...valid, topics: [valid.topics[0], valid.topics[1], "0x" + "f".repeat(24) + external.slice(2)] };
+  assert.throws(() => decodeTransferLog(malformedTo), /Malformed ERC-20 Transfer log/);
+  assert.throws(() => decodeTransferLog({ ...valid, topics: [...valid.topics, "0x" + "0".repeat(64)] }), /Malformed ERC-20 Transfer log/);
+});
