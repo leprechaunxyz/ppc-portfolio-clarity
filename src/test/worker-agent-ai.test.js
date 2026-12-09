@@ -3,13 +3,12 @@ import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
+function envFor({enabled=true,approved=true,freeTierConfirmed=false,aiRun,monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl,writeQueries=[]}={}){
   const db={
     prepare(sql){
-      if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
+      if(/^(CREATE|INSERT|UPDATE|DELETE|ALTER|DROP)\\b/i.test(sql.trim()))writeQueries.push(sql);
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(...args)=>({first:async()=>{onQuotaReserve({sql,args});return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -19,10 +18,6 @@ function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,a
     PPC_AI_ENABLED:enabled?"true":"false",
     PPC_AI_SPEND_APPROVED:approved?"true":"false",
     PPC_AI_FREE_TIER_CONFIRMED:freeTierConfirmed?"true":"false",
-    PPC_AI_FREE_DAILY_LIMIT:"1",
-    PPC_AI_FREE_MONTHLY_LIMIT:"30",
-    PPC_AI_DAILY_LIMIT:"3",
-    PPC_AI_MONTHLY_LIMIT:"90",
     ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
@@ -80,15 +75,17 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
   }
 });
 
-test("enforces the daily AI request budget before model or collector invocation",async()=>{
-  let called=false,fetchCalls=0;
+test("falls back when Cloudflare Free rejects inference at its daily Neuron ceiling without writing D1",async()=>{
+  let called=0,fetchCalls=0;
+  const writes=[];
   const originalFetch=global.fetch;
   global.fetch=async url=>{
     fetchCalls++;
-    if(String(url).includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
       contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
     }]}),{status:200,headers:{"content-type":"application/json"}});
-    if(String(url).includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
       chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
       baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
       priceUsd:"100",liquidity:{usd:10000}
@@ -96,29 +93,33 @@ test("enforces the daily AI request budget before model or collector invocation"
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({quota:false,freeTierConfirmed:true,aiRun:async()=>{called=true;return {response:"{}"};}}));
-    assert.equal(response.status,429);
-    assert.equal(called,false);
-    assert.equal(fetchCalls,0);
+    const env=envFor({freeTierConfirmed:true,writeQueries:writes,aiRun:async()=>{called++;throw new Error("Workers AI daily Neuron limit exceeded");}});
+    const response=await worker.fetch(request(payload),env);
     const body=await response.json();
-    assert.equal(body.status,"quota_exhausted");
+    assert.equal(response.status,200);
+    assert.equal(called,1);
+    assert.equal(body.mode,"deterministic");
+    assert.match(body.reason,/bounded AI investigation did not produce/);
+    assert.ok(fetchCalls>=2);
+    assert.deepEqual(writes,[]);
   }finally{
     global.fetch=originalFetch;
   }
 });
 
-test("does not reserve AI budget when no source or read-only tool evidence is available",async()=>{
-  let called=false,quotaCalls=0,fetchCalls=0;
+test("does not invoke AI or write D1 when no source or read-only tool evidence is available",async()=>{
+  let called=false,fetchCalls=0;
+  const writes=[];
   const originalFetch=global.fetch;
   global.fetch=async()=>{fetchCalls++;throw new Error("registry unavailable");};
-  const env=envFor({onQuotaReserve:()=>quotaCalls++,aiRun:async()=>{called=true;return {response:"{}"};}});
+  const env=envFor({writeQueries:writes,aiRun:async()=>{called=true;return {response:"{}"};}});
   try{
     const response=await worker.fetch(request({...payload,evidence:[]}),env);
     const body=await response.json();
     assert.equal(response.status,200);
     assert.equal(body.status,"insufficient_evidence");
     assert.equal(body.evidenceCount,0);
-    assert.equal(quotaCalls,0);
+    assert.deepEqual(writes,[]);
     assert.equal(called,false);
     assert.equal(fetchCalls,1);
   }finally{
