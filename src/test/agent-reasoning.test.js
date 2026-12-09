@@ -39,13 +39,14 @@ test("uses the free-tier model default and validates model evidence references",
         uncertainties: ["The financial effect is not quantified."],
         invalidationConditions: ["A subsequent issuer filing contradicts this interpretation."],
         nextStep: "investigate",
-      }) };
+      }), usage: { prompt_tokens: 47, completion_tokens: 62, total_tokens: 109 } };
     },
   };
   const result = await analyzeEvidenceWithWorkersAI({ ai, asset: { symbol: "EXM" }, evidence });
   assert.equal(calledModel, DEFAULT_AGENT_MODEL);
   assert.equal(result.status, "complete");
   assert.equal(result.mode, "workers_ai");
+  assert.deepEqual(result.usage, { promptTokens: 47, completionTokens: 62, totalTokens: 109 });
   assert.deepEqual(result.analysis.supportingEvidenceIds, ["F1"]);
   assert.deepEqual(result.analysis.contraryEvidenceIds, ["N1"]);
   assert.match(result.analysis.caveat, /may be wrong/);
@@ -280,4 +281,17 @@ test("downgrades the recommended next step to source investigation when primary 
   assert.equal(result.analysis.recommendation.evidenceCoverage, "no_primary_source");
   assert.equal(result.analysis.recommendation.requiresUserReview, true);
   assert.equal(result.analysis.recommendation.executionAllowed, false);
+});
+
+test("rejects model overrides outside the fixed free-tier allowlist", async () => {
+  let called = false;
+  const result = await analyzeEvidenceWithWorkersAI({
+    ai: { run: async () => { called = true; return { response: "{}" }; } },
+    model: "@cf/zai-org/glm-5.2",
+    evidence,
+  });
+  assert.equal(called, false);
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.mode, "deterministic_fallback");
+  assert.match(result.reason, /not allowlisted/);
 });

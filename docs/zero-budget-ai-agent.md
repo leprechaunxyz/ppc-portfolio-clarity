@@ -13,12 +13,12 @@ PPC already has deterministic research synthesis, SEC/news evidence classificati
 ## Implementation in this branch
 
 - `src/lib/agent-reasoning.js`: optional Workers AI adapter, bounded evidence compaction, HTML stripping, prompt-injection resistance instructions, wallet-address exclusion, structured JSON validation, evidence-ID constrained citations, and deterministic fallback.
-- `src/workers/ppc-clarity-data.js`: authenticated `POST /agent-analysis` endpoint. It requires the existing service secret and rejects non-Base context. With AI disabled, it still returns bounded read-only issuer-registry and Base DEX evidence without reserving AI quota or invoking a model. Only when `PPC_AI_ENABLED=true` and an `AI` binding are present does it enforce the shared maximum of three AI requests per UTC day and invoke Workers AI. The limit is capped at three even if a higher environment value is supplied.
+- `src/workers/ppc-clarity-data.js`: authenticated `POST /agent-analysis` endpoint. It requires the existing service secret and rejects non-Base context. With AI disabled, it still returns bounded read-only issuer-registry and Base DEX evidence without reserving AI quota or invoking a model. Only when `PPC_AI_ENABLED=true`, an `AI` binding and an explicit free-tier or paid-spend approval gate are present does it reserve quota and invoke Workers AI.
 - `src/api/agent-analysis.js` and the App Router API dispatcher: server-side proxy from Research to the data Worker. The service credential never reaches the browser.
 - `src/app/components/NativePage.js`: Research requests optional AI interpretation after SEC/news retrieval and displays the result separately from deterministic evidence synthesis, with source links, uncertainties and invalidation conditions.
-- Tests cover prompt privacy, evidence citation filtering, malformed output fallback, API proxy origin/service-secret handling, AI disabled-by-default behaviour, daily budget enforcement and Worker response validation.
+- Tests cover prompt privacy, evidence citation filtering, malformed output fallback, API proxy origin/service-secret handling, AI disabled-by-default behaviour, daily and monthly budget enforcement and Worker response validation.
 
-The model is not enabled by this source change. The read-only tools can return source-linked evidence with AI disabled; LLM interpretation remains fail-closed until the data Worker has an AI binding and `PPC_AI_ENABLED=true`. The mocked binding tests validate the contract and read-only tool sequence, not live inference.
+The model is not enabled by this source change. The read-only tools can return source-linked evidence with AI disabled. Inference requires `PPC_AI_ENABLED=true`, an AI binding, and one of two explicit server-side paths: `PPC_AI_FREE_TIER_CONFIRMED=true` only after the owner verifies the account is on Workers Free, or `PPC_AI_SPEND_APPROVED=true` for a paid-plan budget explicitly approved by the owner. The free-tier path is hard-capped at one request per UTC day and 30 requests per UTC calendar month; the separately spend-approved paid path is capped at three/day and 90/month. Both limits are atomically reserved against the existing D1 usage table without adding a schema migration. These are request-count ceilings, not Neuron meters or guarantees about consumption per inference. The only permitted model in code is `@cf/zai-org/glm-4.7-flash`; callers cannot override it. Successful model responses expose token-count metadata when the binding returns it. Token counts are not Neuron counts, and the request-count caps are not precise Neuron meters or guarantees about consumption. The mocked binding tests validate the contract and read-only tool sequence, not live inference.
 
 ## Current scope versus the full agent goal
 
@@ -32,7 +32,7 @@ Next product milestones after live preview inference is approved and accepted:
 
 ## Bounded read-only tool sequence
 
-- The agent tool sequence runs only after the preview AI enable flag and binding are present and after the daily request budget is reserved. AI remains disabled by default.
+- The agent tool sequence runs only after the preview AI enable flag, binding, explicit free-tier confirmation or paid-spend approval, and atomic daily plus monthly request-budget reservation. AI remains disabled by default.
 - Stage 1 fetches the paginated Coinbase Tokenized Stocks registry and requires an exact Base contract-address match. Incomplete, unavailable or unmatched registry data stops the sequence.
 - Stage 2 queries DexScreener for that exact contract, filters to Base pools, and selects at most the highest-liquidity matching pool. The DEX result is explicitly labeled a market observation, not an executable quote. Coinbase NAV is explicitly labeled an issuer reference value, not a DEX price.
 - The tool allowlist is fixed in code. There is no model-controlled URL, arbitrary HTTP request, wallet method, trade method, or D1 read/write capability in these tools. Wallet addresses, balances and credentials are not passed to them.
@@ -50,11 +50,11 @@ Next product milestones after live preview inference is approved and accepted:
 
 ## Activation gates — require separate approval
 
-- [ ] Confirm the Cloudflare account is on Workers Free, or configure an explicit zero-spend safeguard before any inference is enabled. The free allocation alone is not a guarantee of zero spend on a paid plan.
+- [ ] Confirm the Cloudflare account is on Workers Free before setting `PPC_AI_FREE_TIER_CONFIRMED=true`. Workers AI includes a daily free allowance; on Workers Free, excess requests fail until reset, while on Workers Paid, excess usage is billed. Do not enable inference if the account is paid or the plan is unknown. The one-request/day free-path cap is conservative but is not a precise Neuron meter or guarantee about per-request consumption.
 - [ ] Add an `AI` binding to the isolated preview **data Worker** only. Do not change the production Worker.
-- [ ] Set `PPC_AI_ENABLED=true` on the preview data Worker only; keep the shared daily request limit at or below three while measuring actual neuron usage.
+- [ ] Set `PPC_AI_ENABLED=true` on the preview data Worker only after account/binding verification. On Workers Free, keep the one-request/day and 30-request/month hard caps; the paid path remains gated and capped at three/day and 90/month, subject to a separately approved budget.
 - [ ] Deploy the data Worker only after separate explicit approval. This is a distinct deployment from the app Worker.
-- [ ] Validate one real preview inference, evidence citations, the daily request cap, graceful quota exhaustion and deterministic fallback.
+- [ ] Validate one real preview inference, evidence citations, the daily request cap, graceful quota exhaustion and deterministic fallback, then compare dashboard Neuron usage before any further activation.
 - [ ] Inspect actual Workers AI usage after the test; disable the flag if any paid usage is possible or observed.
 
 No binding, secret, D1 schema, Worker deployment or production configuration was changed by this branch. No AI inference was run.

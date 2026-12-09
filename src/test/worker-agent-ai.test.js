@@ -3,13 +3,13 @@ import assert from "node:assert/strict";
 import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
-function envFor({enabled=true,approved=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
+function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
   const db={
     prepare(sql){
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:()=>({first:async()=>{onQuotaReserve();return quota?{request_count:1}:null;}})};
+      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(...args)=>({first:async()=>{onQuotaReserve({sql,args});return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -18,7 +18,11 @@ function envFor({enabled=true,approved=true,quota=true,aiRun,onQuotaReserve=()=>
     PPC_SERVICE_SECRET:"test-service-secret",
     PPC_AI_ENABLED:enabled?"true":"false",
     PPC_AI_SPEND_APPROVED:approved?"true":"false",
+    PPC_AI_FREE_TIER_CONFIRMED:freeTierConfirmed?"true":"false",
+    PPC_AI_FREE_DAILY_LIMIT:"1",
+    PPC_AI_FREE_MONTHLY_LIMIT:"30",
     PPC_AI_DAILY_LIMIT:"3",
+    PPC_AI_MONTHLY_LIMIT:"90",
     ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
@@ -370,6 +374,46 @@ test("requires a separate explicit spend-approval gate even when the AI feature 
     assert.equal(body.mode,"deterministic");
     assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.equal(called,false);
+  }finally{
+    global.fetch=originalFetch;
+  }
+});
+
+
+test("allows the separately confirmed Workers Free path without paid-spend approval and caps it at one request per UTC day",async()=>{
+  let called=false,fetchCalls=0;
+  const originalFetch=global.fetch;
+  global.fetch=async url=>{
+    fetchCalls++;
+    const target=String(url);
+    if(target.includes("tokenized-stocks"))return new Response(JSON.stringify({tokens:[{
+      contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[{
+      chainId:"base",dexId:"test-dex",pairAddress:"0x3333333333333333333333333333333333333333",
+      baseToken:{address:payload.asset.contractAddress,symbol:"EXM"},quoteToken:{address:"0x4444444444444444444444444444444444444444",symbol:"USDC"},
+      priceUsd:"100",liquidity:{usd:10000}
+    }]}),{status:200,headers:{"content-type":"application/json"}});
+    throw new Error("Unexpected external tool call");
+  };
+  try{
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
+      assert.equal(reservation.args[4],1);
+      assert.equal(reservation.args[3],30);
+      assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
+      assert.match(reservation.sql,/SUM\(request_count\)/);
+    },aiRun:async()=>{called=true;return {response:JSON.stringify({
+      summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
+      whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
+      affectedPositions:[],supportingEvidenceIds:["F1"],contraryEvidenceIds:[],uncertainties:["The financial effect is not quantified."],
+      invalidationConditions:[],nextStep:"investigate"
+    })};}}));
+    assert.equal(response.status,200);
+    const body=await response.json();
+    assert.equal(body.status,"complete");
+    assert.equal(body.mode,"workers_ai");
+    assert.equal(called,true);
+    assert.equal(fetchCalls,2);
   }finally{
     global.fetch=originalFetch;
   }
