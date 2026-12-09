@@ -48,7 +48,7 @@ test("uses the free-tier model default and validates model evidence references",
   assert.equal(result.mode, "workers_ai");
   assert.deepEqual(result.analysis.supportingEvidenceIds, ["F1"]);
   assert.deepEqual(result.analysis.contraryEvidenceIds, ["N1"]);
-  assert.match(result.analysis.caveat, /not a verified fact/);
+  assert.match(result.analysis.caveat, /may be wrong/);
 });
 
 test("falls back to source-linked deterministic analysis without a configured AI binding", async () => {
@@ -207,8 +207,8 @@ test("adds evidence coverage counts and limitations without treating publisher l
     evidenceCount: 4,
     coverage: "primary_source_present",
     limitations: [
-      "News headlines need to be checked against an official company source before relying on them.",
-      "Trading-pool prices and automatic price checks can become outdated. They are not guaranteed trade offers.",
+      "News stories are leads to check. Finding a story here does not confirm that it is true.",
+      "Trading-pool prices are snapshots, not guaranteed trade offers. They may differ from the company reference price.",
       "Automatic checks show the system or token status when PPC checked it. They do not prove that a particular wallet sent or received tokens.", 
     ],
   });
