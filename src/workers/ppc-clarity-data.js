@@ -1,7 +1,7 @@
 import { compareTokenRegistrySnapshots, indexMarketPairsByAddress, normalizeTokenRegistrySnapshot } from "../lib/token-registry-monitor.js";
 import { normalizeAlchemyAssetTransfer, formatTokenAmount, formatBaseRpcHttpError } from "../lib/base-transfer-monitor.js";
 import { validateAssetSubscription } from "../lib/asset-subscription.js";
-import { analyzeEvidenceWithWorkersAI, buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
+import { buildDeterministicAgentAnalysis } from "../lib/agent-reasoning.js";
 import { runBoundedAgentInvestigation } from "../lib/agent-investigation-loop.js";
 import { collectAgentReadOnlyEvidence, collectAgentMonitoringEvidence, collectAgentTransferMonitoringEvidence, collectAgentB20PolicyEvidence } from "../lib/agent-readonly-tools.js";
 
