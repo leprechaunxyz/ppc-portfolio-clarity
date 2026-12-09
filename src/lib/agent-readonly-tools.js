@@ -54,6 +54,51 @@ function marketEvidence(pair, address, retrievedAt, index) {
 }
 
 
+function decodeUint256Hex(value) {
+  const raw = String(value || "");
+  if (!/^0x[0-9a-f]{64}$/i.test(raw)) return null;
+  try { return BigInt(raw); } catch { return null; }
+}
+
+function formatTokenUnits(rawAmount, decimals) {
+  const scale = 10n ** BigInt(decimals);
+  const whole = rawAmount / scale;
+  const remainder = rawAmount % scale;
+  if (decimals === 0 || remainder === 0n) return whole.toString();
+  const fraction = remainder.toString().padStart(decimals, "0").replace(/0+$/, "");
+  return whole.toString() + "." + fraction;
+}
+
+async function collectDirectErc20State({ provider, address, symbol, retrievedAt }) {
+  try {
+    const [supplyRaw, decimalsRaw] = await Promise.all([
+      provider.call({ to: address, data: "0x18160ddd" }),
+      provider.call({ to: address, data: "0x313ce567" }),
+    ]);
+    const totalSupply = decodeUint256Hex(supplyRaw);
+    const decimalsValue = decodeUint256Hex(decimalsRaw);
+    if (totalSupply == null || decimalsValue == null || decimalsValue > 36n) return null;
+    const decimals = Number(decimalsValue);
+    return {
+      id: "TSTATE1",
+      kind: "token_contract_state",
+      title: (symbol || "Token") + " direct Base ERC-20 contract state",
+      source: "Base token contract · read-only eth_call",
+      publishedAt: "",
+      retrievedAt,
+      url: "https://basescan.org/address/" + address,
+      excerpt: [
+        "Read directly from the exact verified Base contract at " + retrievedAt + ".",
+        "ERC-20 totalSupply(): " + formatTokenUnits(totalSupply, decimals) + " tokens using on-chain decimals " + decimals + ".",
+        "Raw totalSupply integer: " + totalSupply.toString() + ".",
+        "This is direct contract state, not issuer NAV, circulating supply, holder concentration, or an executable quote.",
+      ].join(" ").slice(0, 1000),
+    };
+  } catch {
+    return null;
+  }
+}
+
 function safeStoredMetric(value) {
   if (typeof value !== "number" && typeof value !== "string") return "";
   const normalized = String(value).trim();
@@ -327,13 +372,14 @@ export async function collectAgentB20PolicyEvidence({ asset = {}, provider, now 
   }
   const state = await readB20TransferPolicyState({ provider, tokenAddress:address });
   if (state.status !== "success") return { evidence:[], status:state.status, retrievedAt };
+  const directState = await collectDirectErc20State({ provider, address, symbol:String(asset.symbol || "Token").slice(0, 20), retrievedAt });
   const policyText = state.policies.map(item =>
     item.role + ": policy ID " + item.policyId + (item.policyExists ? " exists in the Base Policy Registry" : " is not present in the Base Policy Registry")
   ).join("; ");
   return {
     status:"success",
     retrievedAt,
-    evidence:[{
+    evidence:[...(directState ? [directState] : []), {
       id:"TB20P1",
       kind:"token_contract_policy_state",
       title:String(asset.symbol || "Token") + " Base B20 transfer policy state",
