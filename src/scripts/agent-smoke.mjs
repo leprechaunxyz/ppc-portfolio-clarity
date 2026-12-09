@@ -42,7 +42,12 @@ const result = await response.json().catch(() => null);
 if (!response.ok || !result || result.mode !== "workers_ai_agent" ||
     result.investigation?.status !== "complete" ||
     !Array.isArray(result.investigation?.steps) ||
-    !result.investigation.steps.some(step => step.tool && step.status === "success") ||
+    !result.investigation.steps.some(step => step.tool && step.status === "success" && (step.evidenceIds || []).length > 0) ||
+    result.evidenceCount <= evidence.length ||
+    result.model !== "@cf/zai-org/glm-4.7-flash" ||
+    result.investigation.executionAllowed !== false ||
+    result.analysis?.recommendation?.requiresUserReview !== true ||
+    result.analysis?.recommendation?.executionAllowed !== false ||
     !Array.isArray(result.analysis?.supportingEvidenceIds) ||
     result.analysis.supportingEvidenceIds.length === 0) {
   throw new Error("Live AI agent smoke test failed: " + JSON.stringify({
