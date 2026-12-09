@@ -66,7 +66,7 @@ function analyseWindow(records,start,end) {
   const positive=used.filter(item=>item.score>0.18).length;
   const negative=used.filter(item=>item.score< -0.18).length;
   const neutral=used.length-positive-negative;
-  const hasMaterialConflict=positive>0&&negative>0&&Math.min(positive,negative)/Math.max(positive,negative)>=0.5;
+  const hasMaterialConflict=positive>0&&negative>0&&Math.min(positive,negative)/Math.max(positive,negative)>=0.3;
   return {score,label:score===null?"Insufficient evidence":labelFor(score),count:used.length,positive,negative,neutral,hasMaterialConflict,items:used.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)),primaryCount:used.filter(item=>item.weight>1).length,latestAt:used.length?used.reduce((latest,item)=>Math.max(latest,Date.parse(item.publishedAt)),0):null};
 }
 export function buildResearchSentiment({items=[],filings=[],windowDays=7,now=Date.now()}={}) {
@@ -86,7 +86,7 @@ export function buildResearchSentiment({items=[],filings=[],windowDays=7,now=Dat
     const delta=currentWindow.score-previousWindow.score;
     trend=delta>=12?"Improving":delta<=-12?"Deteriorating":"Unchanged";
   }
-  const score=enough?currentWindow.score:null;
+  const score=enough&&!stale?currentWindow.score:null;
   const insufficientReason=currentWindow.count<3
     ? "At least three unique, dated sources are needed for a sentiment reading."
     : stale ? "The available coverage is too old for a current reading." : "";
