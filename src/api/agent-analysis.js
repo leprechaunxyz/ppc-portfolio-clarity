@@ -47,7 +47,7 @@ export function createAgentAnalysisHandler({fetchImpl=(...args)=>fetch(...args),
    method:"POST",
    headers:{"accept":"application/json","content-type":"application/json","x-ppc-service":secret},
    body:JSON.stringify(payload),
-   signal:AbortSignal.timeout(18000)
+   signal:AbortSignal.timeout(45000)
   });
   const result=await response.json().catch(()=>null);
   if(!result||typeof result!=="object")return res.status(502).json({status:"unavailable",mode:"deterministic_fallback",reason:"Agent inference service returned an invalid response"});
