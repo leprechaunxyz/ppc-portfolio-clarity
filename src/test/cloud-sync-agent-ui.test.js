@@ -11,13 +11,13 @@ test("Cloud Sync exposes scheduled agent findings and monitoring health", () => 
   assert.match(component, /Recent agent findings/);
   assert.match(component, /Disconnect Cloud Sync/);
   assert.match(component, /clientRef\.current\.signOut\(\)/);
-  assert.match(component, /Background monitoring health/);
+  assert.match(component, /Automatic check status/);
   assert.match(component, /sync\.monitoringStatus/);
-  assert.match(component, /Stock Intelligence Agent/);
+  assert.match(component, /PPC research helper/);
   assert.match(component, /AssetIdentity/);
   assert.match(component, /Base wallet transfers/);
   assert.match(component, /transferMonitoringIntervalMinutes/);
-  assert.match(component, /Base transfers: every/);
+  assert.match(component, /Wallet activity on Base checked every/);
   assert.match(component, /const asset=watchlist\.find/);
   assert.match(component, /const tokenAddress=asset\?\.address\|\|asset\?\.token_address\|\|asset\?\.tokenAddress/);
   assert.match(component, /JSON\.stringify\(\{symbol,tokenAddress,enabled,minPriority:"all"\}\)/);
