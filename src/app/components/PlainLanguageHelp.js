@@ -6,6 +6,7 @@ export default function PlainLanguageHelp() {
     ["Change from your plan (drift)","How far your current percentages have moved away from the split you originally chose."],
     ["Money left aside (cash reserve)","The part of your total value you choose not to assign to any company token."],
     ["Limit for one company (concentration cap)","The maximum share of your basket you allow to sit in one company."],
+    ["Percentage point","A way to compare two percentages. If a share goes from 20% to 25%, that is a change of 5 percentage points."],
     ["Stock code (also called a ticker)","A short code used to identify a stock. Apple’s stock code is AAPL."],
     ["Company behind a token","The business that a stock or stock-linked token relates to."],
     ["Companies you follow","A saved list of companies you want to keep an eye on. Some apps call this a watchlist."],
