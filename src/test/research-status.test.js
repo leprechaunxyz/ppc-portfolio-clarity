@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describeResearchNewsFailure } from "../lib/research-status.js";
 
 test("Research explains GDELT HTTP 429 without implying publisher coverage", () => {
-  const message = describeResearchNewsFailure({ failureCodes: ["http_429"], newsSearchFailures: 1 });
+  const message = describeResearchNewsFailure({ newsProvider: "GDELT DOC 2.0", failureCodes: ["http_429"], newsSearchFailures: 1 });
   assert.match(message, /GDELT is temporarily rate-limited/);
   assert.match(message, /only retrieved evidence is used/);
 });
