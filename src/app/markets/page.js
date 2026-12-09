@@ -188,7 +188,7 @@ export default function MarketsPage() {
     <section className={styles.heading}>
       <div className={styles.eyebrow}>BASE NETWORK · LIVE PRICE CHECKS</div>
       <h1>Prices</h1>
-      <p>Explore supported digital tokens linked to stocks. Compare recent prices seen in Base trading pools and how much money is available to trade. These prices are not guaranteed sale prices. Select a company to read more.</p>
+      <p>Browse stock-linked tokens on Base. Compare pool prices and liquidity. Prices are estimates, not guaranteed sale prices.</p>
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
