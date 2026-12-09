@@ -26,7 +26,8 @@ function writeSidebarScroll(element) {
 const NAV = [
   ["Home","/overview","⌂","A quick look at your portfolio and company updates"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
-  ["Prices","/markets","↗","Recent prices and trading activity"],
+  ["Basket Builder","/indexes","▦","Build a basket of company-linked tokens and choose how to split it"],
+  ["Prices","/markets","↗","See recent token prices and trading activity"],
   ["Following","/watchlist","＋","Find and follow companies"],
   ["Research","/intelligence","⌕","Company information, sources and updates"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
@@ -35,6 +36,7 @@ const NAV = [
 const ICON_PATHS = {
   home:"M3 10.5 12 3l9 7.5M5.5 9.5V21h13V9.5M9 21v-7h6v7",
   portfolio:"M4 19V5m0 14h17M7 15l4-5 3 2 6-7",
+  index:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   trade:"M4 7h16M4 17h16M8 7l4 5 4-5M8 17l4-5 4 5",
   watchlist:"M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
   signals:"M3 12h4l3-8 4 16 3-8h4",
@@ -153,7 +155,7 @@ export default function AppShell({ title, children }) {
         <span className="mark">PPC</span><span className="brandname">PORTFOLIO CLARITY</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
-        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
+        {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/indexes"?"index":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
       </div>
       <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE NETWORK · TRADE OPTIONS</div><div className="sidehint">You stay in control. Your wallet asks before any trade is approved.</div></div>
     </aside>
@@ -174,10 +176,10 @@ export default function AppShell({ title, children }) {
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div><div className="mobile-nav-mode"><span>Data mode</span><DemoModeToggle/></div>
         <div className="mobile-nav-sections">{[
           {title:"Home",items:NAV.slice(0,1)},
-          {title:"Portfolio",items:NAV.slice(1,4)},
-          {title:"Research",items:NAV.slice(4,5)},
-          {title:"Workspace",items:NAV.slice(5,6)}
-        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} scroll={false} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
+          {title:"Portfolio",items:NAV.slice(1,5)},
+          {title:"Research",items:NAV.slice(5,6)},
+          {title:"Workspace",items:NAV.slice(6,7)}
+        ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} scroll={false} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/indexes"?"index":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>
   </div>;
