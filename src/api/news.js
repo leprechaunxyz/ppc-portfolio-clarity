@@ -152,7 +152,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
     // separate public RSS index rather than returning an empty news corpus.
     try {
       const fallbackQuery = uniqueTerms
-        .map((term) => /\\s/.test(term) ? '"' + term.replace(/"/g, "") + '"' : term)
+        .map((term) => /\s/.test(term) ? '"' + term.replace(/"/g, "") + '"' : term)
         .join(" OR ") + " after:" + afterDate;
       const fallbackUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(fallbackQuery) + "&hl=en-US&gl=US&ceid=US:en";
       const fallbackStartedAt = clock();
@@ -163,7 +163,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       });
       if (!fallbackResponse.ok) throw new Error("Google News RSS returned HTTP " + fallbackResponse.status);
       const fallbackXml = await fallbackResponse.text();
-      if (!/<rss(?:\\s|>)/i.test(fallbackXml)) throw new Error("Google News RSS returned a non-RSS response");
+      if (!/<rss(?:\s|>)/i.test(fallbackXml)) throw new Error("Google News RSS returned a non-RSS response");
       const fallbackSymbol = companies.length === 1 ? companies[0].ticker : symbols.length === 1 ? symbols[0] : "";
       const parsed = parseNewsRss(fallbackXml, fallbackSymbol, 60, "Google News RSS");
       const items = [...new Map(parsed.map((item) => [item.url, item])).values()]
