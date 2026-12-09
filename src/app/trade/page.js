@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BrowserProvider, Interface } from "ethers";
 import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from "../../lib/trade-activity.js";
-import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
+import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-price offer.js";
 import { checkB20TransferPreflight, decodeB20TransferRevertWithContext } from "../../lib/b20-transfer-policy.js";
 import AssetIdentity from "../components/AssetIdentity";
 
@@ -44,17 +44,17 @@ export default function TradePage() {
   const [walletAddress, setWalletAddress] = useState("");
   const [config, setConfig] = useState(null);
   const [attested, setAttested] = useState(false);
-  const [quote, setQuote] = useState(null);
-  const [quoteRequest, setQuoteRequest] = useState(null);
+  const [price offer, setQuote] = useState(null);
+  const [price offerRequest, setQuoteRequest] = useState(null);
   const [firmQuote, setFirmQuote] = useState(null);
-  const [uniswapApproval, setUniswapApproval] = useState(null);
+  const [uniswapToken permission, setUniswapToken permission] = useState(null);
   const [uniswapQuote, setUniswapQuote] = useState(null);
   const [uniswapTransaction, setUniswapTransaction] = useState(null);
   const [uniswapBusy, setUniswapBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [approvalBusy, setApprovalBusy] = useState(false);
+  const [permissionBusy, setToken permissionBusy] = useState(false);
   const [swapBusy, setSwapBusy] = useState(false);
-  const [approvalHash, setApprovalHash] = useState("");
+  const [permissionHash, setToken permissionHash] = useState("");
   const [swapHash, setSwapHash] = useState("");
   const [swapStatus, setSwapStatus] = useState("");
   const [portfolioSync, setPortfolioSync] = useState(null);
@@ -75,7 +75,7 @@ export default function TradePage() {
         if (!response.ok) throw new Error(payload.error || "Verified asset registry is unavailable.");
         return Array.isArray(payload.tokens) ? payload.tokens : [];
       }),
-      fetch("/api/trade-quote", { cache:"no-store" }).then(async response => {
+      fetch("/api/trade-price offer", { cache:"no-store" }).then(async response => {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Trade configuration is unavailable.");
         return payload;
@@ -157,27 +157,27 @@ export default function TradePage() {
   }, [walletAddress, activityOwner, activity]);
 
   useEffect(() => {
-    if (!quoteRequest) return;
-    const quotedWallet = String(quoteRequest.taker || "").toLowerCase();
+    if (!price offerRequest) return;
+    const price offerdWallet = String(price offerRequest.taker || "").toLowerCase();
     const activeWallet = String(walletAddress || "").toLowerCase();
-    if (!activeWallet || quotedWallet !== activeWallet) {
+    if (!activeWallet || price offerdWallet !== activeWallet) {
       setQuote(null);
       setQuoteRequest(null);
       setFirmQuote(null);
-      setUniswapApproval(null);
+      setUniswapToken permission(null);
       setUniswapQuote(null);
       setUniswapTransaction(null);
     }
-  }, [walletAddress, quoteRequest]);
+  }, [walletAddress, price offerRequest]);
 
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
-  const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy && !uniswapBusy);
+  const canRequest = Boolean(config?.price offerAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !permissionBusy && !swapBusy && !uniswapBusy);
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
   const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
-  const canGetFirmQuote = Boolean(tradingEnabled && quote?.quote?.providerId === "0x" && quote.quote.executionSupported === true && attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && quote.quote.tokenMetadata.buyTaxBps === "0" && quote.quote.tokenMetadata.sellTaxBps === "0" && !busy && !approvalBusy && !swapBusy);
+  const canGetFirmQuote = Boolean(tradingEnabled && price offer?.price offer?.providerId === "0x" && price offer.price offer.tradeSupported === true && attested && walletAddress && price offerRequest && String(price offerRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && price offer?.price offer && Number(price offer.price offer.minOutputShortfallBps) <= 100 && !price offer.price offer.permissionRequired && price offer.price offer.balanceCheck?.sufficient === true && !price offer.price offer.test runIncomplete && price offer.price offer.tokenMetadata && price offer.price offer.tokenMetadata.buyTaxBps === "0" && price offer.price offer.tokenMetadata.sellTaxBps === "0" && !busy && !permissionBusy && !swapBusy);
 
   function recordActivity(entry, ownerOverride) {
     const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
@@ -234,17 +234,17 @@ export default function TradePage() {
     setQuote(null);
     setQuoteRequest(null);
     setFirmQuote(null);
-    setUniswapApproval(null);
+    setUniswapToken permission(null);
     setUniswapQuote(null);
     setUniswapTransaction(null);
-    setApprovalHash("");
+    setToken permissionHash("");
     setSwapHash("");
     setSwapStatus("");
     setPortfolioSync(null);
   }
 
   async function postQuote(body) {
-    const response = await fetch("/api/trade-quote", {
+    const response = await fetch("/api/trade-price offer", {
       method:"POST",
       headers:{"Content-Type":"application/json"},
       body:JSON.stringify(body)
@@ -299,10 +299,10 @@ export default function TradePage() {
   }
 
   async function approveExactAmount() {
-    if (!tradingEnabled || !attested || !quote?.quote?.approvalRequired || quote.quote.providerId !== "0x" || Number(quote.quote.chainId || quoteRequest?.chainId) !== 8453 || String(quote.quote.approvalSpender || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(quote.quote.sellToken || "").toLowerCase() !== String(quoteRequest?.sellToken || "").toLowerCase() || String(quote.quote.buyToken || "").toLowerCase() !== String(quoteRequest?.buyToken || "").toLowerCase() || String(quote.quote.sellAmount || "") !== String(quoteRequest?.sellAmount || "") || String(quoteRequest?.assetAddress || "").toLowerCase() !== String(assetAddress || "").toLowerCase() || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!tradingEnabled || !attested || !price offer?.price offer?.permissionRequired || price offer.price offer.providerId !== "0x" || Number(price offer.price offer.chainId || price offerRequest?.chainId) !== 8453 || String(price offer.price offer.permissionSpender || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(price offer.price offer.sellToken || "").toLowerCase() !== String(price offerRequest?.sellToken || "").toLowerCase() || String(price offer.price offer.buyToken || "").toLowerCase() !== String(price offerRequest?.buyToken || "").toLowerCase() || String(price offer.price offer.sellAmount || "") !== String(price offerRequest?.sellAmount || "") || String(price offerRequest?.assetAddress || "").toLowerCase() !== String(assetAddress || "").toLowerCase() || !price offerRequest || String(price offerRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     setError("");
-    setApprovalBusy(true);
+    setToken permissionBusy(true);
     try {
       const { appKit } = await import("../../appkit.js");
       const walletProvider = appKit.getWalletProvider();
@@ -312,7 +312,7 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before approving.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== walletAddress.toLowerCase() || signerAddress !== String(quoteRequest.taker || "").toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
+      if (signerAddress !== walletAddress.toLowerCase() || signerAddress !== String(price offerRequest.taker || "").toLowerCase()) throw new Error("The connected wallet changed. Reconnect and request a fresh route.");
       const transferPreflight = await checkB20TransferPreflight({
         provider,
         tokenAddress:assetAddress,
@@ -320,94 +320,94 @@ export default function TradePage() {
         accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
-      const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
-      const data = approvalInterface.encodeFunctionData("approve", [quote.quote.approvalSpender, BigInt(quote.quote.sellAmount)]);
-      const approvalRequest = { to:quote.quote.sellToken, data, value:0n };
-      const approvalSimulation = await provider.call({ from:signerAddress, ...approvalRequest });
-      const approvalResult = approvalInterface.decodeFunctionResult("approve", approvalSimulation)[0];
-      if (approvalResult !== true) throw new Error("The exact token approval simulation did not return success.");
+      const permissionInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
+      const data = permissionInterface.encodeFunctionData("approve", [price offer.price offer.permissionSpender, BigInt(price offer.price offer.sellAmount)]);
+      const permissionRequest = { to:price offer.price offer.sellToken, data, value:0n };
+      const permissionSimulation = await provider.call({ from:signerAddress, ...permissionRequest });
+      const permissionResult = permissionInterface.decodeFunctionResult("approve", permissionSimulation)[0];
+      if (permissionResult !== true) throw new Error("The exact token permission test run did not return success.");
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
-        throw new Error("The wallet or network changed during approval simulation. Reconnect and request a fresh route.");
+        throw new Error("The wallet or network changed during permission test run. Reconnect and request a fresh route.");
       }
-      const transaction = await signer.sendTransaction(approvalRequest);
-      setApprovalHash(transaction.hash);
+      const transaction = await signer.sendTransaction(permissionRequest);
+      setToken permissionHash(transaction.hash);
       recordActivity({
         hash:transaction.hash,
-        type:"approval",
+        type:"permission",
         status:"submitted",
         side,
         assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"),
-        summary:"Exact allowance · " + formatUnits(quote.quote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
+        summary:"Exact token permission · " + formatUnits(price offer.price offer.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
         createdAt:new Date().toISOString(),
       }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
-        throw new Error("The allowance transaction did not confirm successfully.");
+        throw new Error("The token permission transaction did not confirm successfully.");
       }
       updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
-      const refreshed = await postQuote(quoteRequest);
-      if (!refreshed.response.ok) throw new Error(refreshed.payload.error || "Approval confirmed, but the route could not be refreshed.");
+      const refreshed = await postQuote(price offerRequest);
+      if (!refreshed.response.ok) throw new Error(refreshed.payload.error || "Token permission confirmed, but the route could not be refreshed.");
       setQuote(refreshed.payload);
       setFirmQuote(null);
     } catch (cause) {
-      setError(cause.message || "The exact token approval was not completed.");
-    } finally { setApprovalBusy(false); }
+      setError(cause.message || "The exact token permission was not completed.");
+    } finally { setToken permissionBusy(false); }
   }
 
   async function requestFirmQuote() {
-    if (!tradingEnabled || !attested || !canGetFirmQuote || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!tradingEnabled || !attested || !canGetFirmQuote || !price offerRequest || String(price offerRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setBusy(true);
     setFirmQuote(null);
     try {
-      const { response, payload } = await postQuote({ ...quoteRequest, providerId:quote?.quote?.providerId, mode:"firm" });
-      if (response.status === 409 && payload.approvalRequired && payload.approvalSpender) {
-        setQuote(current => current ? { ...current, quote:{ ...current.quote, approvalRequired:true, approvalSpender:payload.approvalSpender } } : current);
-        throw new Error("The provider requires an exact token allowance before it can issue a firm quote.");
+      const { response, payload } = await postQuote({ ...price offerRequest, providerId:price offer?.price offer?.providerId, mode:"firm" });
+      if (response.status === 409 && payload.permissionRequired && payload.permissionSpender) {
+        setQuote(current => current ? { ...current, price offer:{ ...current.price offer, permissionRequired:true, permissionSpender:payload.permissionSpender } } : current);
+        throw new Error("The provider requires an exact token token permission before it can issue a current trade offer.");
       }
-      if (!response.ok) throw new Error(payload.error || "Could not retrieve a firm quote.");
+      if (!response.ok) throw new Error(payload.error || "Could not retrieve a current trade offer.");
       setFirmQuote(payload.firmQuote || null);
-      if (!payload.firmQuote) throw new Error("The provider returned no firm quote.");
+      if (!payload.firmQuote) throw new Error("The provider returned no current trade offer.");
     } catch (cause) {
-      setError(cause.message || "Could not retrieve a firm quote.");
+      setError(cause.message || "Could not retrieve a current trade offer.");
     } finally { setBusy(false); }
   }
 
-  async function requestUniswapApproval() {
-    if (!config?.uniswapExecutionAvailable || !attested || quote?.quote?.providerId !== "uniswap" || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+  async function requestUniswapToken permission() {
+    if (!config?.uniswapExecutionAvailable || !attested || price offer?.price offer?.providerId !== "uniswap" || !price offerRequest || String(price offerRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setUniswapBusy(true);
-    setUniswapApproval(null);
+    setUniswapToken permission(null);
     setUniswapQuote(null);
     setUniswapTransaction(null);
     try {
-      const { response, payload } = await postQuote({ ...quoteRequest, mode:"uniswap-approval" });
-      if (!response.ok) throw new Error(payload.error || "Could not check Uniswap Permit2 approval.");
-      setUniswapApproval(payload.approval);
-      if (!payload.approval?.approvalRequired) {
-        const fresh = await postQuote({ ...quoteRequest, mode:"uniswap-quote" });
-        if (!fresh.response.ok) throw new Error(fresh.payload.error || "Could not prepare a Uniswap Classic quote.");
+      const { response, payload } = await postQuote({ ...price offerRequest, mode:"uniswap-permission" });
+      if (!response.ok) throw new Error(payload.error || "Could not check Uniswap token permission.");
+      setUniswapToken permission(payload.permission);
+      if (!payload.permission?.permissionRequired) {
+        const fresh = await postQuote({ ...price offerRequest, mode:"uniswap-price offer" });
+        if (!fresh.response.ok) throw new Error(fresh.payload.error || "Could not prepare a Uniswap Classic price offer.");
         setUniswapQuote(fresh.payload.uniswapQuote);
       }
     } catch (cause) {
-      setError(cause.message || "Could not check Uniswap Permit2 approval.");
+      setError(cause.message || "Could not check Uniswap token permission.");
     } finally { setUniswapBusy(false); }
   }
 
-  async function submitUniswapApproval(kind) {
-    if (!config?.uniswapExecutionAvailable || !uniswapApproval || !quoteRequest ||
-        String(uniswapApproval.wallet || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
-        String(uniswapApproval.token || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
-        String(uniswapApproval.amount || "") !== String(quoteRequest.sellAmount || "") ||
-        Number(uniswapApproval.chainId) !== 8453) return;
-    const tx = kind === "cancel" ? uniswapApproval.cancel : uniswapApproval.approval;
+  async function submitUniswapToken permission(kind) {
+    if (!config?.uniswapExecutionAvailable || !uniswapToken permission || !price offerRequest ||
+        String(uniswapToken permission.wallet || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
+        String(uniswapToken permission.token || "").toLowerCase() !== String(price offerRequest.sellToken || "").toLowerCase() ||
+        String(uniswapToken permission.amount || "") !== String(price offerRequest.sellAmount || "") ||
+        Number(uniswapToken permission.chainId) !== 8453) return;
+    const tx = kind === "cancel" ? uniswapToken permission.cancel : uniswapToken permission.permission;
     if (!tx || String(tx.from || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
-        Number(tx.chainId) !== 8453 || String(tx.to || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
+        Number(tx.chainId) !== 8453 || String(tx.to || "").toLowerCase() !== String(price offerRequest.sellToken || "").toLowerCase() ||
         !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(tx.data || "")) || String(tx.value || "0") !== "0") {
-      setError("The Uniswap Permit2 approval transaction no longer matches this Base wallet and input token.");
+      setError("The Uniswap token permission transaction no longer matches this Base wallet and input token.");
       return;
     }
     const transactionWallet = String(walletAddress || "").toLowerCase();
@@ -422,49 +422,49 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before approving Permit2.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap approval check.");
+      if (signerAddress !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap permission check.");
       const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy does not authorize this route.");
-      const approvalInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
-      const simulation = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
-      if (approvalInterface.decodeFunctionResult("approve", simulation)[0] !== true) throw new Error("The Permit2 approval simulation did not return success.");
+      const permissionInterface = new Interface(["function approve(address spender,uint256 amount) returns (bool)"]);
+      const test run = await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value:0n });
+      if (permissionInterface.decodeFunctionResult("approve", test run)[0] !== true) throw new Error("The token permission test run did not return success.");
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
-      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Permit2 approval simulation.");
-      const approvalRequest = { to:tx.to, data:tx.data, value:0n };
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during token permission test run.");
+      const permissionRequest = { to:tx.to, data:tx.data, value:0n };
       if (tx.gasLimit) {
         const gasLimit = BigInt(tx.gasLimit);
-        if (gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The Permit2 approval gas limit exceeds the supported safety bound.");
-        approvalRequest.gasLimit = gasLimit;
+        if (gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The token permission gas limit exceeds the supported safety bound.");
+        permissionRequest.gasLimit = gasLimit;
       }
-      if (tx.gasPrice) approvalRequest.gasPrice = BigInt(tx.gasPrice);
+      if (tx.gasPrice) permissionRequest.gasPrice = BigInt(tx.gasPrice);
       else {
-        if (tx.maxFeePerGas) approvalRequest.maxFeePerGas = BigInt(tx.maxFeePerGas);
-        if (tx.maxPriorityFeePerGas) approvalRequest.maxPriorityFeePerGas = BigInt(tx.maxPriorityFeePerGas);
+        if (tx.maxFeePerGas) permissionRequest.maxFeePerGas = BigInt(tx.maxFeePerGas);
+        if (tx.maxPriorityFeePerGas) permissionRequest.maxPriorityFeePerGas = BigInt(tx.maxPriorityFeePerGas);
       }
-      const transaction = await signer.sendTransaction(approvalRequest);
-      setApprovalHash(transaction.hash);
-      recordActivity({ hash:transaction.hash, type:"approval", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset Permit2 allowance · " : "Permit2 allowance · ") + formatUnits(quoteRequest.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
+      const transaction = await signer.sendTransaction(permissionRequest);
+      setToken permissionHash(transaction.hash);
+      recordActivity({ hash:transaction.hash, type:"permission", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset Permit2 token permission · " : "Permit2 token permission · ") + formatUnits(price offerRequest.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
-        throw new Error("The Permit2 approval transaction did not confirm successfully.");
+        throw new Error("The token permission transaction did not confirm successfully.");
       }
       updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
-      await requestUniswapApproval();
+      await requestUniswapToken permission();
     } catch (cause) {
-      setError(cause.message || "The Permit2 approval was not completed.");
+      setError(cause.message || "The token permission was not completed.");
     } finally { setUniswapBusy(false); }
   }
 
   async function prepareUniswapSwap() {
-    if (!config?.uniswapExecutionAvailable || !uniswapQuote || !quoteRequest || !attested ||
+    if (!config?.uniswapExecutionAvailable || !uniswapQuote || !price offerRequest || !attested ||
         uniswapQuote.providerId !== "uniswap" || uniswapQuote.routing !== "CLASSIC" || uniswapQuote.chainId !== 8453 ||
         String(uniswapQuote.swapper || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
-        String(uniswapQuote.sellToken || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
-        String(uniswapQuote.buyToken || "").toLowerCase() !== String(quoteRequest.buyToken || "").toLowerCase() ||
-        String(uniswapQuote.sellAmount || "") !== String(quoteRequest.sellAmount || "") ||
-        String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+        String(uniswapQuote.sellToken || "").toLowerCase() !== String(price offerRequest.sellToken || "").toLowerCase() ||
+        String(uniswapQuote.buyToken || "").toLowerCase() !== String(price offerRequest.buyToken || "").toLowerCase() ||
+        String(uniswapQuote.sellAmount || "") !== String(price offerRequest.sellAmount || "") ||
+        String(price offerRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setUniswapBusy(true);
     setUniswapTransaction(null);
@@ -479,11 +479,11 @@ export default function TradePage() {
         if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before signing Permit2.");
         const signer = await provider.getSigner();
         const signerAddress = (await signer.getAddress()).toLowerCase();
-        if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
+        if (signerAddress !== String(walletAddress || "").toLowerCase()) throw new Error("The connected wallet changed. Request a fresh Uniswap price offer.");
         signature = await signer.signTypedData(uniswapQuote.permitData.domain, uniswapQuote.permitData.types, uniswapQuote.permitData.values);
-        if (String(walletAddressRef.current || "").toLowerCase() !== signerAddress) throw new Error("The wallet changed after Permit2 signing. Request a fresh quote.");
+        if (String(walletAddressRef.current || "").toLowerCase() !== signerAddress) throw new Error("The wallet changed after Permit2 signing. Request a fresh price offer.");
       }
-      const { response, payload } = await postQuote({ ...quoteRequest, mode:"uniswap-swap", quoteState:uniswapQuote, signature });
+      const { response, payload } = await postQuote({ ...price offerRequest, mode:"uniswap-swap", price offerState:uniswapQuote, signature });
       if (!response.ok) throw new Error(payload.error || "Uniswap could not prepare the Classic swap transaction.");
       setUniswapTransaction(payload.uniswapTransaction);
     } catch (cause) {
@@ -492,18 +492,18 @@ export default function TradePage() {
   }
 
   async function confirmUniswapSwap() {
-    if (!config?.uniswapExecutionAvailable || !uniswapTransaction?.transaction || !uniswapQuote || !quoteRequest || !attested ||
+    if (!config?.uniswapExecutionAvailable || !uniswapTransaction?.transaction || !uniswapQuote || !price offerRequest || !attested ||
         uniswapQuote.chainId !== 8453 || String(uniswapQuote.swapper || "").toLowerCase() !== String(walletAddress || "").toLowerCase() ||
-        String(uniswapQuote.sellToken || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
-        String(uniswapQuote.buyToken || "").toLowerCase() !== String(quoteRequest.buyToken || "").toLowerCase() ||
-        String(uniswapQuote.sellAmount || "") !== String(quoteRequest.sellAmount || "")) return;
+        String(uniswapQuote.sellToken || "").toLowerCase() !== String(price offerRequest.sellToken || "").toLowerCase() ||
+        String(uniswapQuote.buyToken || "").toLowerCase() !== String(price offerRequest.buyToken || "").toLowerCase() ||
+        String(uniswapQuote.sellAmount || "") !== String(price offerRequest.sellAmount || "")) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
     const tx = uniswapTransaction.transaction;
     if (uniswapTransaction.providerId !== "uniswap" || uniswapTransaction.chainId !== 8453 ||
         String(uniswapTransaction.swapper || "").toLowerCase() !== transactionWallet ||
-        String(uniswapTransaction.sellToken || "").toLowerCase() !== String(quoteRequest.sellToken || "").toLowerCase() ||
-        String(uniswapTransaction.buyToken || "").toLowerCase() !== String(quoteRequest.buyToken || "").toLowerCase() ||
-        String(uniswapTransaction.sellAmount || "") !== String(quoteRequest.sellAmount || "") ||
+        String(uniswapTransaction.sellToken || "").toLowerCase() !== String(price offerRequest.sellToken || "").toLowerCase() ||
+        String(uniswapTransaction.buyToken || "").toLowerCase() !== String(price offerRequest.buyToken || "").toLowerCase() ||
+        String(uniswapTransaction.sellAmount || "") !== String(price offerRequest.sellAmount || "") ||
         String(tx.from || "").toLowerCase() !== transactionWallet || Number(tx.chainId) !== 8453 ||
         !/^0x[a-fA-F0-9]{40}$/.test(String(tx.to || "")) ||
         !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(tx.data || "")) || String(tx.value || "0") !== "0") {
@@ -529,18 +529,18 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the Uniswap swap.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap quote.");
+      if (signerAddress !== transactionWallet) throw new Error("The connected wallet changed. Request a fresh Uniswap price offer.");
       const transferPreflight = await checkB20TransferPreflight({ provider, tokenAddress:assetAddress, account:signerAddress, accountRole:side === "buy" ? "receiver" : "sender" });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy no longer authorizes this route.");
       const value = BigInt(tx.value || "0");
       const gasLimit = tx.gasLimit ? BigInt(tx.gasLimit) : await provider.estimateGas({ from:signerAddress, to:tx.to, data:tx.data, value });
       if (value !== 0n || gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The Uniswap transaction contains unsafe native value or gas-limit parameters.");
-      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired before simulation.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired before test run.");
       await provider.call({ from:signerAddress, to:tx.to, data:tx.data, value });
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
-      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Uniswap transaction simulation.");
-      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired during simulation.");
+      if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Uniswap transaction test run.");
+      if (Date.now() >= expiryTime) throw new Error("The Uniswap transaction freshness window expired during test run.");
       const request = { to:tx.to, data:tx.data, value, gasLimit };
       if (tx.gasPrice) request.gasPrice = BigInt(tx.gasPrice);
       else {
@@ -559,7 +559,7 @@ export default function TradePage() {
       setSwapStatus("confirmed");
       setUniswapTransaction(null);
       setUniswapQuote(null);
-      setUniswapApproval(null);
+      setUniswapToken permission(null);
       setPortfolioSync({ status:"refreshing", message:"Uniswap swap confirmed. Reconciling the wallet's Base holdings…" });
       try {
         const portfolioResponse = await fetch("/api/portfolio?address=" + encodeURIComponent(transactionWallet), { cache:"no-store" });
@@ -584,22 +584,22 @@ export default function TradePage() {
   }
 
   async function confirmSwap() {
-    if (!tradingEnabled || !attested || !firmQuote?.transaction || !quoteRequest) return;
+    if (!tradingEnabled || !attested || !firmQuote?.transaction || !price offerRequest) return;
     const transactionWallet = String(walletAddress || "").toLowerCase();
-    const binding = firmQuote.executionBinding || {};
+    const binding = firmQuote.tradeBinding || {};
     const requestMatchesFirmQuote =
-      firmQuote.providerId === "0x" && firmQuote.executionAdapterId === "0x-allowance-holder" && firmQuote.executionSupported === true &&
+      firmQuote.providerId === "0x" && firmQuote.tradeAdapterId === "0x-token permission-holder" && firmQuote.tradeSupported === true &&
       Number(binding.chainId) === 8453 && String(binding.taker || "").toLowerCase() === transactionWallet &&
-      String(binding.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
-      String(binding.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
-      String(binding.sellAmount || "") === String(quoteRequest.sellAmount || "") &&
+      String(binding.sellToken || "").toLowerCase() === String(price offerRequest.sellToken || "").toLowerCase() &&
+      String(binding.buyToken || "").toLowerCase() === String(price offerRequest.buyToken || "").toLowerCase() &&
+      String(binding.sellAmount || "") === String(price offerRequest.sellAmount || "") &&
       firmQuote.chainId === 8453 &&
-      String(firmQuote.sellToken || "").toLowerCase() === String(quoteRequest.sellToken || "").toLowerCase() &&
-      String(firmQuote.buyToken || "").toLowerCase() === String(quoteRequest.buyToken || "").toLowerCase() &&
-      String(firmQuote.sellAmount || "") === String(quoteRequest.sellAmount || "");
-    if (!requestMatchesFirmQuote || String(quoteRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase() || String(firmQuote.allowanceTarget || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(firmQuote.transaction?.to || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(firmQuote.transaction?.data || "")) || String(firmQuote.transaction?.value ?? "0") !== "0") {
+      String(firmQuote.sellToken || "").toLowerCase() === String(price offerRequest.sellToken || "").toLowerCase() &&
+      String(firmQuote.buyToken || "").toLowerCase() === String(price offerRequest.buyToken || "").toLowerCase() &&
+      String(firmQuote.sellAmount || "") === String(price offerRequest.sellAmount || "");
+    if (!requestMatchesFirmQuote || String(price offerRequest.taker || "").toLowerCase() !== walletAddress.toLowerCase() || String(firmQuote.token permissionTarget || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || String(firmQuote.transaction?.to || "").toLowerCase() !== BASE_ALLOWANCE_HOLDER || !/^0x(?:[a-fA-F0-9]{2})+$/.test(String(firmQuote.transaction?.data || "")) || String(firmQuote.transaction?.value ?? "0") !== "0") {
       setFirmQuote(null);
-      setError("The wallet or trade details changed after this quote was prepared. Request a fresh route.");
+      setError("The wallet or trade details changed after this price offer was prepared. Request a fresh route.");
       return;
     }
     setError("");
@@ -609,7 +609,7 @@ export default function TradePage() {
       const expiryTime = Date.parse(firmQuote.expiresAt || "");
       if (!Number.isFinite(expiryTime) || Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The firm quote has expired. Request a fresh indicative route.");
+        throw new Error("The current trade offer has expired. Request a fresh indicative route.");
       }
       const { appKit } = await import("../../appkit.js");
       const walletProvider = appKit.getWalletProvider();
@@ -619,7 +619,7 @@ export default function TradePage() {
       if (network.chainId !== 8453n) throw new Error("Switch your wallet to Base before confirming the swap.");
       const signer = await provider.getSigner();
       const signerAddress = (await signer.getAddress()).toLowerCase();
-      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh quote.");
+      if (signerAddress !== walletAddress.toLowerCase()) throw new Error("The connected wallet changed. Request a fresh price offer.");
       const transferPreflight = await checkB20TransferPreflight({
         provider,
         tokenAddress:assetAddress,
@@ -632,11 +632,11 @@ export default function TradePage() {
       const txGas = BigInt(txData.gas);
       const txGasPrice = BigInt(txData.gasPrice);
       if (txGas <= 0n || txGas > 10000000n || txGasPrice <= 0n || txValue !== 0n) {
-        throw new Error("The firm quote contains unsafe transaction fee or value parameters.");
+        throw new Error("The current trade offer contains unsafe transaction fee or value parameters.");
       }
       if (Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The firm quote expired before simulation. Request a fresh route.");
+        throw new Error("The current trade offer expired before test run. Request a fresh route.");
       }
       // Simulate the exact provider transaction from the connected wallet against current Base state.
       await provider.call({ from: signerAddress, to: txData.to, data: txData.data, value: txValue });
@@ -644,11 +644,11 @@ export default function TradePage() {
       const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) {
         setFirmQuote(null);
-        throw new Error("The wallet or network changed during transaction simulation. Request a fresh quote.");
+        throw new Error("The wallet or network changed during transaction test run. Request a fresh price offer.");
       }
       if (Date.now() >= expiryTime) {
         setFirmQuote(null);
-        throw new Error("The firm quote expired during simulation. Request a fresh route.");
+        throw new Error("The current trade offer expired during test run. Request a fresh route.");
       }
       const transaction = await signer.sendTransaction({
         to: txData.to,
@@ -703,27 +703,27 @@ export default function TradePage() {
       <div>
         <div style={{fontSize:9,letterSpacing:".16em",fontWeight:850,color:"var(--brand)"}}>BASE MAINNET · NON-CUSTODIAL DEX AGGREGATION</div>
         <h1 style={{fontSize:34,letterSpacing:"-.04em",margin:"8px 0"}}>Trade tokenized equities</h1>
-        <p style={{fontSize:12,lineHeight:1.7,color:"var(--muted)",maxWidth:650,margin:0}}>Compare an aggregated route for a supported Base stock token. PPC never holds your funds; your wallet remains in control of every approval and transaction.</p>
+        <p style={{fontSize:12,lineHeight:1.7,color:"var(--muted)",maxWidth:650,margin:0}}>Compare an aggregated route for a supported Base stock token. PPC never holds your funds; your wallet remains in control of every permission and transaction.</p>
       </div>
       <div style={{fontSize:10,color:walletAddress?"var(--brand)":"var(--amber)",background:walletAddress?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(walletAddress?"var(--line2)":"var(--line2)"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
     </section>
 
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
-        <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Indicative price → exact allowance → firm quote → wallet confirmation</p></div>
+        <div><b style={{fontSize:13}}>Route builder</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Indicative price → exact token permission → current trade offer → wallet confirmation</p></div>
         <div style={{display:"flex",gap:5,background:"var(--surface2)",padding:4,borderRadius:9}}>
-          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"var(--brand-contrast, #fff)":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
+          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={permissionBusy||swapBusy||uniswapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"var(--brand-contrast, #fff)":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
         {asset&&<div style={{gridColumn:"1 / -1",padding:"2px 0 4px"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon||asset.iconUrl} size={38}/></div>}
         <label style={label}>TOKENIZED STOCK
-          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}>
+          <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||permissionBusy||swapBusy||uniswapBusy}>
             {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
         </label>
         <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"SELL AMOUNT ("+(asset?.symbol||"TOKEN")+")"}
-          <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input} disabled={approvalBusy||swapBusy}/>
+          <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input} disabled={permissionBusy||swapBusy}/>
         </label>
         <label style={label}>PAYMENT / SETTLEMENT
           <input value="Native USDC on Base" readOnly style={{...input,background:"var(--surface2)",color:"var(--muted)"}}/>
@@ -732,21 +732,21 @@ export default function TradePage() {
           <button type="submit" disabled={!canRequest} style={{width:"100%",minHeight:42,border:0,borderRadius:8,background:canRequest?"var(--brand)":"var(--dim)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850,cursor:canRequest?"pointer":"not-allowed"}}>{busy?"Finding route…":"Request indicative route →"}</button>
         </div>
         <label style={{gridColumn:"1 / -1",display:"flex",gap:9,alignItems:"flex-start",fontSize:10,lineHeight:1.65,color:"var(--muted)"}}>
-          <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{marginTop:2}}/>
+          <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={permissionBusy||swapBusy||uniswapBusy} style={{marginTop:2}}/>
           <span>For the current Coinbase tokenized-stock offering, I confirm that I am not a U.S. person and am accessing this asset from a jurisdiction where the issuer permits me to trade. This self-attestation does not replace issuer eligibility checks.</span>
         </label>
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading verified token registry and routing configuration…</p>}
       {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
-        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x routing, eligibility and screening configuration detected":config?.uniswapExecutionAvailable?"Uniswap Classic execution gate configured":"Trading is not enabled — compliance checks incomplete"}</b>
+        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x routing, eligibility and screening configuration detected":config?.uniswapExecutionAvailable?"Uniswap Classic trade gate configured":"Trading is not enabled — compliance checks incomplete"}</b>
         <ul style={{fontSize:10,lineHeight:1.8,color:"var(--muted)",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x broad aggregation adapter: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Uniswap independent comparison adapter: {config.uniswapConfigured?"configured":"not configured"}</li>
-          <li>Quote aggregation: {config.quoteAggregationConfigured?"available":"no provider keys configured"}</li>
-          <li>Wallet execution adapter: {config.executableProviders?.join(", ")||"none configured"}</li>
-          <li>Uniswap Classic execution gate: {config.uniswapExecutionAvailable?"configured":"fail-closed until eligibility policy, screening and API credentials are available"}</li>
+          <li>Quote aggregation: {config.price offerAggregationConfigured?"available":"no provider keys configured"}</li>
+          <li>Wallet trade adapter: {config.executableProviders?.join(", ")||"none configured"}</li>
+          <li>Uniswap Classic trade gate: {config.uniswapExecutionAvailable?"configured":"fail-closed until eligibility policy, screening and API credentials are available"}</li>
           <li>Platform and asset-specific eligibility policy: {config.eligibilityPolicyConfigured?"configured":"not configured — fail-closed"}</li>
-          <li>Person, beneficial-owner, sanctions and source/destination wallet screening: {config.counterpartyScreening?.configured?"configured":config.counterpartyScreening?.reason||"not configured — firm quotes and execution fail-closed"}</li>
+          <li>Person, beneficial-owner, sanctions and source/destination wallet screening: {config.trading providerScreening?.configured?"configured":config.trading providerScreening?.reason||"not configured — current trade offers and trade fail-closed"}</li>
           <li>Execution: user wallet confirmation required; PPC never takes custody.</li>
         </ul>
       </div>}
@@ -754,90 +754,90 @@ export default function TradePage() {
       {error&&<p role="alert" style={{fontSize:10,color:"var(--red)",background:"var(--surface2)",border:"1px solid var(--line2)",padding:10,borderRadius:7,marginTop:12}}>{error}</p>}
     </section>
 
-    {quote?.providerQuotes?.length>0&&<section style={shell}>
+    {price offer?.providerQuotes?.length>0&&<section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
         <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>PPC LIQUIDITY AGGREGATION</div><h2 style={{fontSize:16,margin:"5px 0"}}>Provider route comparison</h2></div>
-        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:quote.sourceCoverage?.complete?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",color:quote.sourceCoverage?.complete?"var(--positive, #287449)":"var(--amber)"}}>{quote.sourceCoverage?.successfulProviderCount||quote.providerQuotes.length} / {quote.sourceCoverage?.configuredProviderCount||quote.providerQuotes.length} providers quoted</span>
+        <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:price offer.sourceCoverage?.complete?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",color:price offer.sourceCoverage?.complete?"var(--positive, #287449)":"var(--amber)"}}>{price offer.sourceCoverage?.successfulProviderCount||price offer.providerQuotes.length} / {price offer.sourceCoverage?.configuredProviderCount||price offer.providerQuotes.length} providers price offerd</span>
       </div>
-      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.65,margin:"8px 0 12px"}}>Select a route source to inspect its indicative output. A higher quoted token output is not automatically the best net execution after gas, fees and provider-specific restrictions. The current provider APIs do not expose a comparable price-impact field, so PPC does not infer one from issuer NAV or gross quote output.</p>
-      {quote.valuationDisclosure&&<p style={{fontSize:9,color:"var(--muted)",lineHeight:1.55,margin:"0 0 10px"}}>{quote.valuationDisclosure}</p>}
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.65,margin:"8px 0 12px"}}>Select a route source to inspect its indicative output. A higher price offerd token output is not automatically the best net trade after gas, fees and provider-specific restrictions. The current provider APIs do not expose a comparable price-impact field, so PPC does not infer one from issuer NAV or gross price offer output.</p>
+      {price offer.valuationDisclosure&&<p style={{fontSize:9,color:"var(--muted)",lineHeight:1.55,margin:"0 0 10px"}}>{price offer.valuationDisclosure}</p>}
       <div style={{display:"grid",gap:8}}>
-        {quote.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>{setQuote(current=>current?{...current,quote:route}:current);setFirmQuote(null);setUniswapApproval(null);setUniswapQuote(null);setUniswapTransaction(null);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:quote.quote?.providerId===route.providerId?"1px solid var(--brand)":"1px solid var(--line)",background:quote.quote?.providerId===route.providerId?"color-mix(in srgb,var(--brand) 8%,var(--surface))":"var(--surface)",color:"var(--text)",cursor:"pointer"}}>
-          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"Provider route"} · {route.executionSupported?"0x execution adapter":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Classic execution adapter · compliance-gated":"Classic execution adapter · compliance gate closed"):"Indicative comparison only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Quoted "+new Date(route.fetchedAt).toLocaleTimeString():"Quote time unavailable"}</small></span>
-          <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Est. net after gas":"Gross quote"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
+        {price offer.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>{setQuote(current=>current?{...current,price offer:route}:current);setFirmQuote(null);setUniswapToken permission(null);setUniswapQuote(null);setUniswapTransaction(null);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:price offer.price offer?.providerId===route.providerId?"1px solid var(--brand)":"1px solid var(--line)",background:price offer.price offer?.providerId===route.providerId?"color-mix(in srgb,var(--brand) 8%,var(--surface))":"var(--surface)",color:"var(--text)",cursor:"pointer"}}>
+          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"Provider route"} · {route.tradeSupported?"0x trade adapter":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Classic trade adapter · compliance-gated":"Classic trade adapter · compliance gate closed"):"Indicative comparison only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Quoted "+new Date(route.fetchedAt).toLocaleTimeString():"Quote time unavailable"}</small></span>
+          <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Est. net after gas":"Gross price offer"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
         </button>)}
       </div>
-      {quote.sourceCoverage?.providers?.some(provider=>provider.status==="unavailable")&&<p style={{fontSize:9,color:"var(--amber)",marginTop:10}}>Some configured providers did not return a valid quote: {quote.sourceCoverage.providers.filter(provider=>provider.status==="unavailable").map(provider=>provider.name+": "+provider.reason).join(" · ")}</p>}
-      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,marginTop:10}}>{quote.sourceCoverage?.comparisonBasis||"Provider costs are displayed in their source denominations. PPC does not calculate net output across providers until a verified output-token price and consistent fee valuation are available."}</p>
+      {price offer.sourceCoverage?.providers?.some(provider=>provider.status==="unavailable")&&<p style={{fontSize:9,color:"var(--amber)",marginTop:10}}>Some configured providers did not return a valid price offer: {price offer.sourceCoverage.providers.filter(provider=>provider.status==="unavailable").map(provider=>provider.name+": "+provider.reason).join(" · ")}</p>}
+      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,marginTop:10}}>{price offer.sourceCoverage?.comparisonBasis||"Provider costs are displayed in their source denominations. PPC does not calculate net output across providers until a verified output-token price and consistent fee valuation are available."}</p>
     </section>}
 
-    {quote&&<section style={shell}>
+    {price offer&&<section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:10,alignItems:"center",flexWrap:"wrap"}}>
-        <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>SELECTED PROVIDER ROUTE · INDICATIVE</div><h2 style={{fontSize:17,margin:"5px 0"}}>{formatUnits(quote.quote.buyAmount,outputDecimals)} {outputSymbol}</h2></div>
+        <div><div style={{fontSize:9,color:"var(--brand)",fontWeight:850,letterSpacing:".14em"}}>SELECTED PROVIDER ROUTE · INDICATIVE</div><h2 style={{fontSize:17,margin:"5px 0"}}>{formatUnits(price offer.price offer.buyAmount,outputDecimals)} {outputSymbol}</h2></div>
         <span style={{fontSize:9,padding:"6px 9px",borderRadius:20,background:"var(--surface2)",color:"var(--amber)",border:"1px solid var(--line2)"}}>Not executable</span>
       </div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))",gap:10,marginTop:14}}>
-        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Minimum received</small><b style={{display:"block",marginTop:5,fontSize:12}}>{formatUnits(quote.quote.minBuyAmount,outputDecimals)} {outputSymbol}</b></div>
-        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Route sources</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.route.sources.length}</b></div>
-        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Gas estimate</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.gasEstimate||"—"}</b></div>
-        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.totalNetworkFeeWei?formatUnits(quote.quote.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
+        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Minimum received</small><b style={{display:"block",marginTop:5,fontSize:12}}>{formatUnits(price offer.price offer.minBuyAmount,outputDecimals)} {outputSymbol}</b></div>
+        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Route sources</small><b style={{display:"block",marginTop:5,fontSize:12}}>{price offer.price offer.route.sources.length}</b></div>
+        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Gas estimate</small><b style={{display:"block",marginTop:5,fontSize:12}}>{price offer.price offer.gasEstimate||"—"}</b></div>
+        <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{price offer.price offer.totalNetworkFeeWei?formatUnits(price offer.price offer.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
       </div>
-      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {quote.quote.provider} · Sources: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {quote.quote.minOutputShortfallBps} bps</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>Net-output ranking unavailable: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
-      {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"var(--red)"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
-      {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not return a verifiable balance check; firm quote is disabled.</p>}
-      {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>Provider simulation is incomplete. Firm quote is disabled.</p>}
-      {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum output implies more than the 1% slippage limit. Firm quote is disabled.</p>}
-      {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; firm quote and execution remain disabled.</p>}
-      {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer tax metadata: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. Firm quote is disabled in this initial flow.</p>}
-      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
-        <b style={{fontSize:10,color:"var(--amber)"}}>Token allowance required</b>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will request an allowance for exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not request an unlimited approval.</p>
-        <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
+      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Provider: {price offer.price offer.provider} · Sources: {price offer.price offer.route.sources.join(" · ")||"Not provided"} · Minimum-output buffer: {price offer.price offer.minOutputShortfallBps} bps</div>{price offer.price offer.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Provider fee components (raw base units; token decimals not verified): {price offer.price offer.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{price offer.price offer.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated net output after network gas: {formatUnits(price offer.price offer.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${price offer.price offer.routeEconomics.networkFeeUsd} USD · Reference: {price offer.price offer.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>Net-output ranking unavailable: {price offer.price offer.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
+      {price offer.price offer.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"var(--red)"}}>The connected wallet's token balance appears insufficient for this amount.</p>}
+      {!price offer.price offer.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The provider did not return a verifiable balance check; current trade offer is disabled.</p>}
+      {price offer.price offer.test runIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>Provider test run is incomplete. Current trade offer is disabled.</p>}
+      {Number(price offer.price offer.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum output implies more than the 1% price movement limit. Current trade offer is disabled.</p>}
+      {(!price offer.price offer.tokenMetadata||price offer.price offer.tokenMetadata.buyTaxBps==null||price offer.price offer.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer-tax metadata is incomplete. Unknown transfer taxes are not treated as zero; current trade offer and trade remain disabled.</p>}
+      {(price offer.price offer.tokenMetadata&&(price offer.price offer.tokenMetadata.buyTaxBps!=="0"||price offer.price offer.tokenMetadata.sellTaxBps!=="0"))&&price offer.price offer.tokenMetadata.buyTaxBps!=null&&price offer.price offer.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer tax metadata: buy {price offer.price offer.tokenMetadata.buyTaxBps} bps · sell {price offer.price offer.tokenMetadata.sellTaxBps} bps. Current trade offer is disabled in this initial flow.</p>}
+      {price offer.price offer.providerId==="0x"&&price offer.price offer.permissionRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+        <b style={{fontSize:10,color:"var(--amber)"}}>Token token permission required</b>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will request an token permission for exactly {formatUnits(price offer.price offer.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(price offer.price offer.permissionSpender)}. It will not request an unlimited permission.</p>
+        <button type="button" onClick={approveExactAmount} disabled={permissionBusy||!price offer.price offer.permissionSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{permissionBusy?"Waiting for permission…":"Approve exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic execution code is implemented, but eligibility policy and counterparty screening are not configured. Approval, Permit2 signing and swap execution remain fail-closed.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
-        <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap Classic approval and execution</b>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks the exact input-token allowance for Uniswap Permit2 on Base. Any approval transaction is simulated before your wallet is asked to sign it. The swap remains a separate user-confirmed transaction.</p>
-        {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking Permit2 approval…":"Check Permit2 approval and prepare Classic quote"}</button>}
-        {uniswapApproval?.cancel&&<div style={{marginTop:10}}>
-          <p style={{fontSize:10,color:"var(--amber)"}}>The token requires its existing Permit2 allowance to be reset before a new exact allowance can be granted.</p>
-          <button type="button" onClick={()=>submitUniswapApproval("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset Permit2 allowance in wallet"}</button>
+      {price offer.price offer.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic trade code is implemented, but eligibility policy and trading-provider checks are not configured. Token permission, Permit2 signing and swap trade remain fail-closed.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+        <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap Classic permission and trade</b>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks the exact input-token token permission for Uniswap Permit2 on Base. Any permission transaction is tested before your wallet is asked to approve it. The swap remains a separate user-confirmed transaction.</p>
+        {!uniswapToken permission&&<button type="button" onClick={requestUniswapToken permission} disabled={uniswapBusy||permissionBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking token permission…":"Check token permission and prepare Classic price offer"}</button>}
+        {uniswapToken permission?.cancel&&<div style={{marginTop:10}}>
+          <p style={{fontSize:10,color:"var(--amber)"}}>The token requires its existing Permit2 token permission to be reset before a new exact token permission can be granted.</p>
+          <button type="button" onClick={()=>submitUniswapToken permission("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset Permit2 token permission in wallet"}</button>
         </div>}
-        {!uniswapApproval?.cancel&&uniswapApproval?.approval&&<div style={{marginTop:10}}>
-          <p style={{fontSize:10,color:"var(--muted)"}}>Exact Permit2 approval required: {formatUnits(uniswapApproval.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
-          <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Approve exact Permit2 amount in wallet"}</button>
+        {!uniswapToken permission?.cancel&&uniswapToken permission?.permission&&<div style={{marginTop:10}}>
+          <p style={{fontSize:10,color:"var(--muted)"}}>Exact token permission required: {formatUnits(uniswapToken permission.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
+          <button type="button" onClick={()=>submitUniswapToken permission("permission")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for permission…":"Approve exact Permit2 amount in wallet"}</button>
         </div>}
-        {uniswapApproval&&!uniswapApproval.approvalRequired&&<div style={{marginTop:8}}>
-          <p style={{fontSize:10,color:"var(--positive, #287449)"}}>Permit2 allowance verified for this exact input amount.</p>
-          <button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||swapBusy} style={{border:"1px solid var(--line2)",borderRadius:7,padding:"8px 11px",background:"var(--surface)",color:"var(--text)",fontSize:9,fontWeight:750}}>{uniswapQuote?"Refresh Classic execution quote":"Retry Classic execution quote"}</button>
+        {uniswapToken permission&&!uniswapToken permission.permissionRequired&&<div style={{marginTop:8}}>
+          <p style={{fontSize:10,color:"var(--positive, #287449)"}}>Permit2 token permission verified for this exact input amount.</p>
+          <button type="button" onClick={requestUniswapToken permission} disabled={uniswapBusy||swapBusy} style={{border:"1px solid var(--line2)",borderRadius:7,padding:"8px 11px",background:"var(--surface)",color:"var(--text)",fontSize:9,fontWeight:750}}>{uniswapQuote?"Refresh Classic trade price offer":"Retry Classic trade price offer"}</button>
         </div>}
       </div>)}
-      {quote.quote.providerId!=="0x"&&quote.quote.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only and has no verified execution lifecycle.</p>}
-      {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
-      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
+      {price offer.price offer.providerId!=="0x"&&price offer.price offer.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison price offer only and has no verified trade lifecycle.</p>}
+      {permissionHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Token permission confirmed: <a href={"https://basescan.org/tx/"+permissionHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(permissionHash)} ↗</a></p>}
+      {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Requesting current trade offer…":"Get current trade offer →"}</button>}
       {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
-        <b style={{fontSize:11}}>Uniswap Classic execution quote</b>
-        <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated output: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Exact input: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Route: Classic V2/V3/V4 · Maximum slippage: 1% · {uniswapQuote.requiresPermitSignature?"A quote-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
+        <b style={{fontSize:11}}>Uniswap Classic trade price offer</b>
+        <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated amount you receive: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum amount: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Amount you spend: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Trade option: Classic V2/V3/V4 · Maximum price movement: 1% · {uniswapQuote.requiresPermitSignature?"A price offer-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
         <button type="button" onClick={prepareUniswapSwap} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"10px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Preparing transaction…":uniswapQuote.requiresPermitSignature?"Sign Permit2 and prepare swap":"Prepare Classic swap transaction"}</button>
       </div>}
       {uniswapTransaction&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
         <b style={{fontSize:11}}>Uniswap Classic transaction ready</b>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Target: {shortAddress(uniswapTransaction.transaction.to)} · Exact calldata simulated against Base before wallet submission · PPC freshness cap ends {new Date(uniswapTransaction.expiresAt).toLocaleTimeString()}.</p>
-        <p style={{fontSize:10,color:"var(--amber)",lineHeight:1.6}}>This is an unsigned transaction. No funds move until you explicitly confirm it in your connected wallet.</p>
-        <button type="button" onClick={confirmUniswapSwap} disabled={swapBusy||uniswapBusy} style={{border:0,borderRadius:8,padding:"11px 15px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm Uniswap swap in wallet"}</button>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Target: {shortAddress(uniswapTransaction.transaction.to)} · Trade details tested on Base before your wallet is asked to approve · PPC freshness cap ends {new Date(uniswapTransaction.expiresAt).toLocaleTimeString()}.</p>
+        <p style={{fontSize:10,color:"var(--amber)",lineHeight:1.6}}>This trade has not been approved yet. No funds move unless you approve it in your wallet.</p>
+        <button type="button" onClick={confirmUniswapSwap} disabled={swapBusy||uniswapBusy} style={{border:0,borderRadius:8,padding:"11px 15px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Approve Uniswap trade in wallet"}</button>
       </div>}
-      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best execution: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
+      <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Provider price estimate is time-sensitive. PPC does not claim best trade: route comparison currently ranks price offerd output before full cross-provider gas and fee normalization.</p>
     </section>}
 
     {firmQuote&&<section style={{...shell,borderColor:"var(--line2)"}}>
-      <div style={{fontSize:9,color:"var(--positive, #287449)",fontWeight:850,letterSpacing:".14em"}}>FIRM QUOTE · USER SIGNATURE REQUIRED</div>
+      <div style={{fontSize:9,color:"var(--positive, #287449)",fontWeight:850,letterSpacing:".14em"}}>CURRENT TRADE OFFER · USER SIGNATURE REQUIRED</div>
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You pay: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum received: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
-      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
-      <p style={{fontSize:10,color:"var(--amber)"}}>PPC local quote freshness cap ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh quote if the cap is reached.</p>
-      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.allowanceTarget)} · Network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
-      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm swap in wallet"}</button>
-      <p style={{fontSize:9,color:"var(--dim)",marginTop:10}}>This action opens your wallet for explicit signing. PPC does not sign or submit on your behalf.</p>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Trade option: {firmQuote.route.sources.join(" · ")} · Estimated Base network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
+      <p style={{fontSize:10,color:"var(--amber)"}}>PPC local offer time limit ends at {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not a provider-guaranteed expiry timestamp. Request a fresh price offer if the cap is reached.</p>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Transaction target: {shortAddress(firmQuote.transaction.to)} · Allowance target: {shortAddress(firmQuote.token permissionTarget)} · Base network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>
+      <button type="button" onClick={confirmSwap} disabled={swapBusy} style={{border:0,borderRadius:8,padding:"12px 16px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Approve trade in wallet"}</button>
+      <p style={{fontSize:9,color:"var(--dim)",marginTop:10}}>Your wallet will ask you to approve this action. PPC cannot approve or send it for you.</p>
     </section>}
 
     {portfolioSync&&<section role="status" style={{...shell,borderColor:portfolioSync.status==="complete"?"var(--line2)":"var(--line)"}}>
@@ -852,20 +852,20 @@ export default function TradePage() {
 
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-        <div><b style={{fontSize:13}}>Recent wallet activity</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Locally saved for this wallet · verified against Base receipts when available</p></div>
+        <div><b style={{fontSize:13}}>Recent wallet transactions</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Locally saved for this wallet · verified against Base receipts when available</p></div>
         <div style={{display:"flex",alignItems:"center",gap:10}}>
           <span style={{fontSize:9,color:"var(--muted)"}}>{activity.length} records</span>
-          {walletAddress&&activity.some(item=>item.status==="submitted")&&<button type="button" onClick={refreshActivity} disabled={activityRefreshing} style={{border:"1px solid var(--line2)",background:"var(--surface)",borderRadius:7,padding:"7px 10px",fontSize:9,color:"var(--brand)",fontWeight:800}}>{activityRefreshing?"Checking…":"Refresh receipts"}</button>}
+          {walletAddress&&activity.some(item=>item.status==="submitted")&&<button type="button" onClick={refreshActivity} disabled={activityRefreshing} style={{border:"1px solid var(--line2)",background:"var(--surface)",borderRadius:7,padding:"7px 10px",fontSize:9,color:"var(--brand)",fontWeight:800}}>{activityRefreshing?"Checking…":"Check transaction status"}</button>}
         </div>
       </div>
       {!walletAddress&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>Connect the wallet to view its saved trade activity.</p>}
       {activityError&&<p role="status" style={{fontSize:10,color:"var(--amber)"}}>{activityError}</p>}
-      {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>No approval or swap transactions recorded for this wallet in this browser yet.</p>}
+      {walletAddress&&activity.length===0&&<p style={{fontSize:10,color:"var(--dim)",marginBottom:0}}>No permission or swap transactions recorded for this wallet in this browser yet.</p>}
       {walletAddress&&activity.length>0&&<div style={{display:"grid",gap:9,marginTop:12}}>
         {activity.map(item=><div key={item.hash} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap",borderTop:"1px solid var(--line)",paddingTop:10}}>
           <div style={{minWidth:0}}>
-            <b style={{fontSize:10,color:"var(--text)"}}>{item.summary || (item.type==="approval"?"Token allowance":"Stock swap")}</b>
-            <div style={{fontSize:9,color:"var(--dim)",marginTop:4}}>{item.type==="approval"?"Approval":"Swap"} · {new Date(item.createdAt).toLocaleString()} · {shortAddress(item.hash)}</div>
+            <b style={{fontSize:10,color:"var(--text)"}}>{item.summary || (item.type==="permission"?"Token token permission":"Stock swap")}</b>
+            <div style={{fontSize:9,color:"var(--dim)",marginTop:4}}>{item.type==="permission"?"Token permission":"Swap"} · {new Date(item.createdAt).toLocaleString()} · {shortAddress(item.hash)}</div>
           </div>
           <div style={{display:"flex",alignItems:"center",gap:10}}>
             <span style={{fontSize:9,fontWeight:800,color:item.status==="confirmed"?"var(--positive, #287449)":item.status==="failed"?"var(--red)":"var(--amber)"}}>{item.status==="confirmed"?"Confirmed":item.status==="failed"?"Failed":"Submitted"}</span>
