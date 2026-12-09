@@ -91,7 +91,7 @@ function buildScenarioConditions(evidence = []) {
     condition:"If the latest verified registry and contract/monitor observations persist, use them as the current reference state. A single snapshot does not establish a trend or stable outlook.",
     evidenceIds:baselineIds,
   });
-  const pausedIds = idsFor(item => item.kind==="token_contract_policy_state" && /Transfer pause feature:\\s*PAUSED/i.test(item.excerpt||""));
+  const pausedIds = idsFor(item => item.kind==="token_contract_policy_state" && /Transfer pause feature:\s*PAUSED/i.test(item.excerpt||""));
   if (pausedIds.length) scenarios.push({
     type:"downside_watch", title:"Transfer-restriction watch",
     condition:"If the observed token-level transfer pause remains active, transferability may be constrained. This is an operational restriction, not a prediction of price impact or a determination of a particular wallet's permissions.",
