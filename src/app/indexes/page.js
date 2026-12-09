@@ -62,12 +62,12 @@ export default function IndexStudioPage(){
  const simulate=()=>{
   try{
    if(!validation)throw new Error("Fix the index allocation rules before simulating.");
-   const current=selected.map(item=>({address:item.address,symbol:item.symbol,name:item.name,weight:Number(currentWeights[item.address]??item.weight)}));current.push({address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)});
+   const current=buildCurrentWeights();
    const result=calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:current,targetCashReserve:cashReserve,driftThreshold});
    setSimulated(true);setNotice(result.trades.length||Math.abs(result.cashAdjustmentUsd)>0.01?("Simulation ready · "+result.trades.length+" proposed asset actions · "+(result.rebalanceRequired?"drift trigger reached":"within drift tolerance")+" · no transactions sent."):"Your current allocation already matches this index.");setError("");
   }catch(cause){setError(cause.message);setSimulated(false);}
  };
- const buildCurrentWeights=()=>{const selectedAddresses=new Set(selected.map(item=>item.address.toLowerCase()));return [...selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??item.weight)})),...Object.entries(currentWeights).filter(([address,weight])=>!selectedAddresses.has(address.toLowerCase())&&Number(weight)>0).map(([address,weight])=>({address,weight:Number(weight)})),{address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)}];};
+ const buildCurrentWeights=()=>{const selectedAddresses=new Set(selected.map(item=>item.address.toLowerCase()));return [...selected.map(item=>({address:item.address,weight:Number(currentWeights[item.address]??item.weight)})),...Object.entries(currentWeights).filter(([address,weight])=>!selectedAddresses.has(address.toLowerCase())&&Number(weight)>0).map(([address,weight])=>{const asset=assets.find(item=>item.address.toLowerCase()===address.toLowerCase());return {address,symbol:asset?.symbol,name:asset?.name,weight:Number(weight)};}),{address:"cash-reserve",weight:Number(currentCashWeight??cashReserve)}];};
  const rebalance=useMemo(()=>{if(!simulated||!validation)return null;try{return calculateRebalance({totalValue:Number(totalValue),targetWeights:validation.constituents,currentWeights:buildCurrentWeights(),targetCashReserve:cashReserve,driftThreshold});}catch{return null;}},[simulated,validation,totalValue,currentWeights,selected,cashReserve,currentCashWeight,driftThreshold]);
  const addOtherCurrentHolding=()=>{if(!otherCurrentAddress)return;setCurrentWeights(values=>({...values,[otherCurrentAddress]:values[otherCurrentAddress]??0}));setOtherCurrentAddress("");setSimulated(false);};
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setSimulated(false);};
