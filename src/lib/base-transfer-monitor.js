@@ -78,8 +78,8 @@ export function decodeTransferLog(log, expected = {}) {
   const logIndex = String(log?.logIndex || "").toLowerCase();
   const address = String(log?.address || "").toLowerCase();
   if (!ADDRESS.test(address) || !/^0x[0-9a-f]{64}$/.test(txHash) || !HEX.test(logIndex) || logIndex.length > 18 || !/^0x[0-9a-f]{1,16}$/i.test(String(log?.blockNumber || "")) ||
-      topics.length < 3 || String(topics[0]).toLowerCase() !== ERC20_TRANSFER_TOPIC ||
-      !/^0x[0-9a-f]{64}$/i.test(String(topics[1])) || !/^0x[0-9a-f]{64}$/i.test(String(topics[2])) ||
+      topics.length !== 3 || String(topics[0]).toLowerCase() !== ERC20_TRANSFER_TOPIC ||
+      !/^0x0{24}[0-9a-f]{40}$/i.test(String(topics[1])) || !/^0x0{24}[0-9a-f]{40}$/i.test(String(topics[2])) ||
       !/^0x[0-9a-f]{64}$/i.test(String(log?.data || ""))) {
     throw new Error("Malformed ERC-20 Transfer log.");
   }
