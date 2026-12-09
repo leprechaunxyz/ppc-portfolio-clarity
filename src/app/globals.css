@@ -3454,3 +3454,12 @@ html[data-theme="dark"] .mobile-nav-card.active small{color:#c7dcff!important}
     align-items:center!important;
   }
 }
+
+/* Keep the mobile top bar limited to brand, wallet and Cloud Sync controls.
+   Demo/live switching remains available inside the mobile navigation panel. */
+@media(max-width:720px){
+  .topactions>.demo-mode-toggle{display:none!important}
+  .mobile-nav-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;margin-bottom:14px;border-bottom:1px solid var(--line)}
+  .mobile-nav-mode>span{font-size:12px;font-weight:700;color:var(--text)}
+  .mobile-nav-mode .demo-mode-toggle{background:var(--surface)!important;color:var(--brand)!important;border-color:var(--line2)!important}
+}
