@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import tradeQuoteHandler from "../api/trade-quote.js";
-import { getRwaCounterpartyScreeningStatus } from "../lib/rwa-counterparty-screening.js";
+import { getRwaCounterpartyScreeningStatus, evaluateRwaCounterpartyScreeningResult } from "../lib/rwa-counterparty-screening.js";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
@@ -81,4 +81,67 @@ test("firm quote requests stop before external provider or registry calls when s
       global.fetch=originalFetch;
     }
   });
+});
+
+
+test("screening contract accepts only fresh, approved, exact-subject results with all five checks clear", () => {
+  const now = Date.parse("2026-12-09T10:00:00.000Z");
+  const expectedSubject = {
+    personRef: "person-ref-1",
+    beneficialOwnerRef: "owner-ref-1",
+    sourceWallet: "0x2222222222222222222222222222222222222222",
+    destinationWallet: "0x3333333333333333333333333333333333333333",
+  };
+  const result = {
+    providerId: "approved-provider",
+    referenceId: "screening-123",
+    checkedAt: "2026-12-09T09:58:00.000Z",
+    subject: { ...expectedSubject },
+    checks: Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key => [key,{status:"clear"}])),
+  };
+  const accepted = evaluateRwaCounterpartyScreeningResult({result,expectedSubject,approvedProviderIds:["approved-provider"],now});
+  assert.equal(accepted.allowed,true);
+  assert.equal(accepted.code,"SCREENING_CLEAR");
+  assert.equal(accepted.completedChecks.length,5);
+  assert.equal(accepted.validUntil,"2026-12-09T10:03:00.000Z");
+});
+
+test("screening contract rejects unapproved provider, stale result and mismatched wallet", () => {
+  const now = Date.parse("2026-12-09T10:00:00.000Z");
+  const expectedSubject = {
+    personRef: "person-ref-1", beneficialOwnerRef: "owner-ref-1",
+    sourceWallet: "0x2222222222222222222222222222222222222222",
+    destinationWallet: "0x3333333333333333333333333333333333333333",
+  };
+  const base = {
+    providerId:"approved-provider",referenceId:"screening-123",checkedAt:"2026-12-09T09:58:00.000Z",
+    subject:{...expectedSubject},
+    checks:Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key=>[key,{status:"clear"}])),
+  };
+  const { evaluateRwaCounterpartyScreeningResult } = requireScreeningContract();
+  assert.equal(evaluateRwaCounterpartyScreeningResult({result:base,expectedSubject,approvedProviderIds:[],now}).code,"SCREENING_PROVIDER_NOT_APPROVED");
+  assert.equal(evaluateRwaCounterpartyScreeningResult({result:{...base,checkedAt:"2026-12-09T09:00:00.000Z"},expectedSubject,approvedProviderIds:["approved-provider"],now}).code,"SCREENING_RESULT_STALE");
+  assert.equal(evaluateRwaCounterpartyScreeningResult({result:{...base,subject:{...expectedSubject,destinationWallet:"0x4444444444444444444444444444444444444444"}},expectedSubject,approvedProviderIds:["approved-provider"],now}).code,"SCREENING_SUBJECT_MISMATCH");
+});
+
+test("screening contract rejects matches, reviews and unavailable checks instead of treating them as clear", () => {
+  const now = Date.parse("2026-12-09T10:00:00.000Z");
+  const expectedSubject = {
+    personRef:"person-ref-1",beneficialOwnerRef:"owner-ref-1",
+    sourceWallet:"0x2222222222222222222222222222222222222222",
+    destinationWallet:"0x3333333333333333333333333333333333333333",
+  };
+  const result = {
+    providerId:"approved-provider",referenceId:"screening-123",checkedAt:"2026-12-09T09:58:00.000Z",
+    subject:{...expectedSubject},
+    checks:Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key=>[key,{status:"clear"}])),
+  };
+  const { evaluateRwaCounterpartyScreeningResult } = requireScreeningContract();
+  for (const status of ["match","review","unavailable","unknown"]) {
+    const altered = {...result,checks:{...result.checks,sanctions:{status}}};
+    const outcome = evaluateRwaCounterpartyScreeningResult({result:altered,expectedSubject,approvedProviderIds:["approved-provider"],now});
+    assert.equal(outcome.allowed,false,status);
+    assert.equal(outcome.code,"SCREENING_CHECKS_NOT_CLEAR",status);
+    assert.deepEqual(outcome.failedChecks,["sanctions"]);
+  }
 });
