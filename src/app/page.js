@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import styles from "./landing.module.css";
@@ -20,6 +20,30 @@ const ranges = {
 
 export default function HomePage() {
  const [tab,setTab]=useState("overview"),[range,setRange]=useState("1D");
+ useEffect(() => {
+  if (typeof IntersectionObserver === "undefined") return;
+  const root = document.documentElement;
+  let observer;
+  try {
+   observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+     if (entry.isIntersecting) {
+      entry.target.classList.add("is-visible");
+      observer.unobserve(entry.target);
+     }
+    });
+   }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
+   document.querySelectorAll("[data-landing-reveal]").forEach((section) => observer.observe(section));
+   root.classList.add("landing-reveal-ready");
+  } catch {
+   observer?.disconnect();
+   root.classList.remove("landing-reveal-ready");
+  }
+  return () => {
+   observer?.disconnect();
+   root.classList.remove("landing-reveal-ready");
+  };
+ }, []);
  const router=useRouter();
  function returnToWorkspace(event){event.preventDefault();let target="/overview";try{target=sessionStorage.getItem("ppc:return-path")||target;}catch{}router.push(target);}
  const sample=tabs[tab],movement=ranges[range];
