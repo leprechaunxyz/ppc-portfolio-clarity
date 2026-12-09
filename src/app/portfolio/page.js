@@ -135,14 +135,14 @@ export default function PortfolioPage() {
     monitoringAttemptRef.current=fingerprint+"|"+monitoringRetry;
     let active=true;
     if(data.scanComplete!==true){
-      setMonitoringEnrollment({status:"blocked",message:"Monitoring was not auto-enabled because this portfolio scan is incomplete. Complete the scan before enrolling holdings."});
+      setMonitoringEnrollment({status:"blocked",message:"Automatic checks were not turned on because the wallet check is incomplete. Finish the scan first."});
       return ()=>{active=false;};
     }
     if(!holdings.length){
-      setMonitoringEnrollment({status:"empty",message:"No supported holdings were found to enroll in background monitoring."});
+      setMonitoringEnrollment({status:"empty",message:"No supported holdings were found to turn on automatic checks."});
       return ()=>{active=false;};
     }
-    setMonitoringEnrollment({status:"checking",message:"Checking the signed wallet connected to Cloud Sync before enrolling portfolio holdings…"});
+    setMonitoringEnrollment({status:"checking",message:"Checking that the wallet connected to Cloud Sync is the same one being scanned…"});
     (async()=>{
       try{
         const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
@@ -151,12 +151,12 @@ export default function PortfolioPage() {
         const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,registryComplete,scanComplete:data.scanComplete,demoMode:false});
         if(!plan.eligible){
           const messages={
-            "cloud-sync-not-authenticated":"Connect Cloud Sync with this wallet to enable automatic monitoring for its portfolio holdings.",
-            "wallet-session-mismatch":"The scanned portfolio address does not match the wallet signed into Cloud Sync. No monitoring subscriptions were created.",
-            "no-verified-registry-holdings":"No holding could be matched to one unique verified registry contract. No ticker-only monitoring subscription was created.",
-            "registry-incomplete":"The token registry could not be verified as complete. No holdings were enrolled in monitoring."
+            "cloud-sync-not-authenticated":"Connect this wallet to Cloud Sync to turn on automatic checks for its holdings.",
+            "wallet-session-mismatch":"The wallet address being checked does not match the wallet connected to Cloud Sync. No automatic checks were turned on.",
+            "no-verified-registry-holdings":"PPC could not match a holding to one exact verified token address. No automatic checks were turned on.",
+            "registry-incomplete":"PPC could not confirm the supported-token list is complete. No automatic checks were turned on."
           };
-          if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"Portfolio holdings are not eligible for automatic monitoring."});
+          if(active)setMonitoringEnrollment({status:"waiting",message:messages[plan.reason]||"These holdings cannot be added to automatic checks."});
           return;
         }
         const results=await Promise.allSettled(plan.assets.map(async asset=>{
@@ -173,10 +173,10 @@ export default function PortfolioPage() {
           total:plan.symbols.length,
           message:failed
             ? enrolled.length+" of "+plan.symbols.length+" portfolio assets enrolled. "+failed+" subscription(s) failed; retry after Cloud Sync is healthy."
-            : enrolled.length+" portfolio asset(s) are now enrolled in automatic checks linked to this wallet."
+            : enrolled.length+" portfolio holding(s) are now included in automatic checks for this wallet."
         });
       }catch(error){
-        if(active)setMonitoringEnrollment({status:"unavailable",message:error?.message||"Cloud Sync could not enroll these portfolio holdings."});
+        if(active)setMonitoringEnrollment({status:"unavailable",message:error?.message||"Cloud Sync could not turn on automatic checks for these holdings."});
       }
     })();
     return ()=>{active=false;};
@@ -205,7 +205,7 @@ export default function PortfolioPage() {
         const groups = await Promise.all(batches.map(async batch => {
           const response = await fetch("/api/market?addresses=" + encodeURIComponent(batch.join(",")), { cache: "no-store" });
           const payload = await response.json();
-          if (!response.ok) throw new Error(payload.error || "Live market quotes are unavailable.");
+          if (!response.ok) throw new Error(payload.error || "Recent prices are unavailable.");
           return Array.isArray(payload.pairs) ? payload.pairs : [];
         }));
         if (!active) return;
@@ -217,7 +217,7 @@ export default function PortfolioPage() {
         }
         setMarketQuotes(next);
       } catch (cause) {
-        if (active) setMarketError(cause.message || "Live market quotes could not be loaded.");
+        if (active) setMarketError(cause.message || "Recent prices could not be loaded.");
       } finally {
         if (active && firstLoad) setMarketLoading(false);
         firstLoad = false;
