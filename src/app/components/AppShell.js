@@ -41,11 +41,11 @@ function writeSidebarScroll(element) {
   } catch {}
 }
 const NAV = [
-  ["Overview","/overview","⌂","Portfolio at a glance and latest intelligence"],
+  ["Home","/overview","⌂","A quick look at your portfolio and company updates"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
-  ["Markets","/markets","↗","Aggregated market prices, liquidity and venue observations"],
-  ["Watchlist","/watchlist","＋","Find and track verified companies"],
-  ["Intelligence","/intelligence","⌕","Research, dossiers, connections, evidence and signals"],
+  ["Prices","/markets","↗","Recent prices and trading activity"],
+  ["Following","/watchlist","＋","Find and follow companies"],
+  ["Research","/intelligence","⌕","Company information, sources and updates"],
   ["Settings","/settings","⚙","Manage workspace and account preferences"]
 ];
 
@@ -216,7 +216,7 @@ export default function AppShell({ title, children }) {
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
       </div>
-      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE MAINNET · DEX AGGREGATION</div><div className="sidehint">Non-custodial trading. You review and authorize every transaction in your wallet.</div></div>
+      <div className="sidebarbottom"><div className="networktag"><BaseMark/> BASE NETWORK · TRADE OPTIONS</div><div className="sidehint">You stay in control. Your wallet asks before any trade is approved.</div></div>
     </aside>
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
