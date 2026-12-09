@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 test("Portfolio prepares buy and sell routes for verified holding contracts", () => {
   const portfolio = read("../app/portfolio/page.js");
   const trade = read("../app/trade/page.js");
-  assert.match(portfolio, /ADDRESS\.test\(tokenAddress\)/);
+  assert.match(portfolio, /ADDRESS\.test\(activeHoldingAddressValue\)/);
   assert.match(portfolio, /\/trade\?assetAddress=/);
   assert.match(portfolio, /&side=buy/);
   assert.match(portfolio, /&side=sell/);
@@ -33,7 +33,7 @@ test("Portfolio holdings open Research using company names in demo and stock cod
   const researchRoute = read("../app/intelligence/page.js");
   const workspace = read("../app/components/IntelligenceWorkspace.js");
   assert.match(portfolio, /\/intelligence\?tab=research&q=/);
-  assert.match(portfolio, /encodeURIComponent\(demoMode \? \(h\.name\|\|h\.symbol\|\|""\) : \(h\.symbol\|\|h\.name\|\|""\)\)/);
+  assert.match(portfolio, /encodeURIComponent\(demoMode\?\(activeHolding\.name\|\|activeHolding\.symbol\|\|""\):\(activeHolding\.symbol\|\|activeHolding\.name\|\|""\)\)/);
   assert.match(researchRoute, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery=\{active\.id === "research" \? initialSearchQuery : ""\}/);
 });
