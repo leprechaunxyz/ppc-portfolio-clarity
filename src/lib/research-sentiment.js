@@ -16,6 +16,9 @@ function dateOf(value) {
   const parsed = Date.parse(value || "");
   return Number.isFinite(parsed) ? parsed : null;
 }
+function publishedAtOf(item) {
+  return item?.publishedAt || item?.published_at || item?.pubDate || item?.published || item?.filedAt || item?.filed_at || item?.filingDate || item?.filing_date || item?.date || item?.createdAt || item?.created_at || null;
+}
 function normalizedText(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 }
@@ -51,7 +54,7 @@ function analyseWindow(records,start,end) {
   const seen=new Set(),used=[];
   for (const item of records) {
     if (!item || !item.title) continue;
-    const publishedAt=item.publishedAt||item.filedAt||item.filingDate||item.date;
+    const publishedAt=publishedAtOf(item);
     const timestamp=dateOf(publishedAt);
     if (timestamp===null || timestamp<start || timestamp>end) continue;
     const key=dedupeKey(item);
@@ -70,19 +73,20 @@ function analyseWindow(records,start,end) {
   const hasMaterialConflict=positive>0&&negative>0&&Math.min(positive,negative)/Math.max(positive,negative)>=0.3;
   return {score,label:score===null?"Insufficient evidence":labelFor(score),count:used.length,positive,negative,neutral,hasMaterialConflict,items:used.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)),primaryCount:used.filter(item=>item.weight>1).length,latestAt:used.length?used.reduce((latest,item)=>Math.max(latest,Date.parse(item.publishedAt)),0):null};
 }
-export function buildResearchSentiment({items=[],filings=[],windowDays=7,now=Date.now()}={}) {
+export function buildResearchSentiment({items=[],filings=[],evidence=[],windowDays=7,now=Date.now()}={}) {
   const days=[7,30].includes(Number(windowDays))?Number(windowDays):7;
   const current=Number.isFinite(Date.parse(now))?Date.parse(now):Number(now);
   const end=Number.isFinite(current)?current:Date.now();
   const records=[
     ...(Array.isArray(items)?items:[]),
-    ...(Array.isArray(filings)?filings.map(item=>({...item,kind:"filing",source:item.source||"SEC EDGAR"})):[])
+    ...(Array.isArray(filings)?filings.map(item=>({...item,kind:"filing",source:item.source||"SEC EDGAR"})):[]),
+    ...(Array.isArray(evidence)?evidence.map(item=>({...item,title:item?.title||item?.headline||item?.claim||item?.label,description:item?.description||item?.summary||item?.excerpt||item?.snippet,source:item?.source||item?.publisher||item?.provider||"Research evidence",url:item?.url||item?.sourceUrl||item?.source_url,kind:item?.kind||item?.type||"research-evidence"})):[])
   ];
   const currentWindow=analyseWindow(records,end-days*DAY,end);
   const previousWindow=analyseWindow(records,end-2*days*DAY,end-days*DAY-1);
   const signalCount=currentWindow.positive+currentWindow.negative;
   const enough=currentWindow.count>=3&&signalCount>=2;
-  const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>Math.min(days,7)*DAY;
+  const stale=currentWindow.latestAt===null || end-currentWindow.latestAt>days*DAY;
   let trend="Not enough history";
   if (currentWindow.score!==null&&previousWindow.score!==null&&previousWindow.count>=3
     && previousWindow.positive+previousWindow.negative>=2) {
