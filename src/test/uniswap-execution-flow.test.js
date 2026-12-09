@@ -6,9 +6,9 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("Uniswap Classic API execution modes remain compliance-gated and server-keyed", () => {
   const api = read("../api/trade-quote.js");
-  assert.match(api, /"uniswap-approval", "uniswap-firm", "uniswap-swap"/);
+  assert.match(api, /"uniswap-approval", "uniswap-quote", "uniswap-swap"/);
   assert.match(api, /mode\.startsWith\("uniswap-"\).*UNISWAP_API_KEY/);
-  assert.match(api, /\["firm", "uniswap-approval", "uniswap-firm", "uniswap-swap"\].includes\(mode\)/);
+  assert.match(api, /\["firm", "uniswap-approval", "uniswap-quote", "uniswap-swap"\].includes\(mode\)/);
   assert.match(api, /fetchUniswapApproval/);
   assert.match(api, /fetchUniswapClassicQuote/);
   assert.match(api, /fetchUniswapClassicSwap/);
@@ -18,7 +18,7 @@ test("Uniswap Classic API execution modes remain compliance-gated and server-key
 test("Trade UI requires a fresh Permit2 approval check and exact quote before Uniswap signing", () => {
   const trade = read("../app/trade/page.js");
   assert.match(trade, /mode:"uniswap-approval"/);
-  assert.match(trade, /mode:"uniswap-firm"/);
+  assert.match(trade, /mode:"uniswap-quote"/);
   assert.match(trade, /mode:"uniswap-swap"/);
   assert.match(trade, /signer\.signTypedData\(uniswapQuote\.permitData\.domain, uniswapQuote\.permitData\.types, uniswapQuote\.permitData\.values\)/);
   assert.match(trade, /config\?\.uniswapExecutionAvailable/);
