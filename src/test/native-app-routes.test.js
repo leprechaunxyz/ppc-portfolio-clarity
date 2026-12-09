@@ -57,16 +57,16 @@ test("Watchlist is independent from Intelligence and the local investigation not
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
   assert.ok(shell.includes('["Research","/intelligence"'));
   assert.ok(shell.includes('["Basket Builder","/indexes"'));
-  assert.doesNotMatch(shell, /\["Trade","\/trade"/);
+  assert.ok(shell.includes('["Trade","/trade"'));
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
   assert.doesNotMatch(shell, /writePageScroll|readPageScroll|ppc:page-scroll:/);
 
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
   assert.match(shell, /window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /title:"Home",\s*items:NAV\.slice\(0,1\)/);
-  assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,5\)/);
-  assert.match(shell, /title:"Research",\s*items:NAV\.slice\(5,6\)/);
-  assert.match(shell, /title:"Workspace",\s*items:NAV\.slice\(6,7\)/);
+  assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,6\)/);
+  assert.match(shell, /title:"Research",\s*items:NAV\.slice\(6,7\)/);
+  assert.match(shell, /title:"Workspace",\s*items:NAV\.slice\(7,8\)/);
 });
 
 
