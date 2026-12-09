@@ -346,7 +346,7 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
 });
 
 
-test("requires a separate explicit spend-approval gate even when the AI feature flag is enabled",async()=>{
+test("never enables a paid-spend path even if a spend flag is present",async()=>{
   let called=false;
   const originalFetch=global.fetch;
   global.fetch=async url=>{
@@ -362,7 +362,7 @@ test("requires a separate explicit spend-approval gate even when the AI feature 
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:true,freeTierConfirmed:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,200);
     const body=await response.json();
     assert.equal(body.status,"complete");
