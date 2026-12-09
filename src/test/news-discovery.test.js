@@ -26,8 +26,8 @@ test("Research news discovery uses one combined GDELT query for a bounded 30-day
  assert.equal(requested.searchParams.get("mode"),"ArtList");
  assert.equal(requested.searchParams.get("format"),"rss");
  assert.equal(requested.searchParams.get("timespan"),"30d");
- assert.equal(requested.searchParams.get("maxrecords"),"75");
- assert.ok(requested.searchParams.get("query").includes('"Example Corp" OR EXM'));
+ assert.equal(requested.searchParams.get("maxrecords"),"40");
+ assert.equal(requested.searchParams.get("query"), '(Example OR EXM) sourcelang:english');
  assert.ok(requested.searchParams.get("query").includes("sourcelang:english"));
 });
 
@@ -71,4 +71,35 @@ test("Research source metadata names the actual news provider", () => {
   assert.equal(buildResearchSourceLabel("GDELT DOC 2.0"), "SEC EDGAR + GDELT DOC 2.0");
   assert.equal(buildResearchSourceLabel(""), "SEC EDGAR");
   assert.equal(buildResearchSourceLabel(null), "SEC EDGAR");
+});
+
+test("GDELT company terms strip legal suffixes without losing multi-word names", async () => {
+  for (const [title, ticker, expected] of [
+    ["Apple Inc.", "AAPL", '(Apple OR AAPL) sourcelang:english'],
+    ["Berkshire Hathaway Inc.", "BRK.B", '("Berkshire Hathaway" OR BRK.B) sourcelang:english'],
+    ["The Coca-Cola Company", "KO", '(Coca-Cola OR KO) sourcelang:english'],
+  ]) {
+    let requested;
+    await loadNewsDiscovery([{ ticker, title }], [], "", {
+      clock: () => 1000, state: freshState(), sleep: async () => {},
+      fetchImpl: async url => { requested = new URL(url); return new Response(rss, { status: 200 }); },
+    });
+    assert.equal(requested.searchParams.get("query"), expected);
+  }
+});
+
+test("GDELT plain-text rate limits are surfaced as rate_limited rather than generic network errors", async () => {
+  const result = await loadNewsDiscovery([{ ticker: "AAPL", title: "Apple Inc." }], [], "", {
+    clock: () => 1000, state: freshState(), sleep: async () => {},
+    fetchImpl: async () => new Response("Please limit requests to one every 5 seconds", { status: 200 }),
+  });
+  assert.deepEqual(result.failureCodes, ["rate_limited"]);
+});
+
+test("GDELT invalid keyword responses are surfaced as invalid_query", async () => {
+  const result = await loadNewsDiscovery([{ ticker: "AAPL", title: "Apple Inc." }], [], "", {
+    clock: () => 1000, state: freshState(), sleep: async () => {},
+    fetchImpl: async () => new Response("One or more of your keywords were too short, too long or too common: (Inc.)", { status: 200 }),
+  });
+  assert.deepEqual(result.failureCodes, ["invalid_query"]);
 });

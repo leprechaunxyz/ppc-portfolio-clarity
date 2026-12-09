@@ -17,6 +17,8 @@ export function hasNewsDiscoveryCoverage(result) {
 }
 function normalizeNewsFailure(result) {
   const message = String(result?.reason?.message || "");
+  if (result?.reason?.code === "rate_limited") return "rate_limited";
+  if (result?.reason?.code === "invalid_query") return "invalid_query";
   const status = message.match(/\bHTTP\s+(\d{3})\b/i);
   if (status) return "http_" + status[1];
   if (/timeout|timed out|abort/i.test(message)) return "timeout";
@@ -26,6 +28,19 @@ const DEFAULT_NEWS_STATE = { lastRequestAt: 0, queue: Promise.resolve(), cache: 
 export function buildResearchSourceLabel(provider) {
   const normalized = String(provider || "").trim();
   return normalized ? "SEC EDGAR + " + normalized : "SEC EDGAR";
+}
+function normalizeGdeltCompanyTerm(value) {
+  const original = String(value || "").replace(/["“”]/g, "").replace(/\s+/g, " ").trim();
+  const withoutLegalSuffix = original
+    .replace(/\s+(?:incorporated|inc|corporation|corp|company|co|limited|ltd|plc|llc|lp)\.?$/i, "")
+    .replace(/^the\s+/i, "")
+    .trim();
+  return withoutLegalSuffix || original;
+}
+function toGdeltSearchTerm(value) {
+  const normalized = normalizeGdeltCompanyTerm(value);
+  if (!normalized) return "";
+  return /\s/.test(normalized) ? '"' + normalized + '"' : normalized;
 }
 export async function loadNewsDiscovery(companies, symbols, query, {
   fetchImpl = (...args) => fetch(...args),
@@ -41,7 +56,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
   const afterDate = new Date(nowMs - safeLookbackDays * 86400000).toISOString().slice(0, 10);
   const terms = companies.length
     ? companies.flatMap((company) => [
-        '"' + String(company.title || "").replace(/"/g, "").trim() + '"',
+        toGdeltSearchTerm(company.title),
         String(company.ticker || "").trim(),
       ])
     : (symbols.length ? symbols : [query]).map((value) => String(value || "").trim());
@@ -68,7 +83,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       mode: "ArtList",
       format: "rss",
       timespan: safeLookbackDays + "d",
-      maxrecords: "75",
+      maxrecords: "40",
       sort: "DateDesc",
     });
     const url = "https://api.gdeltproject.org/api/v2/doc/doc?" + params.toString();
@@ -78,7 +93,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
         "user-agent": "PPC Portfolio Clarity/1.0 (research discovery; https://www.gdeltproject.org/)",
         accept: "application/rss+xml, application/xml, text/xml",
       },
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(15000),
       cache: "no-store",
     });
     if (!response.ok) {
@@ -87,7 +102,19 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       throw error;
     }
     const xml = await response.text();
-    if (!/<rss(?:\s|>)/i.test(xml)) throw new Error("GDELT DOC API returned a non-RSS response");
+    if (!/<rss(?:\s|>)/i.test(xml)) {
+      if (/please limit requests to one every 5 seconds|rate limit exceeded|too many requests/i.test(xml)) {
+        const error = new Error("GDELT DOC API rate limited the request");
+        error.code = "rate_limited";
+        throw error;
+      }
+      if (/keywords were too short|too common|too long/i.test(xml)) {
+        const error = new Error("GDELT DOC API rejected the query terms");
+        error.code = "invalid_query";
+        throw error;
+      }
+      throw new Error("GDELT DOC API returned a non-RSS response");
+    }
     const fallbackSymbol = companies.length === 1 ? companies[0].ticker : symbols.length === 1 ? symbols[0] : "";
     const parsed = parseNewsRss(xml, fallbackSymbol, 60, "GDELT DOC 2.0");
     const items = parsed.map((item) => {
