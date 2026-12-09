@@ -61,3 +61,8 @@ test("Uniswap approval and Permit2 signing steps are bound to the current exact 
   assert.match(permitFlow, /uniswapQuote\.routing !== "CLASSIC"/);
   assert.match(permitFlow, /uniswapQuote\.sellAmount/);
 });
+
+test("Uniswap execution quote discloses the fixed one-percent slippage tolerance", () => {
+  const trade = read("../app/trade/page.js");
+  assert.match(trade, /Maximum slippage: 1%/);
+});
