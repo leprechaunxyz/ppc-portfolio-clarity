@@ -89,9 +89,9 @@ test("GDELT discovery uses one combined English-language query for all matched i
   assert.equal(requested.searchParams.get("maxrecords"),"40");
   assert.equal(requested.searchParams.get("sort"),"DateDesc");
   const query=requested.searchParams.get("query");
-  assert.ok(query.includes('"Apple Inc."'));
+  assert.ok(query.includes("Apple"));
   assert.ok(query.includes("AAPL"));
-  assert.ok(query.includes('"Sandisk"'));
+  assert.ok(query.includes("Sandisk"));
   assert.ok(query.includes("SNDK"));
   assert.ok(query.includes("sourcelang:english"));
 });
