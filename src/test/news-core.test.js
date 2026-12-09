@@ -58,7 +58,7 @@ import { hasNewsDiscoveryCoverage, loadNewsDiscovery } from "../api/news.js";
 
 const rss = '<rss><channel><item><title>Issuer update</title><link>https://publisher.example/update</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
 
-test("publisher discovery limits concurrent RSS requests to two by default", async () => {
+test("publisher discovery serializes RSS requests by default to reduce upstream throttling", async () => {
   let active = 0, maximum = 0;
   const result = await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."},{ticker:"SNDK",title:"Sandisk"}], [], "", {
     fetchImpl: async () => {
@@ -69,8 +69,8 @@ test("publisher discovery limits concurrent RSS requests to two by default", asy
     },
     sleep: async () => {},
   });
-  assert.equal(result.concurrency, 2);
-  assert.ok(maximum <= 2);
+  assert.equal(result.concurrency, 1);
+  assert.equal(maximum, 1);
   assert.equal(result.failures, 0);
   assert.ok(result.searchDiagnostics.every(item => item.status === "success" && item.attempts === 1));
 });
@@ -84,7 +84,7 @@ test("publisher discovery retries one transient 503 and retains successful resul
     },
     sleep: async milliseconds => { waits += milliseconds; },
   });
-  assert.equal(calls, 3);
+  assert.equal(calls, 2);
   assert.equal(waits, 750);
   assert.equal(result.failures, 0);
   assert.equal(result.items.length, 1);
@@ -97,15 +97,18 @@ test("publisher discovery does not retry HTTP 429 and exposes provider status", 
     fetchImpl: async () => { calls++; return new Response("rate limited", {status:429}); },
     sleep: async () => {},
   });
-  assert.equal(calls, 2);
-  assert.equal(result.failures, 2);
-  assert.deepEqual(result.failureCodes, ["http_429", "http_429"]);
+  assert.equal(calls, 1);
+  assert.equal(result.failures, 1);
+  assert.deepEqual(result.failureCodes, ["http_429"]);
   assert.ok(result.searchDiagnostics.every(item => item.httpStatus === 429 && item.attempts === 1));
 });
 
-test("publisher discovery reports timeout/network failures without discarding independent successes", async () => {
+test("publisher discovery reports timeout/network failures without discarding independent issuer successes", async () => {
   let calls = 0;
-  const result = await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}], [], "", {
+  const result = await loadNewsDiscovery([
+    {ticker:"AAPL",title:"Apple Inc."},
+    {ticker:"SNDK",title:"Sandisk"},
+  ], [], "", {
     fetchImpl: async () => {
       calls++;
       if (calls === 1) throw new Error("The operation was aborted due to timeout");
@@ -113,9 +116,11 @@ test("publisher discovery reports timeout/network failures without discarding in
     },
     sleep: async () => {},
   });
+  assert.equal(calls, 2);
   assert.equal(result.failures, 1);
   assert.deepEqual(result.failureCodes, ["timeout"]);
   assert.equal(result.items.length, 1);
+  assert.deepEqual(result.searchDiagnostics.map(item => item.status), ["failed", "success"]);
 });
 
 
