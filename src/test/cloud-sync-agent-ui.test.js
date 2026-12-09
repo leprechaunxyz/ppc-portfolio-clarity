@@ -114,3 +114,16 @@ test("Research snapshots can be saved from read-only tool evidence without SEC o
   assert.ok(source.includes("disabled={!canSaveResearchSnapshot}"));
   assert.ok(source.includes("createResearchSnapshot({"));
 });
+
+
+test("Research renders evidence coverage and evidence-linked conditional scenario watchpoints", () => {
+  const research = read("../app/components/NativePage.js");
+  assert.match(research, /Evidence coverage/);
+  assert.match(research, /primarySourceCount/);
+  assert.match(research, /discoveryLeadCount/);
+  assert.match(research, /Conditional scenario watchpoints/);
+  assert.match(research, /scenarioConditions\.scenarios/);
+  assert.match(research, /scenario\.evidenceIds\.map/);
+  assert.match(research, /href=\{source\.url\}/);
+  assert.match(research, /coverageNote/);
+});

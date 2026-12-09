@@ -68,6 +68,51 @@ function stringList(value, limit = 5) {
   return (Array.isArray(value) ? value : []).map(item => cleanText(item, 320)).filter(Boolean).slice(0, limit);
 }
 
+function buildEvidenceAssessment(evidence = []) {
+  const count = (...values) => evidence.filter(item => values.includes(item.kind)).length;
+  const primarySourceCount = count("filing", "sec_filing", "issuer_registry", "token_contract_state", "token_contract_policy_state");
+  const discoveryLeadCount = count("news", "publisher_news");
+  const marketObservationCount = count("market_observation", "market_monitor_snapshot");
+  const operationalSnapshotCount = count("issuer_monitor_snapshot", "transfer_monitor_status");
+  const limitations = [];
+  if (!primarySourceCount) limitations.push("No primary filing, exact-contract registry, or direct contract-state evidence is present.");
+  if (discoveryLeadCount) limitations.push("Publisher items are discovery leads and are not independently verified by their presence here.");
+  if (marketObservationCount) limitations.push("Market observations are time-bound and are not executable quotes or issuer NAV.");
+  if (operationalSnapshotCount) limitations.push("Scheduled monitor snapshots describe system or token state at retrieval time; they do not establish a holder-specific event.");
+  return { primarySourceCount, discoveryLeadCount, marketObservationCount, operationalSnapshotCount, evidenceCount:evidence.length, coverage:primarySourceCount>0?"primary_source_present":"primary_source_missing", limitations };
+}
+
+function buildScenarioConditions(evidence = []) {
+  const idsFor = predicate => evidence.filter(predicate).map(item => item.id).slice(0, 8);
+  const scenarios = [];
+  const baselineIds = idsFor(item => ["issuer_registry","issuer_monitor_snapshot","token_contract_state","token_contract_policy_state","market_monitor_snapshot"].includes(item.kind));
+  if (baselineIds.length) scenarios.push({
+    type:"baseline", title:"Observed baseline",
+    condition:"If the latest verified registry and contract/monitor observations persist, use them as the current reference state. A single snapshot does not establish a trend or stable outlook.",
+    evidenceIds:baselineIds,
+  });
+  const pausedIds = idsFor(item => item.kind==="token_contract_policy_state" && /Transfer pause feature:\s*PAUSED/i.test(item.excerpt||""));
+  if (pausedIds.length) scenarios.push({
+    type:"downside_watch", title:"Transfer-restriction watch",
+    condition:"If the observed token-level transfer pause remains active, transferability may be constrained. This is an operational restriction, not a prediction of price impact or a determination of a particular wallet's permissions.",
+    evidenceIds:pausedIds,
+  });
+  const positiveIds = idsFor(item => ["filing","sec_filing","issuer_registry","token_contract_policy_state"].includes(item.kind) && item.scenarioSignal==="upside_condition");
+  if (positiveIds.length) scenarios.push({
+    type:"upside_watch", title:"Source-identified upside condition",
+    condition:"A primary source has been explicitly classified as containing a positive catalyst; verify the original disclosure and its financial relevance before drawing conclusions.",
+    evidenceIds:positiveIds,
+  });
+  return {
+    scenarios,
+    upsideConditionAvailable:positiveIds.length>0,
+    coverageNote:positiveIds.length
+      ?"Only source-identified conditions are shown; these are conditional watchpoints, not forecasts."
+      :"No primary source in this evidence set has been explicitly classified as an upside catalyst, so no upside scenario is inferred.",
+    caveat:"Scenarios are evidence-linked conditional watchpoints, not probabilities, price targets, investment recommendations, or predictions.",
+  };
+}
+
 function normalizeAnalysis(value, evidence, portfolio) {
   const allowedIds = new Set(evidence.map(item => item.id));
   const allowedPositions = new Map(compactPortfolio(portfolio).positions.map(item => [item.contractAddress, item]));
@@ -92,6 +137,8 @@ function normalizeAnalysis(value, evidence, portfolio) {
     uncertainties: stringList(value?.uncertainties, 6),
     invalidationConditions: stringList(value?.invalidationConditions, 6),
     nextStep,
+    evidenceAssessment: buildEvidenceAssessment(evidence),
+    scenarioConditions: buildScenarioConditions(evidence),
     caveat: "AI-generated interpretation of the supplied evidence, not a verified fact, price prediction or trade instruction. Open the cited sources before acting.",
   };
 }

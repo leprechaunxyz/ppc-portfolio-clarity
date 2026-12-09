@@ -438,6 +438,21 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
           <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"DETERMINISTIC EVIDENCE SYNTHESIS":"AI-GENERATED INTERPRETATION"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
           {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Read-only research tools · issuer registry: {agentAnalysis.readOnlyTools.registry||"not run"} · Base DEX observations: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
+          {agentAnalysis.analysis.evidenceAssessment&&<section aria-label="Evidence coverage" style={{borderTop:"1px solid var(--line)",paddingTop:9,marginTop:8}}>
+            <b style={{fontSize:10}}>Evidence coverage</b>
+            <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.55,margin:"5px 0"}}>{agentAnalysis.analysis.evidenceAssessment.primarySourceCount} primary source(s) · {agentAnalysis.analysis.evidenceAssessment.discoveryLeadCount} publisher lead(s) · {agentAnalysis.analysis.evidenceAssessment.marketObservationCount} market observation(s) · {agentAnalysis.analysis.evidenceAssessment.operationalSnapshotCount} monitor record(s).</p>
+            {agentAnalysis.analysis.evidenceAssessment.limitations?.map((item,index)=><p key={"coverage"+index} style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"3px 0"}}>{item}</p>)}
+          </section>}
+          {agentAnalysis.analysis.scenarioConditions&&<section aria-label="Conditional scenario watchpoints" style={{borderTop:"1px solid var(--line)",paddingTop:9,marginTop:9}}>
+            <b style={{fontSize:10}}>Conditional scenario watchpoints</b>
+            <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"4px 0"}}>{agentAnalysis.analysis.scenarioConditions.coverageNote}</p>
+            {agentAnalysis.analysis.scenarioConditions.scenarios?.map((scenario,index)=><div key={scenario.type+index} style={{margin:"7px 0"}}>
+              <b style={{fontSize:10}}>{scenario.title}</b>
+              <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.55,margin:"3px 0"}}>{scenario.condition}</p>
+              <p style={{fontSize:9,color:"var(--dim)",margin:"2px 0"}}>Evidence: {scenario.evidenceIds.map((id,sourceIndex)=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?.startsWith("https://")?<a key={id+sourceIndex} href={source.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",marginRight:7}}>{id} ↗</a>:<span key={id+sourceIndex} style={{marginRight:7}}>{id}</span>;})}</p>
+            </div>)}
+            <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"5px 0"}}>{agentAnalysis.analysis.scenarioConditions.caveat}</p>
+          </section>}
           <p style={{fontSize:12,lineHeight:1.65,margin:"9px 0"}}>{agentAnalysis.analysis.summary}</p>
           <b style={{fontSize:10}}>What changed</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whatChanged}</p>
           <b style={{fontSize:10}}>Why it may matter</b><p style={{fontSize:11,color:"var(--muted)",lineHeight:1.6,margin:"4px 0 10px"}}>{agentAnalysis.analysis.whyItMatters}</p>
