@@ -3440,3 +3440,17 @@ html[data-theme="dark"] .mobile-nav-fade{
 
 html[data-theme="dark"] .mobile-nav-card small{color:var(--muted)!important}
 html[data-theme="dark"] .mobile-nav-card.active small{color:#c7dcff!important}
+
+
+/* Narrow-phone header alignment: keep the brand left and the action cluster right. */
+@media(max-width:420px){
+  .main>.topbar>.topactions{
+    display:flex!important;
+    flex:0 1 auto!important;
+    width:auto!important;
+    min-width:0!important;
+    margin-left:auto!important;
+    justify-content:flex-end!important;
+    align-items:center!important;
+  }
+}
