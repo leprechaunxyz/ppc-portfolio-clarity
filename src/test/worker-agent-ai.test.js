@@ -6,7 +6,7 @@ import worker from "../workers/ppc-clarity-data.js";
 function envFor({enabled=true,approved=true,freeTierConfirmed=false,aiRun,monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl,writeQueries=[]}={}){
   const db={
     prepare(sql){
-      if(/^(CREATE|INSERT|UPDATE|DELETE|ALTER|DROP)\\b/i.test(sql.trim()))writeQueries.push(sql);
+      if(["CREATE","INSERT","UPDATE","DELETE","ALTER","DROP"].some(prefix=>sql.trim().toUpperCase().startsWith(prefix)))writeQueries.push(sql);
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
@@ -408,7 +408,7 @@ test("reports a missing Workers AI binding without attempting inference",async()
   }
 });
 
-test("allows the separately confirmed Workers Free path without paid-spend approval and caps it at one request per UTC day",async()=>{
+test("allows the confirmed Workers Free path without paid-spend approval",async()=>{
   let called=false,fetchCalls=0;
   const originalFetch=global.fetch;
   global.fetch=async url=>{
@@ -426,12 +426,7 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
   };
   try{
     let turn=0;
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
-      assert.equal(reservation.args[4],1);
-      assert.equal(reservation.args[3],30);
-      assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
-      assert.match(reservation.sql,/SUM\(request_count\)/);
-    },aiRun:async()=>{called=true;turn++;return {response:JSON.stringify(turn===1
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,aiRun:async()=>{called=true;turn++;return {response:JSON.stringify(turn===1
       ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify contract."}
       :{action:"final",summary:"The filing is source grounded.",findings:[{claim:"The supplied filing describes a contract update.",evidenceIds:["F1"]}],uncertainties:["Financial impact is not quantified."],nextStep:"Monitor."})};}}));
     assert.equal(response.status,200);
