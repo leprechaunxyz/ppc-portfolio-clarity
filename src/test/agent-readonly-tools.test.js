@@ -449,3 +449,35 @@ test("preserves standard ERC-20 supply evidence when the optional B20 policy int
   assert.match(result.evidence[0].excerpt, /98765432101234\.56789 tokens/);
   assert.match(result.evidence[0].excerpt, /not issuer NAV, circulating supply, holder concentration/);
 });
+
+
+test("does not treat missing or malformed scheduled pause metadata as an unpaused token", async () => {
+  for (const pausedFeatures of [null, undefined, "", "null", "not-json", '{"transfers":false}', '[null]']) {
+    const row = {
+      address: ADDRESS,
+      symbol: "EXMC",
+      total_supply: "1250000",
+      paused_features: pausedFeatures,
+      last_checked_at: new Date(NOW - 5 * 60 * 1000).toISOString(),
+      status: "success",
+    };
+    const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) };
+    const result = await collectAgentMonitoringEvidence({ db, asset: ASSET, now: NOW });
+    assert.equal(result.status, "fresh");
+    assert.match(result.evidence[0].excerpt, /Paused features: unknown/);
+    assert.doesNotMatch(result.evidence[0].excerpt, /Paused features: none reported/);
+  }
+});
+
+test("reports no paused features only when the source explicitly supplies an empty list", async () => {
+  const row = {
+    address: ADDRESS,
+    symbol: "EXMC",
+    paused_features: "[]",
+    last_checked_at: new Date(NOW - 5 * 60 * 1000).toISOString(),
+    status: "success",
+  };
+  const db = { prepare: () => ({ bind: () => ({ first: async () => row }) }) };
+  const result = await collectAgentMonitoringEvidence({ db, asset: ASSET, now: NOW });
+  assert.match(result.evidence[0].excerpt, /Paused features: none reported/);
+});
