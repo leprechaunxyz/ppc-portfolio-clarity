@@ -49,8 +49,8 @@ test("mobile launcher is a round fixed bottom-center button outside the top bar"
   assert.doesNotMatch(topbar, /mobile-nav-fab/, "the top bar must not contain the hamburger");
   assert.ok(launcher > mainClose && launcher < backdrop, "the launcher is a sibling below the main workspace");
   assert.match(styles, /\.mobile-nav-fab\{[\s\S]*?position:fixed!important;left:50%!important;right:auto!important;top:auto!important/);
-  assert.match(styles, /bottom:calc\(18px \+ env\(safe-area-inset-bottom, 0px\)\)!important/);
-  assert.match(styles, /width:64px!important;height:64px!important;flex:0 0 64px!important/);
+  assert.match(styles, /bottom:calc\(8px \+ env\(safe-area-inset-bottom, 0px\)\)!important/);
+  assert.match(styles, /width:48px!important;height:48px!important;flex:0 0 48px!important/);
 });
 
 test("mobile top bar contains the logo on the left and account/connect controls on the right", () => {
