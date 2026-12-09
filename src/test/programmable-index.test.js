@@ -29,7 +29,6 @@ test("calculates buy and sell deltas against current portfolio weights",()=>{
 test("rejects current allocations that do not total 100%",()=>{
  assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:80}]}),/total 100/);
 });
-
 test("tracks cash-reserve target changes and drift thresholds",()=>{
  const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:90}],currentWeights:[{address:a,weight:95},{address:b,weight:0},{address:"cash-reserve",weight:5}],targetCashReserve:10,driftThreshold:6});
  assert.equal(result.cashAdjustmentUsd,500);
@@ -39,7 +38,6 @@ test("tracks cash-reserve target changes and drift thresholds",()=>{
 test("rejects an invalid rebalance drift threshold",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Bad threshold",driftThreshold:0,constituents:[{address:a,weight:100}]}),/drift threshold/);
 });
-
 test("includes positions omitted from the target basket as proposed sells",()=>{
  const result=calculateRebalance({totalValue:10000,targetWeights:[{address:a,symbol:"AAA",weight:70}],currentWeights:[{address:a,weight:70},{address:b,symbol:"BBB",name:"Legacy holding",weight:20},{address:"cash-reserve",weight:10}],targetCashReserve:10,driftThreshold:5});
  assert.equal(result.outOfScope.length,1);
@@ -52,4 +50,19 @@ test("includes positions omitted from the target basket as proposed sells",()=>{
  assert.equal(result.grossTurnoverUsd,2000);
  assert.equal(result.maxDrift,20);
  assert.equal(result.rebalanceRequired,true);
+});
+test("rejects duplicate, malformed or out-of-range current holdings even when their sum appears valid",()=>{
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:50},{address:a,weight:50}]}),/only appear once/);
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:-10},{address:b,weight:110}]}),/between 0 and 100/);
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:"not-an-address",weight:100}]}),/verified Base contract address/);
+});
+test("rejects malformed or duplicate target allocations and incomplete target totals",()=>{
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:50},{address:a,weight:50}],currentWeights:[{address:a,weight:100}]}),/only appear once/);
+ assert.throws(()=>calculateRebalance({totalValue:1000,targetWeights:[{address:a,weight:90}],currentWeights:[{address:a,weight:100}]}),/total 100/);
+});
+test("requires valid current and target reserve and a bounded drift threshold",()=>{
+ const base={totalValue:1000,targetWeights:[{address:a,weight:100}],currentWeights:[{address:a,weight:100}]};
+ assert.throws(()=>calculateRebalance({...base,targetCashReserve:-1}),/Target cash reserve/);
+ assert.throws(()=>calculateRebalance({...base,driftThreshold:0}),/drift threshold/);
+ assert.throws(()=>calculateRebalance({...base,currentWeights:null}),/unavailable/);
 });
