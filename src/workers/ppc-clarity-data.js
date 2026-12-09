@@ -516,21 +516,38 @@ export default {
     }
     readOnlyTools={registry:"not_requested",market:"not_requested",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"};
     for(const step of investigation.steps){if(step.tool==="inspect_registry")readOnlyTools.registry=step.status;if(step.tool==="inspect_market")readOnlyTools.market=step.status;if(step.tool==="inspect_issuer_monitor")readOnlyTools.monitoring=step.status;if(step.tool==="inspect_transfer_monitor")readOnlyTools.transferMonitoring=step.status;if(step.tool==="inspect_token_policy")readOnlyTools.b20Policy=step.status;}
+    const structuredBase=buildDeterministicAgentAnalysis({asset,evidence:investigation.evidence,portfolio:verifiedPortfolio});
+    const recommendationLabels={monitor:"Keep monitoring for a material change",investigate:"Investigate the original sources further",human_review:"Request a human review before acting"};
+    const nextStep=investigation.analysis.nextStep;
+    const uncertainties=investigation.analysis.uncertainties;
+    const supportingEvidenceIds=[...new Set(investigation.analysis.findings.flatMap(item=>item.evidenceIds))];
+    const analysis={
+     ...(structuredBase||{}),
+     summary:investigation.analysis.summary,
+     whatChanged:investigation.analysis.findings.map(item=>item.claim).join(" "),
+     whyItMatters:investigation.analysis.whyItMatters||investigation.analysis.recommendationRationale||"Review the cited evidence and uncertainty before deciding what to do.",
+     affectedPositions:investigation.analysis.affectedPositions,
+     supportingEvidenceIds,
+     contraryEvidenceIds:investigation.analysis.contraryEvidenceIds,
+     uncertainties,
+     invalidationConditions:investigation.analysis.invalidationConditions,
+     nextStep,
+     recommendation:{
+      ...(structuredBase?.recommendation||{}),
+      action:nextStep,
+      label:recommendationLabels[nextStep],
+      rationale:investigation.analysis.recommendationRationale||investigation.analysis.whyItMatters||"Review the cited evidence before deciding.",
+      risks:uncertainties,
+      requiresUserReview:true,
+      executionAllowed:false
+     },
+     caveat:"AI-generated summary of the supplied sources. It may be wrong; open the original documents to check it. This is not a price prediction or a buy/sell instruction. No trade is authorized or executed."
+    };
     return json({
      status:"complete",
      mode:"workers_ai_agent",
      model:"@cf/zai-org/glm-4.7-flash",
-     analysis:{
-      summary:investigation.analysis.summary,
-      whatChanged:investigation.analysis.findings.map(item=>item.claim).join(" "),
-      whyItMatters:"PPC's agent selected and ran bounded read-only investigations. Findings below are grounded in the returned evidence IDs; review the original sources and uncertainty before acting.",
-      supportingEvidenceIds:[...new Set(investigation.analysis.findings.flatMap(item=>item.evidenceIds))],
-      contraryEvidenceIds:[],
-      uncertainties:investigation.analysis.uncertainties,
-      invalidationConditions:["A newer issuer filing, policy read or market observation may supersede this investigation."],
-      nextStep:investigation.analysis.nextStep,
-      recommendation:{label:"Review the evidence before deciding",rationale:"No transaction or wallet action was performed.",evidenceCoverage:"agent-investigated"}
-     },
+     analysis,
      evidence:investigation.evidence,
      evidenceCount:investigation.evidence.length,
      investigation:{status:"complete",mode:investigation.mode,steps:investigation.steps,executionAllowed:false},
