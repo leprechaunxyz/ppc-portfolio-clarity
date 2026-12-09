@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-const { buildHolding, partitionRegistryTokens } = require("../lib/portfolio-core.cjs");
+const { buildHolding, partitionRegistryTokens, parseRegistryPage, assertBatchResultCount } = require("../lib/portfolio-core.cjs");
 
 test("builds a wallet holding using token decimals and multiplier", () => {
   const holding = buildHolding({
@@ -38,4 +38,26 @@ test("marks malformed registry entries as unscannable instead of silently droppi
   assert.equal(result.invalid.length, 2);
   assert.equal(result.invalid[0].symbol, "BAD_ADDRESS");
   assert.equal(result.invalid[1].symbol, "BAD_DECIMALS");
+});
+
+
+test("rejects malformed Coinbase registry page shapes instead of treating them as an empty registry", () => {
+  assert.deepEqual(parseRegistryPage({ tokens: [{ symbol: "AAA" }], next_page_token: " next " }), {
+    tokens: [{ symbol: "AAA" }],
+    nextPageToken: "next",
+  });
+  assert.deepEqual(parseRegistryPage({ tokens: [] }), { tokens: [], nextPageToken: null });
+  for (const payload of [null, [], "not-json-object", {}, { tokens: null }, { tokens: "not-an-array" }]) {
+    assert.throws(() => parseRegistryPage(payload), /tokens must be an array/);
+  }
+  assert.throws(() => parseRegistryPage({ tokens: [], next_page_token: 42 }), /pagination token/);
+});
+
+test("rejects truncated or oversized Multicall balance batches", () => {
+  const complete = [{ success: true, returnData: "0x" + "0".repeat(64) }, { success: false, returnData: "0x" }];
+  assert.equal(assertBatchResultCount(complete, 2), complete);
+  assert.throws(() => assertBatchResultCount(complete.slice(0, 1), 2), /incomplete balance result batch/);
+  assert.throws(() => assertBatchResultCount([...complete, complete[0]], 2), /incomplete balance result batch/);
+  assert.throws(() => assertBatchResultCount(null, 2), /incomplete balance result batch/);
+  assert.throws(() => assertBatchResultCount(complete, -1), /incomplete balance result batch/);
 });

@@ -58,6 +58,27 @@ function buildHolding(token, rawBalance, nowMs = Date.now()) {
   };
 }
 
+function parseRegistryPage(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || !Array.isArray(payload.tokens)) {
+    throw new Error("Invalid Coinbase token registry page: tokens must be an array");
+  }
+  const rawNextPageToken = payload.next_page_token;
+  if (rawNextPageToken !== undefined && rawNextPageToken !== null && typeof rawNextPageToken !== "string") {
+    throw new Error("Invalid Coinbase token registry pagination token");
+  }
+  return {
+    tokens: payload.tokens,
+    nextPageToken: typeof rawNextPageToken === "string" && rawNextPageToken.trim() ? rawNextPageToken.trim() : null,
+  };
+}
+
+function assertBatchResultCount(results, expectedCount) {
+  if (!Array.isArray(results) || !Number.isInteger(expectedCount) || expectedCount < 0 || results.length !== expectedCount) {
+    throw new Error("Base Multicall returned an incomplete balance result batch");
+  }
+  return results;
+}
+
 function partitionRegistryTokens(tokens) {
   const valid = [];
   const invalid = [];
@@ -73,4 +94,4 @@ function partitionRegistryTokens(tokens) {
   return { valid, invalid };
 }
 
-module.exports = { buildHolding, partitionRegistryTokens };
+module.exports = { buildHolding, partitionRegistryTokens, parseRegistryPage, assertBatchResultCount };
