@@ -71,7 +71,7 @@ export function buildRouteComparisonBasis({netComparable=false,coverageComplete=
     ? ""
     : " One or more configured providers were unavailable; this comparison covers only providers that returned a price.";
   if(netComparable){
-    return "Trade options are ranked by estimated amount after the Base network fee, using only providers that returned a price. For stock-linked tokens, the company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guaranteed trade price.";
+    return "Trade options are ranked by estimated amount after the Base network fee, using only providers that returned a price. For stock-linked tokens, the company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at. Some provider charges are not included because PPC cannot confirm how they are applied."+coverageNote+" This is not a guaranteed trade price.";
   }
   return "Trade options are ordered by the estimated amount shown by providers that returned a price. Some fees or prices could not be compared safely."+coverageNote+" This is not a guaranteed trade price.";
 }
@@ -92,7 +92,7 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
     successfulProviderCount: quoted.length,
     complete: providers.length > 0 && providers.every((item) => item.status === "quoted") && providers.length === configured.length,
     providers,
-    comparisonBasis: "Routes are ordered by quoted output, then minimum output. Gas and provider fees are shown in source denominations; net output is not comparable until fee values can be reliably converted into the output token. This is not a guaranteed trade price.",
+    comparisonBasis: "Trade options are ordered by the amount each provider estimates you will receive, then by the minimum amount. Network fees and provider charges are shown separately because PPC cannot yet compare every cost in the same currency. This is not a guaranteed trade price.",
   };
 }
 
