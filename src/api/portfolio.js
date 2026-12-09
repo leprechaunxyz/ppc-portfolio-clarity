@@ -1,7 +1,7 @@
 import portfolioCore from "../lib/portfolio-core.cjs";
 import multicall from "../lib/multicall.cjs";
 
-const { buildHolding, partitionRegistryTokens } = portfolioCore;
+const { buildHolding, partitionRegistryTokens, parseRegistryPage, assertBatchResultCount } = portfolioCore;
 const { MULTICALL3, encodeAggregate3, decodeAggregate3 } = multicall;
 const RPCS = ["https://mainnet.base.org", "https://base-rpc.publicnode.com"];
 const BALANCE_OF = "70a08231";
@@ -47,12 +47,13 @@ async function loadRegistry() {
     if (pageToken) url.searchParams.set("page_token", pageToken);
     const response = await fetch(url);
     if (!response.ok) throw new Error("Coinbase token registry returned HTTP " + response.status);
-    const payload = await response.json();
-    tokens.push(...(Array.isArray(payload.tokens) ? payload.tokens : []));
+    const page = parseRegistryPage(await response.json());
+    tokens.push(...page.tokens);
     pages++;
-    pageToken = payload.next_page_token || null;
+    pageToken = page.nextPageToken;
     if (!pageToken) break;
   }
+  if (!tokens.length) throw new Error("Coinbase token registry returned no token records");
   return { tokens, complete: !pageToken, pages };
 }
 
@@ -130,7 +131,7 @@ export default async function handler(req, res) {
       callData: "0x" + BALANCE_OF + WORD("0x" + address.slice(2)),
     }));
     try {
-      const results = await readBatch(calls);
+      const results = assertBatchResultCount(await readBatch(calls), batch.length);
       results.forEach((result, index) => {
         const token = batch[index];
         if (!result.success || !/^0x[0-9a-f]{64}$/i.test(result.returnData)) {
