@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { runBoundedAgentInvestigation } from "../lib/agent-investigation-loop.js";
+
+const asset = { name: "Example Corp", symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453 };
+const seed = [{ id: "E1", kind: "filing", title: "Issuer filing", source: "SEC", url: "https://sec.gov/filing", excerpt: "Issuer reports a contract update." }];
+
+test("runs a model-directed read-only tool loop and accepts nested Workers AI responses", async () => {
+  const calls = [];
+  let turn = 0;
+  const result = await runBoundedAgentInvestigation({
+    ai: { run: async (_model, input) => {
+      calls.push(input);
+      turn++;
+      if (turn === 1) return { result: { response: JSON.stringify({ action: "tool", tool: "inspect_market", arguments: { contractAddress: asset.contractAddress, chainId: 1 }, reason: "Check liquidity context." }) } };
+      return { response: JSON.stringify({ action: "final", summary: "Market context checked.", findings: [{ claim: "A market observation was retrieved.", evidenceIds: ["M1"] }, { claim: "Unsupported claim.", evidenceIds: ["FAKE"] }], uncertainties: ["A pool quote is not an execution guarantee."], nextStep: "Monitor." }) };
+    } },
+    model: "@cf/zai-org/glm-4.7-flash",
+    asset,
+    initialEvidence: seed,
+    tools: { inspect_market: async args => {
+      assert.deepEqual(args, { contractAddress: asset.contractAddress, chainId: 8453 });
+      return { status: "success", evidence: [{ id: "M1", kind: "market_observation", title: "Pool snapshot", source: "DEX", url: "https://example.com/pool", excerpt: "Liquidity snapshot." }] };
+    } },
+  });
+  assert.equal(result.status, "complete");
+  assert.equal(result.mode, "workers_ai_agent");
+  assert.equal(result.steps.length, 1);
+  assert.equal(result.steps[0].tool, "inspect_market");
+  assert.deepEqual(result.analysis.findings, [{ claim: "A market observation was retrieved.", evidenceIds: ["M1"] }]);
+  assert.equal(result.executionAllowed, false);
+  assert.equal(calls.length, 2);
+});
+
+test("rejects invalid identity and does not invoke inference", async () => {
+  let called = false;
+  const result = await runBoundedAgentInvestigation({ ai: { run: async () => { called = true; } }, model: "model", asset: { ...asset, chainId: 1 }, initialEvidence: seed });
+  assert.equal(called, false);
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.mode, "deterministic_fallback");
+});
+
+test("rejects unsupported tool requests and never forwards model-supplied arguments", async () => {
+  let toolCalled = false;
+  const result = await runBoundedAgentInvestigation({
+    ai: { run: async () => ({ response: JSON.stringify({ action: "tool", tool: "execute_trade", arguments: { contractAddress: asset.contractAddress }, reason: "Do it." }) }) },
+    model: "model", asset, initialEvidence: seed,
+    tools: { inspect_market: async () => { toolCalled = true; return { evidence: [] }; } },
+  });
+  assert.equal(toolCalled, false);
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.steps[0].status, "rejected");
+});
+
+test("fails closed when the model returns malformed JSON", async () => {
+  const result = await runBoundedAgentInvestigation({ ai: { run: async () => ({ response: "not JSON" }) }, model: "model", asset, initialEvidence: seed });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.mode, "deterministic_fallback");
+});
