@@ -12,7 +12,7 @@ test("native Next.js root layout imports the global design system and metadata",
 test("root route preserves the public product landing page in native React", () => {
   const page = readFileSync(new URL("../app/page.js", import.meta.url), "utf8");
   assert.match(page, /landing\.module\.css/);
-  assert.match(page, /Know what you hold/);
+  assert.match(page, /Build your stock index/);
   assert.match(page, /Understand what changes/);
   assert.match(page, /href="\/overview"/);
   assert.match(page, /HOW IT WORKS/);
