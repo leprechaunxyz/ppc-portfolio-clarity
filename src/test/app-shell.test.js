@@ -89,3 +89,10 @@ test("mobile top bar contains only brand and wallet/Cloud Sync actions while Dem
   assert.match(shell, /<div className="mobile-nav-mode"><span>Data mode<\/span><DemoModeToggle\/><\/div>/);
   assert.match(styles, /\.topactions>\.demo-mode-toggle\{display:none!important\}/);
 });
+
+test("mobile workspace launcher reserves a safe area instead of covering financial rows", () => {
+  assert.match(shell, /mobile-nav-safearea/);
+  assert.match(styles, /\.mobile-nav-safearea\{[\s\S]*?height:calc\(76px/);
+  assert.match(styles, /\.main\{padding-bottom:calc\(104px/);
+  assert.match(styles, /\.mobile-nav-backdrop/);
+});
