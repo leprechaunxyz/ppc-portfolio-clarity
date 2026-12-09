@@ -429,6 +429,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
               {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>setSentimentWindowDays(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
             </div>
           </div>
+          {researchMeta?.partial&&<p role="status" style={{fontSize:9,color:"var(--muted)",margin:"8px 0 0"}}>Coverage is partial{Number(researchMeta?.diagnostics?.newsSearchFailures||0)>0?" · "+Number(researchMeta.diagnostics.newsSearchFailures)+" news searches failed":""}. The reading uses only retrieved evidence.</p>}
           <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",margin:"12px 0 8px"}}>
             <b style={{fontSize:22,letterSpacing:"-.04em"}}>{researchSentiment.label}</b>
             {researchSentiment.score!==null&&<span style={{fontSize:12,color:"var(--muted)",fontVariantNumeric:"tabular-nums"}}>{researchSentiment.score>0?"+":""}{researchSentiment.score}/100</span>}
