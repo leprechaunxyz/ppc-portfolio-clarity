@@ -290,6 +290,21 @@ export function buildDeterministicAgentAnalysis({ asset = {}, evidence = [], por
   };
 }
 
+function normalizeTokenUsage(result) {
+  const usage = result?.usage && typeof result.usage === "object" ? result.usage : null;
+  if (!usage) return null;
+  const fields = {
+    promptTokens: usage.prompt_tokens,
+    completionTokens: usage.completion_tokens,
+    totalTokens: usage.total_tokens,
+  };
+  const normalized = {};
+  for (const [key, value] of Object.entries(fields)) {
+    if (Number.isFinite(Number(value)) && Number(value) >= 0) normalized[key] = Math.floor(Number(value));
+  }
+  return Object.keys(normalized).length ? normalized : null;
+}
+
 export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], portfolio = {}, model = DEFAULT_AGENT_MODEL } = {}) {
   const prepared = buildAgentReasoningMessages({ asset, evidence, portfolio });
   if (!prepared.evidence.length) {
@@ -298,8 +313,11 @@ export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], p
   if (!ai || typeof ai.run !== "function") {
     return { status: "unavailable", mode: "deterministic_fallback", reason: "Workers AI binding is not configured", analysis: null, evidenceCount: prepared.evidence.length };
   }
+  if (model !== DEFAULT_AGENT_MODEL) {
+    return { status: "unavailable", mode: "deterministic_fallback", reason: "Requested AI model is not allowlisted", analysis: null, evidenceCount: prepared.evidence.length };
+  }
   try {
-    const result = await ai.run(model, {
+    const result = await ai.run(DEFAULT_AGENT_MODEL, {
       messages: prepared.messages,
       max_tokens: 1100,
       temperature: 0.1,
@@ -311,7 +329,8 @@ export async function analyzeEvidenceWithWorkersAI({ ai, asset, evidence = [], p
     return {
       status: "complete",
       mode: "workers_ai",
-      model,
+      model: DEFAULT_AGENT_MODEL,
+      usage: normalizeTokenUsage(result),
       analysis,
       evidenceCount: prepared.evidence.length,
       evidence: prepared.evidence.map(({ id, title, publisher, publishedAt, retrievedAt, url, kind, excerpt }) => ({ id, title, publisher, publishedAt, retrievedAt, url, kind, excerpt })),
