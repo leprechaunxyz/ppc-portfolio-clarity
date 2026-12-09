@@ -479,10 +479,11 @@ export default {
      model:"@cf/zai-org/glm-4.7-flash",
      asset,
      initialEvidence:allowedEvidence,
+     portfolio:verifiedPortfolio,
      maxSteps:3,
      tools:{
-      inspect_registry:async()=>{const result=await getRegistryMarket();return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
-      inspect_market:async()=>{const result=await getRegistryMarket();return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
+      inspect_registry:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.registry,evidence:result.evidence.filter(item=>item.kind==="issuer_registry")};},
+      inspect_market:async()=>{const result=await getRegistryMarket();verifiedPortfolio.positions=result.verifiedPortfolio||[];return {status:result.tools.market,evidence:result.evidence.filter(item=>item.kind==="market_observation")};},
       inspect_issuer_monitor:async()=>{const result=await getMonitoring();return {status:result.status,evidence:result.evidence};},
       inspect_transfer_monitor:async()=>{const result=await getTransfer();return {status:result.status,evidence:result.evidence};},
       inspect_token_policy:async()=>{const result=await getPolicy();return {status:result.status,evidence:result.evidence};}
