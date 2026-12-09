@@ -69,6 +69,14 @@ test("Watchlist is independent from Intelligence and the local investigation not
 });
 
 
+test("Prices destination uses its own Prices heading without changing the route identity", () => {
+  const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
+  const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
+  assert.match(markets, /<h1>Prices<\\/h1>/);
+  assert.doesNotMatch(markets, /<h1>Markets<\\/h1>/);
+  assert.match(shell, /\["Prices","\\/markets"/);
+});
+
 test("Markets hands verified assets into Research and contextual route preparation", () => {
   const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
   const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
