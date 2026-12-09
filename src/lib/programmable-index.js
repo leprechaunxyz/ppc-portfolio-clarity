@@ -31,7 +31,7 @@ export function validateProgrammableIndex({ name, constituents, cashReserve = 0,
   return { name: cleanName, constituents: assets, cashReserve: reserve, maxConcentration: cap, totalWeight: total };
 }
 
-export function calculateRebalance({ totalValue, targetWeights, currentWeights, maxTradeUsd = Infinity }) {
+export function calculateRebalance({ totalValue, targetWeights, currentWeights, targetCashReserve = 0, maxTradeUsd = Infinity }) {
   const value = Number(totalValue);
   if (!Number.isFinite(value) || value <= 0) throw new Error("Enter a portfolio value greater than zero.");
   if (!Array.isArray(targetWeights) || !targetWeights.length) throw new Error("No target allocations are configured.");
@@ -44,6 +44,8 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
     const amountUsd = value * deltaWeight / 100;
     return { address: target.address, symbol: target.symbol, name: target.name, targetWeight: Number(target.weight), currentWeight, deltaWeight, amountUsd, side: amountUsd > 0.005 ? "BUY" : amountUsd < -0.005 ? "SELL" : "HOLD" };
   }).filter((trade) => trade.side !== "HOLD");
-  const outOfScope = [...currentByAddress.keys()].filter((address) => !targetWeights.some((target) => String(target.address).toLowerCase() === address));
-  return { totalValue: value, trades, outOfScope, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= maxTradeUsd) };
+  const currentCashWeight = Number(currentWeights.find((item) => String(item.address).toLowerCase() === "cash-reserve")?.weight || 0);
+  const cashAdjustmentUsd = value * (Number(targetCashReserve || 0) - currentCashWeight) / 100;
+  const outOfScope = [...currentByAddress.keys()].filter((address) => address !== "cash-reserve" && !targetWeights.some((target) => String(target.address).toLowerCase() === address));
+  return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: Number(targetCashReserve || 0), currentCashWeight, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= maxTradeUsd) };
 }
