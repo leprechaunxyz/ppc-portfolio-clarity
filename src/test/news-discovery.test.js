@@ -77,7 +77,7 @@ test("GDELT company terms strip legal suffixes without losing multi-word names",
   for (const [title, ticker, expected] of [
     ["Apple Inc.", "AAPL", '(Apple OR AAPL) sourcelang:english'],
     ["Berkshire Hathaway Inc.", "BRK.B", '("Berkshire Hathaway" OR BRK.B) sourcelang:english'],
-    ["The Coca-Cola Company", "KO", '("Coca-Cola" OR KO) sourcelang:english'],
+    ["The Coca-Cola Company", "KO", '(Coca-Cola OR KO) sourcelang:english'],
   ]) {
     let requested;
     await loadNewsDiscovery([{ ticker, title }], [], "", {
