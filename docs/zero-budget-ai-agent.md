@@ -18,7 +18,7 @@ PPC already has deterministic research synthesis, SEC/news evidence classificati
 - `src/app/components/NativePage.js`: Research requests optional AI interpretation after SEC/news retrieval and displays the result separately from deterministic evidence synthesis, with source links, uncertainties and invalidation conditions.
 - Tests cover prompt privacy, evidence citation filtering, malformed output fallback, API proxy origin/service-secret handling, AI disabled-by-default behaviour, daily budget enforcement and Worker response validation.
 
-The model is not enabled by this source change. The read-only tools can return source-linked evidence with AI disabled; LLM interpretation remains fail-closed until the data Worker has an AI binding and `PPC_AI_ENABLED=true`. The mocked binding tests validate the contract and read-only tool sequence, not live inference.
+The model is not enabled by this source change. The read-only tools can return source-linked evidence with AI disabled; LLM interpretation remains fail-closed until the data Worker has an AI binding, `PPC_AI_ENABLED=true`, and the independent `PPC_AI_SPEND_APPROVED=true` gate. The only permitted model in code is `@cf/zai-org/glm-4.7-flash`; callers cannot override it. Successful model responses expose token-count metadata when the binding returns it. Token counts are not Neuron counts: actual Neuron consumption must be checked in the Cloudflare Workers AI dashboard. The mocked binding tests validate the contract and read-only tool sequence, not live inference.
 
 ## Current scope versus the full agent goal
 
@@ -50,11 +50,11 @@ Next product milestones after live preview inference is approved and accepted:
 
 ## Activation gates — require separate approval
 
-- [ ] Confirm the Cloudflare account is on Workers Free, or configure an explicit zero-spend safeguard before any inference is enabled. The free allocation alone is not a guarantee of zero spend on a paid plan.
+- [ ] Confirm the Cloudflare account is on Workers Free before enabling any inference. Workers AI includes 10,000 Neurons/day; on Workers Free, excess requests fail until reset, while on Workers Paid, excess usage is billed. Do not enable inference if the account is paid or the plan is unknown. A three-request/day application cap is an additional request limit, not a guarantee that usage stays below 10,000 Neurons.
 - [ ] Add an `AI` binding to the isolated preview **data Worker** only. Do not change the production Worker.
 - [ ] Set `PPC_AI_ENABLED=true` on the preview data Worker only; keep the shared daily request limit at or below three while measuring actual neuron usage.
 - [ ] Deploy the data Worker only after separate explicit approval. This is a distinct deployment from the app Worker.
-- [ ] Validate one real preview inference, evidence citations, the daily request cap, graceful quota exhaustion and deterministic fallback.
+- [ ] Validate one real preview inference, evidence citations, the daily request cap, graceful quota exhaustion and deterministic fallback, then compare dashboard Neuron usage before any further activation.
 - [ ] Inspect actual Workers AI usage after the test; disable the flag if any paid usage is possible or observed.
 
 No binding, secret, D1 schema, Worker deployment or production configuration was changed by this branch. No AI inference was run.
