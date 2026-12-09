@@ -139,7 +139,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   useEffect(() => {
     let active=true;
     fetch("/api/assets",{cache:"no-store"})
-      .then(response=>response.ok?response.json():Promise.reject(new Error("Asset registry unavailable")))
+      .then(response=>response.ok?response.json():Promise.reject(new Error("Supported token list is unavailable")))
       .then(payload=>{if(active){setAssetRegistry(Array.isArray(payload.tokens)?payload.tokens:[]);setAssetRegistryComplete(payload.paginationComplete===true&&Number(payload.chainId)===8453);}})
       .catch(()=>{});
     return ()=>{active=false;};
@@ -218,7 +218,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     fetch("/api/reviews",{credentials:"include",cache:"no-store"})
       .then(async response=>{const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Enable Cloud Sync to load private evidence reviews.");return payload;})
       .then(payload=>{if(active)setCloudReviews(Array.isArray(payload.reviews)?payload.reviews:[]);})
-      .catch(error=>{if(active)setReviewMessage(error.message||"Private evidence reviews are unavailable.");})
+      .catch(error=>{if(active)setReviewMessage(error.message||"Your saved source notes are unavailable.");})
       .finally(()=>{if(active)setReviewLoading(false);});
     return ()=>{active=false;};
   },[mode]);
@@ -401,7 +401,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             <b style={{fontSize:10}}>Recent updates with source links</b>
             {agentState.alertEvents.slice(0,5).map(item=><article key={item.event_key} style={{borderTop:"1px solid var(--line)",paddingTop:8}}>
               <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap",alignItems:"center"}}><div style={{display:"flex",alignItems:"center",gap:7,minWidth:0}}>{item.symbol&&<AssetIdentity name={assetNameFor({symbol:item.symbol})} symbol={item.symbol} logoUrl={logoFor({symbol:item.symbol})} size={26}/>}<b style={{fontSize:11}}>{item.title}</b></div><span style={{fontSize:9,color:"var(--brand)"}}>{item.priority||"Company development"}</span></div>
-              <small style={{fontSize:9,color:"var(--muted)"}}>{item.published_at||item.created_at||"Publication date unavailable"}</small>
+              <small style={{fontSize:9,color:"var(--muted)"}}>{item.published_at||item.created_at||"Date not available"}</small>
               {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" style={{display:"block",fontSize:10,color:"var(--brand)",marginTop:4}}>Open original source ↗</a>}
             </article>)}
           </div>:<p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>No automatic updates have been found for these companies yet.</p>}
@@ -436,7 +436,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           </div>)}
         </article>}
         {agentAnalysis?.status==="complete"&&agentAnalysis.analysis&&<article style={{border:"1px solid var(--line2)",borderRadius:7,padding:13,margin:"10px 0 16px",background:"var(--surface2)"}}>
-          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"SOURCE-BASED SUMMARY":"AI-GENERATED SUMMARY"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
+          <div style={{display:"flex",justifyContent:"space-between",gap:10,flexWrap:"wrap"}}><b style={{fontSize:10,letterSpacing:".1em"}}>{agentAnalysis.mode==="deterministic"?"SUMMARY FROM AVAILABLE SOURCES":"SUMMARY WRITTEN BY AI"}</b><span style={{fontSize:9,color:"var(--muted)"}}>{agentAnalysis.model||(agentAnalysis.mode==="deterministic"?"No AI inference":"Workers AI")}</span></div>
           {agentAnalysis.readOnlyTools&&<p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"6px 0"}}>Information checks · supported token list: {agentAnalysis.readOnlyTools.registry||"not run"} · Base trading-pool prices: {agentAnalysis.readOnlyTools.market||"not run"} · retrieved {agentAnalysis.toolsRetrievedAt||"time unavailable"}</p>}
           {agentAnalysis.analysis.evidenceAssessment&&<section aria-label="Sources found" style={{borderTop:"1px solid var(--line)",paddingTop:9,marginTop:8}}>
             <b style={{fontSize:10}}>Sources found</b>
@@ -547,7 +547,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
                 <p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",color:"var(--muted)",fontSize:11,margin:0}}>{note.body}</p>
                 {note.type === "research_snapshot" ? (
                   <div style={{marginTop:9}}>
-                    <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Saved research · {note.partial ? "Some sources unavailable" : "Source check complete"}{note.freshness ? " · "+note.freshness : ""}{note.sourceFetchedAt ? " · source check "+new Date(note.sourceFetchedAt).toLocaleString() : ""}</p>
+                    <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 6px"}}>Saved research · {note.partial ? "Some sources unavailable" : "Sources checked"}{note.freshness ? " · "+note.freshness : ""}{note.sourceFetchedAt ? " · source check "+new Date(note.sourceFetchedAt).toLocaleString() : ""}</p>
                     {note.evidence?.map(source => (
                       <div key={source.id+source.url} style={{display:"flex",gap:8,alignItems:"baseline",flexWrap:"wrap",padding:"3px 0"}}>
                         <span style={{fontSize:9,color:"var(--dim)"}}>{source.id} · {source.kind} · {source.source} · {source.publishedAt||"Date unavailable"}</span>
