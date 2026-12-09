@@ -286,3 +286,44 @@ test("a malformed Base transfer record fails closed without advancing the scan c
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("an expired Alchemy page key is discarded and the exact uncommitted range is replayed from the cursor", async () => {
+  const mock = makeEnv({
+    last_scanned_block: 100,
+    pending_from_block: 101,
+    pending_to_block: 500,
+    page_key: "expired-page-key",
+    page_key_updated_at: "2026-12-08T10:00:00.000Z",
+    status: "catching_up",
+  });
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    requests.push(body);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
+    if (body.method === "eth_blockNumber") return rpcResponse({ result: "0x7d0" });
+    if (body.method === "alchemy_getAssetTransfers") {
+      assert.equal(body.params[0].pageKey, undefined, "expired provider pagination tokens must not be reused");
+      return rpcResponse({ result: { transfers: [] } });
+    }
+    throw new Error("Unexpected RPC method: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    const transferRequest = requests.find(request => request.method === "alchemy_getAssetTransfers");
+    assert.ok(transferRequest);
+    assert.equal(transferRequest.params[0].fromBlock, "0x65");
+    assert.equal(transferRequest.params[0].toBlock, "0x1f4");
+    assert.equal(mock.state.last_scanned_block, 500);
+    assert.equal(mock.state.status, "success");
+    assert.equal(mock.state.pending_from_block, null);
+    assert.equal(mock.state.pending_to_block, null);
+    assert.equal(mock.state.page_key, null);
+    assert.equal(mock.eventRows.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
