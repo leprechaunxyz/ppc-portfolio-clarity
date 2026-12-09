@@ -49,7 +49,7 @@ function tagValue(xml, tag) {
   }
   return "";
 }
-function parseNewsRss(xml, symbol, limit = 12) {
+function parseNewsRss(xml, symbol, limit = 12, provider = "GDELT DOC 2.0") {
   const items = [];
   const blocks = String(xml || "").match(/<item(?:\s[^>]*)?>[\s\S]*?<\/item>/gi) || [];
   for (const block of blocks) {
@@ -59,7 +59,7 @@ function parseNewsRss(xml, symbol, limit = 12) {
     try { url = new URL(rawLink); } catch { continue; }
     if (url.protocol !== "https:" || !title || !publishedAt || Number.isNaN(Date.parse(publishedAt))) continue;
     if (items.some((item) => item.url === url.toString())) continue;
-    items.push({ symbol: normalizeSymbol(symbol), title, url: url.toString(), publishedAt: new Date(publishedAt).toISOString(), source: source || url.hostname.replace(/^www\./, ""), sourceType: "news_discovery", provider: "Google News RSS" });
+    items.push({ symbol: normalizeSymbol(symbol), title, url: url.toString(), publishedAt: new Date(publishedAt).toISOString(), source: source || url.hostname.replace(/^www\./, ""), sourceType: "news_discovery", provider });
     if (items.length >= limit) break;
   }
   return items;
