@@ -1,6 +1,13 @@
 export default function PlainLanguageHelp() {
   const terms = [
     ["Ticker","A short code used to identify a stock. Apple’s ticker is AAPL."],
+    ["Company / issuer","The business behind a stock or stock-linked token."],
+    ["Following list","A list of companies you want to keep an eye on. It is sometimes called a watchlist."],
+    ["DEX","Short for decentralised exchange: a trading marketplace that runs on a blockchain rather than through a traditional broker."],
+    ["Company reference price (NAV)","A value reported by the company or token provider. It may differ from the price people are currently paying."],
+    ["SEC filing","An official document a company sends to the U.S. Securities and Exchange Commission, the U.S. securities regulator."],
+    ["B20 token","A type of stock-linked token used by some Base stock products. Its exact rules and share calculation depend on the token."],
+    ["Trade provider","A service that offers a price or helps carry out a token trade."],
     ["Tokenized stock","A digital token linked to a stock or company-related asset. Its rights depend on the product; it is not automatically the same as owning company shares."],
     ["Token contract","The unique Base address that identifies a token. It helps PPC tell similar-looking tokens apart."],
     ["Base","The blockchain network where these tokens and transactions are recorded."],
