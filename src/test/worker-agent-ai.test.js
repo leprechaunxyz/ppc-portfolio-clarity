@@ -174,7 +174,7 @@ test("runs bounded registry then DEX tools before source-grounded Base analysis"
     assert.match(prompt,/TREG1/);
     assert.match(prompt,/TDEX1/);
     assert.match(prompt,/"portfolio":\{"positions":\[\{"symbol":"EXM","name":"Example Corp","contractAddress":"0x1111111111111111111111111111111111111111","chainId":8453\}\]\}/);
-    assert.equal(prompt.includes("0x2222222222222222222222222222222222222222"),false);
+    assert.equal(prompt.includes("0x2222222222222222222222222222222222222222"),false,prompt);
     assert.equal(prompt.includes('"symbol":"AAPL"'),false);
     assert.equal(prompt.includes(privateWallet),false);
     assert.equal(prompt.includes("999"),false);
