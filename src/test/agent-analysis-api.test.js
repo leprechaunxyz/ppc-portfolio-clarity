@@ -69,6 +69,19 @@ test("passes through the deterministic fallback when Cloudflare Free AI quota is
   assert.match(res.body.reason,/no paid fallback/);
 });
 
+test("returns a safe transport diagnostic when the data Worker request aborts",async()=>{
+  const handler=createAgentAnalysisHandler({
+    env:{PPC_DATA_WORKER_URL:"https://data.example",PPC_DATA_WORKER_SECRET:"secret"},
+    fetchImpl:async()=>{const error=new Error("private upstream detail");error.name="TimeoutError";throw error;},
+  });
+  const res=responseRecorder();
+  await handler(request({asset:{symbol:"EXM",chainId:8453,contractAddress:"0x1111111111111111111111111111111111111111"},evidence:[{title:"Filing"}]}),res);
+  assert.equal(res.statusCode,502);
+  assert.equal(res.body.detail,"TimeoutError");
+  assert.equal(res.body.reason,"Agent inference service is temporarily unavailable");
+  assert.equal(JSON.stringify(res.body).includes("private upstream detail"),false);
+});
+
 test("rejects missing or unverified Base asset identity before contacting the data worker",async()=>{
   let called=false;
   const handler=createAgentAnalysisHandler({
