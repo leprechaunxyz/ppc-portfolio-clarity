@@ -76,7 +76,6 @@ export default function PortfolioPage() {
     if(demoMode){
       setAddress(wallet || DEMO_WALLET);
       setData(DEMO_RESULT);
-      setHoldingsPage(1);
       return;
     }
     if(!ADDRESS.test(wallet)){setError("Enter a valid 0x wallet address (42 characters).");return;}
