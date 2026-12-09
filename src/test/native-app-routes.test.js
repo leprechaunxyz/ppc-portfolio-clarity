@@ -164,10 +164,12 @@ test("Research presents the evidence-backed sentiment tracker before the article
   const nativePage=readFileSync(resolve(root,"app","components","NativePage.js"),"utf8");
   const engine=readFileSync(resolve(root,"lib","research-sentiment.js"),"utf8");
   const sentimentIndex=nativePage.indexOf('aria-label="Research news sentiment"');
+  const workflowIndex=nativePage.indexOf("<AgentWorkflowCard");
   const summaryIndex=nativePage.indexOf('aria-label="PPC research summary"');
   const articleIndex=nativePage.indexOf("researchBrief.findings.map");
   assert.ok(sentimentIndex>=0);
-  assert.ok(summaryIndex>=0);
+  assert.ok(workflowIndex>sentimentIndex);
+  assert.ok(summaryIndex>sentimentIndex);
   assert.ok(articleIndex>sentimentIndex);
   assert.match(nativePage,/Sentiment time window/);
   assert.match(nativePage,/\[7,30\]\.map/);
