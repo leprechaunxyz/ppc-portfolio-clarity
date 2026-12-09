@@ -22,88 +22,124 @@ function normalizeNewsFailure(result) {
   if (/timeout|timed out|abort/i.test(message)) return "timeout";
   return "network_error";
 }
+const DEFAULT_NEWS_STATE = { lastRequestAt: 0, queue: Promise.resolve(), cache: new Map() };
+export function buildResearchSourceLabel(provider) {
+  const normalized = String(provider || "").trim();
+  return normalized ? "SEC EDGAR + " + normalized : "SEC EDGAR";
+}
 export async function loadNewsDiscovery(companies, symbols, query, {
   fetchImpl = (...args) => fetch(...args),
   sleep = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds)),
-  maxConcurrency = 1,
+  clock = Date.now,
+  state = DEFAULT_NEWS_STATE,
   now = Date.now(),
   lookbackDays = 30,
 } = {}) {
-  // One combined company-name/ticker query avoids parallel duplicate requests
-  // to Google News RSS, which can trigger upstream throttling for the same issuer.
-  const searches = companies.length
-    ? companies.map((company) => ({
-        symbol: company.ticker,
-        query: '"' + company.title + '" OR ' + String(company.ticker),
-      }))
-    : (symbols.length ? symbols : [query]).map((symbol) => ({
-        symbol,
-        query: String(symbol),
-      }));
-  const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
   const safeLookbackDays = Math.min(30, Math.max(7, Math.floor(Number(lookbackDays) || 30)));
   const suppliedNow = typeof now === "number" ? now : Date.parse(now);
   const nowMs = Number.isFinite(suppliedNow) ? suppliedNow : Date.now();
-  const afterDate = new Date(nowMs - safeLookbackDays * 86400000).toISOString().slice(0,10);
-  const batches = new Array(unique.length);
-  let nextIndex = 0;
-  async function runSearch(search) {
-    const params = new URLSearchParams({ q: search.query + " after:" + afterDate, hl: "en-US", gl: "US", ceid: "US:en" });
-    const url = "https://news.google.com/rss/search?" + params.toString();
-    const headers = { "user-agent": "PPC Portfolio Clarity/1.0 (+research discovery)", accept: "application/rss+xml, application/xml, text/xml" };
-    let attempts = 0, response;
-    const startedAt = Date.now();
-    do {
-      attempts++;
-      response = await fetchImpl(url, { headers, signal: AbortSignal.timeout(10000), cache: "no-store" });
-      if (response.status !== 503 || attempts >= 2) break;
-      // A single bounded retry is reserved for transient 503s. Never retry a 429.
-      await sleep(750);
-    } while (attempts < 2);
+  const afterDate = new Date(nowMs - safeLookbackDays * 86400000).toISOString().slice(0, 10);
+  const terms = companies.length
+    ? companies.flatMap((company) => [
+        '"' + String(company.title || "").replace(/"/g, "").trim() + '"',
+        String(company.ticker || "").trim(),
+      ])
+    : (symbols.length ? symbols : [query]).map((value) => String(value || "").trim());
+  const uniqueTerms = [...new Set(terms.filter(Boolean))].slice(0, 16);
+  const searchQuery = (uniqueTerms.length > 1 ? "(" + uniqueTerms.join(" OR ") + ")" : uniqueTerms[0] || String(query || "").trim()) + " sourcelang:english";
+  const cache = state.cache instanceof Map ? state.cache : (state.cache = new Map());
+  const cacheKey = searchQuery.toLowerCase() + "|" + safeLookbackDays;
+  const cached = cache.get(cacheKey);
+  if (cached && cached.expiresAt > clock()) return { ...cached.value, cacheHit: true };
+
+  const previous = state.queue || Promise.resolve();
+  let release;
+  state.queue = new Promise((resolve) => { release = resolve; });
+  await previous;
+  try {
+    // GDELT's DOC API is public/open but rate-limited. Keep one request per
+    // search, serialize requests per Worker isolate, and cache results briefly.
+    const elapsed = clock() - Number(state.lastRequestAt || 0);
+    if (state.lastRequestAt && elapsed < 5000) await sleep(5000 - elapsed);
+    state.lastRequestAt = clock();
+
+    const params = new URLSearchParams({
+      query: searchQuery,
+      mode: "ArtList",
+      format: "rss",
+      timespan: safeLookbackDays + "d",
+      maxrecords: "75",
+      sort: "DateDesc",
+    });
+    const url = "https://api.gdeltproject.org/api/v2/doc/doc?" + params.toString();
+    const startedAt = clock();
+    const response = await fetchImpl(url, {
+      headers: {
+        "user-agent": "PPC Portfolio Clarity/1.0 (research discovery; https://www.gdeltproject.org/)",
+        accept: "application/rss+xml, application/xml, text/xml",
+      },
+      signal: AbortSignal.timeout(10000),
+      cache: "no-store",
+    });
     if (!response.ok) {
-      const error = new Error("News RSS returned HTTP " + response.status);
+      const error = new Error("GDELT DOC API returned HTTP " + response.status);
       error.upstreamStatus = response.status;
-      error.attempts = attempts;
       throw error;
     }
-    return {
-      items: parseNewsRss(await response.text(), search.symbol, 20),
-      attempts,
-      durationMs: Math.max(0, Date.now() - startedAt),
+    const xml = await response.text();
+    if (!/<rss(?:\s|>)/i.test(xml)) throw new Error("GDELT DOC API returned a non-RSS response");
+    const fallbackSymbol = companies.length === 1 ? companies[0].ticker : symbols.length === 1 ? symbols[0] : "";
+    const parsed = parseNewsRss(xml, fallbackSymbol, 60, "GDELT DOC 2.0");
+    const items = parsed.map((item) => {
+      if (companies.length <= 1) return item;
+      const title = String(item.title || "").toLowerCase();
+      const matches = companies.filter((company) =>
+        title.includes(String(company.title || "").toLowerCase()) ||
+        title.includes(String(company.ticker || "").toLowerCase())
+      );
+      return { ...item, symbol: matches.length === 1 ? normalizeSymbol(matches[0].ticker) : "" };
+    });
+    const value = {
+      items: [...new Map(items.map((item) => [item.url, item])).values()]
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+        .slice(0, 60),
+      failures: 0,
+      failureCodes: [],
+      searchDiagnostics: [{
+        symbol: fallbackSymbol ? normalizeSymbol(fallbackSymbol) : "",
+        status: "success",
+        attempts: 1,
+        durationMs: Math.max(0, clock() - startedAt),
+        items: items.length,
+      }],
+      concurrency: 1,
+      lookbackDays: safeLookbackDays,
+      afterDate,
+      provider: "GDELT DOC 2.0",
     };
+    cache.set(cacheKey, { expiresAt: clock() + 300000, value });
+    return value;
+  } catch (reason) {
+    const value = {
+      items: [],
+      failures: 1,
+      failureCodes: [normalizeNewsFailure({ reason })],
+      searchDiagnostics: [{
+        symbol: companies.length === 1 ? normalizeSymbol(companies[0].ticker) : symbols.length === 1 ? normalizeSymbol(symbols[0]) : "",
+        status: "failed",
+        attempts: 1,
+        ...(reason?.upstreamStatus ? { httpStatus: reason.upstreamStatus } : {}),
+      }],
+      concurrency: 1,
+      lookbackDays: safeLookbackDays,
+      afterDate,
+      provider: "GDELT DOC 2.0",
+    };
+    cache.set(cacheKey, { expiresAt: clock() + 30000, value });
+    return value;
+  } finally {
+    release();
   }
-  async function worker() {
-    while (true) {
-      const index = nextIndex++;
-      if (index >= unique.length) return;
-      try {
-        batches[index] = { status: "fulfilled", value: await runSearch(unique[index]) };
-      } catch (reason) {
-        batches[index] = { status: "rejected", reason, attempts: Number(reason?.attempts) || 1 };
-      }
-    }
-  }
-  const concurrency = Math.min(unique.length, Math.max(1, Math.min(3, Math.floor(Number(maxConcurrency) || 2))));
-  await Promise.all(Array.from({ length: concurrency }, () => worker()));
-  const items = batches.flatMap((result) => result.status === "fulfilled" ? result.value.items : []);
-  const deduped = [...new Map(items.map((item) => [item.url, item])).values()];
-  const failureCodes = batches.filter((result) => result.status === "rejected").map(normalizeNewsFailure);
-  const searchDiagnostics = batches.map((result, index) => ({
-    symbol: unique[index].symbol,
-    status: result.status === "fulfilled" ? "success" : "failed",
-    attempts: result.status === "fulfilled" ? result.value.attempts : result.attempts,
-    ...(result.status === "rejected" && result.reason?.upstreamStatus ? { httpStatus: result.reason.upstreamStatus } : {}),
-    ...(result.status === "fulfilled" ? { durationMs: result.value.durationMs, items: result.value.items.length } : {}),
-  }));
-  return {
-    items: deduped.sort((a,b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 60),
-    failures: failureCodes.length,
-    failureCodes,
-    searchDiagnostics,
-    concurrency,
-    lookbackDays: safeLookbackDays,
-    afterDate,
-  };
 }
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -121,7 +157,7 @@ export default async function handler(req, res) {
   };
   const symbols = String(queryValue("symbols")).split(",").map((v) => v.trim()).filter(Boolean).slice(0, 8);
   const query = String(queryValue("q")).trim().slice(0, 120);
-  if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
+  if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + GDELT DOC 2.0", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
   try {
     let companies = [], registryError = null;
     try {
@@ -141,13 +177,14 @@ export default async function handler(req, res) {
     const partial = Boolean(secError || newsFailures);
     if (partial) res.setHeader("Cache-Control", "s-maxage=30, stale-while-revalidate=120");
     return res.status(200).json({
-      items, filings, fetchedAt: new Date().toISOString(), source: "SEC EDGAR + Google News RSS",
+      items, filings, fetchedAt: new Date().toISOString(), source: buildResearchSourceLabel(news.status === "fulfilled" ? news.value.provider : null),
       diagnostics: {
         symbolsRequested: symbols.length,
         companiesMatched: companies.length,
         secFailures: secError ? 1 : 0,
         secError,
-        newsProvider: "Google News RSS",
+        newsProvider: "GDELT DOC 2.0",
+        newsLanguageScope: "English-language",
         newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
         newsAfterDate: news.status === "fulfilled" ? news.value.afterDate : null,
         newsSearchFailures: newsFailures,
@@ -157,7 +194,7 @@ export default async function handler(req, res) {
         newsDiscoveryAvailable: news.status === "fulfilled" && hasNewsDiscoveryCoverage(news.value),
       },
       newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
-      note: "SEC records are primary-source filings. News RSS results are discovery leads; verify claims against the linked publisher source.",
+      note: "English-language article metadata from the GDELT Project is used for news discovery. Open original publisher links to verify claims; GDELT is an index, not an endorsement. Attribution: https://www.gdeltproject.org/.",
       partial,
     });
   } catch (error) {

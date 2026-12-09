@@ -1,66 +1,74 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadNewsDiscovery } from "../api/news.js";
+import { buildResearchSourceLabel, loadNewsDiscovery } from "../api/news.js";
 
-test("Research news discovery uses one combined issuer-name/ticker query for a bounded 30-day corpus",async()=>{
- const queries=[];
+const freshState = () => ({ lastRequestAt: 0, queue: Promise.resolve(), cache: new Map() });
+const rss = '<rss><channel><item><title>Example Corp reports results</title><link>https://publisher.example/example</link><pubDate>Tue, 08 Dec 2026 12:00:00 GMT</pubDate><source>Publisher</source></item></channel></rss>';
+
+test("Research news discovery uses one combined GDELT query for a bounded 30-day corpus",async()=>{
+ let requested;
  const result=await loadNewsDiscovery([{ticker:"EXM",title:"Example Corp"}],[],"",{
   now:"2026-12-09T12:00:00.000Z",
+  clock:()=>1000,
+  state:freshState(),
   sleep:async()=>{},
   fetchImpl:async url=>{
-   queries.push(new URL(url).searchParams.get("q"));
-   return {ok:true,status:200,text:async()=>"<rss><channel></channel></rss>"};
+   requested=new URL(url);
+   return new Response(rss,{status:200});
   },
  });
  assert.equal(result.lookbackDays,30);
  assert.equal(result.afterDate,"2026-11-09");
  assert.equal(result.concurrency,1);
- assert.equal(queries.length,1);
- assert.ok(queries[0].includes('"Example Corp" OR EXM'));
- assert.ok(queries[0].includes("after:2026-11-09"));
+ assert.equal(result.provider,"GDELT DOC 2.0");
+ assert.equal(result.items.length,1);
+ assert.equal(requested.hostname,"api.gdeltproject.org");
+ assert.equal(requested.searchParams.get("mode"),"ArtList");
+ assert.equal(requested.searchParams.get("format"),"rss");
+ assert.equal(requested.searchParams.get("timespan"),"30d");
+ assert.equal(requested.searchParams.get("maxrecords"),"75");
+ assert.ok(requested.searchParams.get("query").includes('"Example Corp" OR EXM'));
+ assert.ok(requested.searchParams.get("query").includes("sourcelang:english"));
 });
 
 test("Research news discovery clamps requested lookback to the supported 7-to-30-day range",async()=>{
- const result=await loadNewsDiscovery([],["EXM"],"",{
+ let requested;
+ const result=await loadNewsDiscovery([],[ "EXM" ],"",{
   now:"2026-12-09T12:00:00.000Z",
   lookbackDays:365,
-  maxConcurrency:1,
+  clock:()=>1000,
+  state:freshState(),
   sleep:async()=>{},
-  fetchImpl:async()=>({ok:true,status:200,text:async()=>"<rss><channel></channel></rss>"}),
+  fetchImpl:async url=>{
+   requested=new URL(url);
+   return new Response(rss,{status:200});
+  },
  });
  assert.equal(result.lookbackDays,30);
  assert.equal(result.afterDate,"2026-11-09");
+ assert.equal(requested.searchParams.get("timespan"),"30d");
 });
 
-
 test("Research news discovery can also request the narrower seven-day corpus",async()=>{
- const result=await loadNewsDiscovery([],["EXM"],"",{
+ let requested;
+ const result=await loadNewsDiscovery([],[ "EXM" ],"",{
   now:"2026-12-09T12:00:00.000Z",
   lookbackDays:7,
-  maxConcurrency:1,
+  clock:()=>1000,
+  state:freshState(),
   sleep:async()=>{},
-  fetchImpl:async()=>({ok:true,status:200,text:async()=>"<rss><channel></channel></rss>"}),
+  fetchImpl:async url=>{
+   requested=new URL(url);
+   return new Response(rss,{status:200});
+  },
  });
  assert.equal(result.lookbackDays,7);
  assert.equal(result.afterDate,"2026-12-02");
+ assert.equal(requested.searchParams.get("timespan"),"7d");
 });
 
-
-test("Research news discovery queues multiple issuer searches instead of parallelizing upstream requests by default",async()=>{
- let active=0,peak=0;
- const result=await loadNewsDiscovery([
-  {ticker:"AAA",title:"Alpha Holdings"},
-  {ticker:"BBB",title:"Beta Industries"},
- ],[],"",{
-  now:"2026-12-09T12:00:00.000Z",
-  sleep:async()=>{},
-  fetchImpl:async()=>{
-   active++;peak=Math.max(peak,active);
-   await Promise.resolve();
-   active--;
-   return {ok:true,status:200,text:async()=>"<rss><channel></channel></rss>"};
-  },
- });
- assert.equal(result.concurrency,1);
- assert.equal(peak,1);
+test("Research source metadata names the actual news provider", () => {
+  assert.equal(buildResearchSourceLabel("GDELT DOC 2.0"), "SEC EDGAR + GDELT DOC 2.0");
+  assert.equal(buildResearchSourceLabel(""), "SEC EDGAR");
+  assert.equal(buildResearchSourceLabel(null), "SEC EDGAR");
 });

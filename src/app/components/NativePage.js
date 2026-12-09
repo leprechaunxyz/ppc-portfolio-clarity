@@ -518,6 +518,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           Information check: {researchMeta.partial?"Some sources missing":"Complete"}{researchMeta.fetchedAt?" · checked "+new Date(researchMeta.fetchedAt).toLocaleString():""}
           {researchMeta.diagnostics?.secError?" · SEC: "+researchMeta.diagnostics.secError:""}
           {Number(researchMeta.diagnostics?.newsSearchFailures||0)>0?" · "+researchMeta.diagnostics.newsSearchFailures+" news search failure(s)":""}
+          {researchMeta.diagnostics?.newsProvider==="GDELT DOC 2.0"&&<> · English-language news index: <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>GDELT Project ↗</a></>}
           {researchMeta.error?" · "+researchMeta.error:""}
         </div>}
 

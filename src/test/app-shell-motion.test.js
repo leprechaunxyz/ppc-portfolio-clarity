@@ -4,12 +4,12 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("workspace restores page and sidebar scroll positions across internal navigation", () => {
+test("workspace resets page scroll on route changes while preserving sidebar and mobile-menu scroll", () => {
   const shell = read("../app/components/AppShell.js");
-  assert.match(shell, /ppc:page-scroll:/);
+  assert.doesNotMatch(shell, /ppc:page-scroll:|rememberedPageScroll|writePageScroll/);
   assert.match(shell, /ppc:sidebar-scroll/);
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
-  assert.match(shell, /window\.scrollTo\(\{top:pending\.top,left:0,behavior:"instant"\}\)/);
+  assert.match(shell, /window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /mobileMenuScroll\.current=event\.currentTarget\.scrollTop/);
 });
 

@@ -58,10 +58,10 @@ test("Watchlist is independent from Intelligence and the local investigation not
   assert.ok(shell.includes('["Research","/intelligence"'));
   assert.doesNotMatch(shell, /\["Trade","\/trade"/);
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
-  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
-  assert.match(shell, /readPageScroll\(pathname\)/);
-  assert.match(shell, /scrollRestoration="manual"/);
-  assert.doesNotMatch(shell, /window\.scrollTo\(\{top:0/);
+  assert.doesNotMatch(shell, /writePageScroll|readPageScroll|ppc:page-scroll:/);
+
+  assert.match(shell, /window\.history\.scrollRestoration="manual"/);
+  assert.match(shell, /window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /title:"Home",\s*items:NAV\.slice\(0,1\)/);
   assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,4\)/);
   assert.match(shell, /title:"Research",\s*items:NAV\.slice\(4,5\)/);
