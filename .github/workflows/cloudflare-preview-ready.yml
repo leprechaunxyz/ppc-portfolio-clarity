@@ -75,8 +75,8 @@ jobs:
         run: |
           set -euo pipefail
           curl --retry 10 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/" -o /tmp/ppc-home.html
-          grep -q "Know what you hold." /tmp/ppc-home.html
-          for route in overview watchlist portfolio markets trade research signals investigations dossiers connections evidence saved-companies money-train settings; do
+          grep -q "Build your stock index." /tmp/ppc-home.html
+          for route in overview watchlist portfolio indexes markets trade research signals investigations dossiers connections evidence saved-companies money-train settings; do
             curl --retry 5 --retry-delay 2 --retry-all-errors --fail-with-body "$PREVIEW_URL/$route" -o /dev/null
             echo "PASS /$route"
           done
