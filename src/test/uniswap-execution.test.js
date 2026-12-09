@@ -6,6 +6,9 @@ import {
   normalizeUniswapClassicQuote,
   buildUniswapSwapRequest,
   normalizeUniswapSwapResponse,
+  fetchUniswapApproval,
+  fetchUniswapClassicQuote,
+  fetchUniswapClassicSwap,
 } from "../lib/uniswap-execution.js";
 
 const WALLET = "0x1111111111111111111111111111111111111111";
@@ -134,4 +137,77 @@ test("rejects Uniswap approval transactions with native value or excessive gas l
   assert.throws(() => normalizeUniswapApprovalResponse({
     approval:{ ...TX(TOKEN_IN, APPROVE(UNISWAP_PERMIT2, AMOUNT)), gasLimit:"10000001" },
   }, { walletAddress:WALLET, token:TOKEN_IN, amount:AMOUNT, chainId:8453 }), /gas limit exceeds/);
+});
+
+
+test("server-side approval and Classic quote requests use the expected Base API contracts", async () => {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options, body:JSON.parse(options.body) });
+    const payload = url.endsWith("/check_approval")
+      ? { requestId:"approval-ok", approval:null, cancel:null }
+      : classicPayload();
+    return new Response(JSON.stringify(payload), { status:200, headers:{"Content-Type":"application/json"} });
+  };
+  const approval = await fetchUniswapApproval({
+    request:{walletAddress:WALLET,token:TOKEN_IN,amount:AMOUNT,tokenOut:TOKEN_OUT},
+    apiKey:"server-secret",
+    fetchImpl,
+  });
+  assert.equal(approval.approvalRequired, false);
+  const quote = await fetchUniswapClassicQuote({
+    request:{taker:WALLET,sellToken:TOKEN_IN,buyToken:TOKEN_OUT,sellAmount:AMOUNT},
+    apiKey:"server-secret",
+    fetchImpl,
+  });
+  assert.equal(quote.routing, "CLASSIC");
+  assert.equal(calls[0].url.endsWith("/check_approval"), true);
+  assert.equal(calls[0].body.chainId, 8453);
+  assert.equal(calls[0].body.amount, AMOUNT);
+  assert.equal(calls[0].options.headers["x-api-key"], "server-secret");
+  assert.deepEqual(calls[1].body.protocols, ["V2","V3","V4"]);
+  assert.equal(calls[1].body.permitAmount, "EXACT");
+  assert.equal(calls[1].body.tokenInChainId, 8453);
+  assert.equal(calls[1].body.tokenOutChainId, 8453);
+});
+
+test("server-side swap request sends only the exact quote and its matching Permit2 signature", async () => {
+  const quote = normalizeUniswapClassicQuote(classicPayload(), { swapper:WALLET, tokenIn:TOKEN_IN, tokenOut:TOKEN_OUT, amount:AMOUNT });
+  let captured;
+  const fetchImpl = async (url, options) => {
+    captured = { url, options, body:JSON.parse(options.body) };
+    return new Response(JSON.stringify({
+      requestId:"swap-ok",
+      swap:TX("0x5555555555555555555555555555555555555555", "0x12345678abcd"),
+    }), { status:200, headers:{"Content-Type":"application/json"} });
+  };
+  const result = await fetchUniswapClassicSwap({
+    quoteState:quote,
+    signature:"0x" + "ab".repeat(65),
+    request:{taker:WALLET,sellToken:TOKEN_IN,buyToken:TOKEN_OUT,sellAmount:AMOUNT},
+    apiKey:"server-secret",
+    fetchImpl,
+  });
+  assert.equal(result.providerId, "uniswap");
+  assert.equal(captured.url.endsWith("/swap"), true);
+  assert.equal(captured.body.quote, quote.quote);
+  assert.equal(captured.body.permitData, quote.permitData);
+  assert.equal(captured.body.signature, "0x" + "ab".repeat(65));
+  assert.equal(captured.body.simulateTransaction, true);
+  assert.equal(captured.options.headers["x-api-key"], "server-secret");
+});
+
+test("Uniswap provider failures are bounded and missing credentials fail before network calls", async () => {
+  let calls = 0;
+  await assert.rejects(() => fetchUniswapClassicQuote({
+    request:{taker:WALLET,sellToken:TOKEN_IN,buyToken:TOKEN_OUT,sellAmount:AMOUNT},
+    apiKey:"",
+    fetchImpl:async()=>{calls++;return new Response("{}",{status:200});},
+  }), /API key is not configured/);
+  assert.equal(calls, 0);
+  await assert.rejects(() => fetchUniswapClassicQuote({
+    request:{taker:WALLET,sellToken:TOKEN_IN,buyToken:TOKEN_OUT,sellAmount:AMOUNT},
+    apiKey:"server-secret",
+    fetchImpl:async()=>new Response(JSON.stringify({detail:"x".repeat(500)}),{status:429}),
+  }), /request failed \(429\)/);
 });
