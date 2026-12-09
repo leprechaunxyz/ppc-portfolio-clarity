@@ -99,7 +99,8 @@ test("falls back when Cloudflare Free rejects inference at its daily Neuron ceil
     assert.equal(response.status,200);
     assert.equal(called,1);
     assert.equal(body.mode,"deterministic");
-    assert.match(body.reason,/bounded AI investigation did not produce/);
+    assert.equal(body.aiRuntimeStatus,"free_quota_exhausted");
+    assert.match(body.reason,/No paid fallback was attempted/);
     assert.ok(fetchCalls>=2);
     assert.deepEqual(writes,[]);
   }finally{
