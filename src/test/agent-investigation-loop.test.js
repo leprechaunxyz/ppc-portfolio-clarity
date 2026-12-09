@@ -57,3 +57,13 @@ test("fails closed when the model returns malformed JSON", async () => {
   assert.equal(result.status, "unavailable");
   assert.equal(result.mode, "deterministic_fallback");
 });
+
+test("rejects a final assessment with no valid evidence citations", async () => {
+  const result = await runBoundedAgentInvestigation({
+    ai: { run: async () => ({ response: JSON.stringify({ action: "final", summary: "Unsupported conclusion.", findings: [{ claim: "No source supports this.", evidenceIds: ["UNKNOWN"] }], uncertainties: [], nextStep: "Act." }) }) },
+    model: "model", asset, initialEvidence: seed,
+  });
+  assert.equal(result.status, "incomplete");
+  assert.equal(result.analysis, undefined);
+  assert.equal(result.steps[0].status, "rejected");
+});
