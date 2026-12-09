@@ -62,7 +62,7 @@ test("saving replaces the same basket ID and prepends a new duplicate without ov
 });
 
 test("rejects invalid baskets before they can be written", () => {
-  assert.throws(() => upsertSavedIndex([], { ...record("invalid"), constituents: [{ address: otherAddress, weight: 60 }] }), /total exactly 100/);
+  assert.throws(() => upsertSavedIndex([], { ...record("invalid"), constituents: [{ address: otherAddress, weight: 60 }] }), /invalid and cannot be saved/i);
   assert.throws(() => upsertSavedIndex([], { ...record(""), id: "" }), /invalid and cannot be saved/i);
 });
 
