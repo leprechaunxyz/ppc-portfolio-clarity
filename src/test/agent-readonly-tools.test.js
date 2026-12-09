@@ -401,7 +401,7 @@ test("collects direct Base ERC-20 total supply using exact integer arithmetic al
   assert.equal(result.status, "success");
   const direct = result.evidence.find(item => item.id === "TSTATE1");
   assert.ok(direct);
-  assert.match(direct.excerpt, /12345678901\\.234567890123456789 tokens/);
+  assert.match(direct.excerpt, /12345678901\.234567890123456789 tokens/);
   assert.match(direct.excerpt, /Raw totalSupply integer: 12345678901234567890123456789/);
   assert.match(direct.excerpt, /not issuer NAV, circulating supply, holder concentration/);
   assert.ok(result.evidence.some(item => item.id === "TB20P1"));
