@@ -427,7 +427,18 @@ export default function TradePage() {
       const latestNetwork = await provider.getNetwork();
       const latestSigner = await (await provider.getSigner()).getAddress();
       if (latestNetwork.chainId !== 8453n || latestSigner.toLowerCase() !== transactionWallet || String(walletAddressRef.current || "").toLowerCase() !== transactionWallet) throw new Error("The wallet or network changed during Permit2 approval simulation.");
-      const transaction = await signer.sendTransaction({ to:tx.to, data:tx.data, value:0n, gasLimit:tx.gasLimit ? BigInt(tx.gasLimit) : undefined, gasPrice:tx.gasPrice ? BigInt(tx.gasPrice) : undefined, maxFeePerGas:tx.maxFeePerGas ? BigInt(tx.maxFeePerGas) : undefined, maxPriorityFeePerGas:tx.maxPriorityFeePerGas ? BigInt(tx.maxPriorityFeePerGas) : undefined });
+      const approvalRequest = { to:tx.to, data:tx.data, value:0n };
+      if (tx.gasLimit) {
+        const gasLimit = BigInt(tx.gasLimit);
+        if (gasLimit <= 0n || gasLimit > 10000000n) throw new Error("The Permit2 approval gas limit exceeds the supported safety bound.");
+        approvalRequest.gasLimit = gasLimit;
+      }
+      if (tx.gasPrice) approvalRequest.gasPrice = BigInt(tx.gasPrice);
+      else {
+        if (tx.maxFeePerGas) approvalRequest.maxFeePerGas = BigInt(tx.maxFeePerGas);
+        if (tx.maxPriorityFeePerGas) approvalRequest.maxPriorityFeePerGas = BigInt(tx.maxPriorityFeePerGas);
+      }
+      const transaction = await signer.sendTransaction(approvalRequest);
       setApprovalHash(transaction.hash);
       recordActivity({ hash:transaction.hash, type:"approval", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset Permit2 allowance · " : "Permit2 allowance · ") + formatUnits(quoteRequest.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
       const receipt = await transaction.wait();
