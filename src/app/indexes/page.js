@@ -5,6 +5,7 @@ import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex } from "../../lib/programmable-index.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
+import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes } from "../../lib/programmable-index-storage.js";
 import styles from "./indexes.module.css";
 
 const DEMO_ASSETS = [
@@ -13,7 +14,6 @@ const DEMO_ASSETS = [
  {address:"0x3333333333333333333333333333333333333333",symbol:"TSLAx",name:"Tesla",decimals:18,icon:null},
  {address:"0x4444444444444444444444444444444444444444",symbol:"AMZNx",name:"Amazon",decimals:18,icon:null}
 ];
-const STORAGE_KEY="ppc:programmable-indexes:v1";
 const money=(value)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(value)||0);
 
 export default function IndexStudioPage(){
@@ -49,8 +49,7 @@ export default function IndexStudioPage(){
  },[importedWalletAddress]);
 
  useEffect(()=>{
-  try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||"[]");if(Array.isArray(saved))setIndexes(saved);}
-  catch{setIndexes([]);}
+  setIndexes(readSavedIndexes(localStorage,PROGRAMMABLE_INDEX_STORAGE_KEY));
   let active=true;
   fetch("/api/assets",{cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Registry unavailable");const payload=await response.json();if(!payload.paginationComplete||!Array.isArray(payload.tokens)||!payload.tokens.length)throw new Error("Registry could not be fully verified");if(active){setAssets(payload.tokens.map(token=>({address:token.address||token.contract_address,symbol:token.symbol,name:token.name,icon:token.icon,decimals:token.decimals})).filter(token=>/^0x[a-f0-9]{40}$/i.test(token.address||"")));setRegistryStatus("live");}}).catch(()=>{if(active){setAssets(DEMO_ASSETS);setRegistryStatus("demo");}});
   return()=>{active=false;};
@@ -73,7 +72,7 @@ export default function IndexStudioPage(){
  const removeAsset=(address)=>{setSelected(items=>items.filter(item=>item.address!==address));setSimulated(false);};
  const equalWeight=()=>{if(!selected.length)return;const weight=Number(((100-Number(cashReserve||0))/selected.length).toFixed(2));setSelected(items=>items.map(item=>({...item,weight})));setError("");setSimulated(false);};
  const saveIndex=()=>{
-  try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record={...valid,id,updatedAt:new Date().toISOString(),version:1};const next=[record,...indexes.filter(item=>item.id!==id)];localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
+  try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record={...valid,id,updatedAt:new Date().toISOString(),version:1};const next=upsertSavedIndex(indexes,record);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
   catch(cause){setError(cause.message);}
  };
  const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
@@ -120,7 +119,7 @@ export default function IndexStudioPage(){
  };
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
- const deleteIndex=(id)=>{const next=indexes.filter(item=>item.id!==id);localStorage.setItem(STORAGE_KEY,JSON.stringify(next));setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");};
+ const deleteIndex=(id)=>{try{const next=removeSavedIndex(indexes,id);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");setError("");}catch(cause){setError(cause.message||"Could not remove the saved basket.");}};
 
  return <main className={styles.page}>
   <header className={styles.header}><div><div className={styles.kicker}>BUILD A STOCK-LINKED BASKET · BASE</div><h1>Build your basket</h1><p>Choose company-linked tokens, decide how to split your basket, and preview possible changes before taking any action.</p></div><div className={styles.status}><span className={registryStatus==="live"?styles.liveDot:styles.demoDot}/>{registryStatus==="loading"?"Checking asset registry":registryStatus==="live"?"Verified Base registry":"Illustrative demo assets"}</div></header>
