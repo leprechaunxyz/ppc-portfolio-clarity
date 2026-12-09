@@ -1,10 +1,10 @@
 const FORM_GUIDANCE = {
   "8-K": { label: "Current report", review: "Review promptly", note: "This report may describe an important company event. Read the details and attached documents before deciding what it means." },
-  "10-K": { label: "Annual report", review: "Periodic disclosure", note: "Read the company's yearly financial results, risks, management's explanation and important changes." },
-  "10-Q": { label: "Quarterly report", review: "Periodic disclosure", note: "Compare the latest three-month results, available cash, company outlook and risks with earlier reports." },
-  "4": { label: "Insider ownership filing", review: "Inspect transaction details", note: "Check what was bought or sold, how much, the price and the notes. The filing alone does not explain why the person made the trade." },
-  "SC 13D": { label: "Report about large shareholdings", review: "Inspect ownership change", note: "Check how many shares the person or group reports owning, why they say they own them and whether the report was updated." },
-  "SC 13G": { label: "Report about large shareholdings", review: "Inspect ownership change", note: "Check the reported shareholding and why the form was filed. Do not guess the person's intentions." },
+  "10-K": { label: "Annual report", review: "Company report", note: "Read the company's yearly financial results, risks, management's explanation and important changes." },
+  "10-Q": { label: "Quarterly report", review: "Company report", note: "Compare the latest three-month results, available cash, company outlook and risks with earlier reports." },
+  "4": { label: "Report about company insiders' trades", review: "Read the trade details", note: "Check what was bought or sold, how much, the price and the notes. The filing alone does not explain why the person made the trade." },
+  "SC 13D": { label: "Report about large shareholdings", review: "Read the shareholding details", note: "Check how many shares the person or group reports owning, why they say they own them and whether the report was updated." },
+  "SC 13G": { label: "Report about large shareholdings", review: "Read the shareholding details", note: "Check the reported shareholding and why the form was filed. Do not guess the person's intentions." },
 };
 
 function timestamp(value) {
@@ -33,7 +33,7 @@ export function buildResearchBrief({ asset = null, items = [], filings = [], now
         title: item.title || ((item.company || item.ticker || "Issuer") + " · " + form),
         date: item.filedAt || item.filingDate || null,
         url: item.url || null,
-        source: item.source || "SEC EDGAR",
+        source: item.source || "U.S. company filing database",
         label: guidance.label,
         review: guidance.review,
         note: guidance.note,
