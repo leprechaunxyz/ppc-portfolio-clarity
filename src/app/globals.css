@@ -3490,3 +3490,11 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
     font-size: 16px !important;
   }
 }
+
+
+/* Basket-first overview summary */
+.basket-overview{padding:20px;margin:0 0 20px;min-width:0}
+.basket-overview-header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:15px;border-bottom:1px solid var(--line)}
+.basket-overview-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,1fr);gap:18px;padding:18px 0}.basket-overview-main>div:first-child small,.basket-overview-main>div:first-child span{font-size:10px;color:var(--muted)}.basket-overview-main h2{font-size:21px;letter-spacing:-.5px;margin:5px 0}.basket-overview-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.basket-overview-stats>div{padding:10px;background:var(--surface2);border:1px solid var(--line)}.basket-overview-stats small,.basket-overview-stats b{display:block}.basket-overview-stats small{font-size:9px;color:var(--muted)}.basket-overview-stats b{font-size:16px;margin-top:3px;font-variant-numeric:tabular-nums}
+.basket-overview-constituents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.basket-overview-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--line);background:var(--surface2);min-width:0}.basket-overview-item span{min-width:0}.basket-overview-item b,.basket-overview-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.basket-overview-item b{font-size:10px}.basket-overview-item small{font-size:9px;color:var(--muted)}.basket-overview-item strong{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}.basket-overview-empty{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-top:15px}.basket-overview-empty b{font-size:13px}.basket-overview-empty p{max-width:570px;margin:5px 0 0;color:var(--muted);font-size:11px}
+@media(max-width:760px){.basket-overview{padding:15px}.basket-overview-header,.basket-overview-empty{align-items:flex-start;flex-direction:column}.basket-overview-main{grid-template-columns:1fr}.basket-overview-constituents{grid-template-columns:repeat(2,minmax(0,1fr))}}
