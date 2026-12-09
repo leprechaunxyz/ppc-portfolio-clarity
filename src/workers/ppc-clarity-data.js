@@ -402,7 +402,7 @@ export default {
      url:String(item?.url||"").slice(0,500),
      excerpt:String(item?.excerpt||item?.description||"").slice(0,1400)
     }));
-    const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.AI&&typeof env.AI.run==="function";
+    const aiEnabled=env.PPC_AI_ENABLED==="true"&&env.PPC_AI_SPEND_APPROVED==="true"&&env.AI&&typeof env.AI.run==="function";
     const toolRun=await collectAgentReadOnlyEvidence({asset,portfolio});
     const verifiedPortfolio={positions:toolRun.verifiedPortfolio||[]};
     const monitoringRun=await collectAgentMonitoringEvidence({db:env.DB,asset});
