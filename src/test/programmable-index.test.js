@@ -15,7 +15,7 @@ test("rejects duplicate contract addresses and invalid total weights",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Short",constituents:[{address:a,weight:90}],cashReserve:0}),/total exactly 100/);
 });
 test("rejects allocations above concentration and per-asset caps",()=>{
- assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/maximum concentration/);
+ assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/Maximum concentration/);
  assert.throws(()=>validateProgrammableIndex({name:"Over cap",constituents:[{address:a,weight:60,maxWeight:50},{address:b,weight:40,maxWeight:100}]}),/maximum weight/);
 });
 test("calculates buy and sell deltas against current portfolio weights",()=>{
