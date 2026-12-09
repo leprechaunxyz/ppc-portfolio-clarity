@@ -69,11 +69,11 @@ export function compareIndicativeRoutes(quotes) {
 export function buildRouteComparisonBasis({netComparable=false,coverageComplete=false}={}) {
   const coverageNote=coverageComplete
     ? ""
-    : " One or more configured providers were unavailable; this comparison covers successful provider responses only.";
+    : " One or more configured providers were unavailable; this comparison covers only providers that returned a price.";
   if(netComparable){
-    return "Trade options are ranked by estimated amount after the Base network fee, using only providers that returned a price. For stock-linked tokens, the company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guarantee of execution price.";
+    return "Trade options are ranked by estimated amount after the Base network fee, using only providers that returned a price. For stock-linked tokens, the company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guaranteed trade price.";
   }
-  return "Routes are ranked by quoted output among successful provider responses because one or more provider costs or output-token references could not be safely normalized."+coverageNote+" This is not a best-execution guarantee.";
+  return "Trade options are ordered by the estimated amount shown by providers that returned a price. Some fees or prices could not be compared safely."+coverageNote+" This is not a guaranteed trade price.";
 }
 
 export function buildRouteSourceCoverage(configuredProviders, results) {
@@ -83,7 +83,7 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
     id: String(item.id || ""),
     name: String(item.name || item.id || ""),
     status: item.status === "fulfilled" ? "quoted" : "unavailable",
-    reason: item.status === "rejected" ? String(item.reason?.message || "Quote unavailable").slice(0, 180) : null,
+    reason: item.status === "rejected" ? String(item.reason?.message || "Price estimate unavailable").slice(0, 180) : null,
   }));
   const quoted = providers.filter((item) => item.status === "quoted");
   return {
@@ -92,7 +92,7 @@ export function buildRouteSourceCoverage(configuredProviders, results) {
     successfulProviderCount: quoted.length,
     complete: providers.length > 0 && providers.every((item) => item.status === "quoted") && providers.length === configured.length,
     providers,
-    comparisonBasis: "Routes are ordered by quoted output, then minimum output. Gas and provider fees are shown in source denominations; net output is not comparable until fee values can be reliably converted into the output token. This is not a best-execution guarantee.",
+    comparisonBasis: "Routes are ordered by quoted output, then minimum output. Gas and provider fees are shown in source denominations; net output is not comparable until fee values can be reliably converted into the output token. This is not a guaranteed trade price.",
   };
 }
 
