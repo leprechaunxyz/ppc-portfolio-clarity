@@ -232,19 +232,19 @@
 }
 
 /* Scroll-triggered landing-page reveals, with reduced-motion support */
-.home [data-landing-reveal]{opacity:0;transform:translateY(24px);transition:opacity .72s cubic-bezier(.2,.75,.25,1),transform .72s cubic-bezier(.2,.75,.25,1)}
-.home [data-landing-reveal].is-visible{opacity:1;transform:translateY(0)}
-.home [data-landing-reveal].is-visible .steps article{animation:landingStepIn .62s cubic-bezier(.2,.75,.25,1) both}
-.home [data-landing-reveal].is-visible .steps article:nth-child(2){animation-delay:90ms}
-.home [data-landing-reveal].is-visible .steps article:nth-child(3){animation-delay:180ms}
-.home [data-landing-reveal].is-visible .methodList article{animation:landingStepIn .55s cubic-bezier(.2,.75,.25,1) both}
-.home [data-landing-reveal].is-visible .methodList article:nth-child(2){animation-delay:70ms}
-.home [data-landing-reveal].is-visible .methodList article:nth-child(3){animation-delay:140ms}
-.home [data-landing-reveal].is-visible .methodList article:nth-child(4){animation-delay:210ms}
+.landing-reveal-ready .home [data-landing-reveal]{opacity:0;transform:translateY(24px);transition:opacity .72s cubic-bezier(.2,.75,.25,1),transform .72s cubic-bezier(.2,.75,.25,1)}
+.landing-reveal-ready .home [data-landing-reveal].is-visible{opacity:1;transform:translateY(0)}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .steps article{animation:landingStepIn .62s cubic-bezier(.2,.75,.25,1) both}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .steps article:nth-child(2){animation-delay:90ms}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .steps article:nth-child(3){animation-delay:180ms}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .methodList article{animation:landingStepIn .55s cubic-bezier(.2,.75,.25,1) both}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .methodList article:nth-child(2){animation-delay:70ms}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .methodList article:nth-child(3){animation-delay:140ms}
+.landing-reveal-ready .home [data-landing-reveal].is-visible .methodList article:nth-child(4){animation-delay:210ms}
 @keyframes landingStepIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){
-  .home [data-landing-reveal],.home [data-landing-reveal].is-visible{opacity:1;transform:none;transition:none}
-  .home [data-landing-reveal].is-visible .steps article,.home [data-landing-reveal].is-visible .methodList article{animation:none}
+  .landing-reveal-ready .home [data-landing-reveal],.landing-reveal-ready .home [data-landing-reveal].is-visible{opacity:1;transform:none;transition:none}
+  .landing-reveal-ready .home [data-landing-reveal].is-visible .steps article,.landing-reveal-ready .home [data-landing-reveal].is-visible .methodList article{animation:none}
 }
 
 /* On phones, show the assurance points as a centered two-line group instead of clipping the ticker. */
@@ -257,7 +257,7 @@
 
 
 /* Keep all landing content visible by default. Reveal effects must never hide core product information. */
-.home [data-landing-reveal],.home [data-landing-reveal].is-visible{opacity:1!important;transform:none!important;transition:none!important}
+.landing-reveal-ready .home [data-landing-reveal],.landing-reveal-ready .home [data-landing-reveal].is-visible{opacity:1!important;transform:none!important;transition:none!important}
 .home .proof,.home .features,.home .process,.home .method,.home .glossary,.home .final{visibility:visible!important;opacity:1!important}
 .glossary{padding:92px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
 .glossary h2{font-size:clamp(34px,5vw,52px);line-height:1.08;letter-spacing:-.05em;margin:16px 0}
