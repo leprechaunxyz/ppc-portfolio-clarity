@@ -53,8 +53,8 @@ export function buildWalletCurrentAllocation({ holdings, marketPairs = [] }) {
   const weights = {};
   valued.forEach((holding, index) => {
     const weight = index === valued.length - 1
-      ? Number((100 - assigned).toFixed(6))
-      : Number((holding.valueUsd / totalValue * 100).toFixed(6));
+      ? Math.max(0, 100 - assigned)
+      : holding.valueUsd / totalValue * 100;
     weights[holding.address] = weight;
     assigned += weight;
   });
