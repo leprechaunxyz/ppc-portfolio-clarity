@@ -192,7 +192,7 @@ export default function MarketsPage() {
     </section>
 
     <section className={styles.metrics} aria-label="Market summary">
-      <article><small>Companies listed</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Watchlist assets" : "Supported company list"}</span></article>
+      <article><small>Companies listed</small><b>{registryLoading ? "—" : assets.length}</b><span>{scope === "watchlist" && saved.length ? "Companies you follow" : "Supported company list"}</span></article>
       <article><small>Price found</small><b>{loading ? "—" : pricedCount}</b><span>Price seen in a trading pool</span></article>
       <article><small>Money in trading pools</small><b>{loading ? "—" : money(totalLiquidity, 0)}</b><span>Across the companies shown</span></article>
       <article><small>Trading in the last 24 hours</small><b>{loading ? "—" : money(totalVolume, 0)}</b><span>Across the companies shown</span></article>
@@ -203,7 +203,7 @@ export default function MarketsPage() {
         <div><h2>Market prices</h2><p>{updatedAt ? "Last updated " + new Date(updatedAt).toLocaleTimeString() : "Waiting for prices"} · Prices refresh every 60 seconds</p></div>
         <div className={styles.actions}>
           <div className={styles.tabs} role="group" aria-label="Choose which companies to show">
-            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Watchlist</button>
+            <button type="button" className={scope === "watchlist" ? styles.selected : ""} onClick={() => changeScope("watchlist")}>Following</button>
             <button type="button" className={scope === "all" ? styles.selected : ""} onClick={() => changeScope("all")}>All companies</button>
           </div>
           <button type="button" className={styles.refresh} onClick={() => loadMarket(true)} disabled={refreshing || loading}>{refreshing ? "Updating…" : "Refresh ↻"}</button>
@@ -213,7 +213,7 @@ export default function MarketsPage() {
       <div className={styles.tableTools}>
         <label className={styles.searchBox}>
           <span aria-hidden="true">⌕</span>
-          <input type="search" value={searchTerm} onChange={event => updateView({ searchTerm: event.target.value, marketPage: 1 })} placeholder="Search name, ticker or address…" aria-label="Search markets" />
+          <input type="search" value={searchTerm} onChange={event => updateView({ searchTerm: event.target.value, marketPage: 1 })} placeholder="Search company name or stock code…" aria-label="Search markets" />
         </label>
         <span className={styles.resultCount}>{sortedAssets.length.toLocaleString()} {sortedAssets.length === 1 ? "asset" : "assets"}</span>
       </div>
@@ -222,7 +222,7 @@ export default function MarketsPage() {
       {partialMessage && <p style={{fontSize:12,color:"var(--amber)",background:"var(--surface2)",border:"1px solid var(--line2)",padding:"9px 12px",borderRadius:6}} role="status">{partialMessage}</p>}
       {registryLoading && scope === "all" && <div className={styles.empty}>Loading supported companies…</div>}
       {!registryLoading && !loading && !assets.length && <div className={styles.empty}>No supported companies are available right now. Try again shortly.</div>}
-      {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>Your watchlist is empty. Add companies in <a href="/watchlist">Watchlist</a>, or switch to Registry to explore verified assets.</div>}
+      {!loading && scope === "watchlist" && !saved.length && <div className={styles.empty}>You are not following any companies yet. Add them on <a href="/watchlist">Following</a>, or choose All companies to browse.</div>}
       {loading && <div className={styles.empty}>Loading live market observations…</div>}
 
       {!loading && sortedAssets.length > 0 && <div className={styles.tableWrap}>
