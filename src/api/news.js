@@ -39,7 +39,9 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       ]);
   const unique = [...new Map(searches.map((item) => [item.query.toLowerCase(), item])).values()].slice(0, 8);
   const safeLookbackDays = Math.min(30, Math.max(7, Math.floor(Number(lookbackDays) || 30)));
-  const afterDate = new Date((typeof now === "number" ? now : Date.parse(now)) - safeLookbackDays * 86400000).toISOString().slice(0,10);
+  const suppliedNow = typeof now === "number" ? now : Date.parse(now);
+  const nowMs = Number.isFinite(suppliedNow) ? suppliedNow : Date.now();
+  const afterDate = new Date(nowMs - safeLookbackDays * 86400000).toISOString().slice(0,10);
   const batches = new Array(unique.length);
   let nextIndex = 0;
   async function runSearch(search) {
