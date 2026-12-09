@@ -95,11 +95,13 @@ export function normalizeUniswapClassicQuote(payload, request) {
   const sellAmount = String(input.amount || "");
   const buyAmount = String(output.amount || "");
   const minBuyAmount = String(output.minimumAmount || "");
+  const recipient = output.recipient == null ? wallet : String(output.recipient).toLowerCase();
   const chainIds = [quote.chainId, input.chainId, output.chainId].filter(value => value != null).map(Number);
   const chainId = chainIds[0] ?? BASE_CHAIN_ID;
   if (!ADDRESS.test(wallet) || chainId !== BASE_CHAIN_ID || chainIds.some(value => value !== BASE_CHAIN_ID) ||
       sellToken !== String(request.tokenIn || "").toLowerCase() ||
       buyToken !== String(request.tokenOut || "").toLowerCase() ||
+      !ADDRESS.test(recipient) || recipient !== wallet ||
       sellAmount !== String(request.amount || "") ||
       !validAmount(sellAmount) || !validAmount(buyAmount) || !validAmount(minBuyAmount) ||
       BigInt(minBuyAmount) > BigInt(buyAmount) ||
