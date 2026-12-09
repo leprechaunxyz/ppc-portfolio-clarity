@@ -400,7 +400,7 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
     const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
       assert.equal(reservation.args[4],1);
       assert.equal(reservation.args[3],30);
-      assert.equal(reservation.args[0],reservation.args[1]||reservation.args[0]);
+      assert.equal(reservation.args[1],reservation.args[0].slice(0,7)+"-01");
       assert.match(reservation.sql,/SUM\(request_count\)/);
     },aiRun:async()=>{called=true;return {response:JSON.stringify({
       summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
