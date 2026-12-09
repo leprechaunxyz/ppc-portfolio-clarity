@@ -125,7 +125,7 @@ test("Research surfaces scheduled token-registry and DEX monitoring separately f
   assert.match(worker, /token_last_checked_at/);
   assert.match(worker, /market_price_usd/);
   assert.match(nativePage, /Supported token list:/);
-  assert.match(nativePage, /Company reference price:/);
+  assert.match(nativePage, /Company-reported price:/);
   assert.match(nativePage, /Money available in trading pool:/);
-  assert.match(nativePage, /Features currently paused:/);
+  assert.match(nativePage, /Features the company has paused:/);
 });
