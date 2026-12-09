@@ -93,8 +93,9 @@ export function normalizeUniswapClassicQuote(payload, request) {
   const sellAmount = String(input.amount || "");
   const buyAmount = String(output.amount || "");
   const minBuyAmount = String(output.minimumAmount || "");
-  const chainId = Number(quote.chainId ?? input.chainId ?? output.chainId ?? BASE_CHAIN_ID);
-  if (!ADDRESS.test(wallet) || chainId !== BASE_CHAIN_ID ||
+  const chainIds = [quote.chainId, input.chainId, output.chainId].filter(value => value != null).map(Number);
+  const chainId = chainIds[0] ?? BASE_CHAIN_ID;
+  if (!ADDRESS.test(wallet) || chainId !== BASE_CHAIN_ID || chainIds.some(value => value !== BASE_CHAIN_ID) ||
       sellToken !== String(request.tokenIn || "").toLowerCase() ||
       buyToken !== String(request.tokenOut || "").toLowerCase() ||
       sellAmount !== String(request.amount || "") ||
@@ -108,6 +109,7 @@ export function normalizeUniswapClassicQuote(payload, request) {
     const permit = payload.permitData;
     if (!permit || typeof permit !== "object" || !permit.domain || !permit.values || !permit.types ||
         Number(permit.domain.chainId) !== BASE_CHAIN_ID ||
+        String(permit.domain.verifyingContract || "").toLowerCase() !== UNISWAP_PERMIT2 ||
         String(permit.values.details?.token || "").toLowerCase() !== sellToken ||
         String(permit.values.details?.amount || "") !== sellAmount ||
         !ADDRESS.test(String(permit.values.spender || ""))) {
