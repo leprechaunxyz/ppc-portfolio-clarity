@@ -176,3 +176,78 @@ export function normalizeUniswapSwapResponse(payload, quoteState) {
     notSubmitted: true,
   };
 }
+
+
+async function postUniswap(endpoint, body, apiKey, fetchImpl, timeoutMs) {
+  if (!apiKey) throw new Error("Uniswap API key is not configured.");
+  const response = await fetchImpl("https://trade-api.gateway.uniswap.org/v1/" + endpoint, {
+    method:"POST",
+    headers:{
+      "x-api-key":apiKey,
+      "Content-Type":"application/json",
+      "Accept":"application/json",
+      "x-universal-router-version":"2.2.0",
+      "x-permit2-disabled":"false",
+    },
+    body:JSON.stringify(body),
+    cache:"no-store",
+    signal:AbortSignal.timeout(Number.isInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 30000 ? timeoutMs : 8000),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error("Uniswap " + endpoint + " request failed (" + response.status + "): " + String(payload.detail || payload.message || payload.error || "Provider request failed").slice(0, 180));
+  }
+  return payload;
+}
+
+export async function fetchUniswapApproval({ request, apiKey, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+  const payload = await postUniswap("check_approval", {
+    walletAddress:String(request.walletAddress || "").toLowerCase(),
+    token:String(request.token || "").toLowerCase(),
+    amount:String(request.amount || ""),
+    chainId:BASE_CHAIN_ID,
+    tokenOut:String(request.tokenOut || "").toLowerCase(),
+    tokenOutChainId:BASE_CHAIN_ID,
+    includeGasInfo:true,
+  }, apiKey, fetchImpl, timeoutMs);
+  return normalizeUniswapApprovalResponse(payload, { ...request, chainId:BASE_CHAIN_ID });
+}
+
+export async function fetchUniswapClassicQuote({ request, apiKey, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+  const payload = await postUniswap("quote", {
+    type:"EXACT_INPUT",
+    amount:String(request.sellAmount || ""),
+    tokenInChainId:BASE_CHAIN_ID,
+    tokenOutChainId:BASE_CHAIN_ID,
+    tokenIn:String(request.sellToken || "").toLowerCase(),
+    tokenOut:String(request.buyToken || "").toLowerCase(),
+    swapper:String(request.taker || "").toLowerCase(),
+    slippageTolerance:1,
+    routingPreference:"BEST_PRICE",
+    protocols:["V2","V3","V4"],
+    permitAmount:"EXACT",
+  }, apiKey, fetchImpl, timeoutMs);
+  return normalizeUniswapClassicQuote(payload, {
+    swapper:request.taker,
+    tokenIn:request.sellToken,
+    tokenOut:request.buyToken,
+    amount:request.sellAmount,
+  });
+}
+
+export async function fetchUniswapClassicSwap({ quoteState, signature, request, apiKey, fetchImpl = fetch, timeoutMs = 8000 } = {}) {
+  const validatedQuote = normalizeUniswapClassicQuote({
+    routing:quoteState?.routing,
+    quote:quoteState?.quote,
+    permitData:quoteState?.permitData,
+    requestId:quoteState?.requestId,
+  }, {
+    swapper:request?.taker,
+    tokenIn:request?.sellToken,
+    tokenOut:request?.buyToken,
+    amount:request?.sellAmount,
+  });
+  const body = buildUniswapSwapRequest(validatedQuote, signature);
+  const payload = await postUniswap("swap", body, apiKey, fetchImpl, timeoutMs);
+  return normalizeUniswapSwapResponse(payload, validatedQuote);
+}
