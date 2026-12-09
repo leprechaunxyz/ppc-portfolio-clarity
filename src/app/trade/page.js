@@ -548,6 +548,8 @@ export default function TradePage() {
       updateActivity(transaction.hash, "confirmed", receipt.blockNumber, transactionWallet);
       setSwapStatus("confirmed");
       setUniswapTransaction(null);
+      setUniswapQuote(null);
+      setUniswapApproval(null);
       setPortfolioSync({ status:"refreshing", message:"Uniswap swap confirmed. Reconciling the wallet's Base holdings…" });
       try {
         const portfolioResponse = await fetch("/api/portfolio?address=" + encodeURIComponent(transactionWallet), { cache:"no-store" });
