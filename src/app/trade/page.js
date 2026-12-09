@@ -738,7 +738,7 @@ export default function TradePage() {
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading supported tokens and trade settings…</p>}
       {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
-        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x trade service and required checks are ready":config?.uniswapExecutionAvailable?"Uniswap trade checks are ready":"Trading is turned off — required safety checks are not ready"}</b>
+        <b style={{fontSize:10,color:tradingEnabled||config?.uniswapExecutionAvailable?"var(--positive, #287449)":"var(--amber)"}}>{tradingEnabled?"0x trade service and required checks are ready":config?.uniswapExecutionAvailable?"Uniswap trade checks are ready":"Live execution readiness is incomplete — review the remaining prerequisites"}</b>
         <ul style={{fontSize:10,lineHeight:1.8,color:"var(--muted)",paddingLeft:18,margin:"7px 0 0"}}>
           <li>0x broad aggregation adapter: {config.routingConfigured?"configured":"not configured"}</li>
           <li>Uniswap price comparison: {config.uniswapConfigured?"configured":"not configured"}</li>
@@ -746,7 +746,9 @@ export default function TradePage() {
           <li>Services that can prepare a trade: {config.executableProviders?.join(", ")||"none configured"}</li>
           <li>Uniswap safety checks: {config.uniswapExecutionAvailable?"configured":"fail-closed until eligibility policy, screening and API credentials are available"}</li>
           <li>Rules that decide who can trade this token: {config.eligibilityPolicyConfigured?"configured":"not configured — fail-closed"}</li>
-          <li>Safety checks for people and wallets involved: {config.counterpartyScreening?.configured?"configured":config.counterpartyScreening?.reason||"not configured — trade offers and trades stay turned off"}</li>
+          <li>Counterparty screening: {config.counterpartyScreening?.configured?"configured":config.counterpartyScreening?.reason||"not configured — firm quotes and execution remain unavailable"}</li>
+          {Array.isArray(config.counterpartyScreening?.requiredChecks)&&config.counterpartyScreening.requiredChecks.map(check=><li key={check}>Required screening check: {check}</li>)}
+          <li>Next step: integrate an owner-approved screening provider and populate issuer-sourced, exact-contract eligibility policy. These are readiness dependencies, not environment-flag switches.</li>
           <li>You must approve every trade in your wallet. PPC never holds your money.</li>
         </ul>
       </div>}
@@ -794,7 +796,7 @@ export default function TradePage() {
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will ask your wallet to allow exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not ask for unlimited permission.</p>
         <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Allow this exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic trade support is built, but trading rules and provider checks are not ready. Token permission and trading remain turned off.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>The Uniswap Classic execution adapter is implemented. Live preparation becomes available when issuer eligibility and approved counterparty screening are configured.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap trade preparation</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks whether Uniswap has permission to use only the amount needed. It tests the permission request before asking your wallet to approve it. Approving token use is separate from approving the trade.</p>
         {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking one-time token permission…":"Check token permission and prepare Uniswap trade offer"}</button>}
