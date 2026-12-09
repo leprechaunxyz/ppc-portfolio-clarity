@@ -33,7 +33,7 @@ test("Portfolio holdings open Research with the exact ticker, including demo fix
   const researchRoute = read("../app/intelligence/page.js");
   const workspace = read("../app/components/IntelligenceWorkspace.js");
   assert.match(portfolio, /\/intelligence\?tab=research&q=/);
-  assert.match(portfolio, /encodeURIComponent\(h\.symbol\|\|h\.name\|\|""\)/);
+  assert.match(portfolio, /encodeURIComponent\(demoMode \? \(h\.name\|\|h\.symbol\|\|""\) : \(h\.symbol\|\|h\.name\|\|""\)\)/);
   assert.match(researchRoute, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery=\{active\.id === "research" \? initialSearchQuery : ""\}/);
 });
