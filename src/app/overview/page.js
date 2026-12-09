@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Pagination from "../components/Pagination";
 import AssetIdentity from "../components/AssetIdentity";
 import { mergeMarketBatchResults } from "../../lib/market-batch-utils.js";
+import { readSavedIndexes, PROGRAMMABLE_INDEX_STORAGE_KEY } from "../../lib/programmable-index-storage.js";
 
 const KEY = "ppc-watchlist";
 function readSaved() {
@@ -17,6 +18,7 @@ function readSaved() {
 
 export default function OverviewPage() {
   const [saved, setSaved] = useState([]);
+  const [savedBaskets,setSavedBaskets]=useState([]);
   const [assetRegistry,setAssetRegistry]=useState([]);
   const [registryCount, setRegistryCount] = useState(null);
   const [news, setNews] = useState([]);
@@ -28,7 +30,9 @@ export default function OverviewPage() {
 
   useEffect(() => {
     const sync = () => setSaved(readSaved());
+    const syncBaskets = () => setSavedBaskets(readSavedIndexes(localStorage,PROGRAMMABLE_INDEX_STORAGE_KEY));
     sync();
+    syncBaskets();
     window.addEventListener("storage", sync);
     window.addEventListener("ppc:watchlist-updated", sync);
     let active = true;
@@ -58,7 +62,11 @@ export default function OverviewPage() {
       active = false;
       window.removeEventListener("storage", sync);
       window.removeEventListener("ppc:watchlist-updated", sync);
+      window.removeEventListener("storage", syncBaskets);
+      window.removeEventListener("ppc:baskets-updated", syncBaskets);
     };
+    window.addEventListener("storage", syncBaskets);
+    window.addEventListener("ppc:baskets-updated", syncBaskets);
   }, []);
 
 useEffect(() => {
@@ -110,6 +118,11 @@ useEffect(() => {
             </div>
             <div className="headmeta">BASE NETWORK<br/>RECENT PRICES</div>
           </div>
+
+          <section className="basket-overview panel" aria-label="Your programmable basket">
+            <div className="basket-overview-header"><div><div className="sectiontitle">Your basket</div><div className="sectionmeta">The portfolio rules you choose in Basket Builder</div></div><a className="btn ghost" href="/indexes">Open Basket Builder ↗</a></div>
+            {savedBaskets.length ? <><div className="basket-overview-main"><div><small>Most recently saved basket</small><h2>{savedBaskets[0].name}</h2><span>{savedBaskets.length} saved {savedBaskets.length===1?"basket":"baskets"} · stored in this browser</span></div><div className="basket-overview-stats"><div><small>Companies</small><b>{savedBaskets[0].constituents.length}</b></div><div><small>Cash reserve</small><b>{Number(savedBaskets[0].cashReserve||0).toFixed(1)}%</b></div><div><small>Max concentration</small><b>{Number(savedBaskets[0].maxConcentration||0).toFixed(1)}%</b></div><div><small>Drift alert</small><b>{Number(savedBaskets[0].driftThreshold||0).toFixed(1)}pp</b></div></div></div><div className="basket-overview-constituents">{savedBaskets[0].constituents.slice(0,8).map(item=><div className="basket-overview-item" key={item.address}><span><b>{item.name||item.symbol}</b><small>{item.symbol}</small></span><strong>{Number(item.weight||0).toFixed(1)}%</strong></div>)}</div></> : <div className="basket-overview-empty"><div><b>No basket saved yet</b><p>Choose the companies you want to include, set their target weights and save your basket. Your Overview will show its allocation rules here.</p></div><a className="btn primary" href="/indexes">Build your first basket ↗</a></div>}
+          </section>
 
           <section className="metricgrid overview-summary-metrics" aria-label="Portfolio summary">
             <article className="metric"><div className="metriclabel">Companies you follow</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
