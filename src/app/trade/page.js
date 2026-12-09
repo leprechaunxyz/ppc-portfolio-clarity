@@ -764,9 +764,35 @@ export default function TradePage() {
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will request an allowance for exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not request an unlimited approval.</p>
         <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Approve exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId!=="0x"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only. PPC has not yet integrated its approval and execution flow, so it cannot be selected for wallet execution.</p>}
+      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>Uniswap Classic execution code is implemented, but eligibility policy and counterparty screening are not configured. Approval, Permit2 signing and swap execution remain fail-closed.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+        <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap Classic approval and execution</b>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks the exact input-token allowance for Uniswap Permit2 on Base. Any approval transaction is simulated before your wallet is asked to sign it. The swap remains a separate user-confirmed transaction.</p>
+        {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking Permit2 approval…":"Check Permit2 approval and prepare Classic quote"}</button>}
+        {uniswapApproval?.cancel&&<div style={{marginTop:10}}>
+          <p style={{fontSize:10,color:"var(--amber)"}}>The token requires its existing Permit2 allowance to be reset before a new exact allowance can be granted.</p>
+          <button type="button" onClick={()=>submitUniswapApproval("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset Permit2 allowance in wallet"}</button>
+        </div>}
+        {!uniswapApproval?.cancel&&uniswapApproval?.approval&&<div style={{marginTop:10}}>
+          <p style={{fontSize:10,color:"var(--muted)"}}>Exact Permit2 approval required: {formatUnits(uniswapApproval.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
+          <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Approve exact Permit2 amount in wallet"}</button>
+        </div>}
+        {uniswapApproval&&!uniswapApproval.approvalRequired&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Permit2 allowance verified for this exact input amount.</p>}
+      </div>)}
+      {quote.quote.providerId!=="0x"&&quote.quote.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only and has no verified execution lifecycle.</p>}
       {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
       {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
+      {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
+        <b style={{fontSize:11}}>Uniswap Classic firm quote</b>
+        <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated output: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Exact input: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Route: Classic V2/V3/V4 · {uniswapQuote.requiresPermitSignature?"A quote-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
+        <button type="button" onClick={prepareUniswapSwap} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"10px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Preparing transaction…":uniswapQuote.requiresPermitSignature?"Sign Permit2 and prepare swap":"Prepare Classic swap transaction"}</button>
+      </div>}
+      {uniswapTransaction&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
+        <b style={{fontSize:11}}>Uniswap Classic transaction ready</b>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Target: {shortAddress(uniswapTransaction.transaction.to)} · Exact calldata simulated against Base before wallet submission · PPC freshness cap ends {new Date(uniswapTransaction.expiresAt).toLocaleTimeString()}.</p>
+        <p style={{fontSize:10,color:"var(--amber)",lineHeight:1.6}}>This is an unsigned transaction. No funds move until you explicitly confirm it in your connected wallet.</p>
+        <button type="button" onClick={confirmUniswapSwap} disabled={swapBusy||uniswapBusy} style={{border:0,borderRadius:8,padding:"11px 15px",background:"var(--positive, #287449)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{swapBusy?"Waiting for wallet / confirmation…":"Confirm Uniswap swap in wallet"}</button>
+      </div>}
       <p style={{fontSize:10,color:"var(--dim)",lineHeight:1.7,borderTop:"1px solid var(--line)",paddingTop:12,marginTop:12}}>Indicative provider output is time-sensitive. PPC does not claim best execution: route comparison currently ranks quoted output before full cross-provider gas and fee normalization.</p>
     </section>}
 
