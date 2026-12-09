@@ -118,7 +118,6 @@ test("screening contract rejects unapproved provider, stale result and mismatche
     subject:{...expectedSubject},
     checks:Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key=>[key,{status:"clear"}])),
   };
-  const { evaluateRwaCounterpartyScreeningResult } = requireScreeningContract();
   assert.equal(evaluateRwaCounterpartyScreeningResult({result:base,expectedSubject,approvedProviderIds:[],now}).code,"SCREENING_PROVIDER_NOT_APPROVED");
   assert.equal(evaluateRwaCounterpartyScreeningResult({result:{...base,checkedAt:"2026-12-09T09:00:00.000Z"},expectedSubject,approvedProviderIds:["approved-provider"],now}).code,"SCREENING_RESULT_STALE");
   assert.equal(evaluateRwaCounterpartyScreeningResult({result:{...base,subject:{...expectedSubject,destinationWallet:"0x4444444444444444444444444444444444444444"}},expectedSubject,approvedProviderIds:["approved-provider"],now}).code,"SCREENING_SUBJECT_MISMATCH");
@@ -136,7 +135,6 @@ test("screening contract rejects matches, reviews and unavailable checks instead
     subject:{...expectedSubject},
     checks:Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key=>[key,{status:"clear"}])),
   };
-  const { evaluateRwaCounterpartyScreeningResult } = requireScreeningContract();
   for (const status of ["match","review","unavailable","unknown"]) {
     const altered = {...result,checks:{...result.checks,sanctions:{status}}};
     const outcome = evaluateRwaCounterpartyScreeningResult({result:altered,expectedSubject,approvedProviderIds:["approved-provider"],now});
