@@ -55,9 +55,9 @@ try {
     assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
     assert.ok(html.includes(expected), path + " should render its expected page content");
     if (path === "/") {
-      assert.ok(html.includes("Open workspace"), "landing page should link into the workspace");
+      assert.ok(html.includes("Open the workspace"), "landing page should link into the workspace");
       assert.ok(html.includes("HOW IT WORKS"), "landing page should explain the product workflow");
-      assert.ok(html.includes("THE EVIDENCE STANDARD"), "landing page should explain its evidence standard");
+      assert.ok(html.includes("WHAT PPC SHOWS YOU"), "landing page should explain its evidence standard");
       assert.ok(!html.includes("SAMPLE WORKSPACE"), "landing page should not render the dashboard preview");
     } else {
       assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
