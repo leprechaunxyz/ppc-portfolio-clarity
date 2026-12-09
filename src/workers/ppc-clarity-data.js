@@ -414,13 +414,14 @@ export default {
     const freeTierConfirmed=env.PPC_AI_FREE_TIER_CONFIRMED==="true";
     const featureEnabled=env.PPC_AI_ENABLED==="true";
     const bindingAvailable=Boolean(env.AI&&typeof env.AI.run==="function");
-    const aiGateStatus=!featureEnabled?"feature_disabled":!freeTierConfirmed?"free_tier_confirmation_missing":!bindingAvailable?"binding_missing":"ready";
+    const aiGateBlockers=[...(!featureEnabled?["PPC_AI_ENABLED flag"]:[]),...(!freeTierConfirmed?["PPC_AI_FREE_TIER_CONFIRMED flag"]:[]),...(!bindingAvailable?["Workers AI binding"]:[])];
     const aiGate={
-     status:aiGateStatus,
+     status:aiGateBlockers.length?"blocked":"ready",
      featureEnabled,
      freeTierConfirmed,
      bindingAvailable,
-     message:aiGateStatus==="feature_disabled"?"AI inference is switched off in this preview.":aiGateStatus==="free_tier_confirmation_missing"?"AI inference is blocked until the free-tier-only confirmation is configured.":aiGateStatus==="binding_missing"?"The preview data Worker does not have a Workers AI binding.":"Workers AI is configured behind the free-tier-only request budget."
+     blockers:aiGateBlockers,
+     message:aiGateBlockers.length?"Workers AI is blocked in this preview. Missing configuration: "+aiGateBlockers.join(", ")+".":"Workers AI is configured behind the free-tier-only request budget."
     };
     const aiEnabled=featureEnabled&&freeTierConfirmed&&bindingAvailable;
     let toolRun=null,monitoringRun=null,transferMonitoringRun=null,b20PolicyRun=null;
