@@ -256,8 +256,7 @@
 }
 
 
-/* Keep all landing content visible by default. Reveal effects must never hide core product information. */
-.landing-reveal-ready .home [data-landing-reveal],.landing-reveal-ready .home [data-landing-reveal].is-visible{opacity:1!important;transform:none!important;transition:none!important}
+/* Without the enhancement class, landing sections stay visible. When the observer is active, the reveal rules above animate them into view. */
 .home .proof,.home .features,.home .process,.home .method,.home .glossary,.home .final{visibility:visible!important;opacity:1!important}
 .glossary{padding:92px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);text-align:center}
 .glossary h2{font-size:clamp(34px,5vw,52px);line-height:1.08;letter-spacing:-.05em;margin:16px 0}
