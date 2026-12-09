@@ -187,3 +187,56 @@ test("agent evidence compaction rejects source URLs that exceed the persisted UR
   const prepared = buildAgentReasoningMessages({ evidence: [{ id: "LONG", title: "Oversized URL", url: "https://sec.gov/" + "a".repeat(600) }] });
   assert.equal(prepared.evidence.length, 0);
 });
+
+
+test("adds evidence coverage counts and limitations without treating publisher leads as primary sources", () => {
+  const analysis = buildDeterministicAgentAnalysis({
+    asset: { name: "Example Corp", symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453 },
+    evidence: [
+      { id: "F1", kind: "filing", title: "Current report", url: "https://www.sec.gov/filing", excerpt: "Primary issuer filing." },
+      { id: "N1", kind: "news", title: "Publisher headline", url: "https://publisher.example/news", excerpt: "Discovery lead." },
+      { id: "D1", kind: "market_observation", title: "DEX pool", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333", excerpt: "Market observation." },
+      { id: "M1", kind: "transfer_monitor_status", title: "Transfer scan checkpoint", url: "https://basescan.org/token/0x1111111111111111111111111111111111111111", excerpt: "Global scan status." },
+    ],
+  });
+  assert.deepEqual(analysis.evidenceAssessment, {
+    primarySourceCount: 1,
+    discoveryLeadCount: 1,
+    marketObservationCount: 1,
+    operationalSnapshotCount: 1,
+    evidenceCount: 4,
+    coverage: "primary_source_present",
+    limitations: [
+      "Publisher items are discovery leads and are not independently verified by their presence here.",
+      "Market observations are time-bound and are not executable quotes or issuer NAV.",
+      "Scheduled monitor snapshots describe system or token state at retrieval time; they do not establish a holder-specific event.",
+    ],
+  });
+});
+
+test("only emits evidence-linked baseline and downside watchpoints for an explicit transfer pause", () => {
+  const analysis = buildDeterministicAgentAnalysis({
+    asset: { name: "Example Corp", symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453 },
+    evidence: [
+      { id: "REG1", kind: "issuer_registry", title: "Verified registry record", url: "https://api.coinbase.com/v1/tokenized-stocks", excerpt: "Exact contract record." },
+      { id: "B20P1", kind: "token_contract_policy_state", title: "B20 policy state", url: "https://basescan.org/address/0x1111111111111111111111111111111111111111", excerpt: "Transfer pause feature: PAUSED." },
+    ],
+  });
+  assert.deepEqual(analysis.scenarioConditions.scenarios.map(item => item.type), ["baseline", "downside_watch"]);
+  assert.deepEqual(analysis.scenarioConditions.scenarios[1].evidenceIds, ["B20P1"]);
+  assert.equal(analysis.scenarioConditions.upsideConditionAvailable, false);
+  assert.match(analysis.scenarioConditions.coverageNote, /No primary source.*upside catalyst/);
+  assert.match(analysis.scenarioConditions.caveat, /not probabilities.*predictions/);
+});
+
+test("does not infer an upside scenario from generic positive-sounding headlines or market moves", () => {
+  const analysis = buildDeterministicAgentAnalysis({
+    asset: { symbol: "EXM", chainId: 8453, contractAddress: "0x1111111111111111111111111111111111111111" },
+    evidence: [
+      { id: "N1", kind: "news", title: "Company announces exciting new product", url: "https://publisher.example/news", excerpt: "Positive headline." },
+      { id: "D1", kind: "market_observation", title: "Pool", url: "https://dexscreener.com/base/0x3333333333333333333333333333333333333333", excerpt: "Price change: +8%." },
+    ],
+  });
+  assert.equal(analysis.scenarioConditions.upsideConditionAvailable, false);
+  assert.equal(analysis.scenarioConditions.scenarios.some(item => item.type === "upside_watch"), false);
+});
