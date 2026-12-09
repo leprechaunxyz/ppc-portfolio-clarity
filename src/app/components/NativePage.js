@@ -449,7 +449,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
             {agentAnalysis.analysis.scenarioConditions.scenarios?.map((scenario,index)=><div key={scenario.type+index} style={{margin:"7px 0"}}>
               <b style={{fontSize:10}}>{scenario.title}</b>
               <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.55,margin:"3px 0"}}>{scenario.condition}</p>
-              <p style={{fontSize:9,color:"var(--dim)",margin:"2px 0"}}>Evidence: {scenario.evidenceIds.join(", ")}</p>
+              <p style={{fontSize:9,color:"var(--dim)",margin:"2px 0"}}>Evidence: {scenario.evidenceIds.map((id,sourceIndex)=>{const source=agentAnalysis.evidence?.find(item=>item.id===id);return source?.url?.startsWith("https://")?<a key={id+sourceIndex} href={source.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)",marginRight:7}}>{id} ↗</a>:<span key={id+sourceIndex} style={{marginRight:7}}>{id}</span>;})}</p>
             </div>)}
             <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"5px 0"}}>{agentAnalysis.analysis.scenarioConditions.caveat}</p>
           </section>}
