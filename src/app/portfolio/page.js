@@ -28,6 +28,9 @@ function money(value) {
   const n = Number(value);
   return Number.isFinite(n) ? new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(n) : "—";
 }
+function holdingKey(item) {
+  return String(item?.address || item?.tokenAddress || item?.symbol || item?.name || "").toLowerCase();
+}
 export default function PortfolioPage() {
   const [address,setAddress]=useState("");
   const [data,setData]=useState(null);
@@ -260,8 +263,8 @@ export default function PortfolioPage() {
     });
   },[holdings,marketQuotes,holdingSearch,holdingSort]);
   useEffect(() => {
-    if (!displayedHoldings.some(item => String(item.address || item.tokenAddress || "").toLowerCase() === activeHoldingAddress)) {
-      setActiveHoldingAddress(String(displayedHoldings[0]?.address || displayedHoldings[0]?.tokenAddress || "").toLowerCase());
+    if (!displayedHoldings.some(item => holdingKey(item) === activeHoldingAddress)) {
+      setActiveHoldingAddress(holdingKey(displayedHoldings[0]));
     }
   }, [displayedHoldings, activeHoldingAddress]);
   const pricedTotal=holdings.reduce((sum,h)=>sum+(Number.isFinite(Number(h.referenceValue))?Number(h.referenceValue):0),0);
@@ -272,7 +275,7 @@ export default function PortfolioPage() {
   const marketCoverage=holdings.length?marketPricedHoldings.length+"/"+holdings.length+" holdings with pool prices":"No holdings";
   const portfolioValueLabel=marketPricedHoldings.length===holdings.length&&holdings.length?money(marketValueTotal):marketPricedHoldings.length?"Partial · "+money(marketValueTotal):navPricedHoldings.length?(navPricedHoldings.length===holdings.length?"Company reference value · ":"Partial company reference value · ")+money(pricedTotal):"Unavailable";
   const portfolioValueNote=marketLoading?"Updating recent trading-pool prices…":marketPricedHoldings.length===holdings.length&&holdings.length?"Recent trading-pool prices · all holdings":marketPricedHoldings.length?"Partial trading-pool prices · "+marketCoverage:navPricedHoldings.length===holdings.length&&holdings.length?"Company reference price only":navPricedHoldings.length?"Partial company reference price":"No trading-pool prices found";
-  const activeHolding=displayedHoldings.find(item=>String(item.address||item.tokenAddress||"").toLowerCase()===activeHoldingAddress)||displayedHoldings[0]||null;
+  const activeHolding=displayedHoldings.find(item=>holdingKey(item)===activeHoldingAddress)||displayedHoldings[0]||null;
   const activeHoldingAddressValue=String(activeHolding?.address||activeHolding?.tokenAddress||"");
   const activeHoldingQuote=activeHolding?marketQuotes[activeHoldingAddressValue.toLowerCase()]:null;
   const activeHoldingPrice=Number(activeHoldingQuote?.priceUsd);
@@ -305,7 +308,7 @@ export default function PortfolioPage() {
           <div className={styles.assetDetailValue}><small>Estimated holding value</small><b>{activeHoldingValue!==null?money(activeHoldingValue):activeHolding.referenceValue!==null&&activeHolding.referenceValue!==undefined?money(activeHolding.referenceValue):"Unavailable"}</b><span>{activeHoldingValue!==null?"Recent trading-pool price":activeHolding.referenceValue!==null&&activeHolding.referenceValue!==undefined?"Company reference value":"No usable valuation"}</span></div>
         </div>
         <div className={styles.assetTabs} role="tablist" aria-label="Portfolio assets">
-          {displayedHoldings.map(item=>{const key=String(item.address||item.tokenAddress||"").toLowerCase();const active=key===String(activeHoldingAddress||activeHoldingAddressValue.toLowerCase());return <button type="button" role="tab" aria-selected={active} key={key||item.symbol} className={active?styles.assetTabActive:styles.assetTab} onClick={()=>setActiveHoldingAddress(key)}><AssetIdentity name={item.name||item.symbol||"Unknown asset"} symbol={item.symbol||"—"} logoUrl={item.icon||assetIcons[key]||assetIcons[String(item.symbol||"").toUpperCase()]} size={25}/><span>{item.name||item.symbol||"Unknown asset"}</span></button>;})}
+          {displayedHoldings.map(item=>{const key=holdingKey(item);const active=key===String(activeHoldingAddress||holdingKey(activeHolding));return <button type="button" role="tab" aria-selected={active} key={key||item.symbol} className={active?styles.assetTabActive:styles.assetTab} onClick={()=>setActiveHoldingAddress(key)}><AssetIdentity name={item.name||item.symbol||"Unknown asset"} symbol={item.symbol||"—"} logoUrl={item.icon||assetIcons[key]||assetIcons[String(item.symbol||"").toUpperCase()]} size={25}/><span>{item.name||item.symbol||"Unknown asset"}</span></button>;})}
         </div>
         <div className={styles.assetMetrics}>
           <div><small>Tokens held</small><b>{quantity(activeHolding.balanceExact,activeHolding.balance)}</b></div>
