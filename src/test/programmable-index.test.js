@@ -67,3 +67,45 @@ test("requires valid current and target reserve and a bounded drift threshold",(
  assert.throws(()=>calculateRebalance({...base,driftThreshold:0}),/drift threshold/);
  assert.throws(()=>calculateRebalance({...base,currentWeights:null}),/unavailable/);
 });
+
+test("enforces the documented name, concentration and drift boundaries",()=>{
+ const valid=validateProgrammableIndex({name:"Boundary Basket",maxConcentration:100,driftThreshold:0.5,constituents:[{address:a,weight:100,maxWeight:100}]});
+ assert.equal(valid.maxConcentration,100);
+ assert.equal(valid.driftThreshold,0.5);
+ assert.throws(()=>validateProgrammableIndex({name:"",constituents:[{address:a,weight:100}]}),/name between/);
+ assert.throws(()=>validateProgrammableIndex({name:"x".repeat(49),constituents:[{address:a,weight:100}]}),/name between/);
+ assert.throws(()=>validateProgrammableIndex({name:"Bad cap",maxConcentration:0,constituents:[{address:a,weight:100}]}),/maximum concentration/);
+ assert.throws(()=>validateProgrammableIndex({name:"Bad asset cap",constituents:[{address:a,weight:100,maxWeight:0}]}),/maximum weight/);
+});
+
+test("applies the trade-value ceiling and triggers rebalance at the exact drift threshold",()=>{
+ const input={
+  totalValue:1000,
+  targetWeights:[{address:a,weight:60},{address:b,weight:40}],
+  currentWeights:[{address:a,weight:50},{address:b,weight:50}],
+  driftThreshold:10,
+ };
+ const capped=calculateRebalance({...input,maxTradeUsd:99});
+ assert.equal(capped.maxDrift,10);
+ assert.equal(capped.rebalanceRequired,true);
+ assert.equal(capped.grossTurnoverUsd,200);
+ assert.equal(capped.withinTradeLimit,false);
+ const allowed=calculateRebalance({...input,maxTradeUsd:100});
+ assert.equal(allowed.withinTradeLimit,true);
+});
+
+test("simulates a full cash-reserve target as an asset exit without sending transactions",()=>{
+ const result=calculateRebalance({
+  totalValue:1000,
+  targetWeights:[{address:a,symbol:"AAA",weight:0}],
+  currentWeights:[{address:a,symbol:"AAA",weight:100}],
+  targetCashReserve:100,
+  driftThreshold:5,
+ });
+ assert.equal(result.trades.length,1);
+ assert.equal(result.trades[0].side,"SELL");
+ assert.equal(result.trades[0].amountUsd,-1000);
+ assert.equal(result.cashAdjustmentUsd,1000);
+ assert.equal(result.targetCashReserve,100);
+ assert.equal(result.rebalanceRequired,true);
+});
