@@ -69,6 +69,8 @@ test("AI inference stays disabled while read-only registry and DEX evidence rema
     const body=await response.json();
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("PPC_AI_ENABLED flag"));
     assert.match(body.analysis.whatChanged,/supported-token list confirms the Base token address/);
     assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.deepEqual(body.readOnlyTools,{registry:"success",market:"success",monitoring:"not_found",transferMonitoring:"not_found",b20Policy:"not_configured"});
@@ -367,6 +369,8 @@ test("never enables a paid-spend path even if a spend flag is present",async()=>
     const body=await response.json();
     assert.equal(body.status,"complete");
     assert.equal(body.mode,"deterministic");
+    assert.equal(body.aiGate.status,"blocked");
+    assert.ok(body.aiGate.blockers.includes("PPC_AI_FREE_TIER_CONFIRMED flag"));
     assert.match(body.analysis.caveat,/No AI analysis was run/);
     assert.equal(called,false);
   }finally{
