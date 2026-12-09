@@ -1,5 +1,7 @@
 # PPC zero-budget AI reasoning
 
+> **STATUS: PARKED / DEFERRED — NOT PART OF THE ACTIVE HACKATHON SUBMISSION.** On 9 Dec 2026 PPC pivoted to the Programmable Stock Markets track. Preserve this implementation, tests, branches and configuration; do not delete or extend it, and do not treat it as a submission dependency unless the owner explicitly reactivates AI work. Active delivery is tracked in [issue #87](https://github.com/leprechaunxyz/ppc-portfolio-clarity/issues/87).
+
 ## Decision
 
 PPC uses an optional Cloudflare Workers AI reasoning layer inside the existing Stock Intelligence Agent. It is not a separate chatbot and does not require an OpenAI API key or paid third-party AI API.
