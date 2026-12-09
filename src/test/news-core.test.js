@@ -124,9 +124,11 @@ test("publisher discovery reports timeout/network failures without discarding in
 });
 
 
-test("news discovery availability is based on individual searches, not issuer count", () => {
+test("news discovery is available only when at least one individual search succeeds", () => {
   assert.equal(hasNewsDiscoveryCoverage({ failures: 1, searchDiagnostics: [{ status: "failed" }, { status: "success" }] }), true);
-  assert.equal(hasNewsDiscoveryCoverage({ failures: 4, searchDiagnostics: Array.from({ length: 8 }, () => ({ status: "failed" })) }), true);
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 8, searchDiagnostics: Array.from({ length: 8 }, () => ({ status: "failed" })) }), false);
+  assert.equal(hasNewsDiscoveryCoverage({ failures: 7, searchDiagnostics: Array.from({ length: 8 }, (_, index) => ({ status: index === 0 ? "success" : "failed" })) }), true);
   assert.equal(hasNewsDiscoveryCoverage({ failures: 2, searchDiagnostics: [{ status: "failed" }, { status: "failed" }] }), false);
   assert.equal(hasNewsDiscoveryCoverage({ failures: 0, searchDiagnostics: [] }), false);
+  assert.equal(hasNewsDiscoveryCoverage(null), false);
 });
