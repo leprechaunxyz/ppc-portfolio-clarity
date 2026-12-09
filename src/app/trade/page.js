@@ -388,7 +388,7 @@ export default function TradePage() {
       if (!response.ok) throw new Error(payload.error || "Could not check Uniswap Permit2 approval.");
       setUniswapApproval(payload.approval);
       if (!payload.approval?.approvalRequired) {
-        const fresh = await postQuote({ ...quoteRequest, mode:"uniswap-firm" });
+        const fresh = await postQuote({ ...quoteRequest, mode:"uniswap-quote" });
         if (!fresh.response.ok) throw new Error(fresh.payload.error || "Could not prepare a Uniswap Classic quote.");
         setUniswapQuote(fresh.payload.uniswapQuote);
       }
@@ -788,7 +788,7 @@ export default function TradePage() {
       {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
       {canGetFirmQuote&&<button type="button" onClick={requestFirmQuote} disabled={busy} style={{marginTop:14,border:0,borderRadius:8,padding:"11px 15px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:10,fontWeight:850}}>{busy?"Requesting firm quote…":"Get firm quote →"}</button>}
       {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
-        <b style={{fontSize:11}}>Uniswap Classic firm quote</b>
+        <b style={{fontSize:11}}>Uniswap Classic execution quote</b>
         <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated output: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Exact input: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Route: Classic V2/V3/V4 · {uniswapQuote.requiresPermitSignature?"A quote-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
         <button type="button" onClick={prepareUniswapSwap} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"10px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Preparing transaction…":uniswapQuote.requiresPermitSignature?"Sign Permit2 and prepare swap":"Prepare Classic swap transaction"}</button>
