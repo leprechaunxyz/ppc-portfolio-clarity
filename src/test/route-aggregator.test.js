@@ -237,7 +237,7 @@ test("route comparison basis explicitly limits partial provider coverage to succ
   assert.doesNotMatch(completeNet,/providers were unavailable/);
   const partialGross=buildRouteComparisonBasis({netComparable:false,coverageComplete:false});
   assert.match(partialGross,/estimated amount shown by providers that returned a price/);
-  assert.match(partialGross,/comparison covers successful provider responses only/);
+  assert.match(partialGross,/comparison covers only providers that returned a price/);
 });
 
 
