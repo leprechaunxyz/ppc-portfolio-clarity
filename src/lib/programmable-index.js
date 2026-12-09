@@ -16,22 +16,24 @@ export function normalizeIndexConstituents(items) {
   });
 }
 
-export function validateProgrammableIndex({ name, constituents, cashReserve = 0, maxConcentration = 100 }) {
+export function validateProgrammableIndex({ name, constituents, cashReserve = 0, maxConcentration = 100, driftThreshold = 5 }) {
   const cleanName = String(name || "").trim();
   if (cleanName.length < 2 || cleanName.length > 48) throw new Error("Give your index a name between 2 and 48 characters.");
   const assets = normalizeIndexConstituents(constituents);
   if (!assets.length) throw new Error("Choose at least one supported asset.");
   const reserve = Number(cashReserve);
   const cap = Number(maxConcentration);
+  const drift = Number(driftThreshold);
+  if (!Number.isFinite(drift) || drift < 0.5 || drift > 50) throw new Error("Rebalance drift threshold must be between 0.5 and 50 percentage points.");
   if (!Number.isFinite(reserve) || reserve < 0 || reserve > 100) throw new Error("Cash reserve must be between 0 and 100%.");
   if (!Number.isFinite(cap) || cap <= 0 || cap > 100) throw new Error("Maximum concentration must be between 0 and 100%.");
   const total = assets.reduce((sum, item) => sum + item.weight, 0) + reserve;
   if (Math.abs(total - 100) > 0.01) throw new Error("Asset weights plus cash reserve must total exactly 100%.");
   if (assets.some((item) => item.weight > cap)) throw new Error("A constituent exceeds the index maximum concentration.");
-  return { name: cleanName, constituents: assets, cashReserve: reserve, maxConcentration: cap, totalWeight: total };
+  return { name: cleanName, constituents: assets, cashReserve: reserve, maxConcentration: cap, driftThreshold: drift, totalWeight: total };
 }
 
-export function calculateRebalance({ totalValue, targetWeights, currentWeights, targetCashReserve = 0, maxTradeUsd = Infinity }) {
+export function calculateRebalance({ totalValue, targetWeights, currentWeights, targetCashReserve = 0, driftThreshold = 5, maxTradeUsd = Infinity }) {
   const value = Number(totalValue);
   if (!Number.isFinite(value) || value <= 0) throw new Error("Enter a portfolio value greater than zero.");
   if (!Array.isArray(targetWeights) || !targetWeights.length) throw new Error("No target allocations are configured.");
@@ -45,7 +47,10 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
     return { address: target.address, symbol: target.symbol, name: target.name, targetWeight: Number(target.weight), currentWeight, deltaWeight, amountUsd, side: amountUsd > 0.005 ? "BUY" : amountUsd < -0.005 ? "SELL" : "HOLD" };
   }).filter((trade) => trade.side !== "HOLD");
   const currentCashWeight = Number(currentWeights.find((item) => String(item.address).toLowerCase() === "cash-reserve")?.weight || 0);
-  const cashAdjustmentUsd = value * (Number(targetCashReserve || 0) - currentCashWeight) / 100;
+  const cashDrift = Number(targetCashReserve || 0) - currentCashWeight;
+  const cashAdjustmentUsd = value * cashDrift / 100;
+  const maxDrift = Math.max(Math.abs(cashDrift), ...trades.map((trade) => Math.abs(trade.deltaWeight)), 0);
+  const rebalanceRequired = maxDrift >= Number(driftThreshold || 5);
   const outOfScope = [...currentByAddress.keys()].filter((address) => address !== "cash-reserve" && !targetWeights.some((target) => String(target.address).toLowerCase() === address));
-  return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: Number(targetCashReserve || 0), currentCashWeight, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= maxTradeUsd) };
+  return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: Number(targetCashReserve || 0), currentCashWeight, maxDrift, driftThreshold: Number(driftThreshold || 5), rebalanceRequired, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= maxTradeUsd) };
 }
