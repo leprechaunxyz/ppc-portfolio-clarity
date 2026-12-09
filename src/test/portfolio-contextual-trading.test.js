@@ -37,3 +37,17 @@ test("Portfolio holdings open Research using company names in demo and stock cod
   assert.match(researchRoute, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery=\{active\.id === "research" \? initialSearchQuery : ""\}/);
 });
+
+
+test("Demo mode labels fictional holdings and does not scan a real wallet", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const toggle = read("../app/components/DemoModeToggle.js");
+  assert.match(portfolio, /const DEMO_RESULT =/);
+  assert.match(portfolio, /if\(demoMode\)\{/);
+  assert.match(portfolio, /setData\(DEMO_RESULT\)/);
+  assert.match(portfolio, /DEMO MODE · SIMULATED DATA/);
+  assert.match(portfolio, /These sample holdings and values are fictional examples/);
+  assert.match(portfolio, /No wallet is connected, no funds are used and no blockchain transaction is performed/);
+  assert.match(toggle, /DEMO ON/);
+  assert.match(toggle, /LIVE DATA/);
+});
