@@ -158,3 +158,21 @@ test("Research surfaces scheduled token-registry and DEX monitoring separately f
   assert.match(nativePage, /Money available in trading pool:/);
   assert.match(nativePage, /Features the company has paused:/);
 });
+
+
+test("Research presents the evidence-backed sentiment tracker before the article list",()=>{
+  const nativePage=readFileSync(resolve(root,"app","components","NativePage.js"),"utf8");
+  const engine=readFileSync(resolve(root,"lib","research-sentiment.js"),"utf8");
+  const sentimentIndex=nativePage.indexOf('aria-label="Research news sentiment"');
+  const summaryIndex=nativePage.indexOf('aria-label="PPC research summary"');
+  const articleIndex=nativePage.indexOf("researchBrief.findings.map");
+  assert.ok(sentimentIndex>=0);
+  assert.ok(summaryIndex>=0);
+  assert.ok(articleIndex>sentimentIndex);
+  assert.match(nativePage,/Sentiment time window/);
+  assert.match(nativePage,/\[7,30\]\.map/);
+  assert.match(nativePage,/Inspect sentiment evidence and methodology/);
+  assert.match(nativePage,/Mixed signals/);
+  assert.match(engine,/deduplicates/i);
+  assert.match(engine,/Insufficient evidence/);
+});
