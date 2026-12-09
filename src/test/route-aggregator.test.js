@@ -335,3 +335,36 @@ test("does not claim comparable net output when gas or oracle prices are zero", 
   assert.equal(oracleResult.netOutputComparable,false);
   assert.ok(oracleResult.netOutputReason.includes("fresh Chainlink ETH/USD reference is unavailable"));
 });
+
+
+test("unknown array, deeply nested and scalar provider fee metadata blocks net-output ranking",()=>{
+  const baseQuote={providerId:"uniswap",sellToken,buyToken,sellAmount:"1000000",buyAmount:"200000000000000000",minBuyAmount:"198000000000000000",estimatedGasUsd:"0.08"};
+  const reference={assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"1",assetNavUpdatedAt:new Date().toISOString(),outputDecimals:18};
+  const arrayFees=normalizeRouteEconomics({...baseQuote,fees:{integratorFee:[{amount:"25",token:buyToken}]}});
+  assert.deepEqual(arrayFees.providerFees,[{type:"integratorFee",amount:"unknown",token:null}]);
+  const arrayResult=applyNetOutputEconomics({...baseQuote,routeEconomics:arrayFees},reference);
+  assert.equal(arrayResult.netOutputComparable,false);
+  assert.match(arrayResult.netOutputReason,/Provider fee treatment is not independently verified/);
+
+  const deepFees=normalizeRouteEconomics({...baseQuote,fees:{routing:{details:{metadata:{integratorFee:{amount:"25",token:buyToken}}}}}});
+  assert.ok(deepFees.providerFees.some((fee)=>fee.amount==="unknown"));
+  assert.equal(applyNetOutputEconomics({...baseQuote,routeEconomics:deepFees},reference).netOutputComparable,false);
+
+  const scalarFees=normalizeRouteEconomics({...baseQuote,fees:"25"});
+  assert.deepEqual(scalarFees.providerFees,[{type:"provider",amount:"unknown",token:null}]);
+  assert.equal(applyNetOutputEconomics({...baseQuote,routeEconomics:scalarFees},reference).netOutputComparable,false);
+});
+
+test("collects multiple explicit fee amounts instead of stopping at the first one",()=>{
+  const economics=normalizeRouteEconomics({
+    providerId:"0x",buyToken,sellToken,buyAmount:"200",minBuyAmount:"198",
+    fees:{
+      integratorFee:{amount:"25",token:buyToken},
+      gasSurcharge:{amount:"10",token:buyToken},
+    },
+  });
+  assert.deepEqual(economics.providerFees,[
+    {type:"integratorFee",amount:"25",token:buyToken},
+    {type:"gasSurcharge",amount:"10",token:buyToken},
+  ]);
+});
