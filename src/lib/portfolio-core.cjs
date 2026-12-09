@@ -1,13 +1,36 @@
+function formatUnitsExact(raw, decimals) {
+  const digits = raw.toString().padStart(decimals + 1, "0");
+  if (decimals === 0) return digits;
+  const whole = digits.slice(0, -decimals);
+  const fraction = digits.slice(-decimals).replace(/0+$/, "");
+  return fraction ? whole + "." + fraction : whole;
+}
+
 function buildHolding(token, rawBalance, nowMs = Date.now()) {
   if (typeof rawBalance !== "string" || !/^0x[0-9a-f]+$/i.test(rawBalance)) throw new Error("Invalid token balance result");
   const raw = BigInt(rawBalance);
   if (raw === 0n) return null;
   const decimals = Number(token.decimals ?? 8);
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) throw new Error("Unsupported token decimals");
-  const balance = Number(raw) / Math.pow(10, decimals);
+  const balanceExact = formatUnitsExact(raw, decimals);
+  const balance = Number(balanceExact);
   if (!Number.isFinite(balance)) throw new Error("Token balance exceeds supported numeric range");
-  const multiplierValue = Number(token.multiplier ?? 1);
-  const multiplier = Number.isFinite(multiplierValue) && multiplierValue > 0 ? multiplierValue : 1;
+  const multiplierText = String(token.multiplier ?? "1");
+  if (!/^(?:0|[1-9]\d*)(?:\.\d{1,18})?$/.test(multiplierText) || Number(multiplierText) <= 0 || !Number.isFinite(Number(multiplierText))) {
+    throw new Error("Invalid token share multiplier");
+  }
+  const multiplierValue = Number(multiplierText);
+  const multiplier = multiplierValue;
+  const multiplierParts = multiplierText.split(".");
+  const multiplierScale = 10n ** BigInt((multiplierParts[1] || "").length);
+  const multiplierNumerator = BigInt(multiplierParts.join(""));
+  const sharesNumerator = raw * multiplierNumerator;
+  const sharesScale = 10n ** BigInt(decimals) * multiplierScale;
+  const sharesWhole = sharesNumerator / sharesScale;
+  const sharesRemainder = sharesNumerator % sharesScale;
+  const sharesExact = sharesRemainder === 0n
+    ? sharesWhole.toString()
+    : sharesWhole.toString() + "." + sharesRemainder.toString().padStart(decimals + (multiplierParts[1] || "").length, "0").replace(/0+$/, "");
   const navValue = Number(token.navPrice ?? token.nav_price ?? 0);
   const navPrice = Number.isFinite(navValue) && navValue > 0 ? navValue : null;
   const navUpdatedAt = token.navUpdatedAt ?? token.nav_price_updated_at ?? null;
@@ -21,7 +44,10 @@ function buildHolding(token, rawBalance, nowMs = Date.now()) {
     name: token.name,
     decimals,
     balance,
+    balanceExact,
+    balanceRaw: raw.toString(),
     shares,
+    sharesExact,
     multiplier,
     navPrice,
     navUpdatedAt,
