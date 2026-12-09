@@ -18,6 +18,13 @@ const DEMO_RESULT = {
     { name: "Coinbase", symbol: "COINx", balance: 3, navPrice: 312.6, referenceValue: 937.8 }
   ]
 };
+function quantity(value, fallback) {
+  const exact = typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) ? value : String(fallback ?? 0);
+  const [whole, fraction = ""] = exact.split(".");
+  const grouped = whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+  const visibleFraction = fraction.slice(0, 8).replace(/0+$/, "");
+  return visibleFraction ? grouped + "." + visibleFraction : grouped;
+}
 function money(value) {
   const n = Number(value);
   return Number.isFinite(n) ? new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2}).format(n) : "—";
