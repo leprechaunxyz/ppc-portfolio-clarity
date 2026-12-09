@@ -806,7 +806,10 @@ export default function TradePage() {
           <p style={{fontSize:10,color:"var(--muted)"}}>Exact Permit2 approval required: {formatUnits(uniswapApproval.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
           <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Approve exact Permit2 amount in wallet"}</button>
         </div>}
-        {uniswapApproval&&!uniswapApproval.approvalRequired&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Permit2 allowance verified for this exact input amount.</p>}
+        {uniswapApproval&&!uniswapApproval.approvalRequired&&<div style={{marginTop:8}}>
+          <p style={{fontSize:10,color:"var(--positive, #287449)"}}>Permit2 allowance verified for this exact input amount.</p>
+          <button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||swapBusy} style={{border:"1px solid var(--line2)",borderRadius:7,padding:"8px 11px",background:"var(--surface)",color:"var(--text)",fontSize:9,fontWeight:750}}>{uniswapQuote?"Refresh Classic execution quote":"Retry Classic execution quote"}</button>
+        </div>}
       </div>)}
       {quote.quote.providerId!=="0x"&&quote.quote.providerId!=="uniswap"&&<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>This provider currently contributes an indicative comparison quote only and has no verified execution lifecycle.</p>}
       {approvalHash&&<p style={{fontSize:10,color:"var(--positive, #287449)"}}>Approval confirmed: <a href={"https://basescan.org/tx/"+approvalHash} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{shortAddress(approvalHash)} ↗</a></p>}
