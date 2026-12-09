@@ -104,7 +104,7 @@ useEffect(() => {
 
           <div className="pagehead">
             <div>
-              <div className="overline">Portfolio intelligence · Built on Base</div>
+              <div className="overline">Your portfolio · Built on Base</div>
               <h1>Overview</h1>
               <p>A quick look at supported tokens, companies you follow and the latest company updates.</p>
             </div>
@@ -112,26 +112,26 @@ useEffect(() => {
           </div>
 
           <section className="metricgrid overview-summary-metrics" aria-label="Portfolio summary">
-            <article className="metric"><div className="metriclabel">Watchlist assets</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
+            <article className="metric"><div className="metriclabel">Companies you follow</div><div className="metricvalue">{saved.length}</div><div className="metricnote">Stored in this browser</div></article>
             <article className="metric"><div className="metriclabel">Price coverage</div><div className="metricvalue">{marketCoverage}</div><div className="metricnote">{marketCoveragePct.toFixed(0)}% of tracked assets</div></article>
-            <article className="metric"><div className="metriclabel">Supported assets</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Company and token records</div></article>
-            <article className="metric"><div className="metriclabel">Issuer updates</div><div className="metricvalue">{news.length}</div><div className="metricnote">Latest company and news updates</div></article>
+            <article className="metric"><div className="metriclabel">Supported tokens</div><div className="metricvalue">{registryCount === null ? "—" : registryCount.toLocaleString()}</div><div className="metricnote">Company and token records</div></article>
+            <article className="metric"><div className="metriclabel">Company updates</div><div className="metricvalue">{news.length}</div><div className="metricnote">Latest company and news updates</div></article>
           </section>
 
           <div className="status" role="status"><i className="networkdot" /> {status}</div>
 
           <section className="overviewgrid">
             <article className="panel chartpanel">
-              <div className="panelhead"><div><div className="sectiontitle">Prices for companies you follow</div><div className="sectionmeta">Companies you follow with a recent trading-pool price</div></div><a className="btn ghost" href="/portfolio">Open portfolio ↗</a></div>
+              <div className="panelhead"><div><div className="sectiontitle">Prices for companies you follow</div><div className="sectionmeta">Companies you follow with a recent trading-pool price</div></div><a className="btn ghost" href="/portfolio">View portfolio ↗</a></div>
               <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
                 <div style={{display:"grid",justifyItems:"center",gap:10}}>
-                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Watchlist assets have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(var(--brand) "+marketCoveragePct+"%,var(--line) 0)",display:"grid",placeItems:"center",position:"relative"}}>
+                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Companies you follow have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(var(--brand) "+marketCoveragePct+"%,var(--line) 0)",display:"grid",placeItems:"center",position:"relative"}}>
                     <div style={{width:104,height:104,borderRadius:"50%",background:"var(--surface)",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"var(--dim)"}}>with a price</small></div>
                   </div>
                   <small style={{color:"var(--dim)",fontSize:9,textAlign:"center"}}>Price found in trading pools · not your wallet balance</small>
                 </div>
                 <div>
-                  {trackedQuotes.length ? trackedQuotes.map(item=><div key={item.address} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",padding:"9px 0",borderBottom:"1px solid var(--line)"}}><div><AssetIdentity name={item.name||item.symbol} symbol={item.symbol} logoUrl={logoFor(item)} size={30}/><small style={{display:"block",fontSize:9,color:"var(--dim)"}}>{item.symbol} · {item.quote.dexId||"Base DEX"}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:11}}>{Number(item.quote.priceUsd).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:4})}</b><small style={{display:"block",fontSize:9,color:Number(item.quote.priceChange24h)>0?"var(--positive, #16834a)":Number(item.quote.priceChange24h)<0?"var(--negative, #c34b58)":"var(--dim)"}}>{Number.isFinite(Number(item.quote.priceChange24h))?(Number(item.quote.priceChange24h)>0?"+":"")+Number(item.quote.priceChange24h).toFixed(2)+"% · 24h":"24h change n/a"}</small></div></div>):<div className="emptybox">Add companies to Watchlist to build a live market coverage view. This does not imply wallet ownership.</div>}
+                  {trackedQuotes.length ? trackedQuotes.map(item=><div key={item.address} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"center",padding:"9px 0",borderBottom:"1px solid var(--line)"}}><div><AssetIdentity name={item.name||item.symbol} symbol={item.symbol} logoUrl={logoFor(item)} size={30}/><small style={{display:"block",fontSize:9,color:"var(--dim)"}}>{item.symbol} · {item.quote.dexId||"Base trading pool"}</small></div><div style={{textAlign:"right"}}><b style={{fontSize:11}}>{Number(item.quote.priceUsd).toLocaleString("en-US",{style:"currency",currency:"USD",maximumFractionDigits:4})}</b><small style={{display:"block",fontSize:9,color:Number(item.quote.priceChange24h)>0?"var(--positive, #16834a)":Number(item.quote.priceChange24h)<0?"var(--negative, #c34b58)":"var(--dim)"}}>{Number.isFinite(Number(item.quote.priceChange24h))?(Number(item.quote.priceChange24h)>0?"+":"")+Number(item.quote.priceChange24h).toFixed(2)+"% · 24h":"24h change n/a"}</small></div></div>):<div className="emptybox">Follow companies to build a view of their recent prices. This does not imply wallet ownership.</div>}
                   <p style={{fontSize:9,color:"var(--dim)",margin:"10px 0 0"}}>{marketStatus}</p>
                 </div>
               </div>
@@ -156,7 +156,7 @@ useEffect(() => {
               <table>
                 <thead><tr><th>Company</th><th>Ticker</th><th>Network</th><th>Tracking status</th><th>Action</th></tr></thead>
                 <tbody>
-                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>Inspect token ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Add a supported company from Watchlist. It will appear here and in your agent monitoring settings.</td></tr>}
+                  {saved.length ? saved.slice((trackingPage-1)*5,trackingPage*5).map(company => <tr key={company.address}><td><AssetIdentity name={company.name||company.symbol} symbol={company.symbol} logoUrl={logoFor(company)} size={28}/></td><td>{company.symbol || "—"}</td><td>Base Mainnet</td><td><span className="badge">Tracked</span></td><td><a href={"/portfolio?tokenAddress="+encodeURIComponent(company.address)+"&symbol="+encodeURIComponent(company.symbol||"")} style={{color:"var(--brand)"}}>View holding ↗</a></td></tr>) : <tr><td colSpan="5" className="emptyrow"><div className="emptytitle">Your tracking workspace is empty.</div>Follow a supported company to see it here and include it in automatic checks.</td></tr>}
                 </tbody>
               </table>
             </div>
