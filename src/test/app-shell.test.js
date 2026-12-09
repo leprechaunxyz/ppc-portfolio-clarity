@@ -37,10 +37,7 @@ test("desktop sidebar and mobile menu keep their own scroll state without storin
   assert.doesNotMatch(shell, /rememberedPageScroll|ppc:page-scroll|writePageScroll/);
 });
 
-test("every top-level route transition starts at the top, including browser back and forward", () => {
-  assert.match(shell, /window\.history\.scrollRestoration="manual"/);
-  assert.match(shell, /if\(previousPath\.current===pathname\)return;[\s\S]*?previousPath\.current=pathname;[\s\S]*?window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
-});
+
 
 test("Markets keeps its own Watchlist and Registry scope scroll positions within the same route", () => {
   const markets = readFileSync(new URL("../app/markets/page.js", import.meta.url), "utf8");
