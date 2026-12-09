@@ -286,3 +286,81 @@ test("a malformed Base transfer record fails closed without advancing the scan c
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("a non-Base RPC endpoint fails closed before reading blocks or transfers", async () => {
+  const mock = makeEnv({ last_scanned_block: 100 });
+  const originalFetch = globalThis.fetch;
+  const methods = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    methods.push(body.method);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x1" });
+    throw new Error("Unexpected RPC method after wrong chain: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    assert.deepEqual(methods, ["eth_chainId"]);
+    assert.equal(mock.state.last_scanned_block, 100);
+    assert.equal(mock.state.status, "error");
+    assert.match(mock.state.error, /expected 8453/);
+    assert.equal(mock.eventRows.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("a malformed Base head height does not advance the stored transfer cursor", async () => {
+  const mock = makeEnv({ last_scanned_block: 100 });
+  const originalFetch = globalThis.fetch;
+  const methods = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    methods.push(body.method);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
+    if (body.method === "eth_blockNumber") return rpcResponse({ result: "0x" + "f".repeat(80) });
+    throw new Error("Unexpected RPC method after invalid head: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    assert.deepEqual(methods, ["eth_chainId", "eth_blockNumber"]);
+    assert.equal(mock.state.last_scanned_block, 100);
+    assert.equal(mock.state.status, "error");
+    assert.match(mock.state.error, /invalid block height/);
+    assert.equal(mock.eventRows.length, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("transfer pagination is bounded and retains its exact range and page key for the next run", async () => {
+  const mock = makeEnv({ last_scanned_block: 100 });
+  const originalFetch = globalThis.fetch;
+  const transferRequests = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    if (body.method === "eth_chainId") return rpcResponse({ result: "0x2105" });
+    if (body.method === "eth_blockNumber") return rpcResponse({ result: "0x7d0" });
+    if (body.method === "alchemy_getAssetTransfers") {
+      transferRequests.push(body.params[0]);
+      return rpcResponse({ result: { transfers: [], pageKey: "next-page-" + transferRequests.length } });
+    }
+    throw new Error("Unexpected RPC method: " + body.method);
+  };
+
+  try {
+    await worker.scheduled({ scheduledTime: scheduledAt(5) }, mock.env, {});
+    assert.equal(transferRequests.length, 5);
+    assert.equal(mock.state.last_scanned_block, 100);
+    assert.equal(mock.state.status, "catching_up");
+    assert.equal(mock.state.pending_from_block, 101);
+    assert.equal(mock.state.pending_to_block, 500);
+    assert.equal(mock.state.page_key, "next-page-5");
+    assert.ok(mock.state.page_key_updated_at);
+    assert.ok(transferRequests.every(request => request.fromBlock === "0x65" && request.toBlock === "0x1f4"));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
