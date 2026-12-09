@@ -26,3 +26,14 @@ test("optional Research portfolio context persists contract identity without bal
   assert.match(research, /exact-contract verified positions/);
   assert.doesNotMatch(portfolio.slice(portfolio.indexOf("const positions="),portfolio.indexOf("try { localStorage.setItem")), /balance|walletAddress|exposure/);
 });
+
+
+test("Portfolio holdings open Research with the exact ticker, including demo fixtures", () => {
+  const portfolio = read("../app/portfolio/page.js");
+  const researchRoute = read("../app/intelligence/page.js");
+  const workspace = read("../app/components/IntelligenceWorkspace.js");
+  assert.match(portfolio, /\/intelligence\?tab=research&q=/);
+  assert.match(portfolio, /encodeURIComponent\(h\.symbol\|\|h\.name\|\|""\)/);
+  assert.match(researchRoute, /params\?\.q/);
+  assert.match(workspace, /initialSearchQuery=\{active\.id === "research" \? initialSearchQuery : ""\}/);
+});
