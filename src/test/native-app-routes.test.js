@@ -200,7 +200,7 @@ test("merged agentic release features coexist behind explicit human and zero-spe
   assert.ok(reasoning.includes('DEFAULT_AGENT_MODEL = "@cf/zai-org/glm-4.7-flash"'));
   assert.match(worker,/PPC_AI_FREE_TIER_CONFIRMED/);
   assert.doesNotMatch(worker,/PPC_AI_SPEND_APPROVED/);
-  assert.match(worker,/PPC_AI_ENABLED==="true"&&freeTierConfirmed/);
+  assert.match(worker,/featureEnabled&&freeTierConfirmed&&bindingAvailable/);
   assert.match(worker,/aiGateBlockers/);
   assert.match(nativePage,/No paid fallback is available/);
   assert.match(worker,/PPC_AI_ENABLED/);
