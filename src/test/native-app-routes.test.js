@@ -90,6 +90,14 @@ test("mobile workspace launcher stays bottom-centre with a compact touch target 
   assert.ok(css.includes("width:48px!important;height:48px!important;flex:0 0 48px!important;"));
 });
 
+test("mobile Prices summary and toolbar spacing clears the fixed bottom-centre launcher", () => {
+  const styles = readFileSync(resolve(root, "app", "markets", "markets.module.css"), "utf8");
+  assert.ok(styles.includes(".heading{padding-top:16px;padding-bottom:12px}"));
+  assert.ok(styles.includes(".heading p{font-size:12px;line-height:1.4}"));
+  assert.ok(styles.includes(".metrics article{padding:8px 10px}"));
+  assert.ok(styles.includes(".panel{padding:12px 10px;margin:8px 0}"));
+});
+
 test("Markets hands verified assets into Research and contextual route preparation", () => {
   const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
   const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
