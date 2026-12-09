@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { Interface, keccak256, toUtf8Bytes } from "ethers";
 import worker from "../workers/ppc-clarity-data.js";
 
 function envFor({enabled=true,quota=true,aiRun,onQuotaReserve=()=>{},monitorRow=null,monitorReads=[],transferRow=null,transferReads=[],baseRpcUrl}={}){
@@ -283,11 +284,11 @@ test("adds exact-contract scheduled monitor evidence through a read-only D1 quer
 
 
 test("adds live exact-contract B20 transfer pause and policy configuration to read-only agent evidence",async()=>{
-  const tokenIface=new (await import("ethers")).Interface([
+  const tokenIface=new Interface([
     "function isPaused(uint8 feature) view returns (bool)",
     "function policyId(bytes32 policyScope) view returns (uint64)"
   ]);
-  const registryIface=new (await import("ethers")).Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
+  const registryIface=new Interface(["function policyExists(uint64 policyId) view returns (bool)"]);
   const calls=[];
   const originalFetch=global.fetch;
   global.fetch=async (url,init={})=>{
@@ -306,13 +307,8 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
           const parsed=tokenIface.parseTransaction({data});
           if(parsed.name==="isPaused")return new Response(JSON.stringify({result:tokenIface.encodeFunctionResult("isPaused",[true])}),{status:200});
           const ids={"TRANSFER_EXECUTOR_POLICY":3n,"TRANSFER_SENDER_POLICY":4n,"TRANSFER_RECEIVER_POLICY":5n};
-          const scopeNames=Object.keys(ids);
-          const scope=scopeNames.find(name=>data.toLowerCase().includes("")); // resolved by selector args below
           const decoded=tokenIface.decodeFunctionData("policyId",data);
-          const known=scopeNames.find(name=>{
-            const {keccak256,toUtf8Bytes}=await import("ethers");
-            return keccak256(toUtf8Bytes(name)).toLowerCase()===String(decoded[0]).toLowerCase();
-          });
+          const known=Object.keys(ids).find(name=>keccak256(toUtf8Bytes(name)).toLowerCase()===String(decoded[0]).toLowerCase());
           return new Response(JSON.stringify({result:tokenIface.encodeFunctionResult("policyId",[ids[known]])}),{status:200});
         }
         const parsed=registryIface.parseTransaction({data});
