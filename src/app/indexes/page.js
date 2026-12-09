@@ -89,8 +89,9 @@ export default function IndexStudioPage(){
     const failures=Number(payload.scanStats?.failedReads??payload.failures?.length??0);
     throw new Error("The wallet scan is incomplete ("+failures+" checks failed). No current weights were imported.");
    }
-   const holdings=payload.holdings.filter(item=>/^0x[a-fA-F0-9]{40}$/i.test(String(item.address||item.tokenAddress||"")));
+   const holdings=payload.holdings;
    if(!holdings.length)throw new Error("No supported tokenized-stock holdings were found in this wallet.");
+   if(holdings.some(item=>!/^0x[a-fA-F0-9]{40}$/i.test(String(item.address||item.tokenAddress||""))))throw new Error("The wallet scan returned a holding without a verified Base contract address. No current weights were imported.");
    const addresses=holdings.map(item=>String(item.address||item.tokenAddress).toLowerCase());
    const pairs=[];
    for(let offset=0;offset<addresses.length;offset+=30){
