@@ -76,8 +76,8 @@ function buildEvidenceAssessment(evidence = []) {
   const operationalSnapshotCount = count("issuer_monitor_snapshot", "transfer_monitor_status");
   const limitations = [];
   if (!primarySourceCount) limitations.push("No official company filing, verified token record or direct token information is available in these sources.");
-  if (discoveryLeadCount) limitations.push("Publisher items are discovery leads and are not independently verified by their presence here.");
-  if (marketObservationCount) limitations.push("Market observations are time-bound and are not executable quotes or issuer NAV.");
+  if (discoveryLeadCount) limitations.push("News stories are leads to check. Finding a story here does not confirm that it is true.");
+  if (marketObservationCount) limitations.push("Trading-pool prices are snapshots, not guaranteed trade offers. They may differ from the company reference price.");
   if (operationalSnapshotCount) limitations.push("Automatic checks show the system or token status when PPC checked it. They do not prove that a particular wallet sent or received tokens.");
   return { primarySourceCount, discoveryLeadCount, marketObservationCount, operationalSnapshotCount, evidenceCount:evidence.length, coverage:primarySourceCount>0?"primary_source_present":"primary_source_missing", limitations };
 }
