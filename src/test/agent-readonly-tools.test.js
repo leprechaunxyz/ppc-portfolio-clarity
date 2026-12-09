@@ -433,3 +433,19 @@ test("omits malformed direct ERC-20 supply reads without suppressing valid B20 p
   assert.equal(result.evidence.some(item => item.id === "TSTATE1"), false);
   assert.equal(result.evidence.some(item => item.id === "TB20P1"), true);
 });
+
+
+test("preserves standard ERC-20 supply evidence when the optional B20 policy interface is unavailable", async () => {
+  const totalSupply = 98765432101234567890n;
+  const provider = { call: async ({ data }) => {
+    if (data === "0x18160ddd") return "0x" + totalSupply.toString(16).padStart(64, "0");
+    if (data === "0x313ce567") return "0x" + (6n).toString(16).padStart(64, "0");
+    throw new Error("B20 policy interface is not supported by this token");
+  }};
+  const result = await collectAgentB20PolicyEvidence({ asset: ASSET, provider, now: NOW });
+  assert.notEqual(result.status, "success");
+  assert.equal(result.evidence.length, 1);
+  assert.equal(result.evidence[0].id, "TSTATE1");
+  assert.match(result.evidence[0].excerpt, /98765432101234\.56789 tokens/);
+  assert.match(result.evidence[0].excerpt, /not issuer NAV, circulating supply, holder concentration/);
+});
