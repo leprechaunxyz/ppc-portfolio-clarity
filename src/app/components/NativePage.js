@@ -438,7 +438,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           </div>
           <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"var(--muted)",marginTop:5}}><span>Bearish</span><span>Neutral</span><span>Bullish</span></div>
           {researchSentiment.score===null?<p role="status" style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>{researchSentiment.insufficientReason||"Not enough dated source evidence for this window."}</p>:<div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:9,color:"var(--muted)",marginTop:10}}>
-            <span>Trend: {researchSentiment.trend}</span><span>Primary sources: {researchSentiment.primaryCount}</span>
+            <span>Sentiment trend: {researchSentiment.trend}</span><span>Primary sources: {researchSentiment.primaryCount}</span>
             <span>Positive / neutral / negative: {researchSentiment.positive} / {researchSentiment.neutral} / {researchSentiment.negative}</span>
             {researchSentiment.latestAt&&<span>Latest: {new Date(researchSentiment.latestAt).toLocaleDateString()}</span>}
           </div>}
