@@ -504,7 +504,7 @@ export default {
      },fallback?200:503);
     }
     readOnlyTools={registry:"not_requested",market:"not_requested",monitoring:"not_requested",transferMonitoring:"not_requested",b20Policy:"not_requested"};
-    for(const step of investigation.steps){if(step.tool==="inspect_registry")readOnlyTools.registry="success";if(step.tool==="inspect_market")readOnlyTools.market="success";if(step.tool==="inspect_issuer_monitor")readOnlyTools.monitoring="success";if(step.tool==="inspect_transfer_monitor")readOnlyTools.transferMonitoring="success";if(step.tool==="inspect_token_policy")readOnlyTools.b20Policy="success";}
+    for(const step of investigation.steps){if(step.tool==="inspect_registry")readOnlyTools.registry=step.status;if(step.tool==="inspect_market")readOnlyTools.market=step.status;if(step.tool==="inspect_issuer_monitor")readOnlyTools.monitoring=step.status;if(step.tool==="inspect_transfer_monitor")readOnlyTools.transferMonitoring=step.status;if(step.tool==="inspect_token_policy")readOnlyTools.b20Policy=step.status;}
     return json({
      status:"complete",
      mode:"workers_ai_agent",
@@ -523,7 +523,7 @@ export default {
      evidence:investigation.evidence,
      evidenceCount:investigation.evidence.length,
      investigation:{status:"complete",mode:investigation.mode,steps:investigation.steps,executionAllowed:false},
-     readOnlyTools,toolsRetrievedAt:toolRun.retrievedAt,monitoringRetrievedAt:monitoringRun.retrievedAt,transferMonitoringRetrievedAt:transferMonitoringRun.retrievedAt,b20PolicyRetrievedAt:b20PolicyRun.retrievedAt
+     readOnlyTools,toolsRetrievedAt:toolRun?.retrievedAt||null,monitoringRetrievedAt:monitoringRun?.retrievedAt||null,transferMonitoringRetrievedAt:transferMonitoringRun?.retrievedAt||null,b20PolicyRetrievedAt:b20PolicyRun?.retrievedAt||null
     });
    }
 
