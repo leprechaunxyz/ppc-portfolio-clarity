@@ -108,13 +108,13 @@ function safeStoredMetric(value) {
 }
 
 function safePausedFeatures(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
   try {
-    const parsed = JSON.parse(String(value || "[]"));
-    return Array.isArray(parsed)
-      ? parsed.filter(item => typeof item === "string").map(item => item.trim().slice(0, 60)).filter(Boolean).slice(0, 8)
-      : [];
+    const parsed = JSON.parse(value);
+    if (!Array.isArray(parsed) || parsed.some(item => typeof item !== "string")) return null;
+    return parsed.map(item => item.trim().slice(0, 60)).filter(Boolean).slice(0, 8);
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -152,7 +152,7 @@ export async function collectAgentMonitoringEvidence({ db, asset = {}, now = Dat
       "Scheduled monitor status: " + status + ".",
       "Last checked: " + checkedLabel + " (" + ageLabel + " ago).",
       fresh && safeStoredMetric(row.total_supply) ? "Reported token supply: " + safeStoredMetric(row.total_supply) + "." : "",
-      fresh ? "Paused features: " + (paused.length ? paused.join(", ") : "none reported") + "." : "",
+      fresh ? (paused === null ? "Paused features: unknown (issuer metadata missing or malformed)." : "Paused features: " + (paused.length ? paused.join(", ") : "none reported") + ".") : "",
       fresh && safeStoredMetric(row.multiplier) ? "Token-to-share multiplier: " + safeStoredMetric(row.multiplier) + "." : "",
       fresh && safeStoredMetric(row.nav_price) ? "Issuer NAV/reference value: " + safeStoredMetric(row.nav_price) + (row.nav_updated_at ? " updated at " + String(row.nav_updated_at).slice(0, 60) : "") + "; not a DEX price or executable quote." : "",
       status === "error" && row.error ? "Latest monitor error: " + String(row.error).replace(/\s+/g, " ").slice(0, 180) + "." : "",
