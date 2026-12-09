@@ -25,7 +25,7 @@ test("Research news discovery uses one combined GDELT query for a bounded 30-day
  assert.equal(requested.hostname,"api.gdeltproject.org");
  assert.equal(requested.searchParams.get("mode"),"ArtList");
  assert.equal(requested.searchParams.get("format"),"rss");
- assert.equal(requested.searchParams.get("timespan"),"1month");
+ assert.equal(requested.searchParams.get("timespan"),"30d");
  assert.equal(requested.searchParams.get("maxrecords"),"75");
  assert.ok(requested.searchParams.get("query").includes('"Example Corp" OR EXM'));
  assert.ok(requested.searchParams.get("query").includes("sourcelang:english"));
@@ -64,5 +64,5 @@ test("Research news discovery can also request the narrower seven-day corpus",as
  });
  assert.equal(result.lookbackDays,7);
  assert.equal(result.afterDate,"2026-12-02");
- assert.equal(requested.searchParams.get("timespan"),"1week");
+ assert.equal(requested.searchParams.get("timespan"),"7d");
 });
