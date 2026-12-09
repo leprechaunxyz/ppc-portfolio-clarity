@@ -19,9 +19,9 @@ const DEMO_RESULT = {
   ]
 };
 function quantity(value, fallback) {
-  const exact = typeof value === "string" && /^\\d+(?:\\.\\d+)?$/.test(value) ? value : String(fallback ?? 0);
+  const exact = typeof value === "string" && /^\d+(?:\\.\d+)?$/.test(value) ? value : String(fallback ?? 0);
   const [whole, fraction = ""] = exact.split(".");
-  const grouped = whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const visibleFraction = fraction.slice(0, 8).replace(/0+$/, "");
   return visibleFraction ? grouped + "." + visibleFraction : grouped;
 }
