@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeEvidenceWithWorkersAI, buildAgentReasoningMessages, DEFAULT_AGENT_MODEL } from "../lib/agent-reasoning.js";
+import { analyzeEvidenceWithWorkersAI, buildAgentReasoningMessages, buildDeterministicAgentAnalysis, DEFAULT_AGENT_MODEL } from "../lib/agent-reasoning.js";
 
 const evidence = [
   { id: "F1", kind: "filing", title: "Issuer files a current report", source: "SEC EDGAR", publishedAt: "2026-12-08T10:00:00Z", url: "https://www.sec.gov/Archives/example", excerpt: "The issuer reports a material contract update." },
@@ -51,11 +51,22 @@ test("uses the free-tier model default and validates model evidence references",
   assert.match(result.analysis.caveat, /not a verified fact/);
 });
 
-test("falls back without a configured AI binding", async () => {
+test("falls back to source-linked deterministic analysis without a configured AI binding", async () => {
   const result = await analyzeEvidenceWithWorkersAI({ asset: { symbol: "EXM" }, evidence });
   assert.equal(result.status, "unavailable");
   assert.equal(result.mode, "deterministic_fallback");
   assert.equal(result.analysis, null);
+  const analysis = buildDeterministicAgentAnalysis({
+    asset: { name: "Example Corp", symbol: "EXM", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453 },
+    evidence,
+    portfolio: { positions: [{ symbol: "EXM", name: "Example Corp", contractAddress: "0x1111111111111111111111111111111111111111", chainId: 8453, balance: "999" }] },
+  });
+  assert.equal(analysis.nextStep, "investigate");
+  assert.deepEqual(analysis.supportingEvidenceIds, ["F1", "N1"]);
+  assert.equal(analysis.affectedPositions.length, 1);
+  assert.match(analysis.whatChanged, /not independently verified/);
+  assert.match(analysis.caveat, /No AI inference was run/);
+  assert.equal(JSON.stringify(analysis).includes("999"), false);
 });
 
 test("fails closed on malformed model output and does not throw into the request path", async () => {
