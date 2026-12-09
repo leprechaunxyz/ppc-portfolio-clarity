@@ -6,7 +6,7 @@ import { dirname, resolve } from "node:path";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const routes = [
-  "overview", "watchlist", "portfolio", "intelligence", "research", "signals",
+  "overview", "watchlist", "portfolio", "indexes", "intelligence", "research", "signals",
   "investigations", "dossiers", "connections", "evidence",
   "saved-companies", "money-train", "settings"
 ];
@@ -56,6 +56,7 @@ test("Watchlist is independent from Intelligence and the local investigation not
   for (const tab of ["Research", "Company reports", "Related tokens", "Sources", "Updates"]) assert.ok(intelligence.includes(tab));
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
   assert.ok(shell.includes('["Research","/intelligence"'));
+  assert.ok(shell.includes('["Index Studio","/indexes"'));
   assert.doesNotMatch(shell, /\["Trade","\/trade"/);
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
   assert.doesNotMatch(shell, /writePageScroll|readPageScroll|ppc:page-scroll:/);
@@ -63,9 +64,9 @@ test("Watchlist is independent from Intelligence and the local investigation not
   assert.match(shell, /window\.history\.scrollRestoration="manual"/);
   assert.match(shell, /window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
   assert.match(shell, /title:"Home",\s*items:NAV\.slice\(0,1\)/);
-  assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,4\)/);
-  assert.match(shell, /title:"Research",\s*items:NAV\.slice\(4,5\)/);
-  assert.match(shell, /title:"Workspace",\s*items:NAV\.slice\(5,6\)/);
+  assert.match(shell, /title:"Portfolio",\s*items:NAV\.slice\(1,5\)/);
+  assert.match(shell, /title:"Research",\s*items:NAV\.slice\(5,6\)/);
+  assert.match(shell, /title:"Workspace",\s*items:NAV\.slice\(6,7\)/);
 });
 
 
