@@ -297,7 +297,7 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
       contract_address:payload.asset.contractAddress,symbol:"EXM",name:"Example Corp",decimals:18,multiplier:1,nav_price:100
     }]}),{status:200,headers:{"content-type":"application/json"}});
     if(target.includes("dexscreener"))return new Response(JSON.stringify({pairs:[]}),{status:200,headers:{"content-type":"application/json"}});
-    if(target==="https://base-rpc.example"){
+    if(target.startsWith("https://base-rpc.example")){
       const body=JSON.parse(init.body);
       calls.push(body.method);
       if(body.method==="eth_chainId")return new Response(JSON.stringify({result:"0x2105"}),{status:200});
