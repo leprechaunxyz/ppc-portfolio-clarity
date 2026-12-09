@@ -65,8 +65,6 @@ export default function OverviewPage() {
       window.removeEventListener("storage", syncBaskets);
       window.removeEventListener("ppc:baskets-updated", syncBaskets);
     };
-    window.addEventListener("storage", syncBaskets);
-    window.addEventListener("ppc:baskets-updated", syncBaskets);
   }, []);
 
 useEffect(() => {
