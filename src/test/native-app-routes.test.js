@@ -77,6 +77,12 @@ test("Prices destination uses its own Prices heading without changing the route 
   assert.ok(shell.includes('["Prices","/markets"'));
 });
 
+test("production route smoke test expects the corrected Prices heading", () => {
+  const smoke = readFileSync(resolve(root, "scripts", "smoke-routes.mjs"), "utf8");
+  assert.ok(smoke.includes('["/markets", "Prices"]'));
+  assert.ok(!smoke.includes('["/markets", "Markets"]'));
+});
+
 test("Markets hands verified assets into Research and contextual route preparation", () => {
   const markets = readFileSync(resolve(root, "app", "markets", "page.js"), "utf8");
   const intelligencePage = readFileSync(resolve(root, "app", "intelligence", "page.js"), "utf8");
