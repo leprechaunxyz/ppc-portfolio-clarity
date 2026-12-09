@@ -43,6 +43,9 @@ jobs:
       - name: Validate native Next.js build and route smoke tests
         run: npm run build && npm run smoke
 
+      - name: Validate isolated data Worker bundle (no deployment)
+        run: npx --yes wrangler deploy --dry-run --config wrangler.data-preview.jsonc
+
       - name: Initialize vinext for Cloudflare
         run: npx --yes vinext init --platform=cloudflare --ignore-wrangler-config --name=ppc-portfolio-clarity-preview --cdn-cache=none --data-cache=none --image-optimization=none
 
