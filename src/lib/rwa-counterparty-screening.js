@@ -71,6 +71,44 @@ export function evaluateRwaCounterpartyScreeningResult({
   };
 }
 
+/**
+ * Invoke an injected, owner-approved provider adapter and validate its response.
+ * No provider is configured by default; callers must pass an explicit approved
+ * provider ID and adapter. Provider errors always block.
+ */
+export async function runRwaCounterpartyScreening({ adapter, providerId, approvedProviderIds = [], subject, now = Date.now() } = {}) {
+  const fail = (code, reason) => ({ allowed: false, code, reason });
+  const id = String(providerId || "").trim();
+  if (!id || !approvedProviderIds.includes(id)) {
+    return fail("SCREENING_PROVIDER_NOT_APPROVED", "The screening provider is not on the server-side approved provider list.");
+  }
+  if (!adapter || typeof adapter.screen !== "function" || String(adapter.providerId || "") !== id) {
+    return fail("SCREENING_ADAPTER_UNAVAILABLE", "The approved screening adapter is unavailable or does not match the configured provider.");
+  }
+  const expected = subject || {};
+  const personRef = String(expected.personRef || "").trim();
+  const beneficialOwnerRef = String(expected.beneficialOwnerRef || "").trim();
+  const sourceWallet = String(expected.sourceWallet || "").trim().toLowerCase();
+  const destinationWallet = String(expected.destinationWallet || "").trim().toLowerCase();
+  if (!personRef || !beneficialOwnerRef || !/^0x[a-f0-9]{40}$/.test(sourceWallet)
+    || !/^0x[a-f0-9]{40}$/.test(destinationWallet) || sourceWallet === destinationWallet) {
+    return fail("SCREENING_SUBJECT_INVALID", "Screening requires distinct valid Base source/destination wallets and exact investor/beneficial-owner references.");
+  }
+  const exactSubject = { personRef, beneficialOwnerRef, sourceWallet, destinationWallet };
+  let result;
+  try {
+    result = await adapter.screen({ subject: exactSubject });
+  } catch {
+    return fail("SCREENING_PROVIDER_ERROR", "The screening provider did not return a verifiable result. The action remains blocked.");
+  }
+  return evaluateRwaCounterpartyScreeningResult({
+    result,
+    expectedSubject: exactSubject,
+    approvedProviderIds,
+    now,
+  });
+}
+
 export function getRwaCounterpartyScreeningStatus() {
   return {
     configured: false,
