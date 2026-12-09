@@ -230,7 +230,7 @@ export default function MarketsPage() {
           <thead><tr>
             {[
               ["name", "Company / token"], ["priceUsd", "Recent price"], ["priceChange24h", "Change in 24h"],
-              ["liquidityUsd", "Money available to trade"], ["volume24h", "Trading in 24h"], ["dexId", "Trading pool"], ["freshness", "When checked"]
+              ["liquidityUsd", "Money available to trade"], ["volume24h", "Trading in 24h"], ["dexId", "Trading service"], ["freshness", "When checked"]
             ].map(([key, label]) => <th key={key} aria-sort={sort.key === key ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
               <button type="button" className={styles.sortButton} onClick={() => changeSort(key)} title={sortLabel(key)}>
                 {label}<span aria-hidden="true">{sort.key === key ? (sort.direction === "asc" ? " ↑" : " ↓") : " ↕"}</span>
@@ -257,8 +257,8 @@ export default function MarketsPage() {
       </div>}
       {!loading && sortedAssets.length > 0 && <Pagination total={sortedAssets.length} page={marketPage} pageSize={10} onChange={page => updateView({ marketPage: page })}/>}
       {!loading && assets.length > 0 && sortedAssets.length === 0 && <div className={styles.empty}>No companies match “{searchTerm}”. Try another company name or stock code.</div>}
-      <div className={styles.footnote}>Trading-pool prices are estimates, not guaranteed trade prices. Before a trade, PPC checks the available options and shows the price offer. You approve any transaction in your wallet; PPC never holds your funds.</div>
+      <div className={styles.footnote}>Prices from trading services are estimates, not guaranteed sale prices. Before a trade, PPC checks the available options and shows the price offer. You approve any transaction in your wallet; PPC never holds your funds.</div>
     </section>
-    <footer className={styles.footer}>Price information: DexScreener · Supported token list: Coinbase · Base network. For information only, not investment advice.</footer>
+    <footer className={styles.footer}>Price information: DexScreener · Supported token list: Coinbase · Base network. For information only. This is not a recommendation to buy or sell.</footer>
   </>;
 }
