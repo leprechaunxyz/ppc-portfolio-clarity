@@ -94,7 +94,7 @@ test("enforces the daily AI request budget before model or collector invocation"
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({quota:false,aiRun:async()=>{called=true;return {response:"{}"};}}));
+    const response=await worker.fetch(request(payload),envFor({quota:false,freeTierConfirmed:true,aiRun:async()=>{called=true;return {response:"{}"};}}));
     assert.equal(response.status,429);
     assert.equal(called,false);
     assert.equal(fetchCalls,0);
@@ -127,7 +127,7 @@ test("does not reserve AI budget when no source or read-only tool evidence is av
 test("runs bounded registry then DEX tools before source-grounded Base analysis",async()=>{
   let model="",input;
   let turn=0;
-  const env=envFor({aiRun:async(name,options)=>{model=name;input=options;turn++;return {response:JSON.stringify(turn===1
+  const env=envFor({freeTierConfirmed:true,aiRun:async(name,options)=>{model=name;input=options;turn++;return {response:JSON.stringify(turn===1
     ?{action:"tool",tool:"inspect_registry",arguments:{contractAddress:payload.asset.contractAddress},reason:"Verify the issuer contract."}
     :turn===2
     ?{action:"tool",tool:"inspect_market",arguments:{contractAddress:payload.asset.contractAddress},reason:"Check market context."}
