@@ -48,6 +48,7 @@ test("workspace navigation disables Next.js automatic scroll and restores after 
 test("new workspace routes start at the top while previously visited routes restore their own scroll", () => {
   assert.match(shell, /const destination=readPageScroll\(pathname\);\s*const target=destination===null\?0:destination;/);
   assert.doesNotMatch(shell, /const target=destination===null\?\(carried===null\?0:carried\):destination/);
+  assert.equal((shell.match(/Math\\.abs\\(window\\.scrollY-pending\\.top\\)<=2/g) || []).length, 2);
   assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
 });
 
