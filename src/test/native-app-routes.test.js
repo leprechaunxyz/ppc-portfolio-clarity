@@ -174,6 +174,7 @@ test("Research presents the evidence-backed sentiment tracker before the article
   assert.match(nativePage,/Sentiment time window/);
   assert.match(nativePage,/\[7,30\]\.map/);
   assert.match(nativePage,/Inspect sentiment evidence and methodology/);
+  assert.match(nativePage,/Coverage is partial/);
   assert.match(engine,/Mixed signals/);
   assert.match(engine,/deduplicates/i);
   assert.match(engine,/Insufficient evidence/);
