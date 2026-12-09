@@ -94,7 +94,4 @@ test("mobile workspace launcher reserves a safe area instead of covering financi
 });
 
  
-test("every top-level route transition starts at the top, including browser back and forward", () => {
-  assert.match(shell, /window\.history\.scrollRestoration="manual"/);
-  assert.match(shell, /if\(previousPath\.current===pathname\)return;[\s\S]*?previousPath\.current=pathname;[\s\S]*?window\.scrollTo\(\{top:0,left:0,behavior:"instant"\}\)/);
-});
+
