@@ -9,7 +9,7 @@ function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,a
       if(sql.startsWith("CREATE TABLE"))return {run:async()=>({success:true})};
       if(sql.startsWith("SELECT address,symbol,last_scanned_block"))return {bind:address=>({first:async()=>{transferReads.push(address);return transferRow;}})};
       if(sql.startsWith("SELECT address,symbol,total_supply,paused_features"))return {bind:address=>({first:async()=>{monitorReads.push(address);return monitorRow;}})};
-      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(day,limit)=>({first:async()=>{onQuotaReserve(limit);return quota?{request_count:1}:null;}})};
+      if(sql.startsWith("INSERT INTO agent_ai_usage"))return {bind:(...args)=>({first:async()=>{onQuotaReserve({sql,args});return quota?{request_count:1}:null;}})};
       throw new Error("Unexpected SQL in agent AI test: "+sql);
     }
   };
@@ -20,7 +20,9 @@ function envFor({enabled=true,approved=true,freeTierConfirmed=false,quota=true,a
     PPC_AI_SPEND_APPROVED:approved?"true":"false",
     PPC_AI_FREE_TIER_CONFIRMED:freeTierConfirmed?"true":"false",
     PPC_AI_FREE_DAILY_LIMIT:"1",
+    PPC_AI_FREE_MONTHLY_LIMIT:"30",
     PPC_AI_DAILY_LIMIT:"3",
+    PPC_AI_MONTHLY_LIMIT:"90",
     ...(baseRpcUrl?{BASE_RPC_URL:baseRpcUrl}:{}),
     AI:{run:aiRun||(async()=>({response:JSON.stringify({
       summary:"The issuer filed a current report.",
@@ -395,7 +397,12 @@ test("allows the separately confirmed Workers Free path without paid-spend appro
     throw new Error("Unexpected external tool call");
   };
   try{
-    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:limit=>assert.equal(limit,1),aiRun:async()=>{called=true;return {response:JSON.stringify({
+    const response=await worker.fetch(request(payload),envFor({enabled:true,approved:false,freeTierConfirmed:true,onQuotaReserve:reservation=>{
+      assert.equal(reservation.args[4],1);
+      assert.equal(reservation.args[3],30);
+      assert.equal(reservation.args[0],reservation.args[1]||reservation.args[0]);
+      assert.match(reservation.sql,/SUM\(request_count\)/);
+    },aiRun:async()=>{called=true;return {response:JSON.stringify({
       summary:"The issuer filed a current report.",whatChanged:"The supplied filing describes a contract update.",
       whyItMatters:"The disclosure may be relevant, but financial impact is not established.",
       affectedPositions:[],supportingEvidenceIds:["F1"],contraryEvidenceIds:[],uncertainties:["The financial effect is not quantified."],
