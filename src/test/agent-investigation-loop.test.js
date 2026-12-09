@@ -58,14 +58,18 @@ test("fails closed when the model returns malformed JSON", async () => {
   assert.equal(result.mode, "deterministic_fallback");
 });
 
-test("rejects a final assessment with no valid evidence citations", async () => {
+test("rejects a final assessment with no valid evidence citations after a successful tool call", async () => {
+  let turn = 0;
   const result = await runBoundedAgentInvestigation({
-    ai: { run: async () => ({ response: JSON.stringify({ action: "final", summary: "Unsupported conclusion.", findings: [{ claim: "No source supports this.", evidenceIds: ["UNKNOWN"] }], uncertainties: [], nextStep: "Act." }) }) },
+    ai: { run: async () => ({ response: JSON.stringify(++turn === 1
+      ? { action: "tool", tool: "inspect_market", arguments: { contractAddress: asset.contractAddress }, reason: "Retrieve current evidence." }
+      : { action: "final", summary: "Unsupported conclusion.", findings: [{ claim: "No source supports this.", evidenceIds: ["UNKNOWN"] }], uncertainties: [], nextStep: "Act." }) }) },
     model: "model", asset, initialEvidence: seed,
+    tools: { inspect_market: async () => ({ status: "success", evidence: [{ id: "M1", kind: "market_observation", title: "Current pool observation" }] }) },
   });
   assert.equal(result.status, "incomplete");
   assert.equal(result.analysis, undefined);
-  assert.equal(result.steps[0].status, "rejected");
+  assert.equal(result.steps[1].status, "rejected");
 });
 
 
