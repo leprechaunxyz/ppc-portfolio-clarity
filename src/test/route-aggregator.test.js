@@ -124,7 +124,7 @@ test("net output subtracts gas only with fresh reference pricing and verified fe
   assert.equal(result.priceReference,"Company reference price × share amount");
   const stale=applyNetOutputEconomics(quote,{assetAddress:buyToken,assetNavPrice:"100",assetMultiplier:"0.01",assetNavUpdatedAt:"2020-01-01T00:00:00.000Z",assetDecimals:18,outputDecimals:18});
   assert.equal(stale.netOutputComparable,false);
-  assert.match(stale.netOutputReason,/older than 24 hours/);
+  assert.match(stale.netOutputReason,/more than 24 hours old/);
 });
 
 test("does not rank tokenized-stock net output when issuer multiplier is missing",()=>{
