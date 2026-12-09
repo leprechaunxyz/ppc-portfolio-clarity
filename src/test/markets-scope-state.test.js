@@ -32,3 +32,10 @@ test("mobile Markets asset column stays readable while the table can scroll hori
   assert.match(styles, /@media\(max-width:560px\)\{\.tableWrap th:first-child,\.tableWrap td:first-child\{min-width:190px\}/);
   assert.match(styles, /\.tableWrap table\{min-width:900px\}/);
 });
+
+
+test("Prices route keeps its explicit Prices page heading and route identity", () => {
+  assert.match(markets, /<h1>Prices<\/h1>/);
+  assert.match(markets, /BASE NETWORK · LIVE PRICE CHECKS/);
+  assert.doesNotMatch(markets, /<h1>Market<\/h1>/);
+});
