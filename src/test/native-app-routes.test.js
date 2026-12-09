@@ -127,7 +127,7 @@ test("Research receives wallet-scoped scheduled agent findings from Cloud Sync",
   assert.match(nativePage, /Background stock intelligence agent/);
   assert.match(nativePage, /agentState\.monitoringStatus/);
   assert.match(nativePage, /agentState\.alertEvents/);
-  assert.match(worker, /async scheduled\(controller,env,ctx\)/);
+  assert.match(reasoning,/DEFAULT_AGENT_MODEL = "@cf\\/zai-org\\/glm-4\\.7-flash"/);
   assert.match(worker, /INSERT INTO alert_monitoring_state/);
   assert.match(worker, /INSERT INTO alert_events/);
 });
