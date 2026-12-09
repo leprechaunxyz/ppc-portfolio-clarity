@@ -125,3 +125,13 @@ test("normalizes only nonzero-calldata Base swap transactions bound to the quote
     swap:TX("0x5555555555555555555555555555555555555555", "0x12345678abcd"),
   }, quote), /connected Base wallet/);
 });
+
+
+test("rejects Uniswap approval transactions with native value or excessive gas limits", () => {
+  assert.throws(() => normalizeUniswapApprovalResponse({
+    approval:{ ...TX(TOKEN_IN, APPROVE(UNISWAP_PERMIT2, AMOUNT)), value:"1" },
+  }, { walletAddress:WALLET, token:TOKEN_IN, amount:AMOUNT, chainId:8453 }), /cannot transfer native value/);
+  assert.throws(() => normalizeUniswapApprovalResponse({
+    approval:{ ...TX(TOKEN_IN, APPROVE(UNISWAP_PERMIT2, AMOUNT)), gasLimit:"10000001" },
+  }, { walletAddress:WALLET, token:TOKEN_IN, amount:AMOUNT, chainId:8453 }), /gas limit exceeds/);
+});
