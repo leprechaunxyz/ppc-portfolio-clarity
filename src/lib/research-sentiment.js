@@ -73,14 +73,14 @@ function analyseWindow(records,start,end) {
   const hasMaterialConflict=positive>0&&negative>0&&Math.min(positive,negative)/Math.max(positive,negative)>=0.3;
   return {score,label:score===null?"Insufficient evidence":labelFor(score),count:used.length,positive,negative,neutral,hasMaterialConflict,items:used.sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)),primaryCount:used.filter(item=>item.weight>1).length,latestAt:used.length?used.reduce((latest,item)=>Math.max(latest,Date.parse(item.publishedAt)),0):null};
 }
-export function buildResearchSentiment({items=[],filings=[],evidence=[],windowDays=7,now=Date.now()}={}) {
+export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],windowDays=7,now=Date.now()}={}) {
   const days=[7,30].includes(Number(windowDays))?Number(windowDays):7;
   const current=Number.isFinite(Date.parse(now))?Date.parse(now):Number(now);
   const end=Number.isFinite(current)?current:Date.now();
   const records=[
     ...(Array.isArray(items)?items:[]),
     ...(Array.isArray(filings)?filings.map(item=>({...item,kind:"filing",source:item.source||"SEC EDGAR"})):[]),
-    ...(Array.isArray(evidence)?evidence.map(item=>({...item,title:item?.title||item?.headline||item?.claim||item?.label,description:item?.description||item?.summary||item?.excerpt||item?.snippet,source:item?.source||item?.publisher||item?.provider||"Research evidence",url:item?.url||item?.sourceUrl||item?.source_url,kind:item?.kind||item?.type||"research-evidence"})):[])
+    ...(Array.isArray(agentEvidence)?agentEvidence.map(item=>({...item,title:item?.title||item?.headline||item?.claim||item?.label,description:item?.description||item?.summary||item?.excerpt||item?.snippet,source:item?.source||item?.publisher||item?.provider||"Research evidence",url:item?.url||item?.sourceUrl||item?.source_url,kind:item?.kind||item?.type||"research-evidence"})):[])
   ];
   const currentWindow=analyseWindow(records,end-days*DAY,end);
   const previousWindow=analyseWindow(records,end-2*days*DAY,end-days*DAY-1);
