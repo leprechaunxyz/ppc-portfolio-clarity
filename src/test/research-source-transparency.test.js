@@ -9,5 +9,5 @@ test("Research reports partial SEC/news retrieval and source freshness instead o
   assert.match(source, /diagnostics\.secError/);
   assert.match(source, /newsSearchFailures/);
   assert.match(source, /researchMeta\.fetchedAt/);
-  assert.match(source, /Source retrieval:/);
+  assert.match(source, /Information check:/);
 });
