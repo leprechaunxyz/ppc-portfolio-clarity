@@ -95,7 +95,7 @@ export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],win
   }
   const score=enough&&!stale?currentWindow.score:null;
   const insufficientReason=currentWindow.count<3
-    ? "At least three unique, dated sources are needed for a sentiment reading."
+    ? olderThanWindowCount>0 ? "The available coverage is too old for this sentiment window." : "At least three unique, dated sources are needed for a sentiment reading."
     : signalCount<2
       ? "At least two sources need a detectable positive or negative tone; neutral headlines alone do not establish sentiment."
       : stale ? "The available coverage is too old for a current reading." : "";
