@@ -11,8 +11,9 @@ async function loadSecFilings(companies) {
   return results.flat().sort((a,b) => b.filedAt.localeCompare(a.filedAt)).slice(0, 60);
 }
 export function hasNewsDiscoveryCoverage(result) {
-  const total = Array.isArray(result?.searchDiagnostics) ? result.searchDiagnostics.length : 0;
-  return total > 0 && Number(result?.failures || 0) < total;
+  const diagnostics = Array.isArray(result?.searchDiagnostics) ? result.searchDiagnostics : [];
+  const successful = diagnostics.filter((item) => item?.status === "success").length;
+  return diagnostics.length > 0 && successful > 0;
 }
 function normalizeNewsFailure(result) {
   const message = String(result?.reason?.message || "");
