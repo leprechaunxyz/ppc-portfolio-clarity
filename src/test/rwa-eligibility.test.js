@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured } from "../lib/rwa-eligibility.js";
+import { evaluateRwaEligibility, getRwaCountryFromRequest, isEligibilityPolicyConfigured, validateRwaAssetEligibilityPolicy } from "../lib/rwa-eligibility.js";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const validEnv = {
@@ -129,4 +129,46 @@ test("eligibility readiness requires valid country lists and at least one valid 
   assert.equal(isEligibilityPolicyConfigured({ ...base, RWA_ASSET_RULES: JSON.stringify({
     "0x0000000000000000000000000000000000000001": { allowedCountries: [], excludedCountries: [] },
   }) }), false);
+});
+
+
+const policyNow="2026-12-09T12:00:00.000Z";
+const validAssetPolicy={
+  version:1,policyId:"policy-example-1",issuerId:"issuer-example",assetAddress:TOKEN,chainId:8453,status:"active",
+  allowedCountries:["GB","CA"],excludedCountries:["AU"],sourceUrl:"https://issuer.example/legal/token-eligibility",
+  sourceReviewedAt:"2026-12-01T10:00:00.000Z",reviewedAt:"2026-12-02T10:00:00.000Z",
+  approvedBy:"operator-approval-ref",approvedAt:"2026-12-03T10:00:00.000Z",expiresAt:"2027-06-01T00:00:00.000Z"
+};
+
+test("validates an owner-approved, fresh Base asset eligibility policy without activating trading",()=>{
+ const result=validateRwaAssetEligibilityPolicy({policy:validAssetPolicy,expectedAssetAddress:TOKEN,now:policyNow});
+ assert.equal(result.valid,true);
+ assert.equal(result.code,"ASSET_POLICY_VALID");
+ assert.equal(result.policy.chainId,8453);
+ assert.deepEqual(result.policy.allowedCountries,["GB","CA"]);
+ assert.equal(result.policy.assetAddress,TOKEN);
+});
+
+test("eligibility policy contract rejects mismatched assets, wrong chain and unsupported schema versions",()=>{
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,assetAddress:"0x2222222222222222222222222222222222222222"},expectedAssetAddress:TOKEN,now:policyNow}).code,"ASSET_POLICY_IDENTITY_MISMATCH");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,chainId:1},expectedAssetAddress:TOKEN,now:policyNow}).code,"ASSET_POLICY_CHAIN_UNSUPPORTED");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,version:2},expectedAssetAddress:TOKEN,now:policyNow}).code,"ASSET_POLICY_VERSION_UNSUPPORTED");
+});
+
+test("eligibility policy contract rejects restricted, duplicate and conflicting country rules",()=>{
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,allowedCountries:["GB","US"]},now:policyNow}).code,"ASSET_POLICY_RESTRICTED_COUNTRY_INCLUDED");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,allowedCountries:["GB","GB"]},now:policyNow}).code,"ASSET_POLICY_COUNTRIES_INVALID");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,excludedCountries:["GB"]},now:policyNow}).code,"ASSET_POLICY_COUNTRY_CONFLICT");
+});
+
+test("eligibility policy contract rejects reserved unknown country codes",()=>{
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,allowedCountries:["GB","ZZ"]},now:policyNow}).code,"ASSET_POLICY_COUNTRIES_INVALID");
+});
+
+test("eligibility policy contract requires safe HTTPS provenance and fresh owner approval",()=>{
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,sourceUrl:"http://issuer.example/policy"},now:policyNow}).code,"ASSET_POLICY_SOURCE_INVALID");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,sourceUrl:"https://user:secret@issuer.example/policy"},now:policyNow}).code,"ASSET_POLICY_SOURCE_INVALID");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,reviewedAt:"2026-01-01T00:00:00.000Z"},now:policyNow}).code,"ASSET_POLICY_REVIEW_STALE_OR_INVALID");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,approvedBy:""},now:policyNow}).code,"ASSET_POLICY_REVIEW_STALE_OR_INVALID");
+ assert.equal(validateRwaAssetEligibilityPolicy({policy:{...validAssetPolicy,expiresAt:"2026-12-08T00:00:00.000Z"},now:policyNow}).code,"ASSET_POLICY_REVIEW_STALE_OR_INVALID");
 });
