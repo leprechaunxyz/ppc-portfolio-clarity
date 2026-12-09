@@ -331,7 +331,7 @@ test("adds live exact-contract B20 transfer pause and policy configuration to re
     assert.equal(body.readOnlyTools.b20Policy,"success");
     const direct=body.evidence.find(item=>item.id==="TSTATE1");
     assert.ok(direct);
-    assert.match(direct.excerpt,/12345678901\\.234567890123456789 tokens/);
+    assert.match(direct.excerpt,/12345678901\.234567890123456789 tokens/);
     const evidence=body.evidence.find(item=>item.id==="TB20P1");
     assert.ok(evidence);
     assert.match(evidence.excerpt,/Transfer pause feature: PAUSED/);
