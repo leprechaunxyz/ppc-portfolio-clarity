@@ -180,6 +180,8 @@ export function buildDeterministicAgentAnalysis({ asset = {}, evidence = [], por
         return "A global Base Transfer scan checkpoint is available; it does not establish that this wallet made or received a transfer.";
       case "token_contract_policy_state":
         return "Read-only B20 policy configuration is available; it does not establish wallet- or route-specific authorization.";
+      case "token_contract_state":
+        return "Direct ERC-20 contract state is available from Base; total supply is not the same as circulating supply or holder concentration.";
       default:
         return "A source record is available: " + title + ".";
     }
