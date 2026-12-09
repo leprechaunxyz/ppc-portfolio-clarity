@@ -5,6 +5,7 @@ const BASE_CHAIN_ID = 8453;
 export const UNISWAP_PERMIT2 = "0x000000000022d473030f116ddee9f6b43ac78ba3";
 const APPROVE_SELECTOR = "0x095ea7b3";
 const MAX_UINT256 = (1n << 256n) - 1n;
+const MAX_UINT160 = (1n << 160n) - 1n;
 
 function validAmount(value, allowZero = false) {
   const text = String(value ?? "");
@@ -116,6 +117,7 @@ export function normalizeUniswapClassicQuote(payload, request) {
         String(permit.domain.verifyingContract || "").toLowerCase() !== UNISWAP_PERMIT2 ||
         String(permit.values.details?.token || "").toLowerCase() !== sellToken ||
         String(permit.values.details?.amount || "") !== sellAmount ||
+        BigInt(sellAmount) > MAX_UINT160 ||
         !ADDRESS.test(String(permit.values.spender || ""))) {
       throw new Error("Uniswap returned Permit2 data that does not match the requested Base token and exact amount.");
     }
