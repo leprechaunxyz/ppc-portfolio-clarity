@@ -63,7 +63,7 @@ export async function loadNewsDiscovery(companies, symbols, query, {
       query: searchQuery,
       mode: "ArtList",
       format: "rss",
-      timespan: safeLookbackDays === 7 ? "1week" : "1month",
+      timespan: safeLookbackDays + "d",
       maxrecords: "75",
       sort: "DateDesc",
     });
