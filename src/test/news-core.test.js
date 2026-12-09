@@ -131,19 +131,24 @@ test("GDELT discovery clamps requested lookback to 30 days", async () => {
   assert.equal(requested.searchParams.get("timespan"),"30d");
 });
 
-test("GDELT discovery does not retry rate limits and exposes HTTP diagnostics", async () => {
-  let calls=0;
+test("GDELT HTTP 429 falls back to Google News RSS and preserves partial-source diagnostics", async () => {
+  let calls=0, requestedHosts=[];
   const result=await loadNewsDiscovery([{ticker:"AAPL",title:"Apple Inc."}],[],"",{
     clock:()=>1000,
     state:freshState(),
     sleep:async()=>{},
-    fetchImpl:async()=>{calls++;return new Response("rate limited",{status:429});},
+    fetchImpl:async url=>{calls++;requestedHosts.push(new URL(url).hostname);return new URL(url).hostname==="api.gdeltproject.org" ? new Response("rate limited",{status:429}) : new Response(rss,{status:200});},
   });
-  assert.equal(calls,1);
+  assert.equal(calls,2);
+  assert.deepEqual(requestedHosts,["api.gdeltproject.org","news.google.com"]);
   assert.equal(result.failures,1);
   assert.deepEqual(result.failureCodes,["http_429"]);
   assert.equal(result.searchDiagnostics[0].status,"failed");
   assert.equal(result.searchDiagnostics[0].httpStatus,429);
+  assert.equal(result.searchDiagnostics[1].provider,"Google News RSS");
+  assert.equal(result.searchDiagnostics[1].status,"success");
+  assert.equal(result.items.length,1);
+  assert.equal(result.provider,"Google News RSS (GDELT fallback)");
 });
 
 test("GDELT discovery caches successful responses for five minutes", async () => {
@@ -188,8 +193,8 @@ test("GDELT discovery reports timeout failures without inventing coverage", asyn
     sleep:async()=>{},
     fetchImpl:async()=>{throw new Error("The operation was aborted due to timeout");},
   });
-  assert.equal(result.failures,1);
-  assert.deepEqual(result.failureCodes,["timeout"]);
+  assert.equal(result.failures,2);
+  assert.deepEqual(result.failureCodes,["timeout","timeout"]);
   assert.equal(result.items.length,0);
   assert.equal(hasNewsDiscoveryCoverage(result),false);
 });

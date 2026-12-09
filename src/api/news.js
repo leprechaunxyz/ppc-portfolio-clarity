@@ -147,23 +147,59 @@ export async function loadNewsDiscovery(companies, symbols, query, {
     cache.set(cacheKey, { expiresAt: clock() + 300000, value });
     return value;
   } catch (reason) {
-    const value = {
-      items: [],
-      failures: 1,
-      failureCodes: [normalizeNewsFailure({ reason })],
-      searchDiagnostics: [{
-        symbol: companies.length === 1 ? normalizeSymbol(companies[0].ticker) : symbols.length === 1 ? normalizeSymbol(symbols[0]) : "",
-        status: "failed",
-        attempts: 1,
-        ...(reason?.upstreamStatus ? { httpStatus: reason.upstreamStatus } : {}),
-      }],
-      concurrency: 1,
-      lookbackDays: safeLookbackDays,
-      afterDate,
-      provider: "GDELT DOC 2.0",
-    };
-    cache.set(cacheKey, { expiresAt: clock() + 30000, value });
-    return value;
+    const primaryFailure = normalizeNewsFailure({ reason });
+    // GDELT can temporarily throttle shared Worker egress. Fall back to a
+    // separate public RSS index rather than returning an empty news corpus.
+    try {
+      const fallbackQuery = uniqueTerms
+        .map((term) => /\s/.test(term) ? '"' + term.replace(/"/g, "") + '"' : term)
+        .join(" OR ") + " after:" + afterDate;
+      const fallbackUrl = "https://news.google.com/rss/search?q=" + encodeURIComponent(fallbackQuery) + "&hl=en-US&gl=US&ceid=US:en";
+      const fallbackStartedAt = clock();
+      const fallbackResponse = await fetchImpl(fallbackUrl, {
+        headers: { accept: "application/rss+xml, application/xml, text/xml" },
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      });
+      if (!fallbackResponse.ok) throw new Error("Google News RSS returned HTTP " + fallbackResponse.status);
+      const fallbackXml = await fallbackResponse.text();
+      if (!/<rss(?:\s|>)/i.test(fallbackXml)) throw new Error("Google News RSS returned a non-RSS response");
+      const fallbackSymbol = companies.length === 1 ? companies[0].ticker : symbols.length === 1 ? symbols[0] : "";
+      const parsed = parseNewsRss(fallbackXml, fallbackSymbol, 60, "Google News RSS");
+      const items = [...new Map(parsed.map((item) => [item.url, item])).values()]
+        .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 60);
+      const value = {
+        items,
+        failures: 1,
+        failureCodes: [primaryFailure],
+        searchDiagnostics: [
+          { symbol: fallbackSymbol ? normalizeSymbol(fallbackSymbol) : "", provider: "GDELT DOC 2.0", status: "failed", attempts: 1, ...(reason?.upstreamStatus ? { httpStatus: reason.upstreamStatus } : {}) },
+          { symbol: fallbackSymbol ? normalizeSymbol(fallbackSymbol) : "", provider: "Google News RSS", status: "success", attempts: 1, durationMs: Math.max(0, clock() - fallbackStartedAt), items: items.length },
+        ],
+        concurrency: 1,
+        lookbackDays: safeLookbackDays,
+        afterDate,
+        provider: "Google News RSS (GDELT fallback)",
+      };
+      cache.set(cacheKey, { expiresAt: clock() + 120000, value });
+      return value;
+    } catch (fallbackReason) {
+      const value = {
+        items: [],
+        failures: 2,
+        failureCodes: [primaryFailure, normalizeNewsFailure({ reason: fallbackReason })],
+        searchDiagnostics: [
+          { symbol: companies.length === 1 ? normalizeSymbol(companies[0].ticker) : symbols.length === 1 ? normalizeSymbol(symbols[0]) : "", provider: "GDELT DOC 2.0", status: "failed", attempts: 1, ...(reason?.upstreamStatus ? { httpStatus: reason.upstreamStatus } : {}) },
+          { symbol: companies.length === 1 ? normalizeSymbol(companies[0].ticker) : symbols.length === 1 ? normalizeSymbol(symbols[0]) : "", provider: "Google News RSS", status: "failed", attempts: 1 },
+        ],
+        concurrency: 1,
+        lookbackDays: safeLookbackDays,
+        afterDate,
+        provider: "GDELT DOC 2.0 + Google News RSS",
+      };
+      cache.set(cacheKey, { expiresAt: clock() + 30000, value });
+      return value;
+    }
   } finally {
     release();
   }
@@ -210,7 +246,7 @@ export default async function handler(req, res) {
         companiesMatched: companies.length,
         secFailures: secError ? 1 : 0,
         secError,
-        newsProvider: "GDELT DOC 2.0",
+        newsProvider: news.status === "fulfilled" ? news.value.provider : "GDELT DOC 2.0 + Google News RSS",
         newsLanguageScope: "English-language",
         newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
         newsAfterDate: news.status === "fulfilled" ? news.value.afterDate : null,
@@ -221,7 +257,7 @@ export default async function handler(req, res) {
         newsDiscoveryAvailable: news.status === "fulfilled" && hasNewsDiscoveryCoverage(news.value),
       },
       newsLookbackDays: news.status === "fulfilled" ? news.value.lookbackDays : 30,
-      note: "English-language article metadata from the GDELT Project is used for news discovery. Open original publisher links to verify claims; GDELT is an index, not an endorsement. Attribution: https://www.gdeltproject.org/.",
+      note: "English-language article metadata is used for publisher discovery. Open original publisher links to verify claims; index results are discovery leads, not endorsements. Providers: GDELT Project (https://www.gdeltproject.org/) and Google News RSS (https://news.google.com/).",
       partial,
     });
   } catch (error) {
