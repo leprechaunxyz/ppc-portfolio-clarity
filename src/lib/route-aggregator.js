@@ -71,7 +71,7 @@ export function buildRouteComparisonBasis({netComparable=false,coverageComplete=
     ? ""
     : " One or more configured providers were unavailable; this comparison covers successful provider responses only.";
   if(netComparable){
-    return "Routes are ranked by reference-adjusted estimated output after network gas among successful provider responses. For tokenized-stock output, issuer NAV × multiplier is a valuation reference, not a DEX market price. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guarantee of execution price.";
+    return "Trade options are ranked by estimated amount after the Base network fee, using only providers that returned a price. For stock-linked tokens, the company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at. Provider fees are excluded where their inclusion semantics are not independently verified."+coverageNote+" This is not a guarantee of execution price.";
   }
   return "Routes are ranked by quoted output among successful provider responses because one or more provider costs or output-token references could not be safely normalized."+coverageNote+" This is not a best-execution guarantee.";
 }
@@ -133,9 +133,9 @@ export function applyNetOutputEconomics(quote,reference) {
     const multiplier=decimalToScaled(reference?.assetMultiplier,18);
     const updated=Date.parse(reference?.assetNavUpdatedAt||"");
     const age=Date.now()-updated;
-    if(nav===null||multiplier===null||nav<=0n||multiplier<=0n||!Number.isFinite(updated)||age<0||age>86400000)return unavailable("The issuer NAV reference is missing or older than 24 hours.");
+    if(nav===null||multiplier===null||nav<=0n||multiplier<=0n||!Number.isFinite(updated)||age<0||age>86400000)return unavailable("The company reference price is missing or more than 24 hours old.");
     outputUsd18=nav*multiplier/(10n**18n);
-    priceSource="Coinbase issuer NAV × token multiplier";
+    priceSource="Company reference price × share amount";
     priceUpdatedAt=new Date(updated).toISOString();
   } else if(String(quote.buyToken).toLowerCase()===String(reference?.usdcAddress||"").toLowerCase()){
     outputUsd18=usdAnswer18(reference?.usdcUsd);
