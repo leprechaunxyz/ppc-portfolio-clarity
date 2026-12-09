@@ -45,6 +45,12 @@ test("workspace navigation disables Next.js automatic scroll and restores after 
   assert.match(shell, /if\(pending\?\.pathname===pathname\)/);
 });
 
+test("new workspace routes start at the top while previously visited routes restore their own scroll", () => {
+  assert.match(shell, /const destination=readPageScroll\(pathname\);\s*const target=destination===null\?0:destination;/);
+  assert.doesNotMatch(shell, /const target=destination===null\?\(carried===null\?0:carried\):destination/);
+  assert.match(shell, /writePageScroll\(pathname,window\.scrollY\)/);
+});
+
 test("dark sidebar footer retains theme surface and readable network copy", () => {
   assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom\{background:#111c2c!important/);
   assert.match(styles, /html\[data-theme="dark"\] \.sidebar>\.sidebarbottom \.sidehint\{color:#9eafc5!important/);
