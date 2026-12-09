@@ -175,7 +175,7 @@ export default function WatchlistPage() {
         {loading ? <p className={styles.empty}>Loading supported companies…</p> : results.length ? results.slice((resultsPage-1)*5,resultsPage*5).map((company) => {
           const isSaved = savedAddresses.has(company.address.toLowerCase());
           return <div className={styles.row} key={company.address}>
-            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Verified token on Base</small></div>
+            <div><AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon} size={34}/><small>Supported digital token on Base</small></div>
             {isSaved ? <span className={styles.saved}>✓ Added</span> : <button onClick={() => addCompany(company)}>＋ Add</button>}
           </div>;
         }) : <p className={styles.empty}>No supported match. Try another company name or stock code.</p>}
@@ -190,7 +190,7 @@ export default function WatchlistPage() {
           return <div className={styles.row} key={company.address}>
             <div className={styles.assetDetails}>
               <AssetIdentity name={company.name} symbol={company.symbol} logoUrl={company.icon || registry.find(token => token.address === company.address)?.icon} size={34}/>
-              <small>Verified on Base</small>
+              <small>Supported on Base</small>
               <label className={styles.alertToggle}>
                 <input
                   type="checkbox"
