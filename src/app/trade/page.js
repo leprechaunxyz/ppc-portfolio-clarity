@@ -817,7 +817,7 @@ export default function TradePage() {
       {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
         <b style={{fontSize:11}}>Uniswap Classic execution quote</b>
         <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated output: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Exact input: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Route: Classic V2/V3/V4 · {uniswapQuote.requiresPermitSignature?"A quote-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Exact input: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Route: Classic V2/V3/V4 · Maximum slippage: 1% · {uniswapQuote.requiresPermitSignature?"A quote-specific Permit2 EIP-712 signature is required.":"No Permit2 signature was requested by Uniswap."}</p>
         <button type="button" onClick={prepareUniswapSwap} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"10px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Preparing transaction…":uniswapQuote.requiresPermitSignature?"Sign Permit2 and prepare swap":"Prepare Classic swap transaction"}</button>
       </div>}
       {uniswapTransaction&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
