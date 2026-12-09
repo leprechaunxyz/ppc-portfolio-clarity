@@ -64,23 +64,23 @@ export default function OverviewPage() {
 useEffect(() => {
     let active = true;
     const addresses = [...new Set(saved.map(item => String(item.address || "").toLowerCase()).filter(value => /^0x[a-f0-9]{40}$/.test(value)))];
-    if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Save companies to see their live market coverage"); return () => { active = false; }; }
+    if (!addresses.length) { setMarketQuotes({}); setMarketStatus("Follow companies to see their recent trading-pool prices"); return () => { active = false; }; }
     const batches = [];
     for (let i=0;i<addresses.length;i+=30) batches.push(addresses.slice(i,i+30));
     Promise.allSettled(batches.map(async batch => {
       const response = await fetch("/api/market?addresses="+encodeURIComponent(batch.join(",")),{cache:"no-store"});
       const payload = await response.json().catch(()=>({}));
-      if (!response.ok) throw new Error(payload.error || "Market observations unavailable");
+      if (!response.ok) throw new Error(payload.error || "Trading-pool prices are unavailable");
       return payload;
     })).then(results => {
       if (!active) return;
       const merged=mergeMarketBatchResults(results);
-      if(!merged.successfulCount)throw new Error("Market observations are unavailable right now.");
+      if(!merged.successfulCount)throw new Error("Trading-pool prices are unavailable right now.");
       setMarketQuotes(merged.market);
       setMarketStatus(merged.failedCount
-        ? "Partial DEX observations · "+merged.failedCount+" batch request(s) failed"
-        : "Observed DEX prices · refresh when returning to Overview");
-    }).catch(error => { if(active) setMarketStatus(error.message || "Market observations unavailable"); });
+        ? "Some trading-pool prices are missing · "+merged.failedCount+" batch request(s) failed"
+        : "Recent trading-pool prices · refresh when you return here");
+    }).catch(error => { if(active) setMarketStatus(error.message || "Trading-pool prices are unavailable"); });
     return () => { active = false; };
   }, [saved]);
   function assetForSymbol(symbol) {
@@ -125,7 +125,7 @@ useEffect(() => {
               <div className="panelhead"><div><div className="sectiontitle">Prices for companies you follow</div><div className="sectionmeta">Companies you follow with a recent trading-pool price</div></div><a className="btn ghost" href="/portfolio">View portfolio ↗</a></div>
               <div style={{display:"grid",gridTemplateColumns:"minmax(150px,.65fr) minmax(0,1.35fr)",gap:22,alignItems:"center",padding:"14px 0 20px"}}>
                 <div style={{display:"grid",justifyItems:"center",gap:10}}>
-                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Companies you follow have observed DEX prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(var(--brand) "+marketCoveragePct+"%,var(--line) 0)",display:"grid",placeItems:"center",position:"relative"}}>
+                  <div role="img" aria-label={marketCoverage+" of "+saved.length+" Companies you follow have recent trading-pool prices"} style={{width:142,height:142,borderRadius:"50%",background:"conic-gradient(var(--brand) "+marketCoveragePct+"%,var(--line) 0)",display:"grid",placeItems:"center",position:"relative"}}>
                     <div style={{width:104,height:104,borderRadius:"50%",background:"var(--surface)",display:"grid",placeItems:"center",alignContent:"center"}}><b style={{fontSize:25,lineHeight:1.1}}>{marketCoverage}/{saved.length}</b><small style={{fontSize:9,color:"var(--dim)"}}>with a price</small></div>
                   </div>
                   <small style={{color:"var(--dim)",fontSize:9,textAlign:"center"}}>Price found in trading pools · not your wallet balance</small>
