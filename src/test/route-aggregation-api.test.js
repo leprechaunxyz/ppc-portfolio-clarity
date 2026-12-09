@@ -24,7 +24,7 @@ test("firm quote and wallet execution remain pinned to the 0x adapter until othe
 });
 
 test("trade workspace discloses configured route sources and partial provider failures",()=>{
-  assert.match(ui,/Provider route comparison/);
+  assert.match(ui,/Compare trade providers/);
   assert.match(ui,/quote\.sourceCoverage\?\.providers/);
   assert.match(ui,/comparisonBasis/);
 });
