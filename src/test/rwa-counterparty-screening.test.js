@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import tradeQuoteHandler from "../api/trade-quote.js";
-import { getRwaCounterpartyScreeningStatus, evaluateRwaCounterpartyScreeningResult } from "../lib/rwa-counterparty-screening.js";
+import { getRwaCounterpartyScreeningStatus, evaluateRwaCounterpartyScreeningResult, runRwaCounterpartyScreening } from "../lib/rwa-counterparty-screening.js";
 
 const TOKEN = "0x1111111111111111111111111111111111111111";
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
@@ -142,4 +142,44 @@ test("screening contract rejects matches, reviews and unavailable checks instead
     assert.equal(outcome.code,"SCREENING_CHECKS_NOT_CLEAR",status);
     assert.deepEqual(outcome.failedChecks,["sanctions"]);
   }
+});
+
+
+test("injected approved screening adapter receives exact subject and only returns normalized result",async()=>{
+ const now=Date.parse("2026-12-09T10:00:00.000Z");
+ const subject={personRef:"person-ref-1",beneficialOwnerRef:"owner-ref-1",sourceWallet:WALLET,destinationWallet:"0x3333333333333333333333333333333333333333"};
+ let received=null;
+ const adapter={providerId:"approved-provider",screen:async request=>{
+  received=request;
+  return {
+   providerId:"approved-provider",referenceId:"audit-1",checkedAt:"2026-12-09T09:59:00.000Z",
+   subject:{...request.subject},
+   checks:Object.fromEntries(["person","beneficialOwner","sanctions","sourceWallet","destinationWallet"].map(key=>[key,{status:"clear"}])),
+   rawSensitivePayload:{name:"not returned"},
+  };
+ }};
+ const result=await runRwaCounterpartyScreening({adapter,providerId:"approved-provider",approvedProviderIds:["approved-provider"],subject,now});
+ assert.deepEqual(received,{subject});
+ assert.equal(result.allowed,true);
+ assert.equal(result.code,"SCREENING_CLEAR");
+ assert.equal(JSON.stringify(result).includes("rawSensitivePayload"),false);
+});
+
+test("screening adapter fails closed before invocation for unapproved providers or invalid subject",async()=>{
+ let calls=0;
+ const adapter={providerId:"approved-provider",screen:async()=>{calls++;return {};}};
+ const subject={personRef:"person-ref-1",beneficialOwnerRef:"owner-ref-1",sourceWallet:WALLET,destinationWallet:"0x3333333333333333333333333333333333333333"};
+ const unapproved=await runRwaCounterpartyScreening({adapter,providerId:"unapproved",approvedProviderIds:["approved-provider"],subject});
+ assert.equal(unapproved.code,"SCREENING_PROVIDER_NOT_APPROVED");
+ const invalid=await runRwaCounterpartyScreening({adapter,providerId:"approved-provider",approvedProviderIds:["approved-provider"],subject:{...subject,destinationWallet:WALLET}});
+ assert.equal(invalid.code,"SCREENING_SUBJECT_INVALID");
+ assert.equal(calls,0);
+});
+
+test("screening adapter exceptions and adapter/provider mismatch remain blocked",async()=>{
+ const subject={personRef:"person-ref-1",beneficialOwnerRef:"owner-ref-1",sourceWallet:WALLET,destinationWallet:"0x3333333333333333333333333333333333333333"};
+ const mismatch=await runRwaCounterpartyScreening({adapter:{providerId:"other",screen:async()=>({})},providerId:"approved-provider",approvedProviderIds:["approved-provider"],subject});
+ assert.equal(mismatch.code,"SCREENING_ADAPTER_UNAVAILABLE");
+ const failed=await runRwaCounterpartyScreening({adapter:{providerId:"approved-provider",screen:async()=>{throw new Error("provider unavailable");}},providerId:"approved-provider",approvedProviderIds:["approved-provider"],subject});
+ assert.equal(failed.code,"SCREENING_PROVIDER_ERROR");
 });
