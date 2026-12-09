@@ -19,6 +19,8 @@ export default function PlainLanguageHelp() {
     ["Company reference price","A value reported by the company or token provider. It can differ from the price people are currently paying."],
     ["Network fee","A fee paid to process an action on the Base network. It is also called gas."],
     ["USDC","A digital token designed to stay worth about one U.S. dollar. It is used to pay for some trades."],
+    ["Permit2","A tool some trading apps use to request permission to use a specific amount of your token. Your wallet still asks you to approve it."],
+    ["Share amount","The number of company shares a token is designed to represent. The exact amount depends on the token’s rules."],
     ["Trade provider","A service that gives a price or helps carry out a token trade."],
     ["Token permission","A wallet approval that lets a trading service use a specific amount of a token. It is separate from approving the trade itself."],
     ["Test transaction","A safety check PPC runs before asking your wallet to approve a trade. It does not move your funds."],
