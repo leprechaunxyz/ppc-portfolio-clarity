@@ -22,6 +22,26 @@ function withEnv(values, run) {
   });
 }
 
+function makeAssetPolicy(assetAddress) {
+  const now = Date.now();
+  return {
+    version: 1,
+    policyId: "policy-test-1",
+    issuerId: "issuer-test-1",
+    assetAddress,
+    chainId: 8453,
+    status: "active",
+    allowedCountries: ["GB"],
+    excludedCountries: [],
+    sourceUrl: "https://issuer.example/legal/token-eligibility",
+    sourceReviewedAt: new Date(now - 3 * 86400000).toISOString(),
+    reviewedAt: new Date(now - 2 * 86400000).toISOString(),
+    approvedBy: "owner-approval-reference",
+    approvedAt: new Date(now - 86400000).toISOString(),
+    expiresAt: new Date(now + 30 * 86400000).toISOString(),
+  };
+}
+
 function responseRecorder() {
   return {
     statusCode: 200,
@@ -46,7 +66,7 @@ test("routing and complete country rules cannot mark trading enabled without cou
     ZERO_EX_API_KEY:"test-provider-key",
     RWA_ALLOWED_COUNTRIES:"GB",
     RWA_BLOCKED_COUNTRIES:"",
-    RWA_ASSET_RULES:JSON.stringify({[TOKEN]:{allowedCountries:["GB"],excludedCountries:[]}}),
+    RWA_ASSET_RULES:JSON.stringify({[TOKEN]:makeAssetPolicy(TOKEN)}),
   }, async () => {
     const res=responseRecorder();
     await tradeQuoteHandler({method:"GET",headers:{}},res);
