@@ -50,8 +50,8 @@ test("Trade workspace requires manual eligibility attestation and invalidates qu
 test("trade inputs and eligibility attestation cannot change while wallet transactions are pending", () => {
   const trade = read("../app/trade/page.js");
   assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\}/);
-  assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\}/);
-  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\} style=\{\{marginTop:2\}\}/);
+  assert.match(trade, /disabled=\{loading\|\|approvalBusy\|\|swapBusy\|\|uniswapBusy\}/);
+  assert.match(trade, /disabled=\{approvalBusy\|\|swapBusy\|\|uniswapBusy\} style=\{\{marginTop:2\}\}/);
 });
 
 
