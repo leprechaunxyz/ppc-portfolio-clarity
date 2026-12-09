@@ -75,10 +75,10 @@ function buildEvidenceAssessment(evidence = []) {
   const marketObservationCount = count("market_observation", "market_monitor_snapshot");
   const operationalSnapshotCount = count("issuer_monitor_snapshot", "transfer_monitor_status");
   const limitations = [];
-  if (!primarySourceCount) limitations.push("No primary filing, exact-contract registry, or direct contract-state evidence is present.");
+  if (!primarySourceCount) limitations.push("No official company filing, verified token record or direct token information is available in these sources.");
   if (discoveryLeadCount) limitations.push("Publisher items are discovery leads and are not independently verified by their presence here.");
   if (marketObservationCount) limitations.push("Market observations are time-bound and are not executable quotes or issuer NAV.");
-  if (operationalSnapshotCount) limitations.push("Scheduled monitor snapshots describe system or token state at retrieval time; they do not establish a holder-specific event.");
+  if (operationalSnapshotCount) limitations.push("Automatic checks show the system or token status when PPC checked it. They do not prove that a particular wallet sent or received tokens.");
   return { primarySourceCount, discoveryLeadCount, marketObservationCount, operationalSnapshotCount, evidenceCount:evidence.length, coverage:primarySourceCount>0?"primary_source_present":"primary_source_missing", limitations };
 }
 
@@ -108,8 +108,8 @@ function buildScenarioConditions(evidence = []) {
     upsideConditionAvailable:positiveIds.length>0,
     coverageNote:positiveIds.length
       ?"Only source-identified conditions are shown; these are conditional watchpoints, not forecasts."
-      :"No primary source in this evidence set has been explicitly classified as an upside catalyst, so no upside scenario is inferred.",
-    caveat:"Scenarios are evidence-linked conditional watchpoints, not probabilities, price targets, investment recommendations, or predictions.",
+      :"None of the official sources here confirms a specific positive event, so PPC will not suggest a positive outcome.",
+    caveat:"These are things to check based on the sources, not odds, price targets, investment advice or predictions.",
   };
 }
 
@@ -139,7 +139,7 @@ function normalizeAnalysis(value, evidence, portfolio) {
     nextStep,
     evidenceAssessment: buildEvidenceAssessment(evidence),
     scenarioConditions: buildScenarioConditions(evidence),
-    caveat: "AI-generated interpretation of the supplied evidence, not a verified fact, price prediction or trade instruction. Open the cited sources before acting.",
+    caveat: "AI-generated summary of the supplied sources. It may be wrong; open the original documents to check it. It is not a price prediction or a trade recommendation.",
   };
 }
 
@@ -230,7 +230,7 @@ export function buildDeterministicAgentAnalysis({ asset = {}, evidence = [], por
       case "token_contract_state":
         return "Token details were read from Base. The total number of tokens created is not the same as the number available to trade or the number held by people.";
       default:
-        return "A source record is available: " + title + ".";
+        return "A source was found: " + title + ".";
     }
   });
   const exactAddress = String(asset.contractAddress || asset.address || "").toLowerCase();
