@@ -7,6 +7,7 @@ const tradeApi = readFileSync(new URL("../api/trade-quote.js", import.meta.url),
 
 test("Buy and Sell both accept USDC amounts; Sell uses an exact USDC output request", () => {
   assert.match(tradePage, /const amountDecimals = 6/);
+  assert.match(tradePage, /parseUnits\(String\(amount\)\.replace\(\/,\/g, ""\)\.trim\(\), amountDecimals\)\.toString\(\)/);
   assert.match(tradePage, /SPEND AMOUNT \(USDC\)/);
   assert.match(tradePage, /RECEIVE AMOUNT \(USDC\)/);
   assert.match(tradePage, /side === "buy" \? \{ sellAmount:enteredUsdcAmount \} : \{ buyAmount:enteredUsdcAmount \}/);
