@@ -51,6 +51,7 @@ export default function IndexStudioPage(){
  const [backtestSource,setBacktestSource]=useState("");
  const [backtestCadence,setBacktestCadence]=useState("monthly");
  const [backtestCapital,setBacktestCapital]=useState("10000");
+ const [backtestDriftThreshold,setBacktestDriftThreshold]=useState("5");
  const [backtestFeeBps,setBacktestFeeBps]=useState("10");
  const [backtestSlippageBps,setBacktestSlippageBps]=useState("10");
  const [backtestBenchmarkAddress,setBacktestBenchmarkAddress]=useState("");
@@ -208,7 +209,7 @@ export default function IndexStudioPage(){
     if(Object.prototype.hasOwnProperty.call(observation.prices,address))throw new Error("Duplicate asset price for "+date+".");
     observation.prices[address]=close;grouped.set(date,observation);
    });
-   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,initialCapital:Number(backtestCapital),rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps),benchmarkAddress:backtestBenchmarkAddress.trim()||null});
+   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,initialCapital:Number(backtestCapital),rebalance:backtestCadence,driftThreshold:Number(backtestDriftThreshold),feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps),benchmarkAddress:backtestBenchmarkAddress.trim()||null});
    setBacktestResult(result);setBacktestError("");
   }catch(cause){setBacktestResult(null);setBacktestError(cause.message||"Backtest could not be calculated.");}
  };
@@ -274,7 +275,8 @@ export default function IndexStudioPage(){
    <label className={styles.fieldLabel}>Optional benchmark Base contract address<input value={backtestBenchmarkAddress} onChange={event=>setBacktestBenchmarkAddress(event.target.value)} placeholder="0x… (must be present in every CSV date)"/></label>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,margin:"12px 0"}}>
     <label className={styles.fieldLabel}>Initial capital (USD)<input type="number" min="1" step="100" value={backtestCapital} onChange={event=>setBacktestCapital(event.target.value)}/></label>
-    <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
+    <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="drift">Drift threshold</option></select></label>
+    <label className={styles.fieldLabel}>Drift threshold (percentage points)<input type="number" min="0.1" max="50" step="0.1" value={backtestDriftThreshold} onChange={event=>setBacktestDriftThreshold(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="1000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="1000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
    </div>
