@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+const LOGO_SYMBOL_ALIASES = { AAPLX: "AAPL", TSLAX: "TSLA", NVDAX: "NVDA", COINX: "COIN" };
+
 function initials(name, symbol) {
   const source = String(symbol || name || "?").trim();
   const letters = source.replace(/[^a-z0-9]/gi, "");
@@ -12,8 +14,10 @@ export default function AssetIdentity({ name, symbol, logoUrl, size = 32 }) {
   const safeLogo = /^https:\/\//i.test(String(logoUrl || "").trim()) ? String(logoUrl).trim() : "";
   // Coinbase exposes a stable image redirect for each tokenized-stock ticker.
   // Use it when registry metadata is missing, and as a fallback if a supplied CDN URL fails.
-  const officialLogo = symbol
-    ? "https://api.coinbase.com/v1/tokenized-stocks/images/" + encodeURIComponent(String(symbol).trim()) + ".png"
+  const normalizedSymbol = String(symbol || "").trim().toUpperCase();
+  const logoSymbol = LOGO_SYMBOL_ALIASES[normalizedSymbol] || normalizedSymbol;
+  const officialLogo = logoSymbol
+    ? "https://api.coinbase.com/v1/tokenized-stocks/images/" + encodeURIComponent(logoSymbol) + ".png"
     : "";
   const logoCandidates = [...new Set([safeLogo, officialLogo].filter(Boolean))];
   const [failedLogos, setFailedLogos] = useState([]);
