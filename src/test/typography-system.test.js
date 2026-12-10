@@ -164,3 +164,13 @@ test("Markets and Watchlist cards, alerts and actions use semantic theme tokens"
   assert.match(watchlist, /\.row button\{[^}]*color:var\(--brand-contrast, #fff\)/);
   assert.match(watchlist, /\.notice\{background:color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)/);
 });
+
+
+test("demo tokenized-stock fixture tickers reuse official company logo symbols", () => {
+  const identity = read("../app/components/AssetIdentity.js");
+  assert.match(identity, /AAPLX: "AAPL"/);
+  assert.match(identity, /TSLAX: "TSLA"/);
+  assert.match(identity, /NVDAX: "NVDA"/);
+  assert.match(identity, /COINX: "COIN"/);
+  assert.match(identity, /LOGO_SYMBOL_ALIASES\[normalizedSymbol\]/);
+});
