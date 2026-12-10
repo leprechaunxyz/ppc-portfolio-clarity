@@ -9,7 +9,7 @@ test("Watchlist exposes wallet-scoped alert toggles on each saved asset", () => 
   const styles = read("../app/watchlist/watchlist.module.css");
   const cloudSync = read("../app/components/CloudSync.js");
 
-  assert.match(page, /Enable alerts for /);
+  assert.match(page, /Enable wallet-scoped monitoring alerts for /);
   assert.match(page, /checked=\{alertsEnabled\}/);
   assert.match(page, /fetch\("\/api\/reviews\?action=session"/);
   assert.match(page, /fetch\("\/api\/reviews\?action=alerts"/);
@@ -17,6 +17,7 @@ test("Watchlist exposes wallet-scoped alert toggles on each saved asset", () => 
   assert.match(page, /method: enabled \? "POST" : "DELETE"/);
   assert.match(page, /ppc:watchlist-alert-updated/);
   assert.match(page, /Enable Cloud Sync to turn on alerts/);
+  assert.match(page, /does not enable email delivery/);
   assert.match(styles, /\.alertToggle/);
   assert.match(cloudSync, /ppc:watchlist-alert-updated/);
 });
