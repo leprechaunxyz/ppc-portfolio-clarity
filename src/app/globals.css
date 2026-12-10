@@ -3505,3 +3505,17 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 
 @keyframes ppcSentimentSpin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.research-sentiment-indicator{transition:none!important}}
+
+
+/* Desktop sidebar: keep navigation scrollable without exposing a scrollbar. */
+@media (min-width: 721px) {
+  .sidebar {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+  .sidebar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
