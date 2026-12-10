@@ -17,6 +17,7 @@ const ACTIONS = {
   "email-delivery-status": { path: "/email-delivery-status", methods: ["GET"], address: true },
   "push-public-key": { path: "/push-public-key", methods: ["GET"], address: false },
   "push-subscription": { path: "/push-subscriptions", methods: ["GET", "POST", "DELETE"], address: true },
+  "push-delivery-status": { path: "/push-delivery-status", methods: ["GET"], address: true },
 };
 
 function normalizeAddress(value) {
