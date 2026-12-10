@@ -14,7 +14,7 @@ const TABS = [
 export default function IntelligenceWorkspace({ initialTab = "research", initialSearchQuery = "" }) {
   const [activeTab, setActiveTab] = useState(TABS.some(tab => tab.id === initialTab) ? initialTab : "research");
   const active = TABS.find(tab => tab.id === activeTab) || TABS[0];
-  return <section style={{maxWidth:1180,margin:"0 auto"}}>
+  return <section style={{width:"100%",maxWidth:"none",margin:0}}>
     <header style={{padding:"34px 0 18px"}}>
       <div style={{color:"var(--brand)",fontSize:10,fontWeight:800,letterSpacing:".16em"}}>COMPANY RESEARCH</div>
       <h1 style={{fontSize:34,letterSpacing:"-.04em",margin:"8px 0"}}>Company research</h1>
