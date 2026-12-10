@@ -47,9 +47,9 @@ test("returns insufficient evidence for sparse, undated, future-dated or stale-o
  const future=buildResearchSentiment({items:[{title:"Good growth",publishedAt:"2027-01-01T00:00:00Z"}],now});
  assert.equal(future.count,0);
  const stale=buildResearchSentiment({items:[
-  {title:"Good growth",publishedAt:"2026-11-20T10:00:00Z"},
-  {title:"Strong demand",publishedAt:"2026-11-21T10:00:00Z"},
-  {title:"Raises guidance",publishedAt:"2026-11-22T10:00:00Z"},
+  {title:"Good growth",publishedAt:"2026-11-01T10:00:00Z"},
+  {title:"Strong demand",publishedAt:"2026-11-02T10:00:00Z"},
+  {title:"Raises guidance",publishedAt:"2026-11-03T10:00:00Z"},
  ],windowDays:30,now});
  assert.equal(stale.score,null);
  assert.match(stale.insufficientReason,/too old/);
@@ -128,4 +128,34 @@ test("includes the exact window start and current instant while excluding record
  assert.equal(result.count,2);
  assert.deepEqual(result.evidence.map(item=>item.url).sort(),["https://boundary.example/end","https://boundary.example/start"]);
  assert.equal(result.score,null);
+});
+
+
+test("includes dated agent research evidence and accepts common publisher timestamp fields",()=>{
+ const result=buildResearchSentiment({agentEvidence:[
+  {title:"Company beats estimates and records revenue growth",source:"Publisher A",published_at:"2026-12-08T10:00:00Z",url:"https://agent.example/a"},
+  {title:"Strong demand supports expansion",source:"Publisher B",pubDate:"2026-12-07T10:00:00Z",url:"https://agent.example/b"},
+  {title:"Company cuts guidance after weak demand",source:"Issuer",filed_at:"2026-12-06T10:00:00Z",url:"https://agent.example/c"},
+ ],windowDays:7,now});
+ assert.equal(result.count,3);
+ assert.notEqual(result.score,null);
+ assert.equal(result.evidence.length,3);
+});
+
+
+test("30-day sentiment accepts current evidence older than seven days and rejects evidence older than 30 days",()=>{
+ const recent=buildResearchSentiment({items:[
+  {title:"Company beats estimates and grows revenue",publishedAt:"2026-11-25T10:00:00Z",url:"https://30d.example/a"},
+  {title:"Strong demand supports expansion",publishedAt:"2026-11-24T10:00:00Z",url:"https://30d.example/b"},
+  {title:"Company cuts guidance after weak demand",publishedAt:"2026-11-23T10:00:00Z",url:"https://30d.example/c"},
+ ],windowDays:30,now});
+ assert.notEqual(recent.score,null);
+ assert.equal(recent.count,3);
+ const stale=buildResearchSentiment({items:[
+  {title:"Company beats estimates and grows revenue",publishedAt:"2026-11-01T10:00:00Z",url:"https://30d.example/old-a"},
+  {title:"Strong demand supports expansion",publishedAt:"2026-10-31T10:00:00Z",url:"https://30d.example/old-b"},
+  {title:"Company cuts guidance after weak demand",publishedAt:"2026-10-30T10:00:00Z",url:"https://30d.example/old-c"},
+ ],windowDays:30,now});
+ assert.equal(stale.score,null);
+ assert.match(stale.insufficientReason,/too old/);
 });

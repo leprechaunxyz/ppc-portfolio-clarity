@@ -52,9 +52,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewLoading,setReviewLoading] = useState(false);
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
-  const [sentimentWindowDays,setSentimentWindowDays]=useState(7);
+  const [sentimentWindowDays,setSentimentWindowDays]=useState(30);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
-  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,windowDays:sentimentWindowDays}),[items,filings,sentimentWindowDays]);
+  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,agentEvidence:[...(Array.isArray(agentAnalysis?.evidence)?agentAnalysis.evidence:[]),...(Array.isArray(researchBrief.findings)?researchBrief.findings:[])],windowDays:sentimentWindowDays}),[items,filings,agentAnalysis,researchBrief,sentimentWindowDays]);
   const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
@@ -429,7 +429,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {mode==="research"&&(searchedAsset||searchQuery.trim()||items.length>0||filings.length>0)&&<section style={panel} aria-label="Research sentiment overview">
         <article aria-label="Research news sentiment" style={{border:"1px solid var(--line2)",borderRadius:10,padding:14,marginBottom:16,background:"var(--surface2)"}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-            <div><b style={{fontSize:11,letterSpacing:".12em"}}>RESEARCH SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated news, articles and official filings · not a price forecast</p></div>
+            <div><b style={{fontSize:11,letterSpacing:".12em"}}>RESEARCH SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated news, official filings and the source findings in this research summary · not a price forecast</p></div>
             <div role="group" aria-label="Sentiment time window" style={{display:"flex",gap:5}}>
               {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>setSentimentWindowDays(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
             </div>
@@ -469,6 +469,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         </div>
         
         <p style={{color:"var(--muted)",fontSize:12,lineHeight:1.65}}>{researchBrief.summary}</p>
+        <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.5,margin:"-3px 0 10px"}}>The sentiment panel below uses these dated findings plus eligible source-linked agent evidence. It stays unavailable when the minimum source, date or tone requirements are not met.</p>
         <label style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"8px 0"}}><input type="checkbox" checked={portfolioContextEnabled} disabled={!portfolioContext.positions.length} onChange={event=>{setPortfolioContextEnabled(event.target.checked);try{localStorage.setItem("ppc:agent-portfolio-context-enabled",event.target.checked?"true":"false");}catch{}}}/> Include my latest holdings in this research</label>
         <p style={{fontSize:9,color:"var(--dim)",margin:"0 0 10px"}}>{portfolioContext.positions.length?portfolioContext.positions.length+" verified holdings matched by their unique token addresses · refreshed "+new Date(portfolioContext.fetchedAt).toLocaleString()+". No wallet address, balances or quantities are sent.": "Complete a real Portfolio scan to let this research include your latest holdings (available for 30 minutes)."}</p>
         {agentAnalysisStatus&&<p role="status" style={{fontSize:10,color:agentAnalysis?.status==="complete"?"var(--positive, #16805d)":"var(--muted)",margin:"6px 0 12px"}}>{agentAnalysisStatus}</p>}

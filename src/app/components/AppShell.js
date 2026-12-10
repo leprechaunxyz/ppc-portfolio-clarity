@@ -27,6 +27,7 @@ const NAV = [
   ["Home","/overview","⌂","A quick look at your portfolio and company updates"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
   ["Basket Builder","/indexes","▦","Build a basket of company-linked tokens and choose how to split it"],
+  ["Trade","/trade","⇄","Compare supported routes and review trade readiness"],
   ["Prices","/markets","↗","See recent token prices and trading activity"],
   ["Following","/watchlist","＋","Find and follow companies"],
   ["Research","/intelligence","⌕","Company information, sources and updates"],
@@ -176,9 +177,9 @@ export default function AppShell({ title, children }) {
         <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div><div className="mobile-nav-mode"><span>Data mode</span><DemoModeToggle/></div>
         <div className="mobile-nav-sections">{[
           {title:"Home",items:NAV.slice(0,1)},
-          {title:"Portfolio",items:NAV.slice(1,5)},
-          {title:"Research",items:NAV.slice(5,6)},
-          {title:"Workspace",items:NAV.slice(6,7)}
+          {title:"Portfolio",items:NAV.slice(1,6)},
+          {title:"Research",items:NAV.slice(6,7)},
+          {title:"Workspace",items:NAV.slice(7,8)}
         ].map(group=><div className="mobile-nav-section" key={group.title}><h3>{group.title}</h3><div className="mobile-nav-grid">{group.items.map(([label,href])=><Link key={href} href={href} scroll={false} aria-current={href===pathname?"page":undefined} className={`mobile-nav-card${href===pathname?" active":""}`} onClick={rememberNavPosition}><span className="mobile-nav-icon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/indexes"?"index":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"ai":"settings"}/></span><b>{label}</b></Link>)}</div></div>)}</div></div>
       </section>
     </div>

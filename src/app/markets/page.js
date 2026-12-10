@@ -139,32 +139,53 @@ export default function MarketsPage() {
     try {
       const batches = [];
       for (let index = 0; index < assets.length; index += 30) batches.push(assets.slice(index, index + 30));
-      const results = await Promise.allSettled(batches.map(async batch => {
-        const addresses = batch.map(asset => asset.address).join(",");
-        const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const error = new Error(payload.error || "Recent trading-pool prices are temporarily unavailable.");
-          error.code = payload.code || "UPSTREAM_UNAVAILABLE";
-          error.retryAfterSeconds = payload.retryAfterSeconds;
-          throw error;
+      const results = new Array(batches.length);
+      let nextBatch = 0;
+      let completed = 0;
+      const worker = async () => {
+        while (nextBatch < batches.length) {
+          const batchIndex = nextBatch++;
+          const batch = batches[batchIndex];
+          try {
+            const addresses = batch.map(asset => asset.address).join(",");
+            const response = await fetch("/api/market?addresses=" + encodeURIComponent(addresses), { cache: "no-store" });
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              const error = new Error(payload.error || "Recent trading-pool prices are temporarily unavailable.");
+              error.code = payload.code || "UPSTREAM_UNAVAILABLE";
+              error.retryAfterSeconds = payload.retryAfterSeconds;
+              throw error;
+            }
+            results[batchIndex] = { status: "fulfilled", value: payload };
+            const partial = mergeMarketBatchResults([results[batchIndex]], {}, [batch]);
+            setMarket(current => ({ ...current, ...partial.market }));
+            if (partial.fetchedAt) setUpdatedAt(partial.fetchedAt);
+          } catch (reason) {
+            results[batchIndex] = { status: "rejected", reason };
+          } finally {
+            completed += 1;
+            setPartialMessage("Checking recent prices · " + completed + " of " + batches.length + " batches completed.");
+          }
         }
-        return payload;
-      }));
+      };
+      await Promise.all(Array.from({ length: Math.min(2, batches.length) }, () => worker()));
       const merged = mergeMarketBatchResults(results, {}, batches);
       if (!merged.successfulCount) {
-        const firstFailure = results.find(result => result.status === "rejected");
+        const firstFailure = results.find(result => result?.status === "rejected");
         throw new Error(firstFailure?.reason?.message || "Recent trading-pool prices are temporarily unavailable.");
       }
       setMarket(current => mergeMarketBatchResults(results, current, batches).market);
       setUpdatedAt(merged.fetchedAt || new Date().toISOString());
       if (merged.failedCount) {
-        const limitedCount = results.filter(result => result.status === "rejected" && result.reason?.code === "UPSTREAM_RATE_LIMITED").length;
+        const limitedCount = results.filter(result => result?.status === "rejected" && result.reason?.code === "UPSTREAM_RATE_LIMITED").length;
         const rateLimitNote = limitedCount ? " " + limitedCount + " request(s) were rate-limited; retained observations keep their original freshness and are not relabelled as current." : "";
         setPartialMessage("Some price information is missing: " + merged.failedCount + " of " + batches.length + " requests failed. The supported company list is still available, but some recent prices may be missing." + rateLimitNote);
+      } else {
+        setPartialMessage("");
       }
     } catch (cause) {
       setError(cause.message || "Could not load live market data.");
+      setPartialMessage("");
     } finally {
       marketHasLoaded.current = true;
       setLoading(false);
