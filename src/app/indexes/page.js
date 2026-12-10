@@ -103,6 +103,12 @@ export default function IndexStudioPage(){
  const remaining=100-totalWeight;
  const currentIndex=indexes.find(item=>item.id===activeId)||null;
  const validation=useMemo(()=>{try{return validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});}catch{return null;}},[name,selected,cashReserve,maxConcentration,driftThreshold]);
+ useEffect(()=>{
+  setBacktestResult(null);setBacktestError("");
+ },[validation,backtestCsv,backtestSource,backtestCadence,backtestCapital,backtestFeeBps,backtestSlippageBps,backtestBenchmarkAddress]);
+ useEffect(()=>{
+  setIndexManifest(null);setIndexManifestError("");
+ },[validation,activeId,walletAddress]);
  const riskAssessment=useMemo(()=>{try{return assessIndexRisk({constituents:selected,marketPairs:marketSnapshot.pairs,fetchedAt:marketSnapshot.fetchedAt});}catch{return null;}},[selected,marketSnapshot]);
  const selectedIds=new Set(selected.map(item=>item.address.toLowerCase()));
  const visibleAssets=filterBasketAssets(assets,assetSearch);
