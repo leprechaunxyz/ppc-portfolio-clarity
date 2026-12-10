@@ -371,6 +371,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   async function changeSentimentWindow(days) {
     if(![7,30].includes(days)||days===sentimentWindowDays)return;
     setSentimentWindowDays(days);setSentimentLoading(true);setSentimentError("");
+    setSentimentItems([]);setSentimentFilings([]);
     sentimentRequest.current?.abort();
     const controller=new AbortController();sentimentRequest.current=controller;
     const params=new URLSearchParams();
