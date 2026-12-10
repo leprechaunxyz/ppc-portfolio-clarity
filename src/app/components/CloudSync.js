@@ -27,7 +27,7 @@ export default function CloudSync({ compact = false }) {
   const consentOpenRef=useRef(false);
   const consentRef=useRef(false);
   const [account,setAccount]=useState(null);
-  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
+  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},pushDeliveryStatus:{counts:{queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0},providerConfigured:false,recentFailures:[]},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
   const [consent,setConsent]=useState(false);
@@ -221,6 +221,7 @@ export default function CloudSync({ compact = false }) {
     cloudRequest("/api/reviews?action=push-subscription")
       .then(payload=>{if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,pushEnabled:!!payload.enabled}));})
       .catch(()=>{});
+    refreshPushDeliveryStatus(requestedAccount);
   },[sync.authenticated,sync.emailPreferences?.email,sync.emailPreferences?.enabled,sync.emailPreferences?.cadence]);
 
   async function cloudRequest(url,options={},requestedAccount=accountRef.current) {
@@ -288,6 +289,13 @@ export default function CloudSync({ compact = false }) {
     }catch(error){setMessage(error?.message||"Could not save email settings.");}
     finally{setPreferenceBusy(false);}
   }
+  async function refreshPushDeliveryStatus(requestedAccount=accountRef.current) {
+    try{
+      const payload=await cloudRequest("/api/reviews?action=push-delivery-status",{},requestedAccount);
+      if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,pushDeliveryStatus:payload}));
+    }catch{}
+  }
+
   async function togglePush() {
     const requestedAccount=accountRef.current;
     if(!requestedAccount)return;
@@ -305,6 +313,7 @@ export default function CloudSync({ compact = false }) {
         setSync(current=>({...current,pushEnabled:false}));
         await subscription.unsubscribe();
         setMessage("Background push disabled.");
+        refreshPushDeliveryStatus(requestedAccount);
       }else{
         let created=false;
         if(!subscription){
@@ -322,6 +331,7 @@ export default function CloudSync({ compact = false }) {
         }catch(error){if(created)await subscription.unsubscribe();throw error;}
         setSync(current=>({...current,pushEnabled:true}));
         setMessage("Background push enabled for this wallet.");
+        refreshPushDeliveryStatus(requestedAccount);
       }
     }catch(error){setMessage(error?.message||"Could not configure background push.");}
     finally{setPreferenceBusy(false);}
@@ -388,6 +398,8 @@ export default function CloudSync({ compact = false }) {
             {key==="notifyElevated"?"Notify on elevated-priority developments":"Notify on standard-priority developments"}
           </label>)}
           <button type="button" disabled={preferenceBusy} onClick={togglePush} style={{...button,marginTop:7}}>{sync.pushEnabled?"Disable background push":"Enable background push"}</button>
+          <small style={muted}>Push queue · Queued {sync.pushDeliveryStatus?.counts?.queued||0} · Retry {sync.pushDeliveryStatus?.counts?.retry||0} · Sent {sync.pushDeliveryStatus?.counts?.sent||0} · Failed {sync.pushDeliveryStatus?.counts?.failed||0} · Expired {sync.pushDeliveryStatus?.counts?.expired||0} · Provider {sync.pushDeliveryStatus?.providerConfigured?"configured":"not configured"}</small>
+          {sync.pushDeliveryStatus?.recentFailures?.[0]&&<small role="status" style={{...muted,color:"var(--amber)"}}>Latest push issue: {sync.pushDeliveryStatus.recentFailures[0].error}</small>}
         </section>
         <section style={{borderTop:"1px solid var(--line)",paddingTop:12,display:"grid",gap:8}}>
           <b style={{fontSize:10}}>Email delivery</b>
