@@ -57,8 +57,8 @@ async function parseMcpResponse(response, expectedId) {
   const contentType = response.headers?.get?.("content-type") || "";
   let messages = [];
   if (contentType.includes("text/event-stream")) {
-    for (const block of body.split(/\\r?\\n\\r?\\n/)) {
-      const data = block.split(/\\r?\\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("\\n");
+    for (const block of body.split(/\r?\n\r?\n/)) {
+      const data = block.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).join("\n");
       if (data) { try { messages.push(JSON.parse(data)); } catch {} }
     }
   } else {
@@ -126,7 +126,7 @@ function unwrapMcpToolResult(result) {
   const blocks = Array.isArray(result?.content) ? result.content : [];
   for (const block of blocks) {
     if (block?.type !== "text" || typeof block.text !== "string") continue;
-    const text = block.text.trim().replace(/^\`\`\`(?:json)?\\s*/i, "").replace(/\\s*\`\`\`$/, "");
+    const text = block.text.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, "");
     try { return JSON.parse(text); } catch {}
   }
   return null;
