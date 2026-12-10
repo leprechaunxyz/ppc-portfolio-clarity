@@ -107,8 +107,11 @@ Do not bypass missing prerequisites with environment flags, test fixtures, demo 
 4. Save, duplicate, reopen and delete a basket.
 5. Import a Base wallet and show scan completeness plus valuation coverage.
 6. Compare actual holdings with target weights; explain BUY/SELL proposals, out-of-scope exits, cash adjustment and gross turnover.
-7. Open Trade and distinguish price estimates, firm quotes, gated execution readiness and a transaction that has actually been signed/confirmed.
-8. State the boundaries clearly: browser-local baskets, no onchain index token, no autonomous rebalancing, and live execution only after all approved compliance prerequisites are present.
+7. Run a historical backtest with a labelled CSV source; show skipped dates, assumptions, fees/slippage and benchmark comparison if supplied.
+8. Prepare the Base Sepolia index-definition manifest and explain that the registry is not an issued share token.
+9. Open Cloud Sync and show event preferences, opt-in email/push settings, provider readiness and delivery status.
+10. Open Trade and distinguish price estimates, firm quotes, gated execution readiness and a transaction that has actually been signed/confirmed.
+11. State the boundaries clearly: browser-local baskets, user-supplied backtest histories, no ERC-20 index share issuance, no custody/redemption, no autonomous rebalancing, and live execution only after all approved compliance prerequisites are present.
 
 ## Claim language for the hackathon
 
