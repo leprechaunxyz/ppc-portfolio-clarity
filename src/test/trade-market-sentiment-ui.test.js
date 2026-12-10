@@ -40,7 +40,7 @@ test("Buy sentiment is issuer-specific, 30-day, source-aware, and rejects unveri
 
 test("Buy sentiment distinguishes loading, insufficient evidence, and provider failure and aborts stale token requests", () => {
   assert.match(trade, /status:"loading"/);
-  assert.match(trade, /status:"insufficient"/);
+  assert.match(trade, /status:result\.score === null \? "insufficient" : "ready"/);
   assert.match(trade, /status:"unavailable"/);
   assert.match(trade, /controller\.abort\(\)/);
   assert.match(trade, /marketSentiment\.address !== String\(asset\.address\)\.toLowerCase\(\)/);
