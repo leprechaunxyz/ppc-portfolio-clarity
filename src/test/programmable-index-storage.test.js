@@ -82,3 +82,27 @@ test("reports unavailable browser storage instead of claiming a save succeeded",
   assert.throws(() => writeSavedIndexes(null, [record("first")]), /storage is unavailable/i);
   assert.deepEqual(removeSavedIndex(null, "first"), []);
 });
+
+
+test("creates immutable index versions only when the canonical definition changes",()=>{
+ const initial=createVersionedIndex([],{name:"Versioned basket",constituents:[{address,symbol:"AAA",weight:100,maxWeight:100}],cashReserve:0,maxConcentration:100,driftThreshold:5},"versioned","2026-12-10T10:00:00.000Z");
+ assert.equal(initial.version,1);
+ assert.equal(initial.versions.length,1);
+ const unchanged=createVersionedIndex([initial],{name:"Versioned basket",constituents:[{address,symbol:"AAA",weight:100,maxWeight:100}],cashReserve:0,maxConcentration:100,driftThreshold:5},"versioned","2026-12-10T10:01:00.000Z");
+ assert.equal(unchanged.version,1);
+ const changed=createVersionedIndex([initial],{name:"Versioned basket",constituents:[{address,symbol:"AAA",weight:90,maxWeight:100},{address:otherAddress,symbol:"BBB",weight:10,maxWeight:100}],cashReserve:0,maxConcentration:100,driftThreshold:5},"versioned","2026-12-10T10:02:00.000Z");
+ assert.equal(changed.version,2);
+ assert.equal(changed.versions.length,2);
+ const diff=compareIndexVersions(changed,1,2);
+ assert.ok(diff.some(item=>item.field==="constituent.weight"&&item.address===address));
+ assert.ok(diff.some(item=>item.field==="constituent"&&item.change==="added"&&item.address===otherAddress));
+});
+
+test("migrates legacy local index records into a first version snapshot",()=>{
+ const storage=memoryStorage({[LEGACY_PROGRAMMABLE_INDEX_STORAGE_KEY]:JSON.stringify([record("legacy")])});
+ const loaded=readSavedIndexes(storage);
+ assert.equal(loaded.length,1);
+ assert.equal(loaded[0].version,1);
+ assert.equal(loaded[0].versions.length,1);
+ assert.equal(loaded[0].versions[0].version,1);
+});
