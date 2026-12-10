@@ -69,6 +69,8 @@ export default async function handler(req, res) {
   const body = req.body || {};
   const mode = String(body.mode || "price");
   if (!["price", "firm", "uniswap-approval", "uniswap-quote", "uniswap-swap"].includes(mode)) return res.status(400).json({ error: "Unsupported quote mode." });
+  if (mode === "firm" && body.buyAmount) return res.status(400).json({ error:"Sell quotes target an exact USDC output. Firm execution for maximum-input quotes remains disabled until its allowance and execution adapter supports that bound." });
+  if (mode.startsWith("uniswap-") && body.buyAmount) return res.status(400).json({ error:"Exact-output sell quotes are estimates only; Uniswap execution preparation is not enabled for this quote type." });
   if (mode === "firm" && String(body.providerId || "") !== "0x") return res.status(400).json({ error:"The selected quote source does not have a verified execution adapter. Select an explicitly execution-capable route before requesting a firm quote." });
   if (mode === "firm" && !process.env.ZERO_EX_API_KEY) return res.status(503).json({ error:"The selected 0x execution adapter is not configured. No provider-specific firm quote can be prepared." });
   if (mode.startsWith("uniswap-") && !process.env.UNISWAP_API_KEY) return res.status(503).json({ error:"The Uniswap Trading API is not configured. No Uniswap execution step can be prepared." });
@@ -77,11 +79,13 @@ export default async function handler(req, res) {
   const sellToken = String(body.sellToken || "").toLowerCase();
   const buyToken = String(body.buyToken || "").toLowerCase();
   const sellAmount = String(body.sellAmount || "");
+  const buyAmount = String(body.buyAmount || "");
+  const exactOutput = Boolean(buyAmount);
   const taker = String(body.taker || "").toLowerCase();
   const assetAddress = String(body.assetAddress || "").toLowerCase();
 
-  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || !INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || BigInt(sellAmount) > ((1n << 256n) - 1n) || !ADDRESS.test(taker)) {
-    return res.status(400).json({ error: "A valid Base token pair, positive base-unit sell amount and connected wallet address are required." });
+  if (chainId !== BASE_CHAIN_ID || !ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken === buyToken || (!exactOutput && (!INTEGER.test(sellAmount) || sellAmount.length > 78 || BigInt(sellAmount) <= 0n || BigInt(sellAmount) > ((1n << 256n) - 1n))) || (exactOutput && (sellAmount || !INTEGER.test(buyAmount) || buyAmount.length > 78 || BigInt(buyAmount) <= 0n || BigInt(buyAmount) > ((1n << 256n) - 1n))) || !ADDRESS.test(taker)) {
+    return res.status(400).json({ error: "A valid Base token pair, positive base-unit input or exact-output amount, and connected wallet address are required." });
   }
   if (![sellToken, buyToken].includes(assetAddress)) {
     return res.status(400).json({ error: "The tokenized-equity asset address must match one side of the requested pair." });
@@ -150,7 +154,7 @@ export default async function handler(req, res) {
       const configuredProviders = [...(process.env.ZERO_EX_API_KEY ? ["0x"] : []), ...(process.env.UNISWAP_API_KEY ? ["uniswap"] : [])];
       const jobs = [];
       if (process.env.ZERO_EX_API_KEY) jobs.push((async () => {
-        const params = new URLSearchParams({chainId:String(BASE_CHAIN_ID),sellToken,buyToken,sellAmount,taker,slippagePpm:"10000"});
+        const params = new URLSearchParams({chainId:String(BASE_CHAIN_ID),sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount}),taker,slippagePpm:"10000"});
         const providerUrl = "https://api.0x.org/swap/allowance-holder/price?" + params.toString();
         const response = await fetch(providerUrl,{headers:{"0x-api-key":process.env.ZERO_EX_API_KEY,"0x-version":"v2",accept:"application/json","accept-signature":"sig=()"},cache:"no-store",signal:AbortSignal.timeout(8000)});
         const raw = new Uint8Array(await response.arrayBuffer());
@@ -158,9 +162,9 @@ export default async function handler(req, res) {
         if (raw.length) { try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch {} }
         if (!response.ok) throw new Error("0x quote failed (" + response.status + "): " + String(payload.reason || payload.message || "Provider request failed").slice(0,160));
         await verifyZeroExSignedResponse({requestUrl:providerUrl,method:"GET",status:response.status,headers:response.headers,body:raw});
-        return {id:"0x",name:"0x Swap API",quote:{...normalizeZeroExPrice(payload,{sellToken,buyToken,sellAmount}),providerId:"0x",executionSupported:true}};
+        return {id:"0x",name:"0x Swap API",quote:{...normalizeZeroExPrice(payload,{sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount})}),providerId:"0x",executionSupported:true}};
       })());
-      if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,sellAmount,taker},apiKey:process.env.UNISWAP_API_KEY})}))());
+      if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount}),taker},apiKey:process.env.UNISWAP_API_KEY})}))());
       const settled = await Promise.allSettled(jobs);
       const providerResults = settled.map((result,index) => result.status === "fulfilled" ? {id:result.value.id,name:result.value.name,status:"fulfilled",value:result.value.quote} : {id:configuredProviders[index],name:configuredProviders[index],status:"rejected",reason:result.reason});
       let usdReferences=null;
@@ -184,7 +188,7 @@ export default async function handler(req, res) {
       return res.status(200).json({quote:quotes[0],providerQuotes:quotes,sourceCoverage,asset:{address:asset.address,symbol:asset.symbol,name:asset.name,decimals:asset.decimals},paymentToken:{address:BASE_USDC,symbol:"USDC",decimals:6},eligibility:{allowed:true,country:eligibility.country},valuationDisclosure:quotes.some(item=>item.buyToken===assetAddress)?ISSUER_NAV_DISCLOSURE:null,executionProvider:"0x",bestExecutionClaim:false});
     }
 
-    const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, sellAmount, taker, slippagePpm: "10000" });
+    const params = new URLSearchParams({ chainId: String(BASE_CHAIN_ID), sellToken, buyToken, ...(exactOutput ? { buyAmount } : { sellAmount }), taker, slippagePpm: "10000" });
     const endpoint = "quote";
     const providerUrl = "https://api.0x.org/swap/allowance-holder/" + endpoint + "?" + params.toString();
     const providerResponse = await fetch(providerUrl, {
@@ -235,7 +239,7 @@ export default async function handler(req, res) {
       });
     }
 
-    const quote = normalizeZeroExPrice(providerPayload, { sellToken, buyToken, sellAmount });
+    const quote = normalizeZeroExPrice(providerPayload, { sellToken, buyToken, ...(exactOutput ? { buyAmount } : { sellAmount }) });
     return res.status(200).json({
       quote,
       asset: { address: asset.address, symbol: asset.symbol, name: asset.name, decimals: asset.decimals },
