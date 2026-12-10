@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fetchKeldrinAssetCheck, normalizeKeldrinCheck } from "../lib/keldrin-verification.js";
+import { fetchKeldrinAssetCheck, fetchKeldrinAssetRegistry, normalizeKeldrinCheck } from "../lib/keldrin-verification.js";
 
 const address = "0x1234567890123456789012345678901234567890";
 const passing = { data: { token: address, symbol: "NVDAc", status: "all_checks_passed", checked_at: "2026-12-10T12:00:00.000Z", checks: [
@@ -54,4 +54,20 @@ test("individual evidence checks override an inconsistent provider aggregate pas
   const result = normalizeKeldrinCheck(payload, address);
   assert.equal(result.status, "insufficient_information");
   assert.equal(result.counts.unknown, 1);
+});
+
+test("loads only Base Keldrin registry records and preserves unknown identity states", async () => {
+  const result = await fetchKeldrinAssetRegistry(async () => ({
+    ok: true,
+    json: async () => ({ meta: { as_of: "2026-12-10T12:00:00.000Z" }, data: [
+      { chain_id: 8453, contract_address: address, identity_state: "verified", coverage_level: "full", supply_state: "issued" },
+      { chain_id: 1, contract_address: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", identity_state: "verified" },
+      { chain_id: 8453, contract_address: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", identity_state: "future_value" },
+    ] }),
+  }));
+  assert.equal(result.assets[address].identityState, "verified");
+  assert.equal(result.assets["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"].identityState, "unknown");
+  assert.equal(result.assets["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"].supplyState, "unknown");
+  assert.equal(result.assets["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], undefined);
+  assert.equal(result.asOf, "2026-12-10T12:00:00.000Z");
 });
