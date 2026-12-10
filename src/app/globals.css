@@ -3502,3 +3502,6 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 
 /* Keep workspace connection controls visible while the page scrolls. Using clip (rather than hidden) on the document preserves sticky positioning. */
 #root .main>.topbar{position:sticky;top:0;z-index:45}
+
+@keyframes ppcSentimentSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.research-sentiment-indicator{transition:none!important}}
