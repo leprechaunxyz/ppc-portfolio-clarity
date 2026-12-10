@@ -40,7 +40,8 @@ test("Watchlist exposes independent wallet-scoped alert controls for each saved 
   assert.match(page, /method: enabled \? "POST" : "DELETE"/);
   assert.match(page, /tokenAddress: company\.address/);
   assert.match(page, /credentials: "include"/);
-  assert.match(page, /Enable Cloud Sync to turn on alerts/);\n  assert.match(page, /does not enable email delivery/);
+  assert.match(page, /Enable Cloud Sync to turn on alerts/);
+  assert.match(page, /does not enable email delivery/);
   assert.match(page, /className=\{styles\.remove\}/);
   assert.match(styles, /\.alertToggle/);
   assert.match(styles, /\.alertHint/);
