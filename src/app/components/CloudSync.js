@@ -27,7 +27,7 @@ export default function CloudSync({ compact = false }) {
   const consentOpenRef=useRef(false);
   const consentRef=useRef(false);
   const [account,setAccount]=useState(null);
-  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],notificationPreferences:{notifyElevated:true,notifyStandard:true},emailPreferences:{email:"",enabled:false,cadence:"immediate",counts:{queued:0,retry:0,sent:0,failed:0}},pushDeliveryStatus:{counts:{queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0},providerConfigured:false,recentFailures:[]},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
+  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],notificationPreferences:{notifyElevated:true,notifyStandard:true},emailPreferences:{email:"",enabled:false,cadence:"immediate",counts:{queued:0,retry:0,sent:0,failed:0},recentFailures:[]},pushDeliveryStatus:{counts:{queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0},providerConfigured:false,recentFailures:[]},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
   const [consent,setConsent]=useState(false);
@@ -305,7 +305,7 @@ export default function CloudSync({ compact = false }) {
   async function refreshEmailDeliveryStatus(requestedAccount=accountRef.current) {
     try{
       const payload=await cloudRequest("/api/reviews?action=email-delivery-status",{},requestedAccount);
-      if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,emailPreferences:{...current.emailPreferences,counts:payload.counts||current.emailPreferences?.counts||{},providerConfigured:!!payload.providerConfigured}}));
+      if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,emailPreferences:{...current.emailPreferences,counts:payload.counts||current.emailPreferences?.counts||{},providerConfigured:!!payload.providerConfigured,recentFailures:Array.isArray(payload.recentFailures)?payload.recentFailures:[]}}));
     }catch{}
   }
 
@@ -427,7 +427,8 @@ export default function CloudSync({ compact = false }) {
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"var(--text)"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
           <label style={{fontSize:10,color:"var(--muted)"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
           <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
-          <small style={muted}>Queue {sync.emailPreferences?.counts?.queued||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
+          <small style={muted}>Email queue · Queued {sync.emailPreferences?.counts?.queued||0} · Retry {sync.emailPreferences?.counts?.retry||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
+          {sync.emailPreferences?.recentFailures?.[0]&&<small role="status" style={{...muted,color:"var(--amber)"}}>Latest email issue: {sync.emailPreferences.recentFailures[0].error}</small>}
           {!sync.emailPreferences?.providerConfigured&&emailEnabled&&<small role="status" style={{...muted,color:"var(--amber)"}}>Email preferences can be saved, but no email will be delivered until the provider is configured. Nothing is sent by saving this setting.</small>}
         </section>
       </div>
