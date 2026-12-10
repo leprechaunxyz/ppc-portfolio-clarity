@@ -74,10 +74,10 @@ async function callKeldrinMcpTool(name, args, fetchImpl = fetch) {
     Accept: "application/json, text/event-stream",
     "Content-Type": "application/json",
   };
-  const post = async (message, id, sessionId = null, protocol = false) => {
+  const post = async (message, id, sessionId = null, protocolVersion = null) => {
     const requestHeaders = { ...headers };
     if (sessionId) requestHeaders["Mcp-Session-Id"] = sessionId;
-    if (protocol) requestHeaders["MCP-Protocol-Version"] = MCP_PROTOCOL_VERSION;
+    if (protocolVersion) requestHeaders["MCP-Protocol-Version"] = protocolVersion;
     const response = await fetchImpl(KELDRIN_MCP_ENDPOINT, {
       method: "POST",
       headers: requestHeaders,
@@ -100,11 +100,11 @@ async function callKeldrinMcpTool(name, args, fetchImpl = fetch) {
   if (!initialized.result?.protocolVersion) throw new Error("Keldrin MCP initialization returned no negotiated protocol version.");
   const sessionId = initialized.sessionId;
   const negotiatedProtocol = initialized.result.protocolVersion;
-  const protocolHeaders = negotiatedProtocol === MCP_PROTOCOL_VERSION;
+  const protocolHeaders = negotiatedProtocol;
   const notificationHeaders = {
     ...headers,
     ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
-    ...(protocolHeaders ? { "MCP-Protocol-Version": negotiatedProtocol } : {}),
+    ...(protocolHeaders ? { "MCP-Protocol-Version": protocolHeaders } : {}),
   };
   const notification = await fetchImpl(KELDRIN_MCP_ENDPOINT, {
     method: "POST", headers: notificationHeaders,
