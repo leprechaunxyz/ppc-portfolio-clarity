@@ -33,6 +33,7 @@ export function runHistoricalBacktest({
   slippageBps = 0,
   source,
   benchmarkAddress = null,
+  driftThreshold = 5,
 } = {}) {
   if (!Array.isArray(constituents) || !constituents.length) throw new Error("Choose at least one index constituent.");
   if (!Array.isArray(observations) || observations.length < 2) throw new Error("At least two historical price observations are required.");
@@ -46,7 +47,9 @@ export function runHistoricalBacktest({
   if (!Number.isFinite(fee) || fee < 0 || fee > 1000 || !Number.isFinite(slippage) || slippage < 0 || slippage > 1000) {
     throw new Error("Fee and slippage assumptions must each be between 0 and 1,000 basis points.");
   }
-  if (!["never", "monthly", "quarterly"].includes(rebalance)) throw new Error("Choose never, monthly or quarterly rebalancing.");
+  const drift = Number(driftThreshold);
+  if (!["never", "monthly", "quarterly", "drift"].includes(rebalance)) throw new Error("Choose never, monthly, quarterly or drift-threshold rebalancing.");
+  if (!Number.isFinite(drift) || drift < 0.1 || drift > 50) throw new Error("Drift threshold must be between 0.1 and 50 percentage points.");
 
   const seen = new Set();
   const assets = constituents.map(item => {
@@ -112,17 +115,22 @@ export function runHistoricalBacktest({
     }
     equity *= 1 + portfolioReturn;
     const period = rebalancePeriod(current.date, rebalance);
-    if (rebalance !== "never" && period !== priorPeriod) {
-      const drifted = {};
-      let total = 0;
-      for (const asset of assets) {
-        const value = weights[asset.address] * (1 + assetReturns[asset.address]);
-        drifted[asset.address] = value;
-        total += value;
-      }
-      const driftedCash = total > 0 ? cashWeight / (total + cashWeight) : cashWeight;
-      const normalizedTotal = total + cashWeight;
-      const turnover = (assets.reduce((sum, asset) => sum + Math.abs(asset.weight - (normalizedTotal > 0 ? drifted[asset.address] / normalizedTotal : 0)), 0) + Math.abs(reserve / 100 - driftedCash)) / 2;
+    const drifted = {};
+    let total = cashWeight;
+    for (const asset of assets) {
+      drifted[asset.address] = weights[asset.address] * (1 + assetReturns[asset.address]);
+      total += drifted[asset.address];
+    }
+    const driftedCash = total > 0 ? cashWeight / total : cashWeight;
+    const driftedWeights = Object.fromEntries(assets.map(asset => [asset.address, total > 0 ? drifted[asset.address] / total : 0]));
+    const maximumDrift = Math.max(
+      Math.abs(reserve / 100 - driftedCash),
+      ...assets.map(asset => Math.abs(asset.weight - driftedWeights[asset.address]))
+    ) * 100;
+    const periodicRebalance = (rebalance === "monthly" || rebalance === "quarterly") && period !== priorPeriod;
+    const driftRebalance = rebalance === "drift" && maximumDrift >= drift;
+    if (periodicRebalance || driftRebalance) {
+      const turnover = (assets.reduce((sum, asset) => sum + Math.abs(asset.weight - driftedWeights[asset.address]), 0) + Math.abs(reserve / 100 - driftedCash)) / 2;
       const traded = equity * turnover;
       const cost = traded * (fee + slippage) / 10000;
       equity -= cost;
@@ -130,19 +138,10 @@ export function runHistoricalBacktest({
       grossTurnover += traded;
       weights = Object.fromEntries(assets.map(asset => [asset.address, asset.weight]));
       cashWeight = reserve / 100;
-      priorPeriod = period;
+      if (periodicRebalance) priorPeriod = period;
     } else {
-      const next = {};
-      let total = cashWeight;
-      for (const asset of assets) {
-        next[asset.address] = weights[asset.address] * (1 + assetReturns[asset.address]);
-        total += next[asset.address];
-      }
-      if (total > 0) {
-        for (const address of Object.keys(next)) next[address] /= total;
-        cashWeight /= total;
-      }
-      weights = next;
+      weights = driftedWeights;
+      cashWeight = driftedCash;
     }
     peak = Math.max(peak, equity);
     const drawdown = peak > 0 ? (peak - equity) / peak : 0;
@@ -160,7 +159,7 @@ export function runHistoricalBacktest({
   const totalReturn = equity / capital - 1;
   return {
     methodology: "close-to-close return proxy between consecutive usable observations; excluded dates are not interpolated and may create multi-day intervals; cash reserve earns 0%; no dividends, corporate actions or taxes unless already reflected in supplied prices",
-    assumptions: { initialCapital: capital, cashReserve: reserve, rebalance, feeBps: fee, slippageBps: slippage },
+    assumptions: { initialCapital: capital, cashReserve: reserve, rebalance, driftThreshold: drift, feeBps: fee, slippageBps: slippage },
     provenance: source.trim(),
     coverage: { requestedObservations: normalized.length, usedObservations: usable.length, skippedDates, startDate: first, endDate: last },
     initialCapital: capital,
