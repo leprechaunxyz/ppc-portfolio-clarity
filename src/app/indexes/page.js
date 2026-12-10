@@ -181,6 +181,7 @@ export default function IndexStudioPage(){
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
  const prepareIndexManifest=async()=>{
   try{
+   if(registryStatus!=="live")throw new Error("Onchain manifests require assets from the complete verified Base registry; demo fixtures are not eligible.");
    if(!activeId)throw new Error("Save this basket first so the onchain definition has a stable versioned ID.");
    if(!walletAddress)throw new Error("Connect the publisher wallet before preparing an onchain definition.");
    if(!validation)throw new Error("Fix the basket allocation before preparing its onchain definition.");
@@ -190,6 +191,7 @@ export default function IndexStudioPage(){
  };
  const runBacktestFromCsv=()=>{
   try{
+   if(registryStatus!=="live")throw new Error("Historical backtests require assets from the complete verified Base registry; demo fixtures are not supported.");
    if(!validation)throw new Error("Fix the basket allocation before running a backtest.");
    const rows=backtestCsv.trim().split(/\\r?\\n/).filter(Boolean);
    if(rows.length<3)throw new Error("Paste a header and at least two dated price observations.");
@@ -274,7 +276,7 @@ export default function IndexStudioPage(){
     <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="10000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="10000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
    </div>
-   <button type="button" className={styles.primary} onClick={runBacktestFromCsv} disabled={!validation||!selected.length}>Run historical backtest</button>
+   <button type="button" className={styles.primary} onClick={runBacktestFromCsv} disabled={!validation||!selected.length||registryStatus!=="live"}>Run historical backtest</button>
    {backtestError&&<p className={styles.error} role="alert">{backtestError}</p>}
    {backtestResult&&<div style={{marginTop:16,padding:14,border:"1px solid var(--line)",borderRadius:12}}>
     <div className={styles.riskMetrics}>
@@ -292,7 +294,7 @@ export default function IndexStudioPage(){
   <section style={{marginTop:22,padding:20,border:"1px solid var(--line)",borderRadius:16,background:"var(--surface)"}} aria-label="Onchain index definition">
    <div className={styles.sectionHead}><div><span>06 / BASE TESTNET FOUNDATION</span><h2>Prepare onchain index definition</h2></div><b className={styles.badge}>NOT DEPLOYED</b></div>
    <p className={styles.riskIntro}>Prepare a deterministic definition manifest for the Base Sepolia registry. This anchors basket identity only; it does not issue a share token, hold underlying assets, establish issuer eligibility, promise NAV or enable redemption.</p>
-   <button type="button" className={styles.secondary} onClick={prepareIndexManifest} disabled={!validation||!activeId||!walletAddress}>Prepare Base Sepolia manifest</button>
+   <button type="button" className={styles.secondary} onClick={prepareIndexManifest} disabled={!validation||!activeId||!walletAddress||registryStatus!=="live"}>Prepare Base Sepolia manifest</button>
    {indexManifestError&&<p className={styles.error} role="alert">{indexManifestError}</p>}
    {indexManifest&&<div style={{marginTop:12,padding:12,border:"1px solid var(--line)",borderRadius:10}}>
     <p className={styles.riskFoot}>Prepared only · Registry chain 84532 · Asset identity chain 8453 · SHA-256 manifest hash</p>
