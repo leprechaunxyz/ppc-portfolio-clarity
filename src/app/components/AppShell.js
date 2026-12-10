@@ -26,7 +26,7 @@ function writeSidebarScroll(element) {
 const NAV = [
   ["Home","/overview","⌂","A quick look at your portfolio and company updates"],
   ["Portfolio","/portfolio","◫","Scan supported holdings in a Base wallet"],
-  ["Basket Builder","/indexes","▦","Build a basket of company-linked tokens and choose how to split it"],
+  ["Index Studio","/indexes","▦","Build, analyze and simulate a Base stock index"],
   ["Trade","/trade","⇄","Compare supported routes and review trade readiness"],
   ["Prices","/markets","↗","See recent token prices and trading activity"],
   ["Following","/watchlist","＋","Find and follow companies"],
