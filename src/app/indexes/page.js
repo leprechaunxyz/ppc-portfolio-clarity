@@ -275,8 +275,8 @@ export default function IndexStudioPage(){
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,margin:"12px 0"}}>
     <label className={styles.fieldLabel}>Initial capital (USD)<input type="number" min="1" step="100" value={backtestCapital} onChange={event=>setBacktestCapital(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
-    <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="10000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
-    <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="10000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
+    <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="1000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
+    <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="1000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
    </div>
    <button type="button" className={styles.primary} onClick={runBacktestFromCsv} disabled={!validation||!selected.length||registryStatus!=="live"}>Run historical backtest</button>
    {backtestError&&<p className={styles.error} role="alert">{backtestError}</p>}
