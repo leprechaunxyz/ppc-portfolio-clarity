@@ -20,7 +20,7 @@ test("all major asset-specific product surfaces use the shared AssetIdentity com
   }
 });
 
-test("AssetIdentity uses secure registry logos, Coinbase official-image fallback, accessible labels and initials fallback", () => {
+test("AssetIdentity uses secure registry logos, a cached Coinbase image proxy, accessible labels and initials fallback", () => {
   const source = readFileSync(new URL("../app/components/AssetIdentity.js", import.meta.url), "utf8");
   assert.match(source, /\^https:/);
   assert.match(source, /role="img"/);
