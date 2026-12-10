@@ -780,6 +780,21 @@ export default function TradePage() {
       <div style={{fontSize:10,color:walletAddress?"var(--brand)":"var(--amber)",background:walletAddress?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(walletAddress?"var(--line2)":"var(--line2)"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
     </section>
 
+    {!loading&&config?.executionReadiness&&<section style={shell} aria-label="Live execution readiness">
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+        <b style={{fontSize:13}}>Live execution readiness</b>
+        <span style={{fontSize:9,fontWeight:850,color:config.executionReadiness.ready?"var(--positive, #287449)":"var(--amber)"}}>{config.executionReadiness.ready?"Prerequisites configured":"Execution currently blocked"}</span>
+      </div>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7,margin:"7px 0 12px"}}>{config.executionReadiness.ready?"The server-side release prerequisites are configured. PPC will still re-check the selected asset, jurisdiction, wallet, quote freshness, exact simulation and transaction details for every trade.":"Indicative prices and live execution are separate capabilities. The checks below explain what is preventing a firm trade offer; no wallet approval or transaction can proceed until every required gate is satisfied."}</p>
+      <div style={{display:"grid",gap:10}}>
+        {config.executionReadiness.checks.map(check=><div key={check.id} style={{display:"grid",gridTemplateColumns:"minmax(150px, 0.7fr) minmax(0, 1.8fr)",gap:10,alignItems:"start",borderTop:"1px solid var(--line)",paddingTop:9}}>
+          <b style={{fontSize:10,color:check.configured?"var(--positive, #287449)":"var(--amber)"}}>{check.configured?"Configured":"Action required"} · {check.label}</b>
+          <div style={{fontSize:10,color:"var(--muted)",lineHeight:1.65}}>{check.detail}{check.requiredChecks?.length>0&&<div style={{marginTop:5}}>Required checks: {check.requiredChecks.map(value=>({person:"investor identity",beneficialOwner:"beneficial owner",sanctions:"sanctions",sourceWallet:"source wallet",destinationWallet:"destination wallet"}[value]||value)).join(" · ")}.</div>}</div>
+        </div>)}
+      </div>
+      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,margin:"12px 0 0"}}>No compliance gate is bypassed. A configured provider or policy does not guarantee that a particular asset, wallet or jurisdiction is eligible.</p>
+    </section>}
+
     <section style={shell} aria-label="Find a stock-linked token">
       <label style={{...label,display:"grid",gap:8}}>
         <span>SEARCH STOCK-LINKED TOKENS</span>
