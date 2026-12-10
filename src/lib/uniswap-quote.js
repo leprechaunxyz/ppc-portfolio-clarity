@@ -22,7 +22,8 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   const buyToken = String(output.token || "").toLowerCase();
   const sellAmount = String(input.amount || "");
   const buyAmount = String(output.amount || "");
-  const minBuyAmount = String(output.minimumAmount || "");
+  const exactOutput = Boolean(requested.buyAmount);
+  const minBuyAmount = exactOutput ? buyAmount : String(output.minimumAmount || "");
 
   if (!ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken !== String(requested.sellToken || "").toLowerCase() || buyToken !== String(requested.buyToken || "").toLowerCase()) {
     throw new Error("Uniswap returned a quote for a different token pair.");
@@ -30,8 +31,8 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   if (!validAmount(sellAmount) || !validAmount(buyAmount) || !validAmount(minBuyAmount)) {
     throw new Error("Uniswap did not return valid input, output and minimum-output amounts.");
   }
-  if (sellAmount !== String(requested.sellAmount || "")) {
-    throw new Error("Uniswap changed the requested sell amount.");
+  if (exactOutput ? buyAmount !== String(requested.buyAmount) : sellAmount !== String(requested.sellAmount || "")) {
+    throw new Error(exactOutput ? "Uniswap did not return the exact requested USDC output." : "Uniswap changed the requested sell amount.");
   }
   if (BigInt(minBuyAmount) > BigInt(buyAmount)) {
     throw new Error("Uniswap returned a minimum output above its quoted output.");
@@ -52,8 +53,10 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
     sellToken,
     buyToken,
     sellAmount,
+    maxSellAmount: exactOutput ? sellAmount : null,
     buyAmount,
     minBuyAmount,
+    exactOutput,
     minOutputShortfallBps,
     gasEstimate: null,
     gasPriceWei: null,
@@ -89,8 +92,8 @@ export async function fetchUniswapIndicativeQuote({ request, apiKey, fetchImpl =
       "x-permit2-disabled": "false",
     },
     body: JSON.stringify({
-      type: "EXACT_INPUT",
-      amount: String(request.sellAmount),
+      type: request.buyAmount ? "EXACT_OUTPUT" : "EXACT_INPUT",
+      amount: String(request.buyAmount || request.sellAmount),
       tokenInChainId: BASE_CHAIN_ID,
       tokenOutChainId: BASE_CHAIN_ID,
       tokenIn: String(request.sellToken).toLowerCase(),
