@@ -3519,3 +3519,11 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
     height: 0 !important;
   }
 }
+
+
+/* Trade action semantics stay constant across themes. */
+.trade-side-button{border:0;border-radius:7px;padding:9px 18px;background:transparent;color:var(--muted);font-size:10px;font-weight:800;text-transform:uppercase;cursor:pointer;transition:background .18s,border-color .18s,color .18s,opacity .18s}
+.trade-side-button.trade-side-buy[aria-pressed="true"]{background:#245bd6;color:#fff}
+.trade-side-button.trade-side-sell[aria-pressed="true"]{background:#c43d4b;color:#fff}
+.trade-side-button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.trade-side-button:disabled{opacity:.48;cursor:not-allowed}
