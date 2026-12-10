@@ -75,6 +75,15 @@ test("routing and complete country rules cannot mark trading enabled without cou
     assert.equal(res.body.eligibilityPolicyConfigured,true);
     assert.equal(res.body.counterpartyScreening.configured,false);
     assert.equal(res.body.tradingEnabled,false);
+    assert.equal(res.body.executionReadiness.ready,false);
+    assert.equal(res.body.executionReadiness.perTradeChecksRequired,true);
+    assert.deepEqual(res.body.executionReadiness.checks.map(check => check.id),[
+      "firmQuoteProvider","issuerEligibility","counterpartyScreening",
+    ]);
+    assert.equal(res.body.executionReadiness.checks[2].configured,false);
+    assert.deepEqual(res.body.executionReadiness.checks[2].requiredChecks,[
+      "person","beneficialOwner","sanctions","sourceWallet","destinationWallet",
+    ]);
   });
 });
 
