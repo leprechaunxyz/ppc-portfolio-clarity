@@ -3,7 +3,12 @@ pragma solidity ^0.8.24;
 
 import "../BaseIndexDefinitionRegistry.sol";
 
+interface Vm {
+    function chainId(uint256 newChainId) external;
+}
+
 contract BaseIndexDefinitionRegistryTest {
+    Vm private constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     BaseIndexDefinitionRegistry private registry;
 
     function setUp() public {
@@ -50,6 +55,24 @@ contract BaseIndexDefinitionRegistryTest {
             abi.encodeWithSelector(registry.publishDefinition.selector, keccak256("x"), keccak256("y"), "")
         );
         require(!zeroIndex && !zeroHash && !emptyUri, "invalid definition accepted");
+    }
+
+    function testDeploymentRejectsBaseMainnet() public {
+        vm.chainId(1);
+        (bool success,) = address(this).call(abi.encodeWithSelector(this.deployRegistry.selector));
+        vm.chainId(31337);
+        require(!success, "mainnet deployment must be blocked");
+    }
+
+    function testDeploymentAllowsBaseSepolia() public {
+        vm.chainId(84532);
+        address deployed = address(new BaseIndexDefinitionRegistry());
+        vm.chainId(31337);
+        require(deployed != address(0), "Base Sepolia deployment failed");
+    }
+
+    function deployRegistry() external returns (address) {
+        return address(new BaseIndexDefinitionRegistry());
     }
 
     function testPublishersHaveSeparateNamespaces() public {
