@@ -3531,3 +3531,22 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 .trade-action-link.trade-action-buy{background:#245bd6;color:#fff}
 .trade-action-link.trade-action-sell{background:#c43d4b;color:#fff;border:1px solid #c43d4b}
 .trade-action-link:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+
+
+/* Trade actions must outrank the dark-theme generic .content button reset.
+   Keep the semantic colors on both tabs, not only the currently selected tab. */
+.content .trade-side-button.trade-side-buy{
+  background:#245bd6!important;
+  color:#fff!important;
+  border:1px solid #245bd6!important;
+}
+.content .trade-side-button.trade-side-sell{
+  background:#c43d4b!important;
+  color:#fff!important;
+  border:1px solid #c43d4b!important;
+}
+.content .trade-side-button[aria-pressed="false"]{opacity:.72}
+.content .trade-side-button[aria-pressed="true"]{opacity:1}
+.content .trade-side-button:hover:not(:disabled){filter:brightness(1.08)}
+.content .trade-side-button:focus-visible{outline:2px solid var(--text)!important;outline-offset:3px}
+.content .trade-side-button:disabled{opacity:.45!important;cursor:not-allowed}
