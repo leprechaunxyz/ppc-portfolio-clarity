@@ -61,31 +61,30 @@ function writeResearchSession(snapshot) {
 
 
 export default function NativePage({ title, eyebrow, description, mode = "saved", initialSearchQuery = "", hideHeader = false }) {
-  const [restoredResearch] = useState(() => mode === "research" ? readResearchSession() : null);
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [assetRegistryComplete,setAssetRegistryComplete] = useState(false);
-  const [items,setItems] = useState(() => restoredResearch?.items || []);
-  const [researchMeta,setResearchMeta] = useState(() => restoredResearch?.researchMeta || null);
+  const [items,setItems] = useState([]);
+  const [researchMeta,setResearchMeta] = useState(null);
   const [agentAnalysis,setAgentAnalysis] = useState(null);
   const [agentAnalysisStatus,setAgentAnalysisStatus] = useState("");
   const [portfolioContext,setPortfolioContext] = useState({positions:[],fetchedAt:null});
   const [portfolioContextEnabled,setPortfolioContextEnabled] = useState(false);
   const [portfolioContextLoaded,setPortfolioContextLoaded] = useState(false);
-  const [filings,setFilings] = useState(() => restoredResearch?.filings || []);
-  const [status,setStatus] = useState(() => restoredResearch ? "Restored your previous Research results from this session." : "Ready");
+  const [filings,setFilings] = useState([]);
+  const [status,setStatus] = useState("Ready");
   const [notes,setNotes] = useState([]);
   const [noteDraft,setNoteDraft] = useState("");
   const [snapshotMessage,setSnapshotMessage] = useState("");
-  const [selectedAddress,setSelectedAddress] = useState(() => restoredResearch?.selectedAddress || "");
-  const [selectedSymbol,setSelectedSymbol] = useState(() => restoredResearch?.selectedSymbol || "");
-  const [searchQuery,setSearchQuery] = useState(() => restoredResearch?.query || "");
+  const [selectedAddress,setSelectedAddress] = useState("");
+  const [selectedSymbol,setSelectedSymbol] = useState("");
+  const [searchQuery,setSearchQuery] = useState("");
   const [searching,setSearching] = useState(false);
   const researchSearchRequest = useRef(0);
   const researchSearchController = useRef(null);
   const initialSearchApplied = useRef("");
   const agentAnalysisKey = useRef("");
-  const [searchedAsset,setSearchedAsset] = useState(() => restoredResearch?.searchedAsset || null);
+  const [searchedAsset,setSearchedAsset] = useState(null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [targetWallet,setTargetWallet] = useState("");
@@ -265,6 +264,20 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       window.removeEventListener("storage",syncNotes);
     };
   },[mode]);
+  useEffect(()=>{
+    if(mode!=="research"||String(initialSearchQuery||"").trim())return;
+    const saved=readResearchSession();
+    if(!saved)return;
+    setSearchQuery(saved.query);
+    setItems(saved.items);
+    setFilings(saved.filings);
+    setResearchMeta(saved.researchMeta);
+    setSearchedAsset(saved.searchedAsset);
+    setSelectedSymbol(saved.selectedSymbol);
+    setSelectedAddress(saved.selectedAddress);
+    setStatus("Restored your previous Research results from this session.");
+  },[mode,initialSearchQuery]);
+
 
   useEffect(() => {
     if(mode!=="evidence")return;
