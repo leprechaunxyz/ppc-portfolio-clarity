@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
-import { calculateRebalance, validateProgrammableIndex, assessIndexRisk, rebalanceUntouchedWeights, scaleConstituentWeights } from "../../lib/programmable-index.js";
+import { calculateRebalance, validateProgrammableIndex, assessIndexRisk, rebalanceUntouchedWeights } from "../../lib/programmable-index.js";
 import { runHistoricalBacktest } from "../../lib/historical-backtest.js";
 import { buildIndexDefinitionManifest } from "../../lib/index-definition-manifest.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
