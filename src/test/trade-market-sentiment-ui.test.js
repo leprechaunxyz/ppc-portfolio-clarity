@@ -14,7 +14,11 @@ test("Buy and Sell actions keep blue/red semantic colors in both themes", () => 
   assert.match(styles, /\.trade-side-button\.trade-side-buy\[aria-pressed="true"\]\{background:#245bd6;color:#fff\}/);
   assert.match(styles, /\.trade-side-button\.trade-side-sell\[aria-pressed="true"\]\{background:#c43d4b;color:#fff\}/);
   assert.match(styles, /\.trade-side-button:focus-visible/);
-  assert.match(styles, /\.trade-side-button:disabled/);
+  assert.match(styles, /\\.trade-side-button:disabled/);
+  assert.match(research, /trade-action-link trade-action-buy/);
+  assert.match(research, /trade-action-link trade-action-sell/);
+  assert.match(styles, /\\.trade-action-link\\.trade-action-buy\\{background:#245bd6;color:#fff\\}/);
+  assert.match(styles, /\\.trade-action-link\\.trade-action-sell\\{background:#c43d4b;color:#fff/);
 });
 
 test("Buy form sentiment is rendered immediately after the jurisdiction acknowledgement", () => {
