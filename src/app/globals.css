@@ -66,7 +66,7 @@ tbody tr:not(:last-child):hover{background:#ffffff05}
 .feature:hover .num{letter-spacing:.2em}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
-/* PPC / Terminal-grade interface pass */
+/* Baskfolio / Terminal-grade interface pass */
 :root{
  --bg:#080d16;--surface:#0f1724;--surface2:#141f30;--line:#202d40;--line2:#34445c;
  --text:#edf3fc;--muted:#9aa9bc;--dim:#687a91;--brand:#7ba3e7;--brand-strong:#9fbdf2;
@@ -194,7 +194,7 @@ tbody tr:hover{background:#18263a!important}
  .feedrow:hover{background:#ffffff04;padding-left:5px;padding-right:5px}
 }
 
-/* PPC appearance controls and icon system */
+/* Baskfolio appearance controls and icon system */
 :root{--accent:#7ba3e7;--brand:var(--accent)}
 .icon-svg{display:inline-block;vertical-align:middle;flex:0 0 auto}
 .navicon{width:22px;height:22px;display:grid;place-items:center;opacity:1}
@@ -374,7 +374,7 @@ tbody tr:hover{background:transparent!important}
 }
 
 
-/* PPC public landing page: premium product storytelling and responsive product preview */
+/* Baskfolio public landing page: premium product storytelling and responsive product preview */
 .ppc-home{--ph-bg:#080e18;--ph-panel:#101b2a;--ph-panel2:#142236;--ph-border:#26374d;--ph-text:#edf3fc;--ph-muted:#9baac0;--ph-dim:#70829b;--ph-accent:#8cb0ee;max-width:100%;overflow:hidden;background:radial-gradient(ellipse at 77% 8%,#172b43 0,transparent 34%),radial-gradient(ellipse at 8% 38%,#122033 0,transparent 32%),var(--ph-bg);color:var(--ph-text);padding:0 clamp(22px,6vw,96px);font-family:Inter,ui-sans-serif,system-ui,sans-serif}
 .ppc-home *{box-sizing:border-box}
 .ph-nav{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #26364b;position:relative;z-index:2}
@@ -767,7 +767,7 @@ tbody tr:hover{background:transparent!important}
 }
 
 
-/* PPC marketing refresh — centered, high-contrast editorial system */
+/* Baskfolio marketing refresh — centered, high-contrast editorial system */
 .ppc-home{
  --ph-primary:#668dff;
  --ph-secondary:#142544;
@@ -922,7 +922,7 @@ body:has(.toast.show)::before{
 @media(prefers-reduced-motion:reduce){.wallet-loader i,.wallet-loading-track span{animation:none}.wallet-loader i{height:22px}.wallet-loading-track span{width:100%}}
 
 
-/* PPC editorial design system — typography, grid, restraint, and deliberate hierarchy */
+/* Baskfolio editorial design system — typography, grid, restraint, and deliberate hierarchy */
 .ppc-home{
  --ph-bg:#f7f8fa;--ph-text:#111827;--ph-muted:#526174;--ph-dim:#718096;
  --ph-blue:#2457e6;--ph-line:#d8dee8;--ph-panel:#fff;
@@ -1323,7 +1323,7 @@ input,select,textarea{border:1px solid var(--line2);border-radius:10px}
 }
 
 
-/* PPC identity and contrast system — one blue brand across landing and workspace */
+/* Baskfolio identity and contrast system — one blue brand across landing and workspace */
 :root{
  --brand:#7ba3e7;
  --brand-strong:#283e64;
@@ -1923,7 +1923,7 @@ html[data-theme="dark"] #root .app .walletbtn{background:#7ba3e7!important;borde
   padding:5px 11px!important;
 }
 
-/* PPC unified button component — one geometry, one type scale, semantic variants */
+/* Baskfolio unified button component — one geometry, one type scale, semantic variants */
 :root{
  --ppc-button-radius:999px;
  --ppc-button-height:46px;
@@ -2060,7 +2060,7 @@ html[data-theme="light"] .ppc-home .ph-method-copy h2 em,
 html[data-theme="light"] .ppc-home .ph-final h2 em{
   color:#324d7b!important;
 }
-/* Shared PPC action component — exact dashboard Connect Wallet control styling. */
+/* Shared Baskfolio action component — exact dashboard Connect Wallet control styling. */
 :root{--ppc-action-bg:var(--brand);--ppc-action-fg:#ffffff;--ppc-action-border:#c9d8f5}
 html[data-theme="light"]{--ppc-action-bg:#7ba3e7;--ppc-action-fg:#ffffff;--ppc-action-border:#6a91d3}
 .ppc-button{appearance:none!important;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;min-height:36px!important;padding:9px 14px!important;border:1px solid var(--ppc-action-border)!important;border-radius:3px!important;background:var(--ppc-action-bg)!important;color:var(--ppc-action-fg)!important;font:750 11px/1.15 Inter,ui-sans-serif,system-ui,sans-serif!important;letter-spacing:0!important;text-decoration:none!important;white-space:nowrap;box-shadow:none!important;transform:none!important;transition:background .16s ease,border-color .16s ease,filter .16s ease!important;cursor:pointer}
@@ -2595,7 +2595,7 @@ html[data-theme="light"] .sidebar{background:#fff!important;border-color:#e3e8ef
 }
 
 
-/* PPC refinement pass: consistent blue accents, readable hierarchy and mobile navigation */
+/* Baskfolio refinement pass: consistent blue accents, readable hierarchy and mobile navigation */
 :root{--accent:#245bd6;--brand:#245bd6;--brand-strong:#174bbd}
 html[data-theme="light"]{--accent:#245bd6;--brand:#245bd6;--brand-strong:#174bbd}
 html[data-theme="light"] .pagehead h1,
@@ -3336,7 +3336,7 @@ html[data-theme="dark"] .theme-switch button.selected{
 }
 
 
-/* Mobile workspace launcher: centered, larger, and unmistakably PPC blue. */
+/* Mobile workspace launcher: centered, larger, and unmistakably Baskfolio blue. */
 @media(max-width:720px){
   .mobile-nav-fab{
     left:50%!important;right:auto!important;top:auto!important;
@@ -3560,7 +3560,7 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 .content .trade-side-button:disabled{opacity:.45!important;cursor:not-allowed}
 
 
-/* Indexly identity: shared vector mark, preserving the existing theme brand color. */
+/* Baskfolio identity: shared vector mark, preserving the existing theme brand color. */
 .mark{background:transparent!important;color:var(--brand);display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:none!important}
 .mark svg{display:block;width:100%;height:100%}
 .main>.topbar>.topbrand .mark{background:transparent!important;color:var(--brand);}
