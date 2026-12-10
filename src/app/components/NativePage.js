@@ -540,8 +540,8 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
         <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:14,flexWrap:"wrap"}}>
           <AssetIdentity name={assetNameFor(searchedAsset)} symbol={searchedAsset.symbol} logoUrl={logoFor(searchedAsset)} size={38}/>
           <div style={{display:"flex",gap:8,flexWrap:"wrap"}}>
-            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare to buy ↗</a>
-            <a href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,border:"1px solid var(--line2)",background:"color-mix(in srgb,var(--brand) 10%,var(--surface))",color:"var(--brand)",fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare to sell ↗</a>
+            <a className="trade-action-link trade-action-buy" href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=buy"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare to buy ↗</a>
+            <a className="trade-action-link trade-action-sell" href={"/trade?assetAddress="+encodeURIComponent(searchedAsset.address)+"&side=sell"} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",padding:"10px 13px",borderRadius:7,fontSize:11,fontWeight:750,textDecoration:"none"}}>Prepare to sell ↗</a>
           </div>
         </div>
         <p style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Verified token on Base. Before any trade, PPC checks whether it is available to you and asks your wallet to approve.</p>
