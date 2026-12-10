@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex, assessIndexRisk, rebalanceUntouchedWeights, scaleConstituentWeights } from "../../lib/programmable-index.js";
 import { runHistoricalBacktest } from "../../lib/historical-backtest.js";
+import { buildIndexDefinitionManifest } from "../../lib/index-definition-manifest.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
@@ -54,6 +55,8 @@ export default function IndexStudioPage(){
  const [backtestBenchmarkAddress,setBacktestBenchmarkAddress]=useState("");
  const [backtestResult,setBacktestResult]=useState(null);
  const [backtestError,setBacktestError]=useState("");
+ const [indexManifest,setIndexManifest]=useState(null);
+ const [indexManifestError,setIndexManifestError]=useState("");
 
  useEffect(()=>{
   try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
@@ -176,6 +179,15 @@ export default function IndexStudioPage(){
   finally{setWalletImporting(false);}
  };
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
+ const prepareIndexManifest=async()=>{
+  try{
+   if(!activeId)throw new Error("Save this basket first so the onchain definition has a stable versioned ID.");
+   if(!walletAddress)throw new Error("Connect the publisher wallet before preparing an onchain definition.");
+   if(!validation)throw new Error("Fix the basket allocation before preparing its onchain definition.");
+   const result=await buildIndexDefinitionManifest({definition:validation,publisher:walletAddress,indexId:activeId});
+   setIndexManifest(result);setIndexManifestError("");
+  }catch(cause){setIndexManifest(null);setIndexManifestError(cause.message||"Could not prepare the index definition.");}
+ };
  const runBacktestFromCsv=()=>{
   try{
    if(!validation)throw new Error("Fix the basket allocation before running a backtest.");
@@ -275,6 +287,18 @@ export default function IndexStudioPage(){
     </div>
     <p className={styles.riskFoot}>{backtestResult.coverage.usedObservations} of {backtestResult.coverage.requestedObservations} observations used · {backtestResult.coverage.startDate} to {backtestResult.coverage.endDate} · {backtestResult.coverage.skippedDates.length} incomplete dates excluded · gross turnover {money(backtestResult.grossTurnover)}.</p>
     <p className={styles.riskFoot}>Source: {backtestResult.provenance}. Assumptions: {backtestResult.assumptions.rebalance} rebalancing, {backtestResult.assumptions.feeBps} bps fees, {backtestResult.assumptions.slippageBps} bps slippage, cash earns 0%. Methodology excludes dividends, corporate actions and taxes unless already reflected in supplied prices.</p>
+   </div>}
+  </section>
+  <section style={{marginTop:22,padding:20,border:"1px solid var(--line)",borderRadius:16,background:"var(--surface)"}} aria-label="Onchain index definition">
+   <div className={styles.sectionHead}><div><span>06 / BASE TESTNET FOUNDATION</span><h2>Prepare onchain index definition</h2></div><b className={styles.badge}>NOT DEPLOYED</b></div>
+   <p className={styles.riskIntro}>Prepare a deterministic definition manifest for the Base Sepolia registry. This anchors basket identity only; it does not issue a share token, hold underlying assets, establish issuer eligibility, promise NAV or enable redemption.</p>
+   <button type="button" className={styles.secondary} onClick={prepareIndexManifest} disabled={!validation||!activeId||!walletAddress}>Prepare Base Sepolia manifest</button>
+   {indexManifestError&&<p className={styles.error} role="alert">{indexManifestError}</p>}
+   {indexManifest&&<div style={{marginTop:12,padding:12,border:"1px solid var(--line)",borderRadius:10}}>
+    <p className={styles.riskFoot}>Prepared only · Registry chain 84532 · Asset identity chain 8453 · SHA-256 manifest hash</p>
+    <code style={{display:"block",overflowWrap:"anywhere",fontSize:11}}>{indexManifest.manifestHash}</code>
+    <pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:220,overflow:"auto",fontSize:10,lineHeight:1.5,background:"var(--surface2)",padding:10,borderRadius:8}}>{indexManifest.serialized}</pre>
+    <p className={styles.riskFoot}>No wallet transaction was requested. Publication, contract deployment, token issuance, custody and redemption remain disabled pending separate review and approval.</p>
    </div>}
   </section>
   <footer className={styles.footer}>PPC Build your basket · Programmable portfolio rules and user-reviewed decision support. No custody, autonomous execution or guaranteed returns.</footer>
