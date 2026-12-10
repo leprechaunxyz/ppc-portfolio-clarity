@@ -2,13 +2,13 @@ const POSITIVE = [
   ["beats",1.4],["beat estimates",1.5],["growth",0.7],["grew",0.7],["record revenue",1.5],["record profit",1.5],
   ["profitability",1],["profitable",1],["upgrade",1],["raised guidance",1.4],["raises outlook",1.4],["strong demand",1.2],
   ["approval",0.8],["approved",1],["launch",0.4],["partnership",0.4],["expansion",0.5],["surge",1.2],["rally",0.8],
-  ["recovery",0.8],["debt reduction",0.9],["buyback",0.6],["dividend increase",1],["positive",0.6],["exceeds",0.8]
+  ["recovery",0.8],["debt reduction",0.9],["buyback",0.6],["dividend increase",1],[ "positive",0.6],["exceeds",0.8]
 ];
 const NEGATIVE = [
   ["misses",1.2],["missed estimates",1.5],["decline",0.7],["declined",0.7],["loss",0.9],["losses",0.9],
   ["layoff",1],["layoffs",1],["downgrade",1],["cuts guidance",1.5],["lowers outlook",1.5],["weak demand",1.2],
   ["investigation",0.8],["lawsuit",0.9],["fraud",1.5],["bankruptcy",1.8],["default",1.5],["recall",1],
-  ["breach",1],["fine",0.7],["penalty",0.7],["plunge",1.4],["selloff",1.1],["crisis",1.3],
+  ["breach",1],[ "fine",0.7],["penalty",0.7],["plunge",1.4],["selloff",1.1],["crisis",1.3],
   ["negative",0.6],["warning",0.7],["shortfall",1],["halt",0.8],["suspension",1],["resignation",0.5]
 ];
 const DAY = 86400000;
@@ -21,6 +21,12 @@ function publishedAtOf(item) {
 }
 function normalizedText(value) {
   return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+}
+function hasSourceLink(item) {
+  try {
+    const url = new URL(String(item?.url || item?.sourceUrl || item?.source_url || ""));
+    return (url.protocol === "https:" || url.protocol === "http:") && Boolean(url.hostname) && !url.username && !url.password;
+  } catch { return false; }
 }
 function classify(item) {
   const text = normalizedText([item.title,item.description,item.excerpt,item.summary].filter(Boolean).join(" "));
@@ -38,9 +44,8 @@ function sourceWeight(item) {
   if (kind.includes("filing") || /sec edgar|issuer|company investor relations|official/.test(source)) return 1.5;
   return 1;
 }
-// Deduplicates syndicated stories by normalized headline before scoring.
 function dedupeKey(item) {
-  const url=String(item.url||"").trim().toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
+  const url=String(item.url||item.sourceUrl||item.source_url||"").trim().toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
   return normalizedText(item.title) || url;
 }
 function labelFor(score) {
@@ -53,7 +58,7 @@ function labelFor(score) {
 function analyseWindow(records,start,end) {
   const seen=new Set(),used=[];
   for (const item of records) {
-    if (!item || !item.title) continue;
+    if (!item || !item.title || !hasSourceLink(item)) continue;
     const publishedAt=publishedAtOf(item);
     const timestamp=dateOf(publishedAt);
     if (timestamp===null || timestamp<start || timestamp>end) continue;
@@ -62,7 +67,7 @@ function analyseWindow(records,start,end) {
     seen.add(key);
     const tone=classify(item);
     const weight=sourceWeight(item);
-    used.push({title:String(item.title).slice(0,240),source:String(item.source||item.publisher||"Source").slice(0,100),url:String(item.url||""),publishedAt:new Date(timestamp).toISOString(),score:tone.score,weight,kind:String(item.kind||item.type||"news")});
+    used.push({title:String(item.title).slice(0,240),source:String(item.source||item.publisher||"Source").slice(0,100),url:String(item.url||item.sourceUrl||item.source_url||""),publishedAt:new Date(timestamp).toISOString(),score:tone.score,weight,kind:String(item.kind||item.type||"news")});
   }
   const weighted=used.reduce((sum,item)=>sum+item.score*item.weight,0);
   const weightTotal=used.reduce((sum,item)=>sum+item.weight,0);
@@ -80,7 +85,7 @@ export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],win
   const records=[
     ...(Array.isArray(items)?items:[]),
     ...(Array.isArray(filings)?filings.map(item=>({...item,kind:"filing",source:item.source||"SEC EDGAR"})):[]),
-    ...(Array.isArray(agentEvidence)?agentEvidence.map(item=>({...item,title:item?.title||item?.headline||item?.claim||item?.label,description:item?.description||item?.summary||item?.excerpt||item?.snippet,source:item?.source||item?.publisher||item?.provider||"Research evidence",url:item?.url||item?.sourceUrl||item?.source_url,kind:item?.kind||item?.type||"research-evidence"})):[])
+    ...(Array.isArray(agentEvidence)?agentEvidence.map(item=>({...item,title:item?.title||item?.headline||item?.claim||item?.label,description:item?.description||item?.summary||item?.excerpt||item?.snippet,source:item?.source||item?.publisher||item?.provider||"Research evidence",url:item?.url||item?.sourceUrl||item?.source_url,kind:item?.kind||item?.type||"research-evidence",publishedAt:item?.publishedAt||item?.published_at||item?.pubDate||item?.published||item?.filedAt||item?.filed_at||item?.filingDate||item?.filing_date||item?.date||item?.createdAt||item?.created_at||null})):[])
   ];
   const currentWindow=analyseWindow(records,end-days*DAY,end);
   const previousWindow=analyseWindow(records,end-2*days*DAY,end-days*DAY-1);
@@ -96,14 +101,14 @@ export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],win
   const score=enough&&!stale?currentWindow.score:null;
   const olderKeys=new Set();
   for (const item of records) {
-    if (!item || !item.title) continue;
+    if (!item || !item.title || !hasSourceLink(item)) continue;
     const timestamp=dateOf(publishedAtOf(item));
     const key=dedupeKey(item);
     if (timestamp!==null && timestamp<end-days*DAY && key) olderKeys.add(key);
   }
   const olderThanWindowCount=olderKeys.size;
   const insufficientReason=currentWindow.count<3
-    ? olderThanWindowCount>0 ? "The available coverage is too old for this sentiment window." : "At least three unique, dated sources are needed for a sentiment reading."
+    ? olderThanWindowCount>0 ? "The available coverage is too old for this sentiment window." : "At least three unique, dated, source-linked items are needed for a sentiment reading."
     : signalCount<2
       ? "At least two sources need a detectable positive or negative tone; neutral headlines alone do not establish sentiment."
       : stale ? "The available coverage is too old for a current reading." : "";
@@ -115,6 +120,6 @@ export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],win
     primaryCount:currentWindow.primaryCount,latestAt:currentWindow.latestAt?new Date(currentWindow.latestAt).toISOString():null,
     insufficientReason,conflicting:currentWindow.hasMaterialConflict,
     evidence:evidence.slice(0,12),
-    methodology:"Deterministic headline and description tone scan. Unique dated sources only; official filings and issuer sources receive 1.5× weight. This measures reported article tone, not price direction, truth, investment merit or advice."
+    methodology:"Deterministic headline and description tone scan. Unique, dated, source-linked items only; official filings and issuer sources receive 1.5× weight. This measures reported article tone, not price direction, truth, investment merit or advice."
   };
 }
