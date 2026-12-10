@@ -6,13 +6,13 @@ const a="0x1111111111111111111111111111111111111111";
 const b="0x2222222222222222222222222222222222222222";
 
 test("validates a 100% weighted index with cash reserve",()=>{
- const result=validateProgrammableIndex({name:"Base Innovators",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]});
+ const result=validateProgrammableIndex({name:"Base Innovators",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:50,maxWeight:60}]});
  assert.equal(result.totalWeight,100);
  assert.equal(result.driftThreshold,5);
 });
 test("rejects duplicate contract addresses and invalid total weights",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Duplicate",constituents:[{address:a,weight:50},{address:a,weight:50}]}),/once/);
- assert.throws(()=>validateProgrammableIndex({name:"Short",constituents:[{address:a,weight:90}],cashReserve:0}),/total exactly 100/);
+ assert.throws(()=>validateProgrammableIndex({name:"Short",constituents:[{address:a,weight:90}],cashReserve:0}),/Basket allocations must total exactly 100%/);
 });
 test("rejects allocations above concentration and per-asset caps",()=>{
  assert.throws(()=>validateProgrammableIndex({name:"Overweight",maxConcentration:40,constituents:[{address:a,weight:50,maxWeight:60},{address:b,weight:50,maxWeight:60}]}),/maximum concentration/);
@@ -112,16 +112,16 @@ test("simulates a full cash-reserve target as an asset exit without sending tran
 
 
 test("canonical index fingerprints ignore constituent ordering but change when rules change",()=>{
- const first=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]});
- const reordered=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:b,symbol:"BBB",weight:40,maxWeight:60},{address:a,symbol:"AAA",weight:50,maxWeight:60}]});
- const changed=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:45,maxWeight:60},{address:b,symbol:"BBB",weight:45,maxWeight:60}]});
+ const first=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:50,maxWeight:60}]});
+ const reordered=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:b,symbol:"BBB",weight:50,maxWeight:60},{address:a,symbol:"AAA",weight:50,maxWeight:60}]});
+ const changed=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:55,maxWeight:60},{address:b,symbol:"BBB",weight:45,maxWeight:60}]});
  assert.equal(fingerprintIndexDefinition(first),fingerprintIndexDefinition(reordered));
  assert.notEqual(fingerprintIndexDefinition(first),fingerprintIndexDefinition(changed));
 });
 
 test("index definition diffs identify allocation, constituent and rule changes",()=>{
- const before={name:"Old Index",cashReserve:10,maxConcentration:60,driftThreshold:5,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]};
- const after={name:"New Index",cashReserve:5,maxConcentration:55,driftThreshold:4,constituents:[{address:a,symbol:"AAA",weight:55,maxWeight:60},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:40,maxWeight:60}]};
+ const before={name:"Old Index",cashReserve:10,maxConcentration:60,driftThreshold:5,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:50,maxWeight:60}]};
+ const after={name:"New Index",cashReserve:5,maxConcentration:55,driftThreshold:4,constituents:[{address:a,symbol:"AAA",weight:55,maxWeight:60},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:45,maxWeight:60}]};
  const changes=diffIndexDefinitions(before,after);
  assert.ok(changes.some(item=>item.field==="name"));
  assert.ok(changes.some(item=>item.field==="cashReserve"));
@@ -178,7 +178,7 @@ test("scales an overcommitted existing basket down to the new investable budget"
 });
 test("splits an empty allocation evenly when a reserve is set before manual weights",()=>{
  const result=scaleConstituentWeights([{address:a,weight:0},{address:b,weight:0}],50);
- assert.deepEqual(result.map(item=>item.weight),[25,25]);
+ assert.deepEqual(result.map(item=>item.weight),[50,50]);
 });
 test("redistributes only untouched assets when a constituent is manually adjusted",()=>{
  const items=[{address:a,symbol:"AAA",weight:25},{address:b,symbol:"BBB",weight:25},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:25},{address:"0x4444444444444444444444444444444444444444",symbol:"DDD",weight:25}];
@@ -189,7 +189,7 @@ test("redistributes only untouched assets when a constituent is manually adjuste
  assert.equal(second.reduce((sum,item)=>sum+item.weight,0),100);
 });
 
-test("redistributes untouched weights after adding/removing a constituent and changing cash reserve",()=>{
+test("redistributes untouched weights after adding or removing a constituent, independently of cash reserve",()=>{
  const c="0x3333333333333333333333333333333333333333";
  const d="0x4444444444444444444444444444444444444444";
  const initial=[{address:a,weight:40},{address:b,weight:20},{address:c,weight:20},{address:d,weight:20}];
@@ -199,8 +199,8 @@ test("redistributes untouched weights after adding/removing a constituent and ch
  const removed=rebalanceUntouchedWeights(added.filter(item=>item.address!==d),locked,0);
  assert.deepEqual(removed.map(item=>item.weight),[40,20,20,20]);
  const reserveChanged=rebalanceUntouchedWeights(removed,locked,10);
- assert.deepEqual(reserveChanged.map(item=>item.weight),[40,16.67,16.67,16.66]);
- assert.equal(reserveChanged.reduce((sum,item)=>sum+item.weight,0)+10,100);
+ assert.deepEqual(reserveChanged.map(item=>item.weight),[40,20,20,20]);
+ assert.equal(reserveChanged.reduce((sum,item)=>sum+item.weight,0),100);
 });
 
 test("preserves manual values and reports an overcommitted allocation without silently changing them",()=>{
