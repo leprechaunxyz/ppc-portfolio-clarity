@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProgrammableIndex, calculateRebalance } from "../lib/programmable-index.js";
+import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions } from "../lib/programmable-index.js";
 
 const a="0x1111111111111111111111111111111111111111";
 const b="0x2222222222222222222222222222222222222222";
@@ -108,4 +108,24 @@ test("simulates a full cash-reserve target as an asset exit without sending tran
  assert.equal(result.cashAdjustmentUsd,1000);
  assert.equal(result.targetCashReserve,100);
  assert.equal(result.rebalanceRequired,true);
+});
+
+
+test("canonical index fingerprints ignore constituent ordering but change when rules change",()=>{
+ const first=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]});
+ const reordered=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:b,symbol:"BBB",weight:40,maxWeight:60},{address:a,symbol:"AAA",weight:50,maxWeight:60}]});
+ const changed=validateProgrammableIndex({name:"Versioned Index",cashReserve:10,maxConcentration:60,constituents:[{address:a,symbol:"AAA",weight:45,maxWeight:60},{address:b,symbol:"BBB",weight:45,maxWeight:60}]});
+ assert.equal(fingerprintIndexDefinition(first),fingerprintIndexDefinition(reordered));
+ assert.notEqual(fingerprintIndexDefinition(first),fingerprintIndexDefinition(changed));
+});
+
+test("index definition diffs identify allocation, constituent and rule changes",()=>{
+ const before={name:"Old Index",cashReserve:10,maxConcentration:60,driftThreshold:5,constituents:[{address:a,symbol:"AAA",weight:50,maxWeight:60},{address:b,symbol:"BBB",weight:40,maxWeight:60}]};
+ const after={name:"New Index",cashReserve:5,maxConcentration:55,driftThreshold:4,constituents:[{address:a,symbol:"AAA",weight:55,maxWeight:60},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:40,maxWeight:60}]};
+ const changes=diffIndexDefinitions(before,after);
+ assert.ok(changes.some(item=>item.field==="name"));
+ assert.ok(changes.some(item=>item.field==="cashReserve"));
+ assert.ok(changes.some(item=>item.field==="constituent.weight"&&item.address===a));
+ assert.ok(changes.some(item=>item.field==="constituent"&&item.change==="removed"&&item.address===b));
+ assert.ok(changes.some(item=>item.field==="constituent"&&item.change==="added"));
 });
