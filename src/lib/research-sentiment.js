@@ -94,6 +94,14 @@ export function buildResearchSentiment({items=[],filings=[],agentEvidence=[],win
     trend=delta>=12?"More bullish":delta<=-12?"More bearish":"Little change";
   }
   const score=enough&&!stale?currentWindow.score:null;
+  const olderKeys=new Set();
+  for (const item of records) {
+    if (!item || !item.title) continue;
+    const timestamp=dateOf(publishedAtOf(item));
+    const key=dedupeKey(item);
+    if (timestamp!==null && timestamp<end-days*DAY && key) olderKeys.add(key);
+  }
+  const olderThanWindowCount=olderKeys.size;
   const insufficientReason=currentWindow.count<3
     ? olderThanWindowCount>0 ? "The available coverage is too old for this sentiment window." : "At least three unique, dated sources are needed for a sentiment reading."
     : signalCount<2
