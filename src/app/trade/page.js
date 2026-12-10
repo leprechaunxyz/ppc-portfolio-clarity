@@ -827,6 +827,7 @@ export default function TradePage() {
         </label>
         <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"RECEIVE AMOUNT (USDC)"}
           <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder="200.00" style={input} disabled={approvalBusy||swapBusy}/>
+          <small style={{fontSize:9,color:"var(--muted)",lineHeight:1.5}}>{side==="buy"?"Enter the USDC you want to spend.":"Enter the USDC you want to receive. PPC calculates the maximum stock-token amount needed when you compare trade options."}</small>
         </label>
         <label style={label}>{side==="buy"?"PAYMENT":"SETTLEMENT ASSET"}
           <input value="Native USDC on Base" readOnly style={{...input,background:"var(--surface2)",color:"var(--muted)"}}/>
