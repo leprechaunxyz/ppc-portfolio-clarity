@@ -79,7 +79,7 @@ function normalizeRoute(payload, requested) {
   const sources = [...new Set(fills.map((fill) => fill.source))];
   const balanceCheck = normalizeBalanceIssue(payload.issues?.balance);
   if (balanceCheck && balanceCheck.token !== sellToken) throw new Error("The provider balance check refers to a different token than the requested sell asset.");
-  if (balanceCheck && balanceCheck.expected !== effectiveSellAmount) throw new Error("The provider balance check refers to a different maximum sell amount than the quoted trade.");
+  if (balanceCheck && balanceCheck.expected !== effectiveSellAmount) throw new Error("The provider balance check refers to a different sell amount (maximum input) than the quoted trade.");
   const outputShortfall = BigInt(effectiveBuyAmount) - BigInt(effectiveMinBuyAmount);
   const minOutputShortfallBps = ((outputShortfall * 10000n + BigInt(payload.buyAmount) - 1n) / BigInt(payload.buyAmount)).toString();
   const gas = positiveInteger(String(payload.gas || "")) ? String(payload.gas) : null;
