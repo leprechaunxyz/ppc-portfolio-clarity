@@ -2,7 +2,7 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
 /**
  * Keep manually edited constituent weights fixed and split the remaining
- * investable allocation equally across every untouched constituent.
+ * basket allocation equally across every untouched constituent.
  * Hundredths of a percentage point are used so the generated split sums
  * exactly to the available budget.
  */
@@ -25,8 +25,9 @@ export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new S
 }
 
 /**
- * Rescale every constituent proportionally when the cash reserve changes.
- * The existing relative mix is preserved while the invested budget changes.
+ * Normalize constituent proportions to 100% of the basket, independently
+ * of the portfolio cash reserve. The reserve is applied only when translating
+ * basket weights into whole-portfolio exposure.
  * Integer basis points and largest-remainder distribution keep the total exact.
  */
 export function scaleConstituentWeights(constituents) {
