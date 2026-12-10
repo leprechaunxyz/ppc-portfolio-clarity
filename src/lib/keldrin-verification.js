@@ -67,3 +67,23 @@ export async function fetchKeldrinAssetCheck(address, fetchImpl = fetch) {
   }
   return normalizeKeldrinCheck(payload, normalized);
 }
+
+export async function fetchKeldrinAssetRegistry(fetchImpl = fetch) {
+  const response = await fetchImpl("https://usekeldrin.co/v1/assets", {
+    method: "GET", headers: { Accept: "application/json" }, cache: "no-store",
+  });
+  if (!response.ok) throw new Error("Keldrin asset registry returned HTTP " + response.status);
+  const payload = await response.json();
+  if (!Array.isArray(payload?.data)) throw new Error("Keldrin asset registry returned an unexpected response.");
+  const assets = {};
+  for (const item of payload.data) {
+    const address = String(item?.contract_address || "").toLowerCase();
+    if (item?.chain_id !== 8453 || !ADDRESS.test(address)) continue;
+    assets[address] = {
+      identityState: ["verified", "mismatch", "incomplete"].includes(item.identity_state) ? item.identity_state : "unknown",
+      coverageLevel: typeof item.coverage_level === "string" ? item.coverage_level : null,
+      supplyState: ["issued", "registered_not_issued", "unknown"].includes(item.supply_state) ? item.supply_state : "unknown",
+    };
+  }
+  return { assets, asOf: typeof payload.meta?.as_of === "string" ? payload.meta.as_of : null };
+}
