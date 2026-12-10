@@ -5,7 +5,7 @@ import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex } from "../../lib/programmable-index.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
-import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes } from "../../lib/programmable-index-storage.js";
+import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
 import styles from "./indexes.module.css";
 
 const DEMO_ASSETS = [
@@ -41,6 +41,7 @@ export default function IndexStudioPage(){
  const [importedWalletAddress,setImportedWalletAddress]=useState("");
  const [currentCashWeight,setCurrentCashWeight]=useState(null);
  const [simulated,setSimulated]=useState(false);
+ const [historyOpen,setHistoryOpen]=useState("");
 
  useEffect(()=>{
   try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
@@ -75,7 +76,7 @@ export default function IndexStudioPage(){
  const removeAsset=(address)=>{setSelected(items=>items.filter(item=>item.address!==address));setSimulated(false);};
  const equalWeight=()=>{if(!selected.length)return;const weight=Number(((100-Number(cashReserve||0))/selected.length).toFixed(2));setSelected(items=>items.map(item=>({...item,weight})));setError("");setSimulated(false);};
  const saveIndex=()=>{
-  try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record={...valid,id,updatedAt:new Date().toISOString(),version:1};const next=upsertSavedIndex(indexes,record);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
+  try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record=createVersionedIndex(indexes,valid,id);const next=upsertSavedIndex(indexes,record);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
   catch(cause){setError(cause.message);}
  };
  const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
@@ -157,7 +158,7 @@ export default function IndexStudioPage(){
      {rebalance&&<div className={styles.results}><div className={styles.resultMetric}><small>Total value that may change</small><b>{money(rebalance.grossTurnoverUsd)}</b><small>{rebalance.rebalanceRequired?"Your alert level has been reached":"Changes are below your alert level"} · largest difference {rebalance.maxDrift.toFixed(1)} percentage points / {rebalance.driftThreshold.toFixed(1)}pp</small></div>{rebalance.trades.map(trade=><div className={styles.tradeRow} key={trade.address}><span className={trade.side==="BUY"?styles.buy:styles.sell}>{trade.side}</span><b>{trade.symbol}</b><strong>{money(Math.abs(trade.amountUsd))}</strong></div>)}<div className={styles.tradeRow}><span className={rebalance.cashAdjustmentUsd>=0?styles.buy:styles.sell}>CASH</span><b>Reserve adjustment</b><strong>{money(Math.abs(rebalance.cashAdjustmentUsd))}</strong></div><p>This is only a calculation showing how your current basket differs from your chosen split. No trade was made, no live offer was requested, and your wallet was not asked to approve anything.</p></div>}
     </section>
     <section className={styles.saved}><div className={styles.sectionHead}><div><span>04 / LIBRARY</span><h2>Saved baskets</h2></div><b>{indexes.length}</b></div>
-     {!indexes.length?<p className={styles.empty}>Your saved indexes will appear here.</p>:indexes.map(item=><div className={styles.savedRow} key={item.id}><button type="button" onClick={()=>loadIndex(item)}><b>{item.name}</b><small>{item.constituents.length} assets · Updated {new Date(item.updatedAt).toLocaleDateString()}</small></button><button type="button" aria-label={"Delete "+item.name} onClick={()=>deleteIndex(item.id)}>×</button></div>)}
+     {!indexes.length?<p className={styles.empty}>Your saved indexes will appear here.</p>:indexes.map(item=><div key={item.id}><div className={styles.savedRow}><button type="button" onClick={()=>loadIndex(item)}><b>{item.name}</b><small>{item.constituents.length} assets · v{item.version} · Updated {new Date(item.updatedAt).toLocaleDateString()}</small></button><button type="button" aria-label={"Delete "+item.name} onClick={()=>deleteIndex(item.id)}>×</button></div><div className={styles.versionMeta}><span>{item.versions?.length||1} saved version{(item.versions?.length||1)===1?"":"s"} · {String(item.definitionFingerprint||"").slice(0,18)}</span><button type="button" onClick={()=>setHistoryOpen(open=>open===item.id?"":item.id)}>{historyOpen===item.id?"Hide history":"Version history"}</button></div>{historyOpen===item.id&&<div className={styles.versionHistory}>{(item.versions||[]).map(version=><div className={styles.versionItem} key={version.version}><div><b>Version {version.version}</b><small>{new Date(version.createdAt).toLocaleString()}</small><code>{version.fingerprint}</code></div>{version.version===1?<p>Initial saved definition.</p>:<ul>{compareIndexVersions(item,version.version-1,version.version).map((change,index)=><li key={index}>{change.field==="constituent"?(change.change==="added"?"Added ":"Removed ")+(change.after?.symbol||change.before?.symbol||change.address):change.field==="constituent.weight"?(change.address.slice(0,8)+"… weight "+change.before+"% → "+change.after+"%"):change.field+": "+change.before+" → "+change.after}</li>)}</ul>}</div>)}</div>}</div>)}
      {currentIndex&&<div className={styles.savedActions}><button type="button" onClick={duplicate}>Duplicate</button><button type="button" onClick={()=>setActiveId("")}>New index</button></div>}
     </section>
    </aside>
