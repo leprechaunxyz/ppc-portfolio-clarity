@@ -16,13 +16,47 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 const INTEGER = /^[0-9]+$/;
 const ISSUER_NAV_DISCLOSURE = "The company reference price multiplied by the share amount is only a comparison value. It is not the price people are currently trading at.";
 
+export function buildExecutionReadiness({ routingConfigured, eligibilityPolicyConfigured, counterpartyScreening } = {}) {
+  const checks = [
+    {
+      id: "firmQuoteProvider",
+      label: "0x firm-quote provider",
+      configured: routingConfigured === true,
+      detail: routingConfigured === true
+        ? "Configured. A fresh firm quote and exact transaction checks are still required for every trade."
+        : "The 0x firm-quote adapter is not configured on the server.",
+    },
+    {
+      id: "issuerEligibility",
+      label: "Issuer and jurisdiction policy",
+      configured: eligibilityPolicyConfigured === true,
+      detail: eligibilityPolicyConfigured === true
+        ? "At least one current owner-approved asset policy is present. The selected contract and detected jurisdiction are still checked separately for each request."
+        : "No valid, current owner-approved issuer policy is configured. Each supported token needs a policy bound to its exact Base contract and permitted jurisdictions.",
+    },
+    {
+      id: "counterpartyScreening",
+      label: "Approved counterparty screening",
+      configured: counterpartyScreening?.configured === true,
+      detail: String(counterpartyScreening?.reason || "An owner-approved screening provider has not been configured."),
+      requiredChecks: Array.isArray(counterpartyScreening?.requiredChecks) ? [...counterpartyScreening.requiredChecks] : [],
+    },
+  ];
+  return {
+    ready: checks.every(check => check.configured),
+    checks,
+    perTradeChecksRequired: true,
+  };
+}
+
 function policyStatus() {
   const eligibilityPolicyConfigured = isEligibilityPolicyConfigured(process.env);
   const routingConfigured = Boolean(process.env.ZERO_EX_API_KEY);
   const uniswapConfigured = Boolean(process.env.UNISWAP_API_KEY);
   const executionAdapters = listExecutionAdapters(process.env);
   const counterpartyScreening = getRwaCounterpartyScreeningStatus();
-  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, tradingEnabled:routingConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, uniswapExecutionAvailable:uniswapConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
+  const executionReadiness = buildExecutionReadiness({ routingConfigured, eligibilityPolicyConfigured, counterpartyScreening });
+  return { routingConfigured, uniswapConfigured, quoteAggregationConfigured:routingConfigured || uniswapConfigured, eligibilityPolicyConfigured, counterpartyScreening, executionReadiness, tradingEnabled:executionReadiness.ready, uniswapExecutionAvailable:uniswapConfigured && eligibilityPolicyConfigured && counterpartyScreening.configured, executableProviders:executionAdapters.filter((adapter) => adapter.configured).map((adapter) => adapter.id), executionAdapters };
 }
 
 export default async function handler(req, res) {
