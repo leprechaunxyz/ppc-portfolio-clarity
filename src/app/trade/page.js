@@ -352,7 +352,7 @@ export default function TradePage() {
         accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy could not be verified.");
-      const enteredUsdcAmount = parseUnits(amount, amountDecimals);
+      const enteredUsdcAmount = parseUnits(String(amount).replace(/,/g, "").trim(), amountDecimals).toString();
       const requestBody = {
         chainId:8453,
         sellToken:side === "buy" ? USDC : asset.address,
