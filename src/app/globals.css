@@ -3527,3 +3527,7 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 .trade-side-button.trade-side-sell[aria-pressed="true"]{background:#c43d4b;color:#fff}
 .trade-side-button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
 .trade-side-button:disabled{opacity:.48;cursor:not-allowed}
+
+.trade-action-link.trade-action-buy{background:#245bd6;color:#fff}
+.trade-action-link.trade-action-sell{background:#c43d4b;color:#fff;border:1px solid #c43d4b}
+.trade-action-link:focus-visible{outline:2px solid var(--text);outline-offset:2px}
