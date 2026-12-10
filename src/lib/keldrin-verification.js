@@ -188,5 +188,5 @@ export async function fetchKeldrinAssetRegistry(fetchImpl = fetch) {
       hasNavFeed: item.has_nav_feed === true || item.hasNavFeed === true,
     };
   }
-  return { assets, asOf: typeof container?.as_of === "string" ? container.as_of : new Date().toISOString() };
+  return { assets, asOf: typeof container?.as_of === "string" ? container.as_of : null };
 }
