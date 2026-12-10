@@ -6,6 +6,9 @@ import {
   upsertSavedIndex,
   removeSavedIndex,
   writeSavedIndexes,
+  createVersionedIndex,
+  compareIndexVersions,
+  LEGACY_PROGRAMMABLE_INDEX_STORAGE_KEY,
 } from "../lib/programmable-index-storage.js";
 
 const address = "0x0000000000000000000000000000000000000001";
