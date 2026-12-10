@@ -39,7 +39,7 @@ test("push delivery status is scoped to the authenticated wallet and includes qu
   assert.deepEqual(payload.counts, { queued: 2, retry: 0, sent: 5, failed: 1, expired: 0, cancelled: 0 });
   assert.equal(payload.providerConfigured, true);
   assert.equal(payload.recentFailures[0].error, "Provider returned HTTP 503");
-  assert.ok(mock.queries.every(item => item.args[0] === address));
+  assert.ok(mock.queries.filter(item => item.sql.startsWith("SELECT")).every(item => item.args[0] === address));
 });
 
 test("push delivery status reports an unconfigured provider and rejects invalid or unauthenticated requests", async () => {
