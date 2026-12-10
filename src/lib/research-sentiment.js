@@ -44,6 +44,7 @@ function sourceWeight(item) {
   if (kind.includes("filing") || /sec edgar|issuer|company investor relations|official/.test(source)) return 1.5;
   return 1;
 }
+// Deduplicates syndicated stories by normalized headline before scoring; only source-linked records qualify.
 function dedupeKey(item) {
   const url=String(item.url||item.sourceUrl||item.source_url||"").trim().toLowerCase().replace(/[?#].*$/,"").replace(/\/$/,"");
   return normalizedText(item.title) || url;
