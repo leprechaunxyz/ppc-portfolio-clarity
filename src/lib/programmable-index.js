@@ -24,6 +24,29 @@ export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new S
   });
 }
 
+/**
+ * Rescale every constituent proportionally when the cash reserve changes.
+ * The existing relative mix is preserved while the invested budget changes.
+ * Integer basis points and largest-remainder distribution keep the total exact.
+ */
+export function scaleConstituentWeights(constituents, cashReserve = 0) {
+  const items = Array.isArray(constituents) ? constituents : [];
+  if (!items.length) return items;
+  const budgetCents = Math.max(0, Math.min(10000, Math.round((100 - Number(cashReserve || 0)) * 100)));
+  const totalWeight = items.reduce((sum, item) => sum + Math.max(0, Number(item.weight) || 0), 0);
+  const sourceWeights = totalWeight > 0 ? items.map(item => Math.max(0, Number(item.weight) || 0)) : items.map(() => 1);
+  const sourceTotal = sourceWeights.reduce((sum, weight) => sum + weight, 0);
+  const allocations = sourceWeights.map((weight, index) => {
+    const exact = budgetCents * weight / sourceTotal;
+    return { index, cents: Math.floor(exact), remainder: exact - Math.floor(exact) };
+  });
+  let centsLeft = budgetCents - allocations.reduce((sum, item) => sum + item.cents, 0);
+  allocations.sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let i = 0; i < centsLeft; i += 1) allocations[i].cents += 1;
+  allocations.sort((a, b) => a.index - b.index);
+  return items.map((item, index) => ({ ...item, weight: allocations[index].cents / 100 }));
+}
+
 export function normalizeIndexConstituents(items) {
   if (!Array.isArray(items)) throw new Error("Choose at least one supported asset.");
   const seen = new Set();
