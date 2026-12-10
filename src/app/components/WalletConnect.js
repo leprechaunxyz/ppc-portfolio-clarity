@@ -47,11 +47,13 @@ export default function WalletConnect() {
       await new Promise((resolve,reject)=>{
         let settled=false;
         let unsubscribeWait=()=>{};
+        let unsubscribeEventsWait=()=>{};
         const finish=(error)=>{
           if(settled)return;
           settled=true;
           window.clearTimeout(timeout);
           try{unsubscribeWait();}catch{}
+          try{unsubscribeEventsWait();}catch{}
           if(error)reject(error);else resolve();
         };
         const timeout=window.setTimeout(()=>finish(new Error("Wallet connection timed out after 60 seconds. Close the wallet picker and retry. If WalletConnect relay is unavailable, choose a browser-injected wallet in the wallet list.")),60000);
@@ -59,6 +61,9 @@ export default function WalletConnect() {
           unsubscribeWait=kit.subscribeAccount(state=>{
             if(state?.isConnected&&state?.address)finish();
           });
+          unsubscribeEventsWait=kit.subscribeEvents?.(({data})=>{
+            if(data?.event==="CONNECT_ERROR")finish(new Error(data?.properties?.message||data?.properties?.error||"Wallet connection could not be completed."));
+          })||(()=>{});
           Promise.resolve(kit.open({view:"Connect"})).catch(finish);
         } catch(error) { finish(error); }
       });
