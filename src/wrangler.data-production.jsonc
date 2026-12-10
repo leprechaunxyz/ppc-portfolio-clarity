@@ -4,7 +4,9 @@
   "main": "src/workers/ppc-clarity-data.js",
   "account_id": "2ee4edcffeec7bb0bfd5d6d48f36dccf",
   "compatibility_date": "2026-12-10",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "usage_model": "standard",
   "keep_vars": true,
   "ai": {
@@ -19,10 +21,13 @@
   ],
   "vars": {
     "PPC_AI_ENABLED": "true",
-    "PPC_AI_FREE_TIER_CONFIRMED": "true"
+    "PPC_AI_FREE_TIER_CONFIRMED": "true",
+    "PPC_APP_BASE_URL": ""
   },
   "triggers": {
-    "crons": ["*/5 * * * *"]
+    "crons": [
+      "*/5 * * * *"
+    ]
   },
   "observability": {
     "enabled": true,
