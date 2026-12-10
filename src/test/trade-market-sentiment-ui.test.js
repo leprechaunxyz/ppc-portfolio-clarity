@@ -11,8 +11,9 @@ const sentiment = readFileSync(new URL("../lib/research-sentiment.js", import.me
 test("Buy and Sell actions keep blue/red semantic colors in both themes", () => {
   assert.match(trade, /className=\{"trade-side-button trade-side-"\+value\}/);
   assert.match(trade, /aria-pressed=\{side===value\}/);
-  assert.match(styles, /\.trade-side-button\.trade-side-buy\[aria-pressed="true"\]\{background:#245bd6;color:#fff\}/);
-  assert.match(styles, /\.trade-side-button\.trade-side-sell\[aria-pressed="true"\]\{background:#c43d4b;color:#fff\}/);
+  assert.match(styles, /\.content \.trade-side-button\.trade-side-buy\{[\s\S]*background:#245bd6!important;[\s\S]*color:#fff!important/);
+  assert.match(styles, /\.content \.trade-side-button\.trade-side-sell\{[\s\S]*background:#c43d4b!important;[\s\S]*color:#fff!important/);
+  assert.match(styles, /\.content \.trade-side-button\[aria-pressed="false"\]\{opacity:\.72\}/);
   assert.match(styles, /\.trade-side-button:focus-visible/);
   assert.match(styles, /\.trade-side-button:disabled/);
   assert.match(research, /trade-action-link trade-action-buy/);
@@ -44,4 +45,13 @@ test("Buy sentiment distinguishes loading, insufficient evidence, and provider f
   assert.match(trade, /status:"unavailable"/);
   assert.match(trade, /controller\.abort\(\)/);
   assert.match(trade, /marketSentiment\.address !== String\(asset\.address\)\.toLowerCase\(\)/);
+});
+
+
+test("Trade mirrors the shared connected-wallet account and clears on disconnect", () => {
+  assert.match(trade, /ppc:connected-wallet-address/);
+  assert.match(trade, /window\.addEventListener\("ppc:wallet-account-changed", onWalletAccountChanged\)/);
+  assert.match(trade, /window\.addEventListener\("storage", onWalletStorageChanged\)/);
+  assert.match(trade, /state\?\.isConnected && state\?\.address/);
+  assert.match(trade, /window\.removeEventListener\("ppc:wallet-account-changed", onWalletAccountChanged\)/);
 });
