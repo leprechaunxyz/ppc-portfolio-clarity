@@ -34,7 +34,7 @@ test("Trade workspace primary surfaces inherit the active Light or Dark theme to
   const source = read("../app/trade/page.js");
   assert.match(source, /const shell = \{ background:"var\(--surface\)", border:"1px solid var\(--line\)", color:"var\(--text\)"/);
   assert.match(source, /const input = \{[^\n]*background:"var\(--surface\)", color:"var\(--text\)"/);
-  assert.match(source, /return <div style=\{\{maxWidth:980,margin:"0 auto",display:"grid",gap:18,color:"var\(--text\)"\}\}/);
+  assert.match(source, /return <div style=\{\{width:"100%",maxWidth:"none",margin:0,display:"grid",gap:18,color:"var\(--text\)"\}\}/);
   assert.doesNotMatch(source, /const shell = \{ background:"#fff"/);
 });
 
