@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
-import { calculateRebalance, validateProgrammableIndex } from "../../lib/programmable-index.js";
+import { calculateRebalance, validateProgrammableIndex, assessIndexRisk } from "../../lib/programmable-index.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
@@ -42,6 +42,7 @@ export default function IndexStudioPage(){
  const [currentCashWeight,setCurrentCashWeight]=useState(null);
  const [simulated,setSimulated]=useState(false);
  const [historyOpen,setHistoryOpen]=useState("");
+ const [marketSnapshot,setMarketSnapshot]=useState({status:"idle",pairs:[],fetchedAt:null,error:""});
 
  useEffect(()=>{
   try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
@@ -57,10 +58,24 @@ export default function IndexStudioPage(){
   return()=>{active=false;};
  },[]);
 
+
+ useEffect(()=>{
+  const addresses=[...new Set(selected.map(item=>String(item.address||"").toLowerCase()).filter(address=>/^0x[a-f0-9]{40}$/.test(address)))];
+  if(!addresses.length){setMarketSnapshot({status:"idle",pairs:[],fetchedAt:null,error:""});return;}
+  const controller=new AbortController();
+  setMarketSnapshot(current=>({...current,status:"loading",error:""}));
+  fetch("/api/market?addresses="+encodeURIComponent(addresses.join(",")),{cache:"no-store",signal:controller.signal})
+   .then(async response=>{const payload=await response.json().catch(()=>({}));if(!response.ok)throw new Error(payload.error||"Market liquidity data is unavailable.");return payload;})
+   .then(payload=>{if(!controller.signal.aborted)setMarketSnapshot({status:"ready",pairs:Array.isArray(payload.pairs)?payload.pairs:[],fetchedAt:payload.fetchedAt||null,error:""});})
+   .catch(error=>{if(!controller.signal.aborted)setMarketSnapshot({status:"error",pairs:[],fetchedAt:null,error:error.message||"Market liquidity data is unavailable."});});
+  return()=>controller.abort();
+ },[selected.map(item=>item.address).join(",")]);
+
  const totalWeight=selected.reduce((sum,item)=>sum+Number(item.weight||0),0)+Number(cashReserve||0);
  const remaining=100-totalWeight;
  const currentIndex=indexes.find(item=>item.id===activeId)||null;
  const validation=useMemo(()=>{try{return validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});}catch{return null;}},[name,selected,cashReserve,maxConcentration,driftThreshold]);
+ const riskAssessment=useMemo(()=>{try{return assessIndexRisk({constituents:selected,marketPairs:marketSnapshot.pairs,fetchedAt:marketSnapshot.fetchedAt});}catch{return null;}},[selected,marketSnapshot]);
  const selectedIds=new Set(selected.map(item=>item.address.toLowerCase()));
  const visibleAssets=filterBasketAssets(assets,assetSearch);
  const availableCurrentHoldings=assets.filter(asset=>!selectedIds.has(String(asset.address).toLowerCase())&&!Object.prototype.hasOwnProperty.call(currentWeights,asset.address.toLowerCase()));
@@ -145,6 +160,18 @@ export default function IndexStudioPage(){
      <div className={styles.bar}>{selected.map((item,index)=><i key={item.address} style={{width:Math.max(0,Number(item.weight)||0)+"%"}} title={item.symbol+" "+item.weight+"%"}/>) }<i className={styles.cash} style={{width:Math.max(0,Number(cashReserve)||0)+"%"}} title={"Cash "+cashReserve+"%"}/></div>
      {selected.map(item=><div className={styles.legend} key={item.address}><span>{item.symbol}</span><b>{Number(item.weight).toFixed(1)}%</b></div>)}<div className={styles.legend}><span>Money left aside</span><b>{Number(cashReserve).toFixed(1)}%</b></div>
      <div className={styles.ruleStatus}>{validation?<><b>Your choices add up</b><span>Your percentages add up to 100%, and no company is above your chosen limit.</span></>:<><b>Needs attention</b><span>Resolve the allocation total or concentration limits to save and simulate.</span></>}</div>
+    </section>
+
+    <section className={styles.riskLab}><div className={styles.sectionHead}><div><span>03 / RISK & LIQUIDITY</span><h2>Index risk diagnostics</h2></div><b className={styles.riskSource}>{marketSnapshot.status==="loading"?"Refreshing":marketSnapshot.status==="ready"?"DEX snapshot":marketSnapshot.status==="error"?"Unavailable":"Waiting"}</b></div>
+     <p className={styles.riskIntro}>Concentration is calculated from your target weights. Liquidity figures use the deepest observed Base DEX pool per asset; they are not executable quotes or guaranteed exit capacity.</p>
+     <div className={styles.riskMetrics}>
+      <div><small>Largest holding</small><b>{riskAssessment?riskAssessment.largestConstituentWeight.toFixed(1)+"%":"—"}</b></div>
+      <div><small>Effective holdings</small><b>{riskAssessment?riskAssessment.effectiveConstituentCount.toFixed(2):"—"}</b></div>
+      <div><small>Market coverage</small><b>{riskAssessment?riskAssessment.marketCoverageWeight.toFixed(1)+"%":"—"}</b></div>
+      <div><small>Liquidity coverage</small><b>{riskAssessment?riskAssessment.liquidityCoverageWeight.toFixed(1)+"%":"—"}</b></div>
+     </div>
+     <div className={styles.riskRows}>{(riskAssessment?.assets||[]).map(item=><div className={styles.riskRow} key={item.address}><span><b>{item.symbol||item.address.slice(0,8)}</b><small>{item.weight.toFixed(1)}% target weight</small></span><strong>{item.liquidityUsd==null?"No pool data":money(item.liquidityUsd)+" pool liquidity"}</strong></div>)}</div>
+     <div className={styles.riskFoot}>{marketSnapshot.status==="loading"?"Fetching current Base DEX pool observations…":marketSnapshot.status==="error"?"Liquidity provider unavailable. No liquidity estimate is shown.":marketSnapshot.status==="ready"?riskAssessment?.snapshotFresh?"Market snapshot is recent. Pool liquidity is a screening signal only; price impact and executable depth require a live route quote.":"Market observations are stale or undated. Treat liquidity coverage as unavailable until refreshed.":"Select constituents to request market observations."}{riskAssessment?.sectorCoverageWeight>0?" Sector classification is available for "+riskAssessment.sectorCoverageWeight.toFixed(1)+"% of the target weight.":" Sector exposure is not scored because verified sector metadata is not available for these assets."}</div>
     </section>
     <section className={styles.simulator}><p className={styles.fieldLabel}>This preview compares what you have now with the split you chose. It only shows a possible adjustment. It will not buy or sell anything.</p><div className={styles.sectionHead}><div><span>03 / REBALANCE</span><h2>Preview possible changes</h2></div></div>
      <label className={styles.fieldLabel}>Estimated basket value (USD)<input inputMode="decimal" value={totalValue} onChange={event=>{setTotalValue(event.target.value);setSimulated(false);}}/></label>
