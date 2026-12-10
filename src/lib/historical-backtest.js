@@ -89,6 +89,7 @@ export function runHistoricalBacktest({
 
   let equity = capital;
   let weights = Object.fromEntries(assets.map(item => [item.address, item.weight]));
+  let cashWeight = reserve / 100;
   let priorPeriod = rebalancePeriod(usable[0].date, rebalance);
   let totalCosts = 0;
   let grossTurnover = 0;
@@ -119,22 +120,28 @@ export function runHistoricalBacktest({
         drifted[asset.address] = value;
         total += value;
       }
-      const turnover = assets.reduce((sum, asset) => sum + Math.abs(asset.weight - (total > 0 ? drifted[asset.address] / total : 0)), 0) / 2;
+      const driftedCash = total > 0 ? cashWeight / (total + cashWeight) : cashWeight;
+      const normalizedTotal = total + cashWeight;
+      const turnover = (assets.reduce((sum, asset) => sum + Math.abs(asset.weight - (normalizedTotal > 0 ? drifted[asset.address] / normalizedTotal : 0)), 0) + Math.abs(reserve / 100 - driftedCash)) / 2;
       const traded = equity * turnover;
       const cost = traded * (fee + slippage) / 10000;
       equity -= cost;
       totalCosts += cost;
       grossTurnover += traded;
       weights = Object.fromEntries(assets.map(asset => [asset.address, asset.weight]));
+      cashWeight = reserve / 100;
       priorPeriod = period;
     } else {
       const next = {};
-      let total = 0;
+      let total = cashWeight;
       for (const asset of assets) {
         next[asset.address] = weights[asset.address] * (1 + assetReturns[asset.address]);
         total += next[asset.address];
       }
-      if (total > 0) for (const address of Object.keys(next)) next[address] /= total;
+      if (total > 0) {
+        for (const address of Object.keys(next)) next[address] /= total;
+        cashWeight /= total;
+      }
       weights = next;
     }
     peak = Math.max(peak, equity);
@@ -152,7 +159,7 @@ export function runHistoricalBacktest({
   const elapsedDays = Math.max(1, (Date.parse(last) - Date.parse(first)) / 86400000);
   const totalReturn = equity / capital - 1;
   return {
-    methodology: "daily close-to-close total-return proxy; cash reserve earns 0%; no dividends, corporate actions or taxes unless already reflected in supplied prices",
+    methodology: "close-to-close return proxy between consecutive usable observations; excluded dates are not interpolated and may create multi-day intervals; cash reserve earns 0%; no dividends, corporate actions or taxes unless already reflected in supplied prices",
     assumptions: { initialCapital: capital, cashReserve: reserve, rebalance, feeBps: fee, slippageBps: slippage },
     provenance: source.trim(),
     coverage: { requestedObservations: normalized.length, usedObservations: usable.length, skippedDates, startDate: first, endDate: last },
