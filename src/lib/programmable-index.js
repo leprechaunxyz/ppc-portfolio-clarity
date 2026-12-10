@@ -6,10 +6,10 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
  * Hundredths of a percentage point are used so the generated split sums
  * exactly to the available budget.
  */
-export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new Set(), cashReserve = 0) {
+export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new Set()) {
   const items = Array.isArray(constituents) ? constituents : [];
   const locked = manuallyAdjusted instanceof Set ? manuallyAdjusted : new Set(manuallyAdjusted || []);
-  const budgetCents = Math.round((100 - Number(cashReserve || 0)) * 100);
+  const budgetCents = 10000;
   const fixedCents = items.reduce((sum, item) => locked.has(String(item.address).toLowerCase())
     ? sum + Math.round(Number(item.weight || 0) * 100) : sum, 0);
   const untouched = items.filter(item => !locked.has(String(item.address).toLowerCase()));
@@ -29,18 +29,17 @@ export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new S
  * The existing relative mix is preserved while the invested budget changes.
  * Integer basis points and largest-remainder distribution keep the total exact.
  */
-export function scaleConstituentWeights(constituents, cashReserve = 0) {
+export function scaleConstituentWeights(constituents) {
   const items = Array.isArray(constituents) ? constituents : [];
   if (!items.length) return items;
-  const budgetCents = Math.max(0, Math.min(10000, Math.round((100 - Number(cashReserve || 0)) * 100)));
   const totalWeight = items.reduce((sum, item) => sum + Math.max(0, Number(item.weight) || 0), 0);
   const sourceWeights = totalWeight > 0 ? items.map(item => Math.max(0, Number(item.weight) || 0)) : items.map(() => 1);
   const sourceTotal = sourceWeights.reduce((sum, weight) => sum + weight, 0);
   const allocations = sourceWeights.map((weight, index) => {
-    const exact = budgetCents * weight / sourceTotal;
+    const exact = 10000 * weight / sourceTotal;
     return { index, cents: Math.floor(exact), remainder: exact - Math.floor(exact) };
   });
-  let centsLeft = budgetCents - allocations.reduce((sum, item) => sum + item.cents, 0);
+  let centsLeft = 10000 - allocations.reduce((sum, item) => sum + item.cents, 0);
   allocations.sort((a, b) => b.remainder - a.remainder || a.index - b.index);
   for (let i = 0; i < centsLeft; i += 1) allocations[i].cents += 1;
   allocations.sort((a, b) => a.index - b.index);
@@ -74,8 +73,8 @@ export function validateProgrammableIndex({ name, constituents, cashReserve = 0,
   if (!Number.isFinite(drift) || drift < 0.5 || drift > 50) throw new Error("Rebalance drift threshold must be between 0.5 and 50 percentage points.");
   if (!Number.isFinite(reserve) || reserve < 0 || reserve > 100) throw new Error("Cash reserve must be between 0 and 100%.");
   if (!Number.isFinite(cap) || cap <= 0 || cap > 100) throw new Error("Maximum concentration must be between 0 and 100%.");
-  const total = assets.reduce((sum, item) => sum + item.weight, 0) + reserve;
-  if (Math.abs(total - 100) > 0.01) throw new Error("Asset weights plus cash reserve must total exactly 100%.");
+  const total = assets.reduce((sum, item) => sum + item.weight, 0);
+  if (Math.abs(total - 100) > 0.01) throw new Error("Basket allocations must total exactly 100% of the amount committed to this basket.");
   if (assets.some((item) => item.weight > cap)) throw new Error("A constituent exceeds the index maximum concentration.");
   return { name: cleanName, constituents: assets, cashReserve: reserve, maxConcentration: cap, driftThreshold: drift, totalWeight: total };
 }
