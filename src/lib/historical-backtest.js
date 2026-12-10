@@ -43,8 +43,8 @@ export function runHistoricalBacktest({
   const slippage = Number(slippageBps);
   if (!Number.isFinite(capital) || capital <= 0) throw new Error("Initial capital must be greater than zero.");
   if (!Number.isFinite(reserve) || reserve < 0 || reserve > 100) throw new Error("Cash reserve must be between 0 and 100%.");
-  if (!Number.isFinite(fee) || fee < 0 || fee > 10000 || !Number.isFinite(slippage) || slippage < 0 || slippage > 10000) {
-    throw new Error("Fee and slippage assumptions must be between 0 and 10,000 basis points.");
+  if (!Number.isFinite(fee) || fee < 0 || fee > 1000 || !Number.isFinite(slippage) || slippage < 0 || slippage > 1000) {
+    throw new Error("Fee and slippage assumptions must each be between 0 and 1,000 basis points.");
   }
   if (!["never", "monthly", "quarterly"].includes(rebalance)) throw new Error("Choose never, monthly or quarterly rebalancing.");
 
