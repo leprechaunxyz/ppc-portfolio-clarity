@@ -47,9 +47,9 @@ test("returns insufficient evidence for sparse, undated, future-dated or stale-o
  const future=buildResearchSentiment({items:[{title:"Good growth",publishedAt:"2027-01-01T00:00:00Z"}],now});
  assert.equal(future.count,0);
  const stale=buildResearchSentiment({items:[
-  {title:"Good growth",publishedAt:"2026-11-01T10:00:00Z"},
-  {title:"Strong demand",publishedAt:"2026-11-02T10:00:00Z"},
-  {title:"Raises guidance",publishedAt:"2026-11-03T10:00:00Z"},
+  {title:"Good growth",publishedAt:"2026-11-01T10:00:00Z",url:"https://stale.example/a"},
+  {title:"Strong demand",publishedAt:"2026-11-02T10:00:00Z",url:"https://stale.example/b"},
+  {title:"Raises guidance",publishedAt:"2026-11-03T10:00:00Z",url:"https://stale.example/c"},
  ],windowDays:30,now});
  assert.equal(stale.score,null);
  assert.match(stale.insufficientReason,/too old/);
