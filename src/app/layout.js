@@ -23,5 +23,6 @@ export const metadata = {
 export const viewport = { width: "device-width", initialScale: 1, themeColor: "#f7f9fc" };
 
 export default function RootLayout({ children }) {
-  return <html lang="en" data-theme="light" suppressHydrationWarning><body><AppShell>{children}</AppShell></body></html>;
+  const themeBootstrap = `(function(){try{var theme=localStorage.getItem("ppc:theme")==="dark"?"dark":"light";var root=document.documentElement;root.dataset.theme=theme;root.style.colorScheme=theme;}catch(e){document.documentElement.dataset.theme="light";document.documentElement.style.colorScheme="light";}})();`;
+  return <html lang="en" data-theme="light" suppressHydrationWarning><head><script dangerouslySetInnerHTML={{__html:themeBootstrap}} /></head><body><AppShell>{children}</AppShell></body></html>;
 }
