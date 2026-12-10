@@ -1,6 +1,6 @@
 # PPC differentiation evidence pack
 
-**Last reviewed:** 9 December 2026  
+**Last reviewed:** 10 December 2026  
 **Product:** Programmable Portfolio Clarity (PPC)  
 **Active track:** Programmable Stock Markets  
 **Evidence status:** Initial source-backed comparison; PPC implementation claims require a fresh CI run on the submission head before final sign-off.
@@ -13,22 +13,29 @@ PPC should not claim to be the first tokenized portfolio product, the best execu
 
 ## Competitive landscape (official sources)
 
-| Product | Publicly documented capability | Product model | What PPC can defensibly distinguish | Evidence boundary |
+This is a capability comparison, not a claim that PPC is superior to every product. Public documentation is used as evidence; an undocumented capability is marked **not evidenced**, not assumed absent.
+
+| Product | Publicly documented capability | Product model | Defensible PPC distinction | Evidence boundary |
 |---|---|---|---|---|
-| Ondo Intelligent Portfolios | Curated portfolio tokens; weighted underlying assets; smart-contract-level programmatic rebalancing; visible constituents, weights and rebalances; transferability/composability. | Issuer-managed, curated portfolio products represented by a single token. | PPC focuses on user-authored basket rules and wallet-specific target-vs-current analysis before any action, rather than only holding/minting a predefined portfolio token. | Do not claim Ondo lacks user customization unless independently verified. Public product page describes curated portfolio choices, not a consumer arbitrary basket editor. |
-| Dinari Direct Indexing Portfolios (DIPs) | Institutional infrastructure to turn indexes, strategies or model portfolios into a single token; supports portfolio construction, rebalancing, NAV tracking and redemptions. | B2B infrastructure for index publishers, asset managers and financial institutions. | PPC is an end-user workspace for constructing and reviewing baskets from a connected Base wallet, not an issuer/institutional product-launch platform. | Dinari's public page describes institutional customers; do not claim it cannot support retail or other interfaces. |
-| Backed xStocks | Tokenized stocks/ETFs; multichain, transferable and DeFi-composable; 1:1 backing claims and redemption mechanics are described by Backed. | Tokenized asset issuer/ecosystem. | PPC operates above individual token assets: portfolio rules, exposure analysis, wallet import and rebalance proposal workflow. | Backed's public homepage is not proof that no third-party portfolio tools exist in its ecosystem. |
-| PPC | Verified Base tokenized-stock registry; basket construction with weights, cash reserve, concentration caps and drift thresholds; local save/load/duplicate/delete; complete read-only Base wallet scan; target/current analysis and BUY/SELL simulation. | User-controlled portfolio workspace and execution-preparation layer. | One connected workflow from exact contract identity through constraints, wallet state and explainable rebalance proposals. | Live execution remains readiness-gated; saved baskets are browser-local; no onchain index token, autonomous rebalancing or cross-device sync. |
+| Ondo Intelligent Portfolios | Professionally curated multi-asset portfolios packaged as single onchain tokens; constituents, target weights and rebalances are visible onchain; smart contracts programmatically rebalance to preset targets on a defined schedule; transferable and DeFi-composable subject to restrictions. | Issuer-managed portfolio tokens based on Ondo or partner-defined strategies. Holders mint/redeem the portfolio token rather than manually maintaining each underlying position. | PPC's MVP lets an individual user construct and save a custom basket, set allocation/cash/concentration/drift constraints, import their own Base wallet holdings and inspect a proposed rebalance before taking action. | Ondo already offers sophisticated programmable portfolio products. Do not claim PPC invented onchain portfolios or automatic rebalancing. The distinction is user-authored portfolio construction and wallet-specific analysis versus a managed portfolio token. |
+| Dinari Direct Indexing Portfolios (DIPs) | Infrastructure for index publishers, asset managers and model-portfolio providers to define constituents, weights and rebalance methodology, tokenize the portfolio, publish NAV, rebalance and distribute it. Dinari also documents a separate retail-facing tokenized-stock platform. | B2B issuance and operating infrastructure for institutional portfolio products, alongside Dinari's dShares market. | PPC is a user-facing Base workspace for building a personal basket from verified supported contracts and comparing it with that user's read-only wallet holdings. It does not issue a new portfolio token or provide issuer infrastructure. | Dinari's DIPs already support custom portfolio methodologies and rebalancing. Do not claim Dinari lacks programmability or portfolio construction. The distinction is product audience, self-service workflow and wallet-level proposal UX. |
+| Backed xStocks | Tokenized stocks/ETFs; xStocks documentation describes 1:1 collateralization, transferability, DeFi composability and multi-chain availability. | Tokenized-asset issuer and distribution ecosystem for individual securities. | PPC is an application layer above supported tokenized assets: custom baskets, constraints, portfolio drift and rebalance simulation across exact contract identities. | Backed's public materials do not establish that no third-party portfolio-management tools exist in its ecosystem. Do not claim xStocks cannot be included in external portfolios. |
+| PPC | Verified Base tokenized-stock registry; user-authored basket weights, cash reserve, concentration caps and drift thresholds; browser-local save/load/duplicate/delete; complete read-only Base wallet scan; target/current exposure and proposed BUY/SELL simulation. | User-controlled portfolio construction and action-preparation workspace. | Connects verified contract identity, user-defined constraints, wallet state and transparent rebalance proposals in one workflow. | Live execution remains readiness-gated; baskets are browser-local; PPC does not issue an onchain index token or autonomously rebalance. |
 
-### Primary sources
+### Primary sources and review date
 
-- Ondo Intelligent Portfolios: https://ondo.finance/intelligent-portfolios
-- Ondo portfolio introduction: https://ondo.finance/blog/introducing-ondo-intelligent-portfolios
+Official product materials reviewed on **10 December 2026**:
+
+- Ondo Intelligent Portfolios product page: https://ondo.finance/intelligent-portfolios
+- Ondo launch announcement (24 September 2026): https://ondo.finance/blog/introducing-ondo-intelligent-portfolios
+- Ondo Solana expansion announcement (29 October 2026): https://ondo.finance/blog/intelligent-portfolios-go-live-on-solana
 - Dinari Direct Indexing Portfolios: https://dinari.com/direct-indexing-portfolios
-- Dinari integration / product documentation: https://docs.dinari.com/docs/quickstart
-- Backed xStocks: https://backed.fi/
+- Dinari product distribution overview: https://dinari.com/work-with-dinari
+- Dinari dShares documentation: https://docs.dinari.com/docs
+- Backed xStocks product page: https://backed.fi/
+- xStocks documentation: https://docs.xstocks.fi/docs
 
-Comparison is based on public official product materials available on the review date. It is not a legal, investment or exhaustive feature audit. Where a feature is not documented in a source, its status is **not evidenced**, not assumed absent.
+The comparison is based on official public materials available on the review date. It is not a legal, investment or exhaustive feature audit. Product pages can change. Where a capability is not explicitly documented, its status is **not evidenced**, not assumed absent.
 
 ## PPC capability evidence map
 
@@ -57,7 +64,8 @@ Do not bypass missing prerequisites with environment flags, test fixtures, demo 
 
 ## Quantitative acceptance checklist
 
-- [x] Exact-head full test suite: **571/571 passed** on `730a0bcf59666a72f594e5f60de2ac85f218db3d`.
+- [x] Historical exact-head full test suite: **571/571 passed** on `730a0bcf59666a72f594e5f60de2ac85f218db3d` (9 Dec baseline; not a validation of the current 10 Dec head).
+- [ ] Re-run the full test suite, production build, route smoke checks and Cloudflare compatibility/no-deploy workflow on the final submission commit before sign-off.
 - [x] Exact-head Next.js production build and Cloudflare preview build passed; **17/17 app routes** passed live preview smoke checks.
 - [x] Allocation: exact 100% succeeds; under/over 100% fails (programmable-index tests).
 - [x] Identity: duplicate and malformed contract addresses fail (programmable-index and wallet-import tests).
