@@ -29,7 +29,7 @@ async function sendWebPush(env,sub,payload){
  const body=join(salt,new Uint8Array([0,0,16,0,65]),asPub,cipher);
  const now=Math.floor(Date.now()/1000),aud=endpoint.origin;
  const jwtHead=b64u(enc.encode(JSON.stringify({typ:"JWT",alg:"ES256"})));
- const jwtBody=b64u(enc.encode(JSON.stringify({aud,exp:now+43200,sub:"https://ppc-portfolio-clarity.vercel.app/"})));
+ const jwtBody=b64u(enc.encode(JSON.stringify({aud,exp:now+43200,sub:String(env.PPC_APP_BASE_URL||"").replace(/\/+$/,"")+"/"})));
  const unsigned=jwtHead+"."+jwtBody;
  const signingKey=await crypto.subtle.importKey("pkcs8",bytes(env.PPC_VAPID_PRIVATE_KEY_TEXT),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signingKey,enc.encode(unsigned));
@@ -51,7 +51,7 @@ export async function queuePushNotifications(env,userId,eventKey,payload,created
  }
 }
 export async function deliverQueuedPushes(env){
- if(!env.PPC_VAPID_PRIVATE_KEY_TEXT)return;
+ if(!env.PPC_VAPID_PRIVATE_KEY_TEXT||!env.PPC_APP_BASE_URL)return;
  const now=new Date().toISOString();
  const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_push_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY created_at LIMIT 100").bind(now).all();
  for(const item of due){
