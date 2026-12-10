@@ -20,9 +20,9 @@ export function normalizeUniswapIndicativeQuote(payload, requested) {
   const output = quote.output || {};
   const sellToken = String(input.token || "").toLowerCase();
   const buyToken = String(output.token || "").toLowerCase();
-  const sellAmount = String(input.amount || "");
-  const buyAmount = String(output.amount || "");
   const exactOutput = Boolean(requested.buyAmount);
+  const sellAmount = String(exactOutput ? (input.maximumAmount || input.amount || "") : (input.amount || ""));
+  const buyAmount = String(output.amount || "");
   const minBuyAmount = exactOutput ? buyAmount : String(output.minimumAmount || "");
 
   if (!ADDRESS.test(sellToken) || !ADDRESS.test(buyToken) || sellToken !== String(requested.sellToken || "").toLowerCase() || buyToken !== String(requested.buyToken || "").toLowerCase()) {
