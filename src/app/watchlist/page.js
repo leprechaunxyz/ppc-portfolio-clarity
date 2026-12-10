@@ -194,13 +194,14 @@ export default function WatchlistPage() {
               <label className={styles.alertToggle}>
                 <input
                   type="checkbox"
-                  aria-label={"Enable alerts for " + company.name}
+                  aria-label={"Enable wallet-scoped monitoring alerts for " + company.name}
                   checked={alertsEnabled}
                   disabled={alertsLoading || !!alertBusy[symbol] || !alertsAuthenticated}
                   onChange={event => toggleAssetAlert(company, event.target.checked)}
                 />
-                <span>{alertBusy[symbol] ? "Saving…" : alertsLoading ? "Loading alerts…" : alertsEnabled ? "Alerts on" : "Alerts off"}</span>
+                <span>{alertBusy[symbol] ? "Saving…" : alertsLoading ? "Loading alerts…" : alertsEnabled ? "Monitoring alerts on" : "Monitoring alerts off"}</span>
               </label>
+              <small className={styles.alertHint}>Wallet-scoped monitoring notifications. This switch does not enable email delivery.</small>
               {!alertsAuthenticated && !alertsLoading && <small className={styles.alertHint}>Enable Cloud Sync to turn on alerts</small>}
             </div>
             <button className={styles.remove} onClick={() => removeCompany(company.address)} aria-label={"Remove " + company.name}>Remove</button>
