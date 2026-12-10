@@ -3,19 +3,19 @@ import "./type-scale.css";
 import AppShell from "./components/AppShell";
 
 export const metadata = {
-  title: "PPC — Portfolio Intelligence · Built on Base",
+  title: "Baskfolio — Programmable Portfolios on Base",
   description: "Live market observations, verified tokenized-stock discovery and read-only portfolio intelligence on Base.",
-  applicationName: "PPC Portfolio Clarity",
+  applicationName: "Baskfolio",
   metadataBase: new URL("https://ppc-portfolio-clarity.vercel.app"),
   openGraph: {
     type: "website",
-    siteName: "PPC — Portfolio Clarity",
-    title: "PPC — Know what you hold. See the full picture.",
+    siteName: "Baskfolio",
+    title: "Baskfolio — Build your stock basket. Choose how it works.",
     description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   },
   twitter: {
     card: "summary",
-    title: "PPC — Portfolio Clarity",
+    title: "Baskfolio",
     description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   }
 };
