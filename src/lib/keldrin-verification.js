@@ -113,10 +113,17 @@ async function callKeldrinMcpTool(name, args, fetchImpl = fetch) {
   });
   if (!notification.ok) throw new Error("Keldrin MCP did not accept the initialized notification.");
 
-  const called = await post({
-    jsonrpc: "2.0", id: 2, method: "tools/call",
-    params: { name, arguments: args || {} },
+  const listed = await post({
+    jsonrpc: "2.0", id: 2, method: "tools/list", params: {},
   }, 2, sessionId, protocolHeaders);
+  const availableTools = Array.isArray(listed.result?.tools) ? listed.result.tools : [];
+  if (!availableTools.some(tool => tool?.name === name)) {
+    throw new Error("Keldrin MCP does not currently expose the required read-only tool: " + name + ".");
+  }
+  const called = await post({
+    jsonrpc: "2.0", id: 3, method: "tools/call",
+    params: { name, arguments: args || {} },
+  }, 3, sessionId, protocolHeaders);
   if (called.result?.isError) throw new Error("Keldrin MCP tool " + name + " reported an error.");
   return called.result;
 }
