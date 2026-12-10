@@ -22,7 +22,7 @@ test("exact-output sell quotes cannot enter firm or Uniswap execution preparatio
   assert.match(tradeApi, /mode === "firm" && body\.buyAmount/);
   assert.match(tradeApi, /mode\.startsWith\("uniswap-"\) && body\.buyAmount/);
   assert.match(tradePage, /!quoteRequest\?\.buyAmount && tradingEnabled/);
-  assert.match(tradePage, /quoteRequest\?\.buyAmount\) return/);
+  assert.match(tradePage, /quoteRequest\?\.buyAmount \|\| quote\?\.quote\?\.providerId/);
 });
 
 test("sell quote UI explains the USDC target and maximum stock-token input", () => {
