@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions } from "../lib/programmable-index.js";
+import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions, assessIndexRisk } from "../lib/programmable-index.js";
 
 const a="0x1111111111111111111111111111111111111111";
 const b="0x2222222222222222222222222222222222222222";
@@ -128,4 +128,34 @@ test("index definition diffs identify allocation, constituent and rule changes",
  assert.ok(changes.some(item=>item.field==="constituent.weight"&&item.address===a));
  assert.ok(changes.some(item=>item.field==="constituent"&&item.change==="removed"&&item.address===b));
  assert.ok(changes.some(item=>item.field==="constituent"&&item.change==="added"));
+});
+
+
+test("assesses concentration and DEX liquidity coverage without inventing missing observations",()=>{
+ const risk=assessIndexRisk({
+  constituents:[
+   {address:a,symbol:"AAA",weight:60,maxWeight:70,sector:"Technology"},
+   {address:b,symbol:"BBB",weight:40,maxWeight:60},
+  ],
+  marketPairs:[{address:a,liquidityUsd:250000,volume24h:50000,observedAt:"2026-12-10T10:00:00.000Z"}],
+  fetchedAt:"2026-12-10T10:00:00.000Z",
+  now:Date.parse("2026-12-10T10:01:00.000Z"),
+ });
+ assert.equal(risk.largestConstituentWeight,60);
+ assert.equal(risk.effectiveConstituentCount,1/(0.6**2+0.4**2));
+ assert.equal(risk.marketCoverageWeight,60);
+ assert.equal(risk.liquidityCoverageWeight,60);
+ assert.equal(risk.weightedPoolLiquidityUsd,150000);
+ assert.equal(risk.lowestPoolLiquidityUsd,250000);
+ assert.equal(risk.sectorCoverageWeight,60);
+ assert.equal(risk.snapshotFresh,true);
+ assert.equal(risk.assets[1].liquidityUsd,null);
+});
+
+test("marks stale or missing market snapshots as not fresh",()=>{
+ const missing=assessIndexRisk({constituents:[{address:a,weight:100}]});
+ assert.equal(missing.snapshotFresh,false);
+ assert.equal(missing.marketCoverageWeight,0);
+ const stale=assessIndexRisk({constituents:[{address:a,weight:100}],fetchedAt:"2026-12-10T00:00:00.000Z",now:Date.parse("2026-12-10T01:00:00.000Z")});
+ assert.equal(stale.snapshotFresh,false);
 });
