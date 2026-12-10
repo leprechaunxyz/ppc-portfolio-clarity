@@ -234,7 +234,7 @@ export default function CloudSync({ compact = false }) {
       .then(payload=>{if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,pushEnabled:!!payload.enabled}));})
       .catch(()=>{});
     refreshPushDeliveryStatus(requestedAccount);
-  },[sync.authenticated,sync.emailPreferences?.email,sync.emailPreferences?.enabled,sync.emailPreferences?.cadence]);
+  },[sync.authenticated,account]);
 
   async function cloudRequest(url,options={},requestedAccount=accountRef.current) {
     const response=await fetch(url,{credentials:"include",...options,headers:{Accept:"application/json",...(options.headers||{})}});
