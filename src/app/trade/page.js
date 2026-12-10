@@ -698,7 +698,7 @@ export default function TradePage() {
     } finally { setSwapBusy(false); }
   }
 
-  return <div style={{maxWidth:980,margin:"0 auto",display:"grid",gap:18,color:"var(--text)"}}>
+  return <div style={{width:"100%",maxWidth:"none",margin:0,display:"grid",gap:18,color:"var(--text)"}}>
     <section style={{display:"flex",justifyContent:"space-between",gap:18,alignItems:"end",flexWrap:"wrap"}}>
       <div>
         <div style={{fontSize:9,letterSpacing:".16em",fontWeight:850,color:"var(--brand)"}}>BASE NETWORK · YOU KEEP CONTROL OF YOUR FUNDS</div>
