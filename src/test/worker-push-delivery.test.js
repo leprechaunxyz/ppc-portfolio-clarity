@@ -16,7 +16,7 @@ function makeQueueItem(id, overrides = {}) {
   };
 }
 
-function makeEnv({ subscriptions = [], queue = [], vapidKey = null } = {}) {
+function makeEnv({ subscriptions = [], queue = [], vapidKey = null, appBaseUrl = "https://baskfolio.example" } = {}) {
   const state = { subscriptions: subscriptions.map(x => ({ ...x })), queue: queue.map(x => ({ ...x })) };
   const DB = {
     prepare(sql) {
@@ -66,7 +66,7 @@ function makeEnv({ subscriptions = [], queue = [], vapidKey = null } = {}) {
       return statement;
     },
   };
-  return { env: { DB, ...(vapidKey ? { PPC_VAPID_PRIVATE_KEY_TEXT: vapidKey } : {}) }, state };
+  return { env: { DB, ...(vapidKey ? { PPC_VAPID_PRIVATE_KEY_TEXT: vapidKey } : {}), ...(appBaseUrl ? { PPC_APP_BASE_URL: appBaseUrl } : {}) }, state };
 }
 
 async function makeVapidPrivateKey() {
@@ -106,6 +106,9 @@ test("queued push is delivered and marked sent", async () => {
     assert.equal(options.headers["Content-Encoding"], "aes128gcm");
     assert.ok(options.signal instanceof AbortSignal, "push delivery request must have a bounded abort signal");
     assert.ok(options.headers.Authorization.startsWith("vapid t="));
+    const token = options.headers.Authorization.match(/vapid t=([^,]+)/)[1];
+    const claims = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8"));
+    assert.equal(claims.sub, "https://baskfolio.example/");
     requests++;
     return new Response("", { status: 201 });
   };
@@ -193,6 +196,23 @@ test("queued push is cancelled without sending when the user removes the subscri
     assert.equal(requests, 0);
     assert.equal(mock.state.queue[0].status, "cancelled");
     assert.match(mock.state.queue[0].last_error, /subscription no longer exists/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("queued push remains pending when the app URL is missing even if VAPID credentials exist", async () => {
+  const sub = await makeSubscription();
+  const mock = makeEnv({ subscriptions: [sub], queue: [makeQueueItem("push-no-app-url")], vapidKey: await makeVapidPrivateKey(), appBaseUrl: null });
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => { requests++; throw new Error("fetch must not be called without a VAPID subject"); };
+  try {
+    await deliverQueuedPushes(mock.env);
+    assert.equal(requests, 0);
+    assert.equal(mock.state.queue[0].status, "queued");
+    assert.equal(mock.state.queue[0].attempts, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
