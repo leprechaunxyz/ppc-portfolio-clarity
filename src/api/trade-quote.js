@@ -162,7 +162,7 @@ export default async function handler(req, res) {
         if (raw.length) { try { payload = JSON.parse(new TextDecoder().decode(raw)); } catch {} }
         if (!response.ok) throw new Error("0x quote failed (" + response.status + "): " + String(payload.reason || payload.message || "Provider request failed").slice(0,160));
         await verifyZeroExSignedResponse({requestUrl:providerUrl,method:"GET",status:response.status,headers:response.headers,body:raw});
-        return {id:"0x",name:"0x Swap API",quote:{...normalizeZeroExPrice(payload,{sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount})}),providerId:"0x",executionSupported:true}};
+        return {id:"0x",name:"0x Swap API",quote:{...normalizeZeroExPrice(payload,{sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount})}),providerId:"0x",executionSupported:!exactOutput}};
       })());
       if (process.env.UNISWAP_API_KEY) jobs.push((async () => ({id:"uniswap",name:"Uniswap Trading API",quote:await fetchUniswapIndicativeQuote({request:{sellToken,buyToken,...(exactOutput?{buyAmount}:{sellAmount}),taker},apiKey:process.env.UNISWAP_API_KEY})}))());
       const settled = await Promise.allSettled(jobs);
