@@ -51,6 +51,7 @@ export default function IndexStudioPage(){
  const [backtestCadence,setBacktestCadence]=useState("monthly");
  const [backtestFeeBps,setBacktestFeeBps]=useState("10");
  const [backtestSlippageBps,setBacktestSlippageBps]=useState("10");
+ const [backtestBenchmarkAddress,setBacktestBenchmarkAddress]=useState("");
  const [backtestResult,setBacktestResult]=useState(null);
  const [backtestError,setBacktestError]=useState("");
 
@@ -192,7 +193,7 @@ export default function IndexStudioPage(){
     if(Object.prototype.hasOwnProperty.call(observation.prices,address))throw new Error("Duplicate asset price for "+date+".");
     observation.prices[address]=close;grouped.set(date,observation);
    });
-   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps)});
+   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps),benchmarkAddress:backtestBenchmarkAddress.trim()||null});
    setBacktestResult(result);setBacktestError("");
   }catch(cause){setBacktestResult(null);setBacktestError(cause.message||"Backtest could not be calculated.");}
  };
@@ -255,6 +256,7 @@ export default function IndexStudioPage(){
    <p className={styles.riskIntro}>Run a reproducible simulation using historical close prices you provide. PPC does not invent prices, fill gaps or claim this is an executable return.</p>
    <label className={styles.fieldLabel}>Historical data source / provenance<input value={backtestSource} onChange={event=>setBacktestSource(event.target.value)} placeholder="e.g. Provider name, dataset URL, retrieval date and methodology"/></label>
    <label className={styles.fieldLabel}>Paste CSV observations <textarea value={backtestCsv} onChange={event=>setBacktestCsv(event.target.value)} rows={6} placeholder={"date,address,close\n2025-01-01,0x…exact-contract-address…,100.00\n2025-01-01,0x…second-contract-address…,50.00\n2025-02-01,0x…exact-contract-address…,105.00"} style={{width:"100%",marginTop:7,padding:12,border:"1px solid var(--line)",borderRadius:10,background:"var(--surface2)",color:"var(--text)",font:"12px/1.6 ui-monospace,monospace",resize:"vertical"}}/></label>
+   <label className={styles.fieldLabel}>Optional benchmark Base contract address<input value={backtestBenchmarkAddress} onChange={event=>setBacktestBenchmarkAddress(event.target.value)} placeholder="0x… (must be present in every CSV date)"/></label>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,margin:"12px 0"}}>
     <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
     <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="10000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
@@ -268,6 +270,8 @@ export default function IndexStudioPage(){
      <div><small>Total return</small><b>{(backtestResult.totalReturn*100).toFixed(2)}%</b></div>
      <div><small>Maximum drawdown</small><b>{(backtestResult.maxDrawdown*100).toFixed(2)}%</b></div>
      <div><small>Estimated costs</small><b>{money(backtestResult.estimatedCosts)}</b></div>
+     <div><small>Annualized return</small><b>{(backtestResult.annualizedReturn*100).toFixed(2)}%</b></div>
+     {backtestResult.benchmark&&<div><small>Benchmark return</small><b>{(backtestResult.benchmark.totalReturn*100).toFixed(2)}%</b></div>}
     </div>
     <p className={styles.riskFoot}>{backtestResult.coverage.usedObservations} of {backtestResult.coverage.requestedObservations} observations used · {backtestResult.coverage.startDate} to {backtestResult.coverage.endDate} · {backtestResult.coverage.skippedDates.length} incomplete dates excluded · gross turnover {money(backtestResult.grossTurnover)}.</p>
     <p className={styles.riskFoot}>Source: {backtestResult.provenance}. Assumptions: {backtestResult.assumptions.rebalance} rebalancing, {backtestResult.assumptions.feeBps} bps fees, {backtestResult.assumptions.slippageBps} bps slippage, cash earns 0%. Methodology excludes dividends, corporate actions and taxes unless already reflected in supplied prices.</p>
