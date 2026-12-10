@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
 import { calculateRebalance, validateProgrammableIndex, assessIndexRisk, rebalanceUntouchedWeights, scaleConstituentWeights } from "../../lib/programmable-index.js";
+import { runHistoricalBacktest } from "../../lib/historical-backtest.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
@@ -45,6 +46,13 @@ export default function IndexStudioPage(){
  const [historyOpen,setHistoryOpen]=useState("");
  const [marketSnapshot,setMarketSnapshot]=useState({status:"idle",pairs:[],fetchedAt:null,error:""});
  const [verificationSnapshot,setVerificationSnapshot]=useState({status:"idle",results:[],fetchedAt:null,error:""});
+ const [backtestCsv,setBacktestCsv]=useState("");
+ const [backtestSource,setBacktestSource]=useState("");
+ const [backtestCadence,setBacktestCadence]=useState("monthly");
+ const [backtestFeeBps,setBacktestFeeBps]=useState("10");
+ const [backtestSlippageBps,setBacktestSlippageBps]=useState("10");
+ const [backtestResult,setBacktestResult]=useState(null);
+ const [backtestError,setBacktestError]=useState("");
 
  useEffect(()=>{
   try{const saved=localStorage.getItem("ppc:connected-wallet-address")||"";if(/^0x[a-fA-F0-9]{40}$/.test(saved))setWalletAddress(saved);}catch{}
@@ -167,6 +175,27 @@ export default function IndexStudioPage(){
   finally{setWalletImporting(false);}
  };
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
+ const runBacktestFromCsv=()=>{
+  try{
+   if(!validation)throw new Error("Fix the basket allocation before running a backtest.");
+   const rows=backtestCsv.trim().split(/\\r?\\n/).filter(Boolean);
+   if(rows.length<3)throw new Error("Paste a header and at least two dated price observations.");
+   const headers=rows.shift().split(",").map(value=>value.trim().toLowerCase());
+   const dateIndex=headers.indexOf("date"),addressIndex=headers.indexOf("address"),closeIndex=headers.indexOf("close");
+   if(dateIndex<0||addressIndex<0||closeIndex<0)throw new Error("CSV headers must be date,address,close.");
+   const grouped=new Map();
+   rows.forEach((line,index)=>{
+    const cells=line.split(",").map(value=>value.trim());
+    const date=cells[dateIndex],address=String(cells[addressIndex]||"").toLowerCase(),close=Number(cells[closeIndex]);
+    if(!date||!/^0x[a-f0-9]{40}$/.test(address)||!Number.isFinite(close)||close<=0)throw new Error("Invalid CSV row "+(index+2)+": use a date, exact Base contract address and positive close price.");
+    const observation=grouped.get(date)||{date,prices:{}};
+    if(Object.prototype.hasOwnProperty.call(observation.prices,address))throw new Error("Duplicate asset price for "+date+".");
+    observation.prices[address]=close;grouped.set(date,observation);
+   });
+   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps)});
+   setBacktestResult(result);setBacktestError("");
+  }catch(cause){setBacktestResult(null);setBacktestError(cause.message||"Backtest could not be calculated.");}
+ };
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
  const deleteIndex=(id)=>{try{const next=removeSavedIndex(indexes,id);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setManuallyAdjusted(new Set());setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");setError("");}catch(cause){setError(cause.message||"Could not remove the saved basket.");}};
 
@@ -221,6 +250,29 @@ export default function IndexStudioPage(){
     </section>
    </aside>
   </div>
+  <section style={{marginTop:22,padding:20,border:"1px solid var(--line)",borderRadius:16,background:"var(--surface)"}} aria-label="Historical backtesting">
+   <div className={styles.sectionHead}><div><span>05 / HISTORICAL ANALYSIS</span><h2>Backtest this basket</h2></div><b className={styles.badge}>SOURCE-AWARE</b></div>
+   <p className={styles.riskIntro}>Run a reproducible simulation using historical close prices you provide. PPC does not invent prices, fill gaps or claim this is an executable return.</p>
+   <label className={styles.fieldLabel}>Historical data source / provenance<input value={backtestSource} onChange={event=>setBacktestSource(event.target.value)} placeholder="e.g. Provider name, dataset URL, retrieval date and methodology"/></label>
+   <label className={styles.fieldLabel}>Paste CSV observations <textarea value={backtestCsv} onChange={event=>setBacktestCsv(event.target.value)} rows={6} placeholder={"date,address,close\n2025-01-01,0x…exact-contract-address…,100.00\n2025-01-01,0x…second-contract-address…,50.00\n2025-02-01,0x…exact-contract-address…,105.00"} style={{width:"100%",marginTop:7,padding:12,border:"1px solid var(--line)",borderRadius:10,background:"var(--surface2)",color:"var(--text)",font:"12px/1.6 ui-monospace,monospace",resize:"vertical"}}/></label>
+   <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,margin:"12px 0"}}>
+    <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
+    <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="10000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
+    <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="10000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
+   </div>
+   <button type="button" className={styles.primary} onClick={runBacktestFromCsv} disabled={!validation||!selected.length}>Run historical backtest</button>
+   {backtestError&&<p className={styles.error} role="alert">{backtestError}</p>}
+   {backtestResult&&<div style={{marginTop:16,padding:14,border:"1px solid var(--line)",borderRadius:12}}>
+    <div className={styles.riskMetrics}>
+     <div><small>Ending value</small><b>{money(backtestResult.finalValue)}</b></div>
+     <div><small>Total return</small><b>{(backtestResult.totalReturn*100).toFixed(2)}%</b></div>
+     <div><small>Maximum drawdown</small><b>{(backtestResult.maxDrawdown*100).toFixed(2)}%</b></div>
+     <div><small>Estimated costs</small><b>{money(backtestResult.estimatedCosts)}</b></div>
+    </div>
+    <p className={styles.riskFoot}>{backtestResult.coverage.usedObservations} of {backtestResult.coverage.requestedObservations} observations used · {backtestResult.coverage.startDate} to {backtestResult.coverage.endDate} · {backtestResult.coverage.skippedDates.length} incomplete dates excluded · gross turnover {money(backtestResult.grossTurnover)}.</p>
+    <p className={styles.riskFoot}>Source: {backtestResult.provenance}. Assumptions: {backtestResult.assumptions.rebalance} rebalancing, {backtestResult.assumptions.feeBps} bps fees, {backtestResult.assumptions.slippageBps} bps slippage, cash earns 0%. Methodology excludes dividends, corporate actions and taxes unless already reflected in supplied prices.</p>
+   </div>}
+  </section>
   <footer className={styles.footer}>PPC Build your basket · Programmable portfolio rules and user-reviewed decision support. No custody, autonomous execution or guaranteed returns.</footer>
  </main>;
 }
