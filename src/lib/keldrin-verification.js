@@ -146,7 +146,7 @@ export async function fetchKeldrinAssetCheck(address, fetchImpl = fetch) {
         error: "Keldrin MCP returned no structured asset-check result.",
       };
     }
-    return normalizeKeldrinCheck({ data: data.data || data }, normalized);
+    return normalizeKeldrinCheck({ data: data.data || data.result || data }, normalized);
   } catch (error) {
     return {
       address: normalized, status: "insufficient_information", identityResult: "unknown",
@@ -161,10 +161,11 @@ export async function fetchKeldrinAssetCheck(address, fetchImpl = fetch) {
 export async function fetchKeldrinAssetRegistry(fetchImpl = fetch) {
   const result = await callKeldrinMcpTool("list_assets", { with_nav_only: false }, fetchImpl);
   const payload = unwrapMcpToolResult(result);
+  const container = payload?.data && typeof payload.data === "object" && !Array.isArray(payload.data) ? payload.data : payload;
   const records = Array.isArray(payload) ? payload
-    : Array.isArray(payload?.assets) ? payload.assets
-    : Array.isArray(payload?.tokens) ? payload.tokens
-    : Array.isArray(payload?.data) ? payload.data : null;
+    : Array.isArray(container?.assets) ? container.assets
+    : Array.isArray(container?.tokens) ? container.tokens
+    : Array.isArray(container?.data) ? container.data : null;
   if (!records) throw new Error("Keldrin MCP list_assets returned an unexpected response.");
   const assets = {};
   for (const item of records) {
@@ -180,5 +181,5 @@ export async function fetchKeldrinAssetRegistry(fetchImpl = fetch) {
       hasNavFeed: item.has_nav_feed === true || item.hasNavFeed === true,
     };
   }
-  return { assets, asOf: typeof payload?.as_of === "string" ? payload.as_of : new Date().toISOString() };
+  return { assets, asOf: typeof container?.as_of === "string" ? container.as_of : new Date().toISOString() };
 }
