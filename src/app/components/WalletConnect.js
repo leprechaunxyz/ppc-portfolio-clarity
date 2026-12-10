@@ -43,8 +43,26 @@ export default function WalletConnect() {
   async function connect(){
     if(!kit){setError("Wallet service is still loading. Please try again.");return;}
     setBusy(true);setError("");
-    try { await kit.open({view:"Connect"}); }
-    catch(e){setError(formatWalletConnectionError(e));}
+    try {
+      await new Promise((resolve,reject)=>{
+        let settled=false;
+        let unsubscribeWait=()=>{};
+        const finish=(error)=>{
+          if(settled)return;
+          settled=true;
+          window.clearTimeout(timeout);
+          try{unsubscribeWait();}catch{}
+          if(error)reject(error);else resolve();
+        };
+        const timeout=window.setTimeout(()=>finish(new Error("Wallet connection timed out after 60 seconds. Close the wallet picker and retry. If WalletConnect relay is unavailable, choose a browser-injected wallet in the wallet list.")),60000);
+        try {
+          unsubscribeWait=kit.subscribeAccount(state=>{
+            if(state?.isConnected&&state?.address)finish();
+          });
+          Promise.resolve(kit.open({view:"Connect"})).catch(finish);
+        } catch(error) { finish(error); }
+      });
+    } catch(e){setError(formatWalletConnectionError(e));}
     finally{setBusy(false);}
   }
   async function openAccount(){
