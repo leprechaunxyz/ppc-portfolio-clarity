@@ -45,6 +45,31 @@ test("normalizes an indicative multi-source route without calldata", () => {
   assert.equal("calldata" in quote, false);
 });
 
+
+test("normalizes exact-output sells as a requested USDC amount with a bounded maximum stock-token input", () => {
+  const exactOutPayload = {
+    ...payload,
+    sellAmount: undefined,
+    maxSellAmount: "15000000",
+    buyAmount: "5000000",
+    minBuyAmount: undefined,
+    issues: {
+      ...payload.issues,
+      balance: { token:sellToken, actual:"15000000", expected:"15000000" },
+      allowance: { actual:"0", spender }
+    }
+  };
+  const quote = normalizeZeroExPrice(exactOutPayload, { sellToken, buyToken, buyAmount:"5000000" });
+  assert.equal(quote.exactOutput, true);
+  assert.equal(quote.buyAmount, "5000000");
+  assert.equal(quote.minBuyAmount, "5000000");
+  assert.equal(quote.sellAmount, "15000000");
+  assert.equal(quote.maxSellAmount, "15000000");
+  assert.equal(quote.executionSupported, false);
+  assert.equal(quote.balanceCheck.sufficient, true);
+  assert.throws(() => normalizeZeroExFirmQuote(exactOutPayload, { sellToken, buyToken, buyAmount:"5000000" }), /maximum-input execution adapter/);
+});
+
 test("marks insufficient balance without hiding the indicative quote", () => {
   const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000000" } } }, { sellToken, buyToken, sellAmount:"1000000" });
   assert.equal(quote.balanceCheck.sufficient, false);
@@ -52,7 +77,7 @@ test("marks insufficient balance without hiding the indicative quote", () => {
 
 test("rejects balance checks for a different token or sell amount", () => {
   assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:buyToken,actual:"1000000",expected:"1000000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different token/);
-  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:sellToken,actual:"1000000",expected:"500000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different sell amount/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:sellToken,actual:"1000000",expected:"500000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different sell amount or maximum input amount/);
 });
 
 test("rejects a minimum output greater than the quoted output", () => {
