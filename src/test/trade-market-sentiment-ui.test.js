@@ -11,9 +11,11 @@ const sentiment = readFileSync(new URL("../lib/research-sentiment.js", import.me
 test("Buy and Sell actions keep blue/red semantic colors in both themes", () => {
   assert.match(trade, /className=\{"trade-side-button trade-side-"\+value\}/);
   assert.match(trade, /aria-pressed=\{side===value\}/);
-  assert.match(styles, /\.content \.trade-side-button\.trade-side-buy\{[\s\S]*background:#245bd6!important;[\s\S]*color:#fff!important/);
-  assert.match(styles, /\.content \.trade-side-button\.trade-side-sell\{[\s\S]*background:#c43d4b!important;[\s\S]*color:#fff!important/);
-  assert.match(styles, /\.content \.trade-side-button\[aria-pressed="false"\]\{opacity:\.72\}/);
+  assert.match(styles, /\.content \.trade-side-button\.trade-side-buy\[aria-pressed="true"\]\{[\s\S]*background:#245bd6!important;[\s\S]*color:#fff!important/);
+  assert.match(styles, /\.content \.trade-side-button\.trade-side-sell\[aria-pressed="true"\]\{[\s\S]*background:#c43d4b!important;[\s\S]*color:#fff!important/);
+  assert.match(styles, /\.content \.trade-side-button\[aria-pressed="false"\]\{[\s\S]*background:var\(--surface2\)!important;[\s\S]*color:var\(--muted\)!important/);
+  assert.doesNotMatch(styles, /\.content \.trade-side-button\.trade-side-buy\s*\{/);
+  assert.doesNotMatch(styles, /\.content \.trade-side-button\.trade-side-sell\s*\{/);
   assert.match(styles, /\.trade-side-button:focus-visible/);
   assert.match(styles, /\.trade-side-button:disabled/);
   assert.match(research, /trade-action-link trade-action-buy/);
