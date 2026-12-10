@@ -50,6 +50,7 @@ export default function IndexStudioPage(){
  const [backtestCsv,setBacktestCsv]=useState("");
  const [backtestSource,setBacktestSource]=useState("");
  const [backtestCadence,setBacktestCadence]=useState("monthly");
+ const [backtestCapital,setBacktestCapital]=useState("10000");
  const [backtestFeeBps,setBacktestFeeBps]=useState("10");
  const [backtestSlippageBps,setBacktestSlippageBps]=useState("10");
  const [backtestBenchmarkAddress,setBacktestBenchmarkAddress]=useState("");
@@ -207,7 +208,7 @@ export default function IndexStudioPage(){
     if(Object.prototype.hasOwnProperty.call(observation.prices,address))throw new Error("Duplicate asset price for "+date+".");
     observation.prices[address]=close;grouped.set(date,observation);
    });
-   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps),benchmarkAddress:backtestBenchmarkAddress.trim()||null});
+   const result=runHistoricalBacktest({constituents:validation.constituents,cashReserve,observations:[...grouped.values()],source:backtestSource,initialCapital:Number(backtestCapital),rebalance:backtestCadence,feeBps:Number(backtestFeeBps),slippageBps:Number(backtestSlippageBps),benchmarkAddress:backtestBenchmarkAddress.trim()||null});
    setBacktestResult(result);setBacktestError("");
   }catch(cause){setBacktestResult(null);setBacktestError(cause.message||"Backtest could not be calculated.");}
  };
@@ -272,6 +273,7 @@ export default function IndexStudioPage(){
    <label className={styles.fieldLabel}>Paste CSV observations <textarea value={backtestCsv} onChange={event=>setBacktestCsv(event.target.value)} rows={6} placeholder={"date,address,close\n2025-01-01,0x…exact-contract-address…,100.00\n2025-01-01,0x…second-contract-address…,50.00\n2025-02-01,0x…exact-contract-address…,105.00"} style={{width:"100%",marginTop:7,padding:12,border:"1px solid var(--line)",borderRadius:10,background:"var(--surface2)",color:"var(--text)",font:"12px/1.6 ui-monospace,monospace",resize:"vertical"}}/></label>
    <label className={styles.fieldLabel}>Optional benchmark Base contract address<input value={backtestBenchmarkAddress} onChange={event=>setBacktestBenchmarkAddress(event.target.value)} placeholder="0x… (must be present in every CSV date)"/></label>
    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(145px,1fr))",gap:10,margin:"12px 0"}}>
+    <label className={styles.fieldLabel}>Initial capital (USD)<input type="number" min="1" step="100" value={backtestCapital} onChange={event=>setBacktestCapital(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Rebalancing<select value={backtestCadence} onChange={event=>setBacktestCadence(event.target.value)}><option value="never">Buy and hold</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option></select></label>
     <label className={styles.fieldLabel}>Fees (bps)<input type="number" min="0" max="10000" value={backtestFeeBps} onChange={event=>setBacktestFeeBps(event.target.value)}/></label>
     <label className={styles.fieldLabel}>Slippage (bps)<input type="number" min="0" max="10000" value={backtestSlippageBps} onChange={event=>setBacktestSlippageBps(event.target.value)}/></label>
