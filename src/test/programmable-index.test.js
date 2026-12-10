@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions, assessIndexRisk, rebalanceUntouchedWeights } from "../lib/programmable-index.js";
+import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions, assessIndexRisk, rebalanceUntouchedWeights, scaleConstituentWeights } from "../lib/programmable-index.js";
 
 const a="0x1111111111111111111111111111111111111111";
 const b="0x2222222222222222222222222222222222222222";
