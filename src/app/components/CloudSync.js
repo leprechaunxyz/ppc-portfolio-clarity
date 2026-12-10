@@ -42,6 +42,8 @@ export default function CloudSync({ compact = false }) {
 
   useEffect(()=>{consentRef.current=consent;},[consent]);
 
+  useEffect(()=>{const openPanel=()=>setExpanded(true);window.addEventListener("ppc:open-cloud-sync",openPanel);return()=>window.removeEventListener("ppc:open-cloud-sync",openPanel);},[]);
+
   useEffect(()=>{
     if(!compact||!expanded)return;
     const appRoot=document.querySelector(".app");
