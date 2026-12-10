@@ -174,13 +174,9 @@ export default function TradePage() {
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
   const filteredTokens = useMemo(() => {
     const term = tokenSearch.trim().toLowerCase();
-    const matches = tokens.filter(item => !term || [item.name, item.symbol, item.address].some(value => String(value || "").toLowerCase().includes(term)));
-    if (assetAddress && !matches.some(item => item.address.toLowerCase() === assetAddress.toLowerCase())) {
-      const selected = tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase());
-      if (selected) return [selected, ...matches];
-    }
-    return matches;
-  }, [tokens, tokenSearch, assetAddress]);
+    if (!term) return [];
+    return tokens.filter(item => [item.name, item.symbol, item.address].some(value => String(value || "").toLowerCase().includes(term)));
+  }, [tokens, tokenSearch]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
   const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy && !uniswapBusy);
@@ -718,6 +714,21 @@ export default function TradePage() {
       <div style={{fontSize:10,color:walletAddress?"var(--brand)":"var(--amber)",background:walletAddress?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(walletAddress?"var(--line2)":"var(--line2)"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
     </section>
 
+    <section style={shell} aria-label="Find a stock-linked token">
+      <label style={{...label,display:"grid",gap:8}}>
+        <span>SEARCH STOCK-LINKED TOKENS</span>
+        <input value={tokenSearch} onChange={event=>setTokenSearch(event.target.value)} placeholder="Search by company name, ticker or contract address…" aria-label="Search stock-linked tokens" style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}/>
+      </label>
+      {tokenSearch.trim()&&<div role="listbox" aria-label="Matching supported stock-linked tokens" style={{display:"grid",gap:6,marginTop:10}}>
+        {filteredTokens.slice(0,10).map(token=><button key={token.address} type="button" role="option" aria-selected={token.address.toLowerCase()===assetAddress.toLowerCase()} onClick={()=>{setAssetAddress(token.address);setTokenSearch("");clearQuotes();setError("");}} disabled={loading||approvalBusy||swapBusy||uniswapBusy} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,width:"100%",textAlign:"left",padding:"10px 12px",borderRadius:8,border:"1px solid "+(token.address.toLowerCase()===assetAddress.toLowerCase()?"var(--brand)":"var(--line2)"),background:token.address.toLowerCase()===assetAddress.toLowerCase()?"color-mix(in srgb,var(--brand) 9%,var(--surface))":"var(--surface2)",color:"var(--text)",cursor:"pointer"}}>
+          <span><b style={{display:"block",fontSize:11}}>{token.name}</b><small style={{fontSize:9,color:"var(--muted)"}}>{token.symbol} · {token.address.slice(0,6)}…{token.address.slice(-4)}</small></span>
+          <span style={{fontSize:9,color:"var(--brand)",fontWeight:800}}>{token.address.toLowerCase()===assetAddress.toLowerCase()?"Selected":"Select"}</span>
+        </button>)}
+        {!filteredTokens.length&&<p role="status" style={{fontSize:10,color:"var(--muted)",margin:0}}>No supported stock-linked tokens match “{tokenSearch}”. Try a company name or ticker.</p>}
+        {filteredTokens.length>10&&<p style={{fontSize:9,color:"var(--muted)",margin:0}}>Showing the first 10 matches. Refine your search to narrow the list.</p>}
+      </div>}
+    </section>
+
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
         <div><b style={{fontSize:13}}>Compare trade options</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Compare prices → allow the exact token amount (if needed) → review the trade → approve it in your wallet</p></div>
@@ -728,11 +739,9 @@ export default function TradePage() {
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
         {asset&&<div style={{gridColumn:"1 / -1",padding:"2px 0 4px"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon||asset.iconUrl} size={38}/></div>}
         <label style={label}>STOCK-LINKED TOKEN
-          <input value={tokenSearch} onChange={event=>setTokenSearch(event.target.value)} placeholder="Search company, ticker or contract address…" aria-label="Search stock-linked tokens" style={{...input,marginBottom:7}} disabled={loading||approvalBusy||swapBusy||uniswapBusy}/>
           <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}>
-            {filteredTokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
+            {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
-          {!loading&&filteredTokens.length===(assetAddress&&tokens.length?1:0)&&tokenSearch.trim()&&<span role="status" style={{fontSize:10,color:"var(--muted)"}}>No additional tokens match that search.</span>}
         </label>
         <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"SELL AMOUNT ("+(asset?.symbol||"TOKEN")+")"}
           <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input} disabled={approvalBusy||swapBusy}/>
