@@ -1,0 +1,30 @@
+name: Foundry contract checks
+
+on:
+  pull_request:
+    paths:
+      - "contracts/**"
+      - "foundry.toml"
+      - ".github/workflows/foundry-contracts.yml"
+  push:
+    branches:
+      - "preview/cloudflare-workers-ready"
+    paths:
+      - "contracts/**"
+      - "foundry.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  foundry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: stable
+      - name: Check Solidity formatting
+        run: forge fmt --check
+      - name: Run contract tests
+        run: forge test -vvv
