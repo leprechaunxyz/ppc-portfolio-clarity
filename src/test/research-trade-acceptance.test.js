@@ -12,9 +12,6 @@ test("Research restores the last completed search from the current browser sessi
   assert.match(research, /setItems\(saved\.items\)/);
   assert.match(research, /setFilings\(saved\.filings\)/);
   assert.match(research, /setSearchQuery\(saved\.query\)/);
-  assert.match(research, /setItems\(saved\.items\)/);
-  assert.match(research, /setFilings\(saved\.filings\)/);
-  assert.match(research, /setSearchQuery\(saved\.query\)/);
   assert.match(research, /writeResearchSession\(/);
   assert.match(research, /sessionStorage\.removeItem\(RESEARCH_SESSION_KEY\)/);
 });
