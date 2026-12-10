@@ -70,6 +70,24 @@ test("normalizes exact-output sells as a requested USDC amount with a bounded ma
   assert.throws(() => normalizeZeroExFirmQuote(exactOutPayload, { sellToken, buyToken, buyAmount:"5000000" }), /maximum-input execution adapter/);
 });
 
+test("accepts 0x sellAmount as the provider-calculated input for exact-output requests", () => {
+  const exactOutPayload = {
+    ...payload,
+    sellAmount:"15000000",
+    maxSellAmount:undefined,
+    buyAmount:"5000000",
+    minBuyAmount:"5000000",
+    issues:{
+      ...payload.issues,
+      balance:{token:sellToken,actual:"15000000",expected:"15000000"}
+    }
+  };
+  const quote=normalizeZeroExPrice(exactOutPayload,{sellToken,buyToken,buyAmount:"5000000"});
+  assert.equal(quote.sellAmount,"15000000");
+  assert.equal(quote.maxSellAmount,"15000000");
+  assert.equal(quote.exactOutput,true);
+});
+
 test("marks insufficient balance without hiding the indicative quote", () => {
   const quote = normalizeZeroExPrice({ ...payload, issues: { ...payload.issues, balance: { token:sellToken, actual:"10", expected:"1000000" } } }, { sellToken, buyToken, sellAmount:"1000000" });
   assert.equal(quote.balanceCheck.sufficient, false);
