@@ -640,7 +640,9 @@ export default {
    if(path==="/email-delivery-status"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
     const {results=[]}=await env.DB.prepare("SELECT status,COUNT(*) AS count FROM alert_email_queue WHERE user_id=? GROUP BY status").bind(address).all();
-    const counts={queued:0,retry:0,sent:0,failed:0};for(const row of results)counts[row.status]=Number(row.count)||0;return json({counts,providerConfigured:!!(env.RESEND_API_KEY&&env.PPC_EMAIL_FROM)});
+    const counts={queued:0,retry:0,sent:0,failed:0};for(const row of results)counts[row.status]=Number(row.count)||0;
+    const failures=await env.DB.prepare("SELECT status,last_error,created_at FROM alert_email_queue WHERE user_id=? AND status='failed' ORDER BY created_at DESC LIMIT 3").bind(address).all();
+    return json({counts,providerConfigured:!!(env.RESEND_API_KEY&&env.PPC_EMAIL_FROM),recentFailures:(failures.results||[]).map(item=>({status:item.status,error:String(item.last_error||"Delivery failed").slice(0,240),createdAt:item.created_at||null}))});
    }
 
    if(path==="/notification-preferences"&&request.method==="GET"){
