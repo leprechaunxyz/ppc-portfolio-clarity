@@ -98,8 +98,13 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [reviewMessage,setReviewMessage] = useState("");
   const [companiesPage,setCompaniesPage]=useState(1),[notesPage,setNotesPage]=useState(1),[issuerPage,setIssuerPage]=useState(1),[filingsPage,setFilingsPage]=useState(1),[reviewsPage,setReviewsPage]=useState(1);
   const [sentimentWindowDays,setSentimentWindowDays]=useState(30);
+  const [sentimentItems,setSentimentItems]=useState([]);
+  const [sentimentFilings,setSentimentFilings]=useState([]);
+  const [sentimentLoading,setSentimentLoading]=useState(false);
+  const [sentimentError,setSentimentError]=useState("");
+  const sentimentRequest=useRef(null);
   const researchBrief=useMemo(()=>buildResearchBrief({asset:searchedAsset||{name:searchQuery,symbol:selectedSymbol},items,filings}),[searchedAsset,searchQuery,selectedSymbol,items,filings]);
-  const researchSentiment=useMemo(()=>buildResearchSentiment({items,filings,agentEvidence:[...(Array.isArray(agentAnalysis?.evidence)?agentAnalysis.evidence:[]),...(Array.isArray(researchBrief.findings)?researchBrief.findings:[])],windowDays:sentimentWindowDays}),[items,filings,agentAnalysis,researchBrief,sentimentWindowDays]);
+  const researchSentiment=useMemo(()=>buildResearchSentiment({items:sentimentItems,filings:sentimentFilings,agentEvidence:[...(Array.isArray(agentAnalysis?.evidence)?agentAnalysis.evidence:[]),...(Array.isArray(researchBrief.findings)?researchBrief.findings:[])],windowDays:sentimentWindowDays}),[sentimentItems,sentimentFilings,agentAnalysis,researchBrief,sentimentWindowDays]);
   const canSaveResearchSnapshot=items.length>0||filings.length>0||Boolean(agentAnalysis?.evidence?.length)||(agentState.authenticated&&agentState.alertEvents.some(item=>String(item.symbol||"").toUpperCase()===String(searchedAsset?.symbol||selectedSymbol).toUpperCase()));
 
   useEffect(()=>{
@@ -363,6 +368,31 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     searchIndependently({preventDefault(){}},query);
   },[initialSearchQuery,mode]);
 
+  async function changeSentimentWindow(days) {
+    if(![7,30].includes(days)||days===sentimentWindowDays)return;
+    setSentimentWindowDays(days);setSentimentLoading(true);setSentimentError("");
+    sentimentRequest.current?.abort();
+    const controller=new AbortController();sentimentRequest.current=controller;
+    const params=new URLSearchParams();
+    if(searchedAsset?.symbol||selectedSymbol)params.set("symbols",searchedAsset?.symbol||selectedSymbol);else params.set("q",searchQuery);
+    params.set("lookbackDays",String(days));
+    const timeout=window.setTimeout(()=>controller.abort(),20000);
+    try {
+      const response=await fetch("/api/news?"+params.toString(),{cache:"no-store",signal:controller.signal});
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(payload.detail||payload.error||"News sources could not be refreshed for this period.");
+      if(controller.signal.aborted||sentimentRequest.current!==controller)return;
+      setSentimentItems(Array.isArray(payload.items)?payload.items.slice(0,60):[]);
+      setSentimentFilings(Array.isArray(payload.filings)?payload.filings.slice(0,60):[]);
+      if(payload.partial)setSentimentError("Some sources were unavailable. This reading uses the evidence returned for the selected period.");
+    } catch(error) {
+      if(sentimentRequest.current===controller)setSentimentError(error?.name==="AbortError"?"The sentiment refresh timed out. Try again.":error?.message||"Sentiment could not be refreshed.");
+    } finally {
+      window.clearTimeout(timeout);
+      if(sentimentRequest.current===controller){sentimentRequest.current=null;setSentimentLoading(false);}
+    }
+  }
+
   async function searchIndependently(event, overrideQuery) {
     event?.preventDefault?.();
     const query=String(overrideQuery ?? searchQuery).trim();
@@ -520,20 +550,22 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
             <div><b style={{fontSize:11,letterSpacing:".12em"}}>RESEARCH SENTIMENT</b><p style={{fontSize:9,color:"var(--muted)",margin:"3px 0"}}>Tone of dated news, official filings and the source findings in this research summary · not a price forecast</p></div>
             <div role="group" aria-label="Sentiment time window" style={{display:"flex",gap:5}}>
-              {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>setSentimentWindowDays(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
+              {[7,30].map(days=><button key={days} type="button" aria-pressed={sentimentWindowDays===days} onClick={()=>changeSentimentWindow(days)} style={{border:"1px solid var(--line2)",borderRadius:6,padding:"6px 10px",fontSize:10,fontWeight:700,cursor:"pointer",background:sentimentWindowDays===days?"var(--brand)":"var(--surface)",color:sentimentWindowDays===days?"#fff":"var(--text)"}}>{days}D</button>)}
             </div>
           </div>
+          {sentimentLoading&&<div role="status" aria-live="polite" style={{display:"flex",alignItems:"center",gap:8,fontSize:10,color:"var(--muted)",margin:"10px 0"}}><span aria-hidden="true" style={{width:12,height:12,border:"2px solid var(--line2)",borderTopColor:"var(--brand)",borderRadius:"50%",display:"inline-block",animation:"ppcSentimentSpin .8s linear infinite"}}/>Refreshing {sentimentWindowDays}-day news and analyzing sources…</div>}
+          {sentimentError&&!sentimentLoading&&<p role="status" style={{fontSize:9,color:"var(--muted)",margin:"8px 0"}}>{sentimentError}</p>}
           {researchMeta?.partial&&<p role="status" style={{fontSize:9,color:"var(--muted)",margin:"8px 0 0"}}>Coverage is partial{Number(researchMeta?.diagnostics?.newsSearchFailures||0)>0?" · "+Number(researchMeta.diagnostics.newsSearchFailures)+" news searches failed":""}. {describeResearchNewsFailure(researchMeta?.diagnostics)||"The reading uses only retrieved evidence."}</p>}
-          <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",margin:"12px 0 8px"}}>
-            <b style={{fontSize:22,letterSpacing:"-.04em"}}>{researchSentiment.label}</b>
-            {researchSentiment.score!==null&&<span style={{fontSize:12,color:"var(--muted)",fontVariantNumeric:"tabular-nums"}}>{researchSentiment.score>0?"+":""}{researchSentiment.score}/100</span>}
-            <span style={{fontSize:9,color:"var(--muted)"}}>{researchSentiment.count} unique sources</span>
+          <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap",margin:"12px 0 8px",opacity:sentimentLoading?0.45:1}}>
+            <b style={{fontSize:22,letterSpacing:"-.04em"}}>{sentimentLoading?"Analyzing sentiment…":researchSentiment.label}</b>
+            {researchSentiment.score!==null&&!sentimentLoading&&<span style={{fontSize:12,color:"var(--muted)",fontVariantNumeric:"tabular-nums"}}>Sentiment score: {researchSentiment.score>0?"+":""}{researchSentiment.score} / 100</span>}
+            <span style={{fontSize:9,color:"var(--muted)"}}>{sentimentLoading?"":researchSentiment.count+" unique sources"}</span>
           </div>
-          <div role="img" aria-label={researchSentiment.score===null?"Sentiment unavailable":"Sentiment score "+researchSentiment.score+" from minus 100 to plus 100"} style={{height:9,borderRadius:99,position:"relative",background:"linear-gradient(90deg,#c65a61 0%,#d9a36b 28%,#8995a5 50%,#69ad91 72%,#24866b 100%)",opacity:researchSentiment.score===null?.28:1}}>
-            <span style={{position:"absolute",top:-4,left:(researchSentiment.score===null?50:(researchSentiment.score+100)/2)+"%",transform:"translateX(-50%)",height:17,width:4,borderRadius:4,background:"var(--text)",boxShadow:"0 0 0 2px var(--surface)"}}/>
+          <div role="img" aria-label={researchSentiment.score===null?"Sentiment unavailable":"Sentiment score "+researchSentiment.score+" from minus 100 to plus 100"} style={{height:9,borderRadius:99,position:"relative",background:"linear-gradient(90deg,#c65a61 0%,#d9a36b 28%,#8995a5 50%,#69ad91 72%,#24866b 100%)",opacity:sentimentLoading?0.2:researchSentiment.score===null?.28:1}}>
+            <span style={{position:"absolute",top:-4,left:(sentimentLoading||researchSentiment.score===null?50:(researchSentiment.score+100)/2)+"%",transform:"translateX(-50%)",height:17,width:4,borderRadius:4,background:"var(--text)",boxShadow:"0 0 0 2px var(--surface)",transition:"left 850ms cubic-bezier(.22,1,.36,1)"}}/>
           </div>
           <div style={{display:"flex",justifyContent:"space-between",fontSize:8,color:"var(--muted)",marginTop:5}}><span>Bearish</span><span>Neutral</span><span>Bullish</span></div>
-          {researchSentiment.score===null?<p role="status" style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>{researchSentiment.insufficientReason||"Not enough dated source evidence for this window."}</p>:<div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:9,color:"var(--muted)",marginTop:10}}>
+          {sentimentLoading?<p role="status" style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>Retrieving news for the selected time window and recalculating the source-tone score.</p>:researchSentiment.score===null?<p role="status" style={{fontSize:10,color:"var(--muted)",margin:"10px 0 0"}}>{researchSentiment.insufficientReason||"Not enough dated source evidence for this window."}</p>:<div style={{display:"flex",gap:12,flexWrap:"wrap",fontSize:9,color:"var(--muted)",marginTop:10}}>
             <span>Sentiment trend: {researchSentiment.trend}</span><span>Primary sources: {researchSentiment.primaryCount}</span>
             <span>Positive / neutral / negative: {researchSentiment.positive} / {researchSentiment.neutral} / {researchSentiment.negative}</span>
             {researchSentiment.latestAt&&<span>Latest: {new Date(researchSentiment.latestAt).toLocaleDateString()}</span>}
