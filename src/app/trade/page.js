@@ -6,7 +6,6 @@ import { sanitizeTradeActivity, upsertTradeActivity, updateTradeActivity } from 
 import { BASE_ALLOWANCE_HOLDER } from "../../lib/zeroex-quote.js";
 import { checkB20TransferPreflight, decodeB20TransferRevertWithContext } from "../../lib/b20-transfer-policy.js";
 import AssetIdentity from "../components/AssetIdentity";
-import { buildResearchSentiment } from "../../lib/research-sentiment.js";
 
 const USDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bdA02913";
 const shell = { background:"var(--surface)", border:"1px solid var(--line)", color:"var(--text)", borderRadius:12, padding:18 };
@@ -68,7 +67,6 @@ export default function TradePage() {
   walletAddressRef.current = walletAddress;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [marketSentiment, setMarketSentiment] = useState({ address:"", status:"idle", result:null, message:"" });
 
   useEffect(() => {
     let active = true;
@@ -104,33 +102,15 @@ export default function TradePage() {
   useEffect(() => {
     let active = true;
     let unsubscribe;
-    const storageKey = "ppc:connected-wallet-address";
-    const isWalletAddress = value => /^0x[a-fA-F0-9]{40}$/.test(String(value || ""));
-    const syncWalletAddress = value => setWalletAddress(isWalletAddress(value) ? String(value) : "");
-    // The shell's WalletConnect control owns the account subscription and publishes
-    // account changes. Read its persisted snapshot first so Trade does not miss an
-    // account event that fired just before this page mounted.
-    try { syncWalletAddress(window.localStorage.getItem(storageKey)); } catch {}
-    const onWalletAccountChanged = event => syncWalletAddress(event?.detail?.address);
-    const onWalletStorageChanged = event => {
-      if (event.key === storageKey) syncWalletAddress(event.newValue);
-    };
-    window.addEventListener("ppc:wallet-account-changed", onWalletAccountChanged);
-    window.addEventListener("storage", onWalletStorageChanged);
     import("../../appkit.js").then(({ appKit }) => {
       if (!active) return;
       try {
         unsubscribe = appKit.subscribeAccount(state => {
-          syncWalletAddress(state?.isConnected && state?.address ? state.address : "");
+          setWalletAddress(state?.isConnected && state?.address ? state.address : "");
         });
       } catch {}
     }).catch(() => {});
-    return () => {
-      active = false;
-      window.removeEventListener("ppc:wallet-account-changed", onWalletAccountChanged);
-      window.removeEventListener("storage", onWalletStorageChanged);
-      if (typeof unsubscribe === "function") unsubscribe();
-    };
+    return () => { active = false; if (typeof unsubscribe === "function") unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -192,57 +172,15 @@ export default function TradePage() {
   }, [walletAddress, quoteRequest]);
 
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
-  useEffect(() => {
-    if (side !== "buy" || !asset?.address || !asset?.symbol) {
-      setMarketSentiment({ address:"", status:"idle", result:null, message:"" });
-      return;
-    }
-    const address = String(asset.address).toLowerCase();
-    const controller = new AbortController();
-    let active = true;
-    setMarketSentiment({ address, status:"loading", result:null, message:"Checking 30-day news and issuer sources…" });
-    const timeout = window.setTimeout(() => controller.abort(), 25000);
-    (async () => {
-      try {
-        const params = new URLSearchParams({ symbols:String(asset.symbol), lookbackDays:"30" });
-        const response = await fetch("/api/news?" + params.toString(), { cache:"no-store", signal:controller.signal });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.detail || payload.error || "News sources could not be retrieved.");
-        if (!active || controller.signal.aborted) return;
-        const diagnostics = payload.diagnostics || {};
-        if (Number(diagnostics.companiesMatched || 0) < 1) {
-          setMarketSentiment({ address, status:"unverified", result:null, message:"PPC could not match this ticker to a verified issuer record. No sentiment score is shown." });
-          return;
-        }
-        const newsAvailable = diagnostics.newsDiscoveryAvailable === true;
-        const filings = Array.isArray(payload.filings) ? payload.filings : [];
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        if (!newsAvailable && !filings.length) {
-          const reason = diagnostics.newsFailureCodes?.length ? "News providers could not return source data (" + diagnostics.newsFailureCodes.join(", ") + ")." : "News providers did not return source data.";
-          setMarketSentiment({ address, status:"unavailable", result:null, message:reason + " This is a retrieval failure, not an insufficient-evidence reading." });
-          return;
-        }
-        const result = buildResearchSentiment({ items, filings, windowDays:30 });
-        if (!active || controller.signal.aborted) return;
-        setMarketSentiment({
-          address,
-          status:result.score === null ? "insufficient" : "ready",
-          result,
-          message:payload.partial ? "Some sources were unavailable; this reading uses only the returned, dated evidence." : ""
-        });
-      } catch (cause) {
-        if (!active) return;
-        setMarketSentiment({ address, status:"unavailable", result:null, message:cause?.name === "AbortError" ? "The sentiment source check timed out. Try again." : (cause?.message || "Market sentiment could not be retrieved.") });
-      }
-    })();
-    return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
-  }, [side, asset?.address, asset?.symbol]);
-
   const filteredTokens = useMemo(() => {
     const term = tokenSearch.trim().toLowerCase();
-    if (!term) return [];
-    return tokens.filter(item => [item.name, item.symbol, item.address].some(value => String(value || "").toLowerCase().includes(term)));
-  }, [tokens, tokenSearch]);
+    const matches = tokens.filter(item => !term || [item.name, item.symbol, item.address].some(value => String(value || "").toLowerCase().includes(term)));
+    if (assetAddress && !matches.some(item => item.address.toLowerCase() === assetAddress.toLowerCase())) {
+      const selected = tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase());
+      if (selected) return [selected, ...matches];
+    }
+    return matches;
+  }, [tokens, tokenSearch, assetAddress]);
   const tradingEnabled = config?.tradingEnabled === true;
   const paused = Boolean(asset?.pausedFeatures?.length);
   const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy && !uniswapBusy);
@@ -780,34 +718,36 @@ export default function TradePage() {
       <div style={{fontSize:10,color:walletAddress?"var(--brand)":"var(--amber)",background:walletAddress?"color-mix(in srgb,var(--brand) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(walletAddress?"var(--line2)":"var(--line2)"),padding:"8px 11px",borderRadius:20}}>{walletAddress?walletAddress.slice(0,6)+"…"+walletAddress.slice(-4):"Wallet not connected"}</div>
     </section>
 
-    <section style={shell} aria-label="Find a stock-linked token">
-      <label style={{...label,display:"grid",gap:8}}>
-        <span>SEARCH STOCK-LINKED TOKENS</span>
-        <input value={tokenSearch} onChange={event=>setTokenSearch(event.target.value)} placeholder="Search by company name, ticker or contract address…" aria-label="Search stock-linked tokens" style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}/>
-      </label>
-      {tokenSearch.trim()&&<div role="listbox" aria-label="Matching supported stock-linked tokens" style={{display:"grid",gap:6,marginTop:10}}>
-        {filteredTokens.slice(0,10).map(token=><button key={token.address} type="button" role="option" aria-selected={token.address.toLowerCase()===assetAddress.toLowerCase()} onClick={()=>{setAssetAddress(token.address);setTokenSearch("");clearQuotes();setError("");}} disabled={loading||approvalBusy||swapBusy||uniswapBusy} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,width:"100%",textAlign:"left",padding:"10px 12px",borderRadius:8,border:"1px solid "+(token.address.toLowerCase()===assetAddress.toLowerCase()?"var(--brand)":"var(--line2)"),background:token.address.toLowerCase()===assetAddress.toLowerCase()?"color-mix(in srgb,var(--brand) 9%,var(--surface))":"var(--surface2)",color:"var(--text)",cursor:"pointer"}}>
-          <span><b style={{display:"block",fontSize:11}}>{token.name}</b><small style={{fontSize:9,color:"var(--muted)"}}>{token.symbol} · {token.address.slice(0,6)}…{token.address.slice(-4)}</small></span>
-          <span style={{fontSize:9,color:"var(--brand)",fontWeight:800}}>{token.address.toLowerCase()===assetAddress.toLowerCase()?"Selected":"Select"}</span>
-        </button>)}
-        {!filteredTokens.length&&<p role="status" style={{fontSize:10,color:"var(--muted)",margin:0}}>No supported stock-linked tokens match “{tokenSearch}”. Try a company name or ticker.</p>}
-        {filteredTokens.length>10&&<p style={{fontSize:9,color:"var(--muted)",margin:0}}>Showing the first 10 matches. Refine your search to narrow the list.</p>}
-      </div>}
-    </section>
+    {!loading&&config?.executionReadiness&&<section style={shell} aria-label="Live execution readiness">
+      <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}>
+        <b style={{fontSize:13}}>Live execution readiness</b>
+        <span style={{fontSize:9,fontWeight:850,color:config.executionReadiness.ready?"var(--positive, #287449)":"var(--amber)"}}>{config.executionReadiness.ready?"Prerequisites configured":"Execution currently blocked"}</span>
+      </div>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7,margin:"7px 0 12px"}}>{config.executionReadiness.ready?"The server-side release prerequisites are configured. PPC will still re-check the selected asset, jurisdiction, wallet, quote freshness, exact simulation and transaction details for every trade.":"Indicative prices and live execution are separate capabilities. The checks below explain what is preventing a firm trade offer; no wallet approval or transaction can proceed until every required gate is satisfied."}</p>
+      <div style={{display:"grid",gap:10}}>
+        {config.executionReadiness.checks.map(check=><div key={check.id} style={{display:"grid",gridTemplateColumns:"minmax(150px, 0.7fr) minmax(0, 1.8fr)",gap:10,alignItems:"start",borderTop:"1px solid var(--line)",paddingTop:9}}>
+          <b style={{fontSize:10,color:check.configured?"var(--positive, #287449)":"var(--amber)"}}>{check.configured?"Configured":"Action required"} · {check.label}</b>
+          <div style={{fontSize:10,color:"var(--muted)",lineHeight:1.65}}>{check.detail}{check.requiredChecks?.length>0&&<div style={{marginTop:5}}>Required checks: {check.requiredChecks.map(value=>({person:"investor identity",beneficialOwner:"beneficial owner",sanctions:"sanctions",sourceWallet:"source wallet",destinationWallet:"destination wallet"}[value]||value)).join(" · ")}.</div>}</div>
+        </div>)}
+      </div>
+      <p style={{fontSize:9,color:"var(--dim)",lineHeight:1.6,margin:"12px 0 0"}}>No compliance gate is bypassed. A configured provider or policy does not guarantee that a particular asset, wallet or jurisdiction is eligible.</p>
+    </section>}
 
     <section style={shell}>
       <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap",marginBottom:16}}>
         <div><b style={{fontSize:13}}>Compare trade options</b><p style={{fontSize:10,color:"var(--dim)",margin:"5px 0 0"}}>Compare prices → allow the exact token amount (if needed) → review the trade → approve it in your wallet</p></div>
         <div style={{display:"flex",gap:5,background:"var(--surface2)",padding:4,borderRadius:9}}>
-          {["buy","sell"].map(value=><button key={value} type="button" className={"trade-side-button trade-side-"+value} aria-pressed={side===value} onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy}>{value}</button>)}
+          {["buy","sell"].map(value=><button key={value} type="button" onClick={()=>{setSide(value);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{border:0,borderRadius:7,padding:"9px 18px",background:side===value?"var(--brand)":"transparent",color:side===value?"var(--brand-contrast, #fff)":"var(--muted)",fontSize:10,fontWeight:800,textTransform:"uppercase",cursor:"pointer"}}>{value}</button>)}
         </div>
       </div>
       <form onSubmit={requestRoute} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:14}}>
         {asset&&<div style={{gridColumn:"1 / -1",padding:"2px 0 4px"}}><AssetIdentity name={asset.name} symbol={asset.symbol} logoUrl={asset.icon||asset.iconUrl} size={38}/></div>}
         <label style={label}>STOCK-LINKED TOKEN
+          <input value={tokenSearch} onChange={event=>setTokenSearch(event.target.value)} placeholder="Search company, ticker or contract address…" aria-label="Search stock-linked tokens" style={{...input,marginBottom:7}} disabled={loading||approvalBusy||swapBusy||uniswapBusy}/>
           <select value={assetAddress} onChange={event=>{setAssetAddress(event.target.value);clearQuotes();}} style={input} disabled={loading||approvalBusy||swapBusy||uniswapBusy}>
-            {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
+            {filteredTokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
+          {!loading&&filteredTokens.length===(assetAddress&&tokens.length?1:0)&&tokenSearch.trim()&&<span role="status" style={{fontSize:10,color:"var(--muted)"}}>No additional tokens match that search.</span>}
         </label>
         <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"SELL AMOUNT ("+(asset?.symbol||"TOKEN")+")"}
           <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input} disabled={approvalBusy||swapBusy}/>
@@ -822,22 +762,6 @@ export default function TradePage() {
           <input type="checkbox" checked={attested} onChange={event=>{setAttested(event.target.checked);clearQuotes();setError("");}} disabled={approvalBusy||swapBusy||uniswapBusy} style={{marginTop:2}}/>
           <span>For this stock-linked token, I confirm that I am not in the United States and that the company allows people in my location to trade it. PPC still checks the token's rules. This confirmation does not replace those checks.</span>
         </label>
-        {side === "buy" && asset && <section aria-label="Market sentiment for selected token" aria-live="polite" style={{gridColumn:"1 / -1",border:"1px solid var(--line)",borderRadius:9,padding:14,background:"var(--surface2)",display:"grid",gap:9}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-            <div><div style={{fontSize:9,fontWeight:850,letterSpacing:".13em",color:"var(--muted)"}}>MARKET SENTIMENT</div><b style={{fontSize:12,display:"block",marginTop:3}}>{asset.name} ({asset.symbol})</b></div>
-            <span style={{fontSize:9,color:"var(--muted)"}}>News + SEC filings · 30-day window</span>
-          </div>
-          {marketSentiment.address !== String(asset.address).toLowerCase() || marketSentiment.status === "loading" ? <p role="status" style={{fontSize:10,color:"var(--muted)",margin:0}}>Checking current issuer-linked news and filings…</p> :
-            marketSentiment.status === "ready" && marketSentiment.result ? <div style={{display:"grid",gap:7}}>
-              <div style={{display:"flex",alignItems:"baseline",gap:9,flexWrap:"wrap"}}><b style={{fontSize:18}}>{marketSentiment.result.label}</b><span style={{fontSize:11,color:"var(--muted)"}}>Sentiment score: {marketSentiment.result.score > 0 ? "+" : ""}{marketSentiment.result.score} / 100</span></div>
-              <div style={{fontSize:9,color:"var(--muted)"}}>{marketSentiment.result.count} unique dated sources · {marketSentiment.result.positive} positive · {marketSentiment.result.negative} negative · {marketSentiment.result.neutral} neutral</div>
-              <p style={{fontSize:9,color:"var(--muted)",margin:0,lineHeight:1.6}}>This measures reported article tone, not price direction or investment merit. Verify the original sources before acting.</p>
-              {marketSentiment.message && <p style={{fontSize:9,color:"var(--amber)",margin:0}}>{marketSentiment.message}</p>}
-              {marketSentiment.result.evidence.slice(0,4).map((item,index)=><div key={item.url || item.title+index} style={{fontSize:9,borderTop:"1px solid var(--line)",paddingTop:6}}><a href={item.url} target="_blank" rel="noreferrer" style={{color:"var(--brand)"}}>{item.title}</a><span style={{color:"var(--muted)"}}> · {item.source} · {new Date(item.publishedAt).toLocaleDateString()}</span></div>)}
-            </div> :
-            marketSentiment.status === "insufficient" && marketSentiment.result ? <div><b style={{fontSize:12}}>Insufficient data</b><p style={{fontSize:10,color:"var(--muted)",margin:"4px 0 0"}}>{marketSentiment.result.insufficientReason} {marketSentiment.result.count} qualifying unique dated sources found. No directional score is displayed.</p></div> :
-            <p role="status" style={{fontSize:10,color:marketSentiment.status === "unavailable" || marketSentiment.status === "unverified" ? "var(--amber)" : "var(--muted)",margin:0}}>{marketSentiment.message || "Market sentiment is not available for this token."}</p>}
-        </section>}
       </form>
       {loading&&<p style={{fontSize:10,color:"var(--dim)",margin:"14px 0 0"}}>Loading supported tokens and trade settings…</p>}
       {!loading&&config&&<div style={{marginTop:16,padding:13,borderRadius:8,background:tradingEnabled?"color-mix(in srgb,var(--positive, #287449) 10%,var(--surface))":"var(--surface2)",border:"1px solid "+(tradingEnabled?"var(--line2)":"var(--line2)")}}>
