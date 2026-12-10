@@ -297,7 +297,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     if(!window.confirm("Clear the companies you follow and your saved research notes from this browser? This cannot be undone.")) return;
     persistSaved([]);setNotes([]);localStorage.removeItem(NOTES_KEY);setSettingsMessage("Browser workspace data cleared.");
   }
-  useEffect(()=>()=>researchSearchController.current?.abort(),[]);
+  useEffect(()=>()=>{researchSearchRequest.current+=1;researchSearchController.current?.abort();},[]);
 
   useEffect(()=>{
     const query=String(initialSearchQuery||"").trim();
