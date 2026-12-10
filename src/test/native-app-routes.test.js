@@ -56,7 +56,7 @@ test("Watchlist is independent from Intelligence and the local investigation not
   for (const tab of ["Research", "Company reports", "Related tokens", "Sources", "Updates"]) assert.ok(intelligence.includes(tab));
   const shell = readFileSync(resolve(root, "app", "components", "AppShell.js"), "utf8");
   assert.ok(shell.includes('["Research","/intelligence"'));
-  assert.ok(shell.includes('["Basket Builder","/indexes"'));
+  assert.ok(shell.includes('["Index Studio","/indexes"'));
   assert.ok(shell.includes('["Trade","/trade"'));
   assert.doesNotMatch(shell, /Money Train|Saved Companies/);
   assert.doesNotMatch(shell, /writePageScroll|readPageScroll|ppc:page-scroll:/);
