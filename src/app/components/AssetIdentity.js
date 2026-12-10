@@ -12,10 +12,11 @@ export default function AssetIdentity({ name, symbol, logoUrl, size = 32 }) {
   const safeLogo = /^https:\/\//i.test(String(logoUrl || "").trim()) ? String(logoUrl).trim() : "";
   // Coinbase exposes a stable image redirect for each tokenized-stock ticker.
   // Use it when registry metadata is missing, and as a fallback if a supplied CDN URL fails.
-  const officialLogo = symbol
-    ? "https://api.coinbase.com/v1/tokenized-stocks/images/" + encodeURIComponent(String(symbol).trim()) + ".png"
+  const logoSymbol = String(symbol || "").trim().replace(/x$/i, "c");
+  const officialLogo = /c$/i.test(logoSymbol)
+    ? "/api/asset-logo?symbol=" + encodeURIComponent(logoSymbol)
     : "";
-  const logoCandidates = [...new Set([safeLogo, officialLogo].filter(Boolean))];
+  const logoCandidates = [...new Set([officialLogo, safeLogo].filter(Boolean))];
   const [failedLogos, setFailedLogos] = useState([]);
   useEffect(() => setFailedLogos([]), [safeLogo, officialLogo]);
   const activeLogo = logoCandidates.find(url => !failedLogos.includes(url));

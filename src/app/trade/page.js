@@ -248,8 +248,9 @@ export default function TradePage() {
   const canRequest = Boolean(config?.quoteAggregationConfigured && config?.eligibilityPolicyConfigured && walletAddress && asset && !paused && attested && amount.trim() && !busy && !approvalBusy && !swapBusy && !uniswapBusy);
   const outputDecimals = side === "buy" ? Number(asset?.decimals || 0) : 6;
   const outputSymbol = side === "buy" ? asset?.symbol : "USDC";
-  const amountDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
-  const canGetFirmQuote = Boolean(tradingEnabled && quote?.quote?.providerId === "0x" && quote.quote.executionSupported === true && attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && quote.quote.tokenMetadata.buyTaxBps === "0" && quote.quote.tokenMetadata.sellTaxBps === "0" && !busy && !approvalBusy && !swapBusy);
+  const amountDecimals = 6;
+  const sellTokenDecimals = side === "buy" ? 6 : Number(asset?.decimals || 0);
+  const canGetFirmQuote = Boolean(!quoteRequest?.buyAmount && tradingEnabled && quote?.quote?.providerId === "0x" && quote.quote.executionSupported === true && attested && walletAddress && quoteRequest && String(quoteRequest.taker || "").toLowerCase() === walletAddress.toLowerCase() && quote?.quote && Number(quote.quote.minOutputShortfallBps) <= 100 && !quote.quote.approvalRequired && quote.quote.balanceCheck?.sufficient === true && !quote.quote.simulationIncomplete && quote.quote.tokenMetadata && quote.quote.tokenMetadata.buyTaxBps === "0" && quote.quote.tokenMetadata.sellTaxBps === "0" && !busy && !approvalBusy && !swapBusy);
 
   function recordActivity(entry, ownerOverride) {
     const owner = String(ownerOverride || walletAddressRef.current || "").toLowerCase();
@@ -351,12 +352,12 @@ export default function TradePage() {
         accountRole:side === "buy" ? "receiver" : "sender"
       });
       if (!transferPreflight.allowed) throw new Error(transferPreflight.reason || "The issuer's live B20 transfer policy could not be verified.");
-      const sellAmount = parseUnits(amount, amountDecimals);
+      const enteredUsdcAmount = parseUnits(String(amount).replace(/,/g, "").trim(), amountDecimals).toString();
       const requestBody = {
         chainId:8453,
         sellToken:side === "buy" ? USDC : asset.address,
         buyToken:side === "buy" ? asset.address : USDC,
-        sellAmount,
+        ...(side === "buy" ? { sellAmount:enteredUsdcAmount } : { buyAmount:enteredUsdcAmount }),
         taker:walletAddress,
         assetAddress:asset.address,
         nonUsPersonAttested:attested,
@@ -411,7 +412,7 @@ export default function TradePage() {
         status:"submitted",
         side,
         assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"),
-        summary:"Exact allowance · " + formatUnits(quote.quote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
+        summary:"Exact allowance · " + formatUnits(quote.quote.sellAmount, sellTokenDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")),
         createdAt:new Date().toISOString(),
       }, transactionWallet);
       const receipt = await transaction.wait();
@@ -449,7 +450,7 @@ export default function TradePage() {
   }
 
   async function requestUniswapApproval() {
-    if (!config?.uniswapExecutionAvailable || !attested || quote?.quote?.providerId !== "uniswap" || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
+    if (!config?.uniswapExecutionAvailable || !attested || quoteRequest?.buyAmount || quote?.quote?.providerId !== "uniswap" || !quoteRequest || String(quoteRequest.taker || "").toLowerCase() !== String(walletAddress || "").toLowerCase()) return;
     setError("");
     setUniswapBusy(true);
     setUniswapApproval(null);
@@ -516,7 +517,7 @@ export default function TradePage() {
       }
       const transaction = await signer.sendTransaction(approvalRequest);
       setApprovalHash(transaction.hash);
-      recordActivity({ hash:transaction.hash, type:"approval", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset token permission · " : "token permission · ") + formatUnits(quoteRequest.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
+      recordActivity({ hash:transaction.hash, type:"approval", status:"submitted", side, assetSymbol:side === "buy" ? "USDC" : (asset?.symbol || "TOKEN"), summary:(kind === "cancel" ? "Reset token permission · " : "token permission · ") + formatUnits(quoteRequest.sellAmount, sellTokenDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")), createdAt:new Date().toISOString() }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
@@ -621,7 +622,7 @@ export default function TradePage() {
       }
       const transaction = await signer.sendTransaction(request);
       setSwapHash(transaction.hash);
-      recordActivity({ hash:transaction.hash, type:"swap", status:"submitted", side, assetSymbol:asset?.symbol || "TOKEN", summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(uniswapTransaction.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(uniswapTransaction.minBuyAmount, outputDecimals) + " " + outputSymbol + " · Uniswap Classic", createdAt:new Date().toISOString() }, transactionWallet);
+      recordActivity({ hash:transaction.hash, type:"swap", status:"submitted", side, assetSymbol:asset?.symbol || "TOKEN", summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(uniswapTransaction.sellAmount, sellTokenDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(uniswapTransaction.minBuyAmount, outputDecimals) + " " + outputSymbol + " · Uniswap Classic", createdAt:new Date().toISOString() }, transactionWallet);
       const receipt = await transaction.wait();
       if (!receipt || receipt.status !== 1) {
         updateActivity(transaction.hash, "failed", null, transactionWallet);
@@ -736,7 +737,7 @@ export default function TradePage() {
         status:"submitted",
         side,
         assetSymbol:asset?.symbol || "TOKEN",
-        summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(firmQuote.sellAmount, amountDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(firmQuote.minBuyAmount, outputDecimals) + " " + outputSymbol,
+        summary:(side === "buy" ? "Buy " : "Sell ") + (asset?.symbol || "token") + " · " + formatUnits(firmQuote.sellAmount, sellTokenDecimals) + " " + (side === "buy" ? "USDC" : (asset?.symbol || "TOKEN")) + " · min " + formatUnits(firmQuote.minBuyAmount, outputDecimals) + " " + outputSymbol,
         createdAt:new Date().toISOString(),
       }, transactionWallet);
       const receipt = await transaction.wait();
@@ -824,10 +825,11 @@ export default function TradePage() {
             {tokens.map(token=><option key={token.address} value={token.address}>{token.name} ({token.symbol})</option>)}
           </select>
         </label>
-        <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"SELL AMOUNT ("+(asset?.symbol||"TOKEN")+")"}
-          <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder={side==="buy"?"200.00":"1.0"} style={input} disabled={approvalBusy||swapBusy}/>
+        <label style={label}>{side==="buy"?"SPEND AMOUNT (USDC)":"RECEIVE AMOUNT (USDC)"}
+          <input value={amount} onChange={event=>{setAmount(event.target.value);clearQuotes();}} inputMode="decimal" placeholder="200.00" style={input} disabled={approvalBusy||swapBusy}/>
+          <small style={{fontSize:9,color:"var(--muted)",lineHeight:1.5}}>{side==="buy"?"Enter the USDC you want to spend.":"Enter the USDC you want to receive. PPC calculates the maximum stock-token amount needed when you compare trade options."}</small>
         </label>
-        <label style={label}>PAYMENT
+        <label style={label}>{side==="buy"?"PAYMENT":"SETTLEMENT ASSET"}
           <input value="Native USDC on Base" readOnly style={{...input,background:"var(--surface2)",color:"var(--muted)"}}/>
         </label>
         <div style={{display:"flex",alignItems:"end"}}>
@@ -883,7 +885,7 @@ export default function TradePage() {
       {quote.valuationDisclosure&&<p style={{fontSize:9,color:"var(--muted)",lineHeight:1.55,margin:"0 0 10px"}}>{quote.valuationDisclosure}</p>}
       <div style={{display:"grid",gap:8}}>
         {quote.providerQuotes.map(route=><button key={route.providerId} type="button" onClick={()=>{setQuote(current=>current?{...current,quote:route}:current);setFirmQuote(null);setUniswapApproval(null);setUniswapQuote(null);setUniswapTransaction(null);}} style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,textAlign:"left",padding:12,borderRadius:9,border:quote.quote?.providerId===route.providerId?"1px solid var(--brand)":"1px solid var(--line)",background:quote.quote?.providerId===route.providerId?"color-mix(in srgb,var(--brand) 8%,var(--surface))":"var(--surface)",color:"var(--text)",cursor:"pointer"}}>
-          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"How the trade is routed"} · {route.executionSupported?"0x trade support":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Trade preparation · safety checks required":"Trade preparation · safety checks not ready"):"Price estimate only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Base network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Price checked "+new Date(route.fetchedAt).toLocaleTimeString():"Price check time unavailable"}</small></span>
+          <span><b style={{display:"block",fontSize:11}}>{route.provider}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routing||route.route?.sources?.join(" · ")||"How the trade is routed"} · {quoteRequest?.buyAmount?"Exact USDC output · estimate only":route.executionSupported?"0x trade support":route.providerId==="uniswap"?(config?.uniswapExecutionAvailable?"Trade preparation · safety checks required":"Trade preparation · safety checks not ready"):"Price estimate only"}</small><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:3}}>{route.routeEconomics?.networkFee?"Base network fee "+formatUnits(route.routeEconomics.networkFee.amount,18,8)+" ETH":route.routeEconomics?.estimatedGasUsd?"Estimated gas $"+route.routeEconomics.estimatedGasUsd:"Network cost unavailable"} · {route.routeEconomics?.providerFees?.length?route.routeEconomics.providerFees.length+" provider fee component(s)": "No provider fee breakdown"} · {route.fetchedAt?"Price checked "+new Date(route.fetchedAt).toLocaleTimeString():"Price check time unavailable"}</small></span>
           <span style={{textAlign:"right"}}><b style={{display:"block",fontSize:12}}>{formatUnits(route.routeEconomics?.netOutputComparable?route.routeEconomics.netOutputAmount:route.buyAmount,outputDecimals)} {outputSymbol}</b><small style={{display:"block",fontSize:9,color:"var(--muted)",marginTop:4}}>{route.routeEconomics?.netOutputComparable?"Estimated amount after network fees":"Amount before fees"} · Min {formatUnits(route.minBuyAmount,outputDecimals)}</small></span>
         </button>)}
       </div>
@@ -902,19 +904,19 @@ export default function TradePage() {
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Estimated network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.gasEstimate||"—"}</b></div>
         <div style={{background:"var(--surface2)",padding:11,borderRadius:8}}><small style={{fontSize:9,color:"var(--dim)"}}>Base network fee</small><b style={{display:"block",marginTop:5,fontSize:12}}>{quote.quote.totalNetworkFeeWei?formatUnits(quote.quote.totalNetworkFeeWei,18,8)+" ETH":"—"}</b></div>
       </div>
-      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Trade service: {quote.quote.provider} · Route details: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum amount safety margin: {quote.quote.minOutputShortfallBps} basis points</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Service fees (shown in the service's own units; exact token decimals not checked): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated amount after network fees: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>PPC cannot safely rank the final amount after fees: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
+      <div style={{marginTop:13,fontSize:10,color:"var(--muted)",lineHeight:1.7}}>{quoteRequest?.buyAmount?<>USDC target: {formatUnits(quoteRequest.buyAmount,6)} USDC · estimated stock tokens to sell: up to {formatUnits(quote.quote.maxSellAmount||quote.quote.sellAmount,sellTokenDecimals)} {asset?.symbol}. This is an indicative maximum-input quote; no firm sell execution is enabled for this quote type yet. </>:null}Trade service: {quote.quote.provider} · Route details: {quote.quote.route.sources.join(" · ")||"Not provided"} · Minimum amount safety margin: {quote.quote.minOutputShortfallBps} basis points</div>{quote.quote.routeEconomics?.providerFees?.length>0&&<div style={{marginTop:8,fontSize:9,color:"var(--muted)"}}>Service fees (shown in the service's own units; exact token decimals not checked): {quote.quote.routeEconomics.providerFees.map((fee,index)=><span key={index}>{index?" · ":""}{fee.type}: {fee.amount} units of {shortAddress(fee.token)}</span>)}</div>}{quote.quote.routeEconomics?.netOutputComparable?<><p style={{fontSize:9,color:"var(--positive, #287449)",lineHeight:1.6,marginTop:8}}>Estimated amount after network fees: {formatUnits(quote.quote.routeEconomics.netOutputAmount,outputDecimals)} {outputSymbol} · Gas cost ${quote.quote.routeEconomics.networkFeeUsd} USD · Reference: {quote.quote.routeEconomics.priceReference}. Provider fees are excluded where their treatment is not independently verified.</p></>:<p style={{fontSize:9,color:"var(--amber)",lineHeight:1.6,marginTop:8}}>PPC cannot safely rank the final amount after fees: {quote.quote.routeEconomics?.netOutputReason||"One or more providers lack comparable cost data."}</p>}
       {quote.quote.balanceCheck?.sufficient===false&&<p style={{fontSize:10,color:"var(--red)"}}>This wallet may not have enough tokens or USDC for this trade.</p>}
       {!quote.quote.balanceCheck&&<p style={{fontSize:10,color:"var(--amber)"}}>The service could not confirm your wallet balance, so PPC will not request a trade offer.</p>}
       {quote.quote.simulationIncomplete&&<p style={{fontSize:10,color:"var(--amber)"}}>The service did not finish checking the trade, so PPC will not request a trade offer.</p>}
       {Number(quote.quote.minOutputShortfallBps)>100&&<p style={{fontSize:10,color:"var(--amber)"}}>The minimum amount could change by more than the 1% limit. PPC will not request a trade offer.</p>}
       {(!quote.quote.tokenMetadata||quote.quote.tokenMetadata.buyTaxBps==null||quote.quote.tokenMetadata.sellTaxBps==null)&&<p style={{fontSize:10,color:"var(--amber)"}}>The token's transfer fees could not be checked. PPC will not assume they are zero, so trading stays turned off.</p>}
       {(quote.quote.tokenMetadata&&(quote.quote.tokenMetadata.buyTaxBps!=="0"||quote.quote.tokenMetadata.sellTaxBps!=="0"))&&quote.quote.tokenMetadata.buyTaxBps!=null&&quote.quote.tokenMetadata.sellTaxBps!=null&&<p style={{fontSize:10,color:"var(--amber)"}}>Token transfer fee information: buy {quote.quote.tokenMetadata.buyTaxBps} bps · sell {quote.quote.tokenMetadata.sellTaxBps} bps. PPC will not request a trade offer for this token.</p>}
-      {quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+      {!quoteRequest?.buyAmount&&quote.quote.providerId==="0x"&&quote.quote.approvalRequired&&<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Token permission needed</b>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will ask your wallet to allow exactly {formatUnits(quote.quote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not ask for unlimited permission.</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC will ask your wallet to allow exactly {formatUnits(quote.quote.sellAmount,sellTokenDecimals)} {side==="buy"?"USDC":asset?.symbol}, to the verified 0x Base AllowanceHolder {shortAddress(quote.quote.approvalSpender)}. It will not ask for unlimited permission.</p>
         <button type="button" onClick={approveExactAmount} disabled={approvalBusy||!quote.quote.approvalSpender} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{approvalBusy?"Waiting for approval…":"Allow this exact amount in wallet"}</button>
       </div>}
-      {quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>The Uniswap Classic execution adapter is implemented. Live preparation becomes available when issuer eligibility and approved counterparty screening are configured.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
+      {!quoteRequest?.buyAmount&&quote.quote.providerId==="uniswap"&&(!config?.uniswapExecutionAvailable?<p style={{fontSize:10,color:"var(--amber)",marginTop:12}}>The Uniswap Classic execution adapter is implemented. Live preparation becomes available when issuer eligibility and approved counterparty screening are configured.</p>:<div style={{marginTop:14,padding:12,background:"var(--surface2)",border:"1px solid var(--line2)",borderRadius:8}}>
         <b style={{fontSize:10,color:"var(--amber)"}}>Uniswap trade preparation</b>
         <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>PPC checks whether Uniswap has permission to use only the amount needed. It tests the permission request before asking your wallet to approve it. Approving token use is separate from approving the trade.</p>
         {!uniswapApproval&&<button type="button" onClick={requestUniswapApproval} disabled={uniswapBusy||approvalBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Checking one-time token permission…":"Check token permission and prepare Uniswap trade offer"}</button>}
@@ -923,7 +925,7 @@ export default function TradePage() {
           <button type="button" onClick={()=>submitUniswapApproval("cancel")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting…":"Reset token permission in wallet"}</button>
         </div>}
         {!uniswapApproval?.cancel&&uniswapApproval?.approval&&<div style={{marginTop:10}}>
-          <p style={{fontSize:10,color:"var(--muted)"}}>Exact token permission needed: {formatUnits(uniswapApproval.amount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
+          <p style={{fontSize:10,color:"var(--muted)"}}>Exact token permission needed: {formatUnits(uniswapApproval.amount,sellTokenDecimals)} {side==="buy"?"USDC":asset?.symbol}.</p>
           <button type="button" onClick={()=>submitUniswapApproval("approval")} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"9px 13px",background:"var(--amber)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Waiting for approval…":"Allow this exact amount in wallet"}</button>
         </div>}
         {uniswapApproval&&!uniswapApproval.approvalRequired&&<div style={{marginTop:8}}>
@@ -937,7 +939,7 @@ export default function TradePage() {
       {uniswapQuote&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
         <b style={{fontSize:11}}>Uniswap trade offer</b>
         <p style={{fontSize:11,color:"var(--text)",margin:"7px 0"}}>Estimated amount you receive: {formatUnits(uniswapQuote.buyAmount,outputDecimals)} {outputSymbol} · minimum: {formatUnits(uniswapQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
-        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Amount you spend: {formatUnits(uniswapQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Trade route: Uniswap · The amount you receive may be up to 1% lower than the estimate · {uniswapQuote.requiresPermitSignature?"Your wallet must approve a one-time Uniswap permission for this offer.":"Uniswap did not ask for an extra permission signature."}</p>
+        <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.6}}>Amount you spend: {formatUnits(uniswapQuote.sellAmount,sellTokenDecimals)} {side==="buy"?"USDC":asset?.symbol} · Trade route: Uniswap · The amount you receive may be up to 1% lower than the estimate · {uniswapQuote.requiresPermitSignature?"Your wallet must approve a one-time Uniswap permission for this offer.":"Uniswap did not ask for an extra permission signature."}</p>
         <button type="button" onClick={prepareUniswapSwap} disabled={uniswapBusy||swapBusy} style={{border:0,borderRadius:7,padding:"10px 13px",background:"var(--brand)",color:"var(--brand-contrast, #fff)",fontSize:9,fontWeight:850}}>{uniswapBusy?"Preparing trade…":uniswapQuote.requiresPermitSignature?"Approve Uniswap permission and prepare trade":"Prepare Uniswap trade"}</button>
       </div>}
       {uniswapTransaction&&<div style={{marginTop:14,padding:13,borderRadius:8,border:"1px solid var(--line2)",background:"var(--surface2)"}}>
@@ -952,7 +954,7 @@ export default function TradePage() {
     {firmQuote&&<section style={{...shell,borderColor:"var(--line2)"}}>
       <div style={{fontSize:9,color:"var(--positive, #287449)",fontWeight:850,letterSpacing:".14em"}}>CURRENT TRADE OFFER · YOUR WALLET APPROVAL REQUIRED</div>
       <h2 style={{fontSize:18,margin:"6px 0"}}>{formatUnits(firmQuote.buyAmount,outputDecimals)} {outputSymbol}</h2>
-      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You spend: {formatUnits(firmQuote.sellAmount,amountDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum amount you may receive: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
+      <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>You spend: {formatUnits(firmQuote.sellAmount,sellTokenDecimals)} {side==="buy"?"USDC":asset?.symbol} · Minimum amount you may receive: {formatUnits(firmQuote.minBuyAmount,outputDecimals)} {outputSymbol}</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Route: {firmQuote.route.sources.join(" · ")} · Estimated network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"Not supplied"}</p>
       <p style={{fontSize:10,color:"var(--amber)"}}>PPC will keep this offer current until {new Date(firmQuote.expiresAt).toLocaleTimeString()}; this is not an expiry time promised by the provider. Ask for a new offer if the time limit is reached.</p>
       <p style={{fontSize:10,color:"var(--muted)",lineHeight:1.7}}>Trade contract: {shortAddress(firmQuote.transaction.to)} · Address allowed to use your tokens: {shortAddress(firmQuote.allowanceTarget)} · Base network fee: {firmQuote.totalNetworkFeeWei?formatUnits(firmQuote.totalNetworkFeeWei,18,8)+" ETH":"—"}</p>

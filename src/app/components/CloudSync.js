@@ -38,8 +38,11 @@ export default function CloudSync({ compact = false }) {
   const [emailDraft,setEmailDraft]=useState("");
   const [emailEnabled,setEmailEnabled]=useState(false);
   const [emailCadence,setEmailCadence]=useState("immediate");
+  const [emailSaveState,setEmailSaveState]=useState("idle");
 
   useEffect(()=>{consentRef.current=consent;},[consent]);
+
+  useEffect(()=>{const openPanel=()=>setExpanded(true);window.addEventListener("ppc:open-cloud-sync",openPanel);return()=>window.removeEventListener("ppc:open-cloud-sync",openPanel);},[]);
 
   useEffect(()=>{
     if(!compact||!expanded)return;
@@ -289,17 +292,18 @@ export default function CloudSync({ compact = false }) {
     finally{setPreferenceBusy(false);}
   }
   async function saveEmailPreferences() {
-    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setMessage("Enter a valid email address to save email delivery settings.");return;}
-    setPreferenceBusy(true);
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())){setEmailSaveState("error");setMessage("Enter a valid email address to save email delivery settings.");return;}
+    setEmailSaveState("saving");setPreferenceBusy(true);
     try{
       const payload=await cloudRequest("/api/reviews?action=email-preferences",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:emailDraft.trim(),enabled:emailEnabled,cadence:emailCadence})});
       if(!payload)return;
       setSync(current=>({...current,emailPreferences:{...current.emailPreferences,...(payload.preferences||{}),providerConfigured:!!payload.providerConfigured}}));
+      setEmailSaveState("success");
       setMessage(emailEnabled
         ?payload.providerConfigured?"Email alerts enabled. Delivery provider is configured.":"Email preferences saved, but delivery is not active because the email provider is not configured. Your alerts will remain queued."
         :"Email alerts disabled.");
       refreshEmailDeliveryStatus(accountRef.current);
-    }catch(error){setMessage(error?.message||"Could not save email settings.");}
+    }catch(error){setEmailSaveState("error");setMessage(error?.message||"Could not save email settings.");}
     finally{setPreferenceBusy(false);}
   }
   async function refreshEmailDeliveryStatus(requestedAccount=accountRef.current) {
@@ -426,7 +430,7 @@ export default function CloudSync({ compact = false }) {
           <label style={{fontSize:10,color:"var(--muted)"}}>Email address<input type="email" value={emailDraft} onChange={event=>setEmailDraft(event.target.value)} placeholder="name@example.com" style={{display:"block",width:"100%",boxSizing:"border-box",marginTop:5,background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}} /></label>
           <label style={{display:"flex",alignItems:"center",gap:8,fontSize:11,color:"var(--text)"}}><input type="checkbox" checked={emailEnabled} onChange={event=>setEmailEnabled(event.target.checked)} />Enable email alerts</label>
           <label style={{fontSize:10,color:"var(--muted)"}}>Delivery cadence<select value={emailCadence} onChange={event=>setEmailCadence(event.target.value)} style={{display:"block",width:"100%",marginTop:5,background:"var(--surface2)",border:"1px solid var(--line2)",color:"var(--text)",padding:9}}><option value="immediate">Immediate</option><option value="daily">Daily digest</option></select></label>
-          <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start"}}>Save email settings</button>
+          <button type="button" disabled={preferenceBusy||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailDraft.trim())} onClick={saveEmailPreferences} style={{...button,justifySelf:"start",background:emailSaveState==="success"?"var(--positive, #287449)":emailSaveState==="error"?"var(--red, #b42318)":emailSaveState==="saving"?"var(--dim)":button.background,borderColor:emailSaveState==="success"?"var(--positive, #287449)":emailSaveState==="error"?"var(--red, #b42318)":button.borderColor,color:emailSaveState==="success"||emailSaveState==="error"?"#fff":button.color}}>{emailSaveState==="saving"?"Saving…":emailSaveState==="success"?"Saved successfully ✓":emailSaveState==="error"?"Save failed — retry":"Save email settings"}</button>
           <small style={muted}>Email queue · Queued {sync.emailPreferences?.counts?.queued||0} · Retry {sync.emailPreferences?.counts?.retry||0} · Sent {sync.emailPreferences?.counts?.sent||0} · Failed {sync.emailPreferences?.counts?.failed||0} · Provider {sync.emailPreferences?.providerConfigured?"configured":"not configured"}</small>
           {sync.emailPreferences?.recentFailures?.[0]&&<small role="status" style={{...muted,color:"var(--amber)"}}>Latest email issue: {sync.emailPreferences.recentFailures[0].error}</small>}
           {!sync.emailPreferences?.providerConfigured&&emailEnabled&&<small role="status" style={{...muted,color:"var(--amber)"}}>Email preferences can be saved, but no email will be delivered until the provider is configured. Nothing is sent by saving this setting.</small>}
