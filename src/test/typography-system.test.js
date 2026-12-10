@@ -171,7 +171,7 @@ test("Trade stock-linked token selector supports searchable name, ticker and con
   assert.match(trade, /const \[tokenSearch, setTokenSearch\] = useState\(""\)/);
   assert.match(trade, /\[item\.name, item\.symbol, item\.address\]/);
   assert.match(trade, /aria-label="Search stock-linked tokens"/);
-  assert.match(trade, /filteredTokens\.map\(token/);
+  assert.match(trade, /filteredTokens\.slice\(0,10\)\.map\(token/);
 });
 
 test("Research searches are bounded, cancel stale requests and expose loading state", () => {
