@@ -31,3 +31,15 @@
 .riskFoot{font-size:9px;line-height:1.6;color:var(--dim);padding:10px;background:var(--surface2);margin-top:12px}
 @media(max-width:900px){.riskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.riskLab{padding:14px}.riskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.riskRow{align-items:flex-start;flex-direction:column;gap:4px}.riskRow strong{text-align:left}}
+
+.verificationPanel{border:1px solid var(--line);background:var(--surface);padding:12px;margin-top:12px;min-width:0}
+.verificationHead{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.verificationHead b{font-size:10px}.verificationHead span,.verificationPanel>p,.verificationPanel>small{font-size:9px;color:var(--dim)}
+.verificationPanel>p{line-height:1.5;margin:6px 0 10px}
+.verificationAsset{padding:9px 0;border-top:1px solid var(--line);min-width:0}
+.verificationAssetHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.verificationAssetHead b{font-size:10px}.verificationAssetHead strong{font-size:9px}.verificationAssetHead small{font-size:8px;color:var(--dim);margin-left:auto}
+.verificationPass{color:#198754}.verificationReview{color:#b7791f}.verificationFail{color:var(--red)}.verificationUnknown{color:var(--dim)}
+.verificationAsset details{margin-top:5px}.verificationAsset summary{font-size:9px;color:var(--brand);cursor:pointer}
+.verificationAsset ul{margin:7px 0 0;padding-left:17px}.verificationAsset li{font-size:9px;line-height:1.5;color:var(--muted);margin:3px 0}
+.verificationAsset li b{text-transform:capitalize}
