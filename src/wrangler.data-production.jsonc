@@ -1,0 +1,43 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "baskfolio-data-production",
+  "main": "workers/ppc-clarity-data.js",
+  "account_id": "2ee4edcffeec7bb0bfd5d6d48f36dccf",
+  "compatibility_date": "2026-12-10",
+  "compatibility_flags": ["nodejs_compat"],
+  "usage_model": "standard",
+  "keep_vars": true,
+  "ai": {
+    "binding": "AI"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "baskfolio-production",
+      "database_id": "569ad390-fd8f-4fcb-8d6c-6ef9974219c4"
+    }
+  ],
+  "vars": {
+    "PPC_AI_ENABLED": "true",
+    "PPC_AI_FREE_TIER_CONFIRMED": "true"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "persist": true,
+      "invocation_logs": false
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 1,
+      "persist": true
+    }
+  }
+}
