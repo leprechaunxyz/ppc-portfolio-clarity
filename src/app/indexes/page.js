@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AssetIdentity from "../components/AssetIdentity";
-import { calculateRebalance, validateProgrammableIndex, assessIndexRisk } from "../../lib/programmable-index.js";
+import { calculateRebalance, validateProgrammableIndex, assessIndexRisk, rebalanceUntouchedWeights } from "../../lib/programmable-index.js";
 import { buildWalletCurrentAllocation } from "../../lib/basket-wallet-import.js";
 import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
@@ -21,7 +21,7 @@ export default function IndexStudioPage(){
  const [registryStatus,setRegistryStatus]=useState("loading");
  const [indexes,setIndexes]=useState([]);
  const [name,setName]=useState("My Base Stock Index");
- const [selected,setSelected]=useState([]);
+ const [selected,setSelected]=useState([]);\n const [manuallyAdjusted,setManuallyAdjusted]=useState(()=>new Set());
  const [assetSearch,setAssetSearch]=useState("");
  const [cashReserve,setCashReserve]=useState(0);
  const [maxConcentration,setLimitConcentration]=useState(40);
@@ -84,17 +84,32 @@ export default function IndexStudioPage(){
  const addAsset=(asset)=>{
   setError("");setNotice("");setSimulated(false);
   if(selectedIds.has(asset.address.toLowerCase()))return;
-  setSelected(items=>{const count=items.length+1;const weight=Number(((100-Number(cashReserve||0))/count).toFixed(2));return [...items.map(item=>({...item,weight})),{...asset,weight,maxWeight:100}];});
+  setSelected(items=>rebalanceUntouchedWeights([...items,{...asset,weight:0,maxWeight:100}],manuallyAdjusted,cashReserve));
   if(hasImportedCurrentPortfolio){const key=asset.address.toLowerCase();setCurrentWeights(values=>({...values,[key]:values[key]??0}));}
  };
- const updateAsset=(address,field,value)=>{setSelected(items=>items.map(item=>item.address===address?{...item,[field]:value}:item));setSimulated(false);};
- const removeAsset=(address)=>{setSelected(items=>items.filter(item=>item.address!==address));setSimulated(false);};
- const equalWeight=()=>{if(!selected.length)return;const weight=Number(((100-Number(cashReserve||0))/selected.length).toFixed(2));setSelected(items=>items.map(item=>({...item,weight})));setError("");setSimulated(false);};
+ const updateAsset=(address,field,value)=>{
+  if(field==="weight"){
+   const nextLocked=new Set(manuallyAdjusted);nextLocked.add(address.toLowerCase());setManuallyAdjusted(nextLocked);
+   setSelected(items=>rebalanceUntouchedWeights(items.map(item=>item.address===address?{...item,weight:value}:item),nextLocked,cashReserve));
+  }else setSelected(items=>items.map(item=>item.address===address?{...item,[field]:value}:item));
+  setSimulated(false);
+ };
+ const removeAsset=(address)=>{
+  const nextLocked=new Set(manuallyAdjusted);nextLocked.delete(address.toLowerCase());setManuallyAdjusted(nextLocked);
+  setSelected(items=>rebalanceUntouchedWeights(items.filter(item=>item.address!==address),nextLocked,cashReserve));
+  setSimulated(false);
+ };
+ const equalWeight=()=>{
+  if(!selected.length)return;
+  setManuallyAdjusted(new Set());
+  setSelected(items=>rebalanceUntouchedWeights(items,new Set(),cashReserve));
+  setError("");setSimulated(false);
+ };
  const saveIndex=()=>{
   try{const valid=validateProgrammableIndex({name,constituents:selected,cashReserve,maxConcentration,driftThreshold});const id=currentIndex?.id||(globalThis.crypto?.randomUUID?.()||("idx-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)));const record=createVersionedIndex(indexes,valid,id);const next=upsertSavedIndex(indexes,record);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);setActiveId(id);setNotice("Basket saved on this device. It is not a tradable token or blockchain product.");setError("");}
   catch(cause){setError(cause.message);}
  };
- const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
+ const loadIndex=(item)=>{setActiveId(item.id);setName(item.name);setSelected(item.constituents);setManuallyAdjusted(new Set());setCashReserve(item.cashReserve);if(!hasImportedCurrentPortfolio)setCurrentCashWeight(item.cashReserve);setLimitConcentration(item.maxConcentration);setDriftThreshold(item.driftThreshold??5);setError("");setNotice("Saved basket loaded.");setSimulated(false);};
  const simulate=()=>{
   try{
    if(importedWalletAddress&&walletAddress.trim().toLowerCase()!==importedWalletAddress)throw new Error("The wallet address changed after import. Import current holdings again before simulating.");
@@ -138,7 +153,7 @@ export default function IndexStudioPage(){
  };
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
  const duplicate=()=>{if(!currentIndex)return;setName(currentIndex.name+" copy");setActiveId("");setNotice("Editing a copy. Save to create a new index.");};
- const deleteIndex=(id)=>{try{const next=removeSavedIndex(indexes,id);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");setError("");}catch(cause){setError(cause.message||"Could not remove the saved basket.");}};
+ const deleteIndex=(id)=>{try{const next=removeSavedIndex(indexes,id);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setManuallyAdjusted(new Set());setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");setError("");}catch(cause){setError(cause.message||"Could not remove the saved basket.");}};
 
  return <main className={styles.page}>
   <header className={styles.header}><div><div className={styles.kicker}>BUILD A STOCK-LINKED BASKET · BASE</div><h1>Index Studio</h1><p>Build a Base stock index, inspect concentration and liquidity risk, and preview possible portfolio changes.</p></div><div className={styles.status}><span className={registryStatus==="live"?styles.liveDot:styles.demoDot}/>{registryStatus==="loading"?"Checking asset registry":registryStatus==="live"?"Verified Base registry":"Illustrative demo assets"}</div></header>
@@ -159,11 +174,11 @@ export default function IndexStudioPage(){
    <section className={styles.builder}>
     <div className={styles.sectionHead}><div><span>01 / CONSTRUCT</span><h2>Build your basket</h2></div><span className={styles.badge}>BASE · CHAIN 8453</span></div>
     <label className={styles.fieldLabel}>Basket name<input value={name} maxLength={48} onChange={event=>{setName(event.target.value);setError("");}} placeholder="e.g. Base Stock Leaders"/></label>
-    <p className={styles.fieldLabel}>A basket is simply a group of company-linked tokens. Your percentages decide how much of the total you want in each one.</p><div className={styles.rules}><label>Money left aside <div className={styles.inlineInput}><input type="number" min="0" max="100" step="0.5" value={cashReserve} onChange={event=>setCashReserve(Number(event.target.value))}/><span>%</span></div></label><label>Limit for one company <div className={styles.inlineInput}><input type="number" min="1" max="100" value={maxConcentration} onChange={event=>setLimitConcentration(Number(event.target.value))}/><span>%</span></div></label><label>Alert level for changes <div className={styles.inlineInput}><input type="number" min="0.5" max="50" step="0.5" value={driftThreshold} onChange={event=>setDriftThreshold(Number(event.target.value))}/><span>points</span></div></label></div>
+    <p className={styles.fieldLabel}>A basket is simply a group of company-linked tokens. Your percentages decide how much of the total you want in each one.</p><div className={styles.rules}><label>Money left aside <div className={styles.inlineInput}><input type="number" min="0" max="100" step="0.5" value={cashReserve} onChange={event=>{const reserve=Number(event.target.value);setCashReserve(reserve);setSelected(items=>rebalanceUntouchedWeights(items,manuallyAdjusted,reserve));setSimulated(false);}}/><span>%</span></div></label><label>Limit for one company <div className={styles.inlineInput}><input type="number" min="1" max="100" value={maxConcentration} onChange={event=>setLimitConcentration(Number(event.target.value))}/><span>%</span></div></label><label>Alert level for changes <div className={styles.inlineInput}><input type="number" min="0.5" max="50" step="0.5" value={driftThreshold} onChange={event=>setDriftThreshold(Number(event.target.value))}/><span>points</span></div></label></div>
     <div className={styles.allocationSummary}><div><small>Added to basket</small><b>{totalWeight.toFixed(1)}%</b></div><div><small>Still to assign</small><b className={Math.abs(remaining)<.01?styles.good:styles.warn}>{remaining.toFixed(1)}%</b></div><button type="button" onClick={equalWeight} disabled={!selected.length}>Split evenly</button></div>
     <div className={styles.assetList}><div className={styles.listHead}><b>Choose companies</b><small>{selected.length} selected · {visibleAssets.length} shown</small></div><input className={styles.assetSearch} aria-label="Search companies by name or ticker" value={assetSearch} onChange={event=>setAssetSearch(event.target.value)} placeholder="Search company or ticker…"/>{visibleAssets.length?visibleAssets.map(asset=><div className={styles.assetRow} key={asset.address}><div className={styles.assetInfo}><AssetIdentity name={asset.name||asset.symbol} symbol={asset.symbol} logoUrl={asset.icon} size={34}/><div><b>{asset.name}</b><small>{asset.symbol} · {String(asset.address).slice(0,6)}…{String(asset.address).slice(-4)}</small></div></div><button type="button" onClick={()=>addAsset(asset)} disabled={selectedIds.has(String(asset.address).toLowerCase())}>{selectedIds.has(String(asset.address).toLowerCase())?"Added":"Add +"}</button></div>):<p className={styles.empty}>No supported companies match that search.</p>}</div>
     {selected.length>0&&<div className={styles.constituents}><div className={styles.listHead}><b>Your basket</b><small>Your chosen split</small></div>{selected.map(item=><div className={styles.constituent} key={item.address}><div><b>{item.symbol}</b><small>{item.name}</small></div><label><small>Your split</small><input aria-label={item.symbol+" target weight"} type="number" min="0" max="100" step="0.5" value={item.weight} onChange={event=>updateAsset(item.address,"weight",Number(event.target.value))}/><span>%</span></label><label><small>Limit</small><input aria-label={item.symbol+" maximum weight"} type="number" min="1" max="100" step="0.5" value={item.maxWeight} onChange={event=>updateAsset(item.address,"maxWeight",Number(event.target.value))}/><span>%</span></label><button type="button" aria-label={"Remove "+item.symbol} onClick={()=>removeAsset(item.address)}>×</button></div>)}</div>}
-    <div className={styles.actions}><button type="button" className={styles.secondary} onClick={()=>{setSelected([]);setError("");setNotice("");setActiveId("");}}>Clear</button><button type="button" className={styles.primary} onClick={saveIndex} disabled={!validation}>Save index ↗</button></div>
+    <div className={styles.actions}><button type="button" className={styles.secondary} onClick={()=>{setSelected([]);setManuallyAdjusted(new Set());setError("");setNotice("");setActiveId("");}}>Clear</button><button type="button" className={styles.primary} onClick={saveIndex} disabled={!validation}>Save index ↗</button></div>
     <p className={styles.footnote}>Your saved baskets stay in this browser on this device. They are not public, tradable products or stored on the blockchain.</p>
    </section>
    <aside className={styles.side}>
