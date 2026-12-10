@@ -731,7 +731,7 @@ export default {
   } catch(e){return json({error:"Storage operation failed",detail:String(e?.message||e)},500)}
  },
  async scheduled(controller,env,ctx){
-  const base="https://ppc-portfolio-clarity.vercel.app";
+  const base=String(env.PPC_APP_BASE_URL||"").replace(/\/+$/,"");
   const scheduledAt=Number(controller?.scheduledTime);
   const hourly=Number.isFinite(scheduledAt)&&new Date(scheduledAt).getUTCMinutes()===0;
   const checkedAt=new Date().toISOString();
@@ -751,7 +751,7 @@ export default {
    bySymbol.get(symbol).push({userId:row.user_id,tokenAddress:String(row.token_address||"").toLowerCase()||null,minPriority:row.min_priority||"all",notifyElevated:!!row.notify_elevated,notifyStandard:!!row.notify_standard});
   }
   const symbols=[...bySymbol.keys()];
-  if(hourly){
+  if(hourly&&base){
    for(let i=0;i<symbols.length;i+=8){
     const batch=symbols.slice(i,i+8),batchCheckedAt=new Date().toISOString();
     try{
