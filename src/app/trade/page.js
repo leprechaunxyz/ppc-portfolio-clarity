@@ -102,52 +102,6 @@ export default function TradePage() {
   }, []);
 
   useEffect(() => {
-    if (side !== "buy" || !asset?.address || !asset?.symbol) {
-      setMarketSentiment({ address:"", status:"idle", result:null, message:"" });
-      return;
-    }
-    const address = String(asset.address).toLowerCase();
-    const controller = new AbortController();
-    let active = true;
-    setMarketSentiment({ address, status:"loading", result:null, message:"Checking 30-day news and issuer sources…" });
-    const timeout = window.setTimeout(() => controller.abort(), 25000);
-    (async () => {
-      try {
-        const params = new URLSearchParams({ symbols:String(asset.symbol), lookbackDays:"30" });
-        const response = await fetch("/api/news?" + params.toString(), { cache:"no-store", signal:controller.signal });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.detail || payload.error || "News sources could not be retrieved.");
-        if (!active || controller.signal.aborted) return;
-        const diagnostics = payload.diagnostics || {};
-        if (Number(diagnostics.companiesMatched || 0) < 1) {
-          setMarketSentiment({ address, status:"unverified", result:null, message:"PPC could not match this ticker to a verified issuer record. No sentiment score is shown." });
-          return;
-        }
-        const newsAvailable = diagnostics.newsDiscoveryAvailable === true;
-        const filings = Array.isArray(payload.filings) ? payload.filings : [];
-        const items = Array.isArray(payload.items) ? payload.items : [];
-        if (!newsAvailable && !filings.length) {
-          const reason = diagnostics.newsFailureCodes?.length ? "News providers could not return source data (" + diagnostics.newsFailureCodes.join(", ") + ")." : "News providers did not return source data.";
-          setMarketSentiment({ address, status:"unavailable", result:null, message:reason + " This is a retrieval failure, not an insufficient-evidence reading." });
-          return;
-        }
-        const result = buildResearchSentiment({ items, filings, windowDays:30 });
-        if (!active || controller.signal.aborted) return;
-        setMarketSentiment({
-          address,
-          status:result.score === null ? "insufficient" : "ready",
-          result,
-          message:payload.partial ? "Some sources were unavailable; this reading uses only the returned, dated evidence." : ""
-        });
-      } catch (cause) {
-        if (!active) return;
-        setMarketSentiment({ address, status:"unavailable", result:null, message:cause?.name === "AbortError" ? "The sentiment source check timed out. Try again." : (cause?.message || "Market sentiment could not be retrieved.") });
-      }
-    })();
-    return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
-  }, [side, asset?.address, asset?.symbol]);
-
-  useEffect(() => {
     let active = true;
     let unsubscribe;
     import("../../appkit.js").then(({ appKit }) => {
@@ -220,6 +174,52 @@ export default function TradePage() {
   }, [walletAddress, quoteRequest]);
 
   const asset = useMemo(() => tokens.find(item => item.address.toLowerCase() === assetAddress.toLowerCase()) || null, [tokens, assetAddress]);
+  useEffect(() => {
+    if (side !== "buy" || !asset?.address || !asset?.symbol) {
+      setMarketSentiment({ address:"", status:"idle", result:null, message:"" });
+      return;
+    }
+    const address = String(asset.address).toLowerCase();
+    const controller = new AbortController();
+    let active = true;
+    setMarketSentiment({ address, status:"loading", result:null, message:"Checking 30-day news and issuer sources…" });
+    const timeout = window.setTimeout(() => controller.abort(), 25000);
+    (async () => {
+      try {
+        const params = new URLSearchParams({ symbols:String(asset.symbol), lookbackDays:"30" });
+        const response = await fetch("/api/news?" + params.toString(), { cache:"no-store", signal:controller.signal });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || payload.error || "News sources could not be retrieved.");
+        if (!active || controller.signal.aborted) return;
+        const diagnostics = payload.diagnostics || {};
+        if (Number(diagnostics.companiesMatched || 0) < 1) {
+          setMarketSentiment({ address, status:"unverified", result:null, message:"PPC could not match this ticker to a verified issuer record. No sentiment score is shown." });
+          return;
+        }
+        const newsAvailable = diagnostics.newsDiscoveryAvailable === true;
+        const filings = Array.isArray(payload.filings) ? payload.filings : [];
+        const items = Array.isArray(payload.items) ? payload.items : [];
+        if (!newsAvailable && !filings.length) {
+          const reason = diagnostics.newsFailureCodes?.length ? "News providers could not return source data (" + diagnostics.newsFailureCodes.join(", ") + ")." : "News providers did not return source data.";
+          setMarketSentiment({ address, status:"unavailable", result:null, message:reason + " This is a retrieval failure, not an insufficient-evidence reading." });
+          return;
+        }
+        const result = buildResearchSentiment({ items, filings, windowDays:30 });
+        if (!active || controller.signal.aborted) return;
+        setMarketSentiment({
+          address,
+          status:result.score === null ? "insufficient" : "ready",
+          result,
+          message:payload.partial ? "Some sources were unavailable; this reading uses only the returned, dated evidence." : ""
+        });
+      } catch (cause) {
+        if (!active) return;
+        setMarketSentiment({ address, status:"unavailable", result:null, message:cause?.name === "AbortError" ? "The sentiment source check timed out. Try again." : (cause?.message || "Market sentiment could not be retrieved.") });
+      }
+    })();
+    return () => { active = false; controller.abort(); window.clearTimeout(timeout); };
+  }, [side, asset?.address, asset?.symbol]);
+
   const filteredTokens = useMemo(() => {
     const term = tokenSearch.trim().toLowerCase();
     if (!term) return [];
