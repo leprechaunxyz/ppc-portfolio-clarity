@@ -58,3 +58,17 @@ test("reports explicit fee and slippage costs when monthly rebalancing occurs", 
   assert.equal(result.assumptions.feeBps, 10);
   assert.equal(result.assumptions.slippageBps, 5);
 });
+
+test("cash reserve remains uninvested and earns zero return", () => {
+  const result = runHistoricalBacktest({
+    constituents: [{ address: a, weight: 50 }],
+    cashReserve: 50,
+    observations: [
+      { date: "2025-01-01", prices: { [a]: 100 } },
+      { date: "2025-02-01", prices: { [a]: 200 } },
+    ],
+    source: "Fixture",
+    rebalance: "never",
+  });
+  assert.equal(result.finalValue, 15000);
+});
