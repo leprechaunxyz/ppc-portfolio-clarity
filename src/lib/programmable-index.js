@@ -98,6 +98,63 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
 }
 
 
+// Evidence-based portfolio risk and DEX liquidity diagnostics. Missing provider
+// observations remain unavailable; they are never replaced with synthetic values.
+export function assessIndexRisk({ constituents = [], marketPairs = [], fetchedAt = null, now = Date.now(), maxAgeMs = 15 * 60 * 1000 } = {}) {
+  const valid = normalizeIndexConstituents(constituents);
+  const invested = valid.reduce((sum, item) => sum + item.weight, 0);
+  const weights = valid.map(item => item.weight);
+  const largestWeight = weights.length ? Math.max(...weights) : 0;
+  const hhi = weights.reduce((sum, weight) => sum + (weight / 100) ** 2, 0);
+  const sectorWeights = new Map();
+  for (const item of valid) {
+    const sector = String(item.sector || "").trim();
+    if (sector) sectorWeights.set(sector, (sectorWeights.get(sector) || 0) + item.weight);
+  }
+  const byAddress = new Map();
+  for (const pair of Array.isArray(marketPairs) ? marketPairs : []) {
+    const address = String(pair?.address || "").toLowerCase();
+    if (!ADDRESS.test(address) || !valid.some(item => item.address === address)) continue;
+    const liquidity = Number(pair.liquidityUsd);
+    const volume = Number(pair.volume24h);
+    const observed = Date.parse(pair.observedAt || pair.retrievedAt || "");
+    const previous = byAddress.get(address);
+    if (!previous || (Number.isFinite(liquidity) && liquidity > (previous.liquidityUsd || 0))) {
+      byAddress.set(address, {
+        liquidityUsd: Number.isFinite(liquidity) && liquidity >= 0 ? liquidity : null,
+        volume24h: Number.isFinite(volume) && volume >= 0 ? volume : null,
+        observedAt: Number.isFinite(observed) ? new Date(observed).toISOString() : null,
+      });
+    }
+  }
+  const pricedWeight = valid.reduce((sum, item) => sum + (byAddress.has(item.address) ? item.weight : 0), 0);
+  const liquidWeight = valid.reduce((sum, item) => sum + (Number.isFinite(byAddress.get(item.address)?.liquidityUsd) ? item.weight : 0), 0);
+  const pools = valid.map(item => ({ ...item, market: byAddress.get(item.address) || null }));
+  const knownLiquidity = pools.filter(item => Number.isFinite(item.market?.liquidityUsd));
+  const weightedPoolLiquidity = knownLiquidity.reduce((sum, item) => sum + item.market.liquidityUsd * item.weight / 100, 0);
+  const observations = [...byAddress.values()].map(item => Date.parse(item.observedAt || "")).filter(Number.isFinite);
+  const latestObservation = observations.length ? Math.max(...observations) : null;
+  const snapshotTime = Date.parse(fetchedAt || "");
+  const ageMs = Number.isFinite(snapshotTime) ? Math.max(0, now - snapshotTime) : latestObservation == null ? null : Math.max(0, now - latestObservation);
+  return {
+    constituentCount: valid.length,
+    investedWeight: invested,
+    largestConstituentWeight: largestWeight,
+    hhi,
+    effectiveConstituentCount: hhi > 0 ? 1 / hhi : 0,
+    sectorExposure: [...sectorWeights.entries()].map(([sector, weight]) => ({ sector, weight })).sort((a, b) => b.weight - a.weight),
+    sectorCoverageWeight: valid.reduce((sum, item) => sum + (String(item.sector || "").trim() ? item.weight : 0), 0),
+    marketCoverageWeight: pricedWeight,
+    liquidityCoverageWeight: liquidWeight,
+    weightedPoolLiquidityUsd: weightedPoolLiquidity,
+    lowestPoolLiquidityUsd: knownLiquidity.length ? Math.min(...knownLiquidity.map(item => item.market.liquidityUsd)) : null,
+    observedAssets: byAddress.size,
+    snapshotAgeMs: ageMs,
+    snapshotFresh: ageMs != null && ageMs <= maxAgeMs,
+    assets: pools.map(item => ({ address: item.address, symbol: item.symbol, weight: item.weight, liquidityUsd: item.market?.liquidityUsd ?? null, volume24h: item.market?.volume24h ?? null })),
+  };
+}
+
 // Canonical definitions provide stable, reproducible version comparisons.
 // This FNV-1a fingerprint is an integrity identifier for local version history,
 // not a cryptographic commitment or an onchain registry hash.
