@@ -47,3 +47,11 @@ test("maps provider errors to insufficient information, never a pass", async () 
   assert.equal(result.identityResult, "unknown");
   assert.match(result.error, /not present/);
 });
+
+test("individual evidence checks override an inconsistent provider aggregate pass", () => {
+  const payload = structuredClone(passing);
+  payload.data.checks[1].result = "unknown";
+  const result = normalizeKeldrinCheck(payload, address);
+  assert.equal(result.status, "insufficient_information");
+  assert.equal(result.counts.unknown, 1);
+});
