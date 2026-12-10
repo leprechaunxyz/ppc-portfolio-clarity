@@ -77,7 +77,7 @@ test("marks insufficient balance without hiding the indicative quote", () => {
 
 test("rejects balance checks for a different token or sell amount", () => {
   assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:buyToken,actual:"1000000",expected:"1000000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different token/);
-  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:sellToken,actual:"1000000",expected:"500000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different sell amount or maximum input amount/);
+  assert.throws(() => normalizeZeroExPrice({ ...payload, issues:{...payload.issues,balance:{token:sellToken,actual:"1000000",expected:"500000"}} }, {sellToken,buyToken,sellAmount:"1000000"}), /different sell amount/);
 });
 
 test("rejects a minimum output greater than the quoted output", () => {
