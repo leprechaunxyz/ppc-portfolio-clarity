@@ -220,6 +220,8 @@ export default async function handler(req, res) {
   };
   const symbols = String(queryValue("symbols")).split(",").map((v) => v.trim()).filter(Boolean).slice(0, 8);
   const query = String(queryValue("q")).trim().slice(0, 120);
+  const requestedLookback = Number(queryValue("lookbackDays")) || 30;
+  const lookbackDays = [7,30].includes(requestedLookback) ? requestedLookback : 30;
   if (!symbols.length && !query) return res.status(200).json({ items: [], filings: [], fetchedAt: new Date().toISOString(), source: "SEC EDGAR + GDELT DOC 2.0", diagnostics: { symbolsRequested: 0, companiesMatched: 0 } });
   try {
     let companies = [], registryError = null;
@@ -232,7 +234,7 @@ export default async function handler(req, res) {
       registryError = error?.message || "SEC ticker directory unavailable";
     }
     const secTask = companies.length ? loadSecFilings(companies) : Promise.resolve([]);
-    const [sec, news] = await Promise.allSettled([secTask, loadNewsDiscovery(companies, symbols.map(normalizeSymbol), query)]);
+    const [sec, news] = await Promise.allSettled([secTask, loadNewsDiscovery(companies, symbols.map(normalizeSymbol), query, { lookbackDays })]);
     const filings = sec.status === "fulfilled" ? sec.value : [];
     const items = news.status === "fulfilled" ? news.value.items : [];
     const secError = registryError || (sec.status === "rejected" ? sec.reason?.message || "SEC unavailable" : null);
