@@ -37,7 +37,7 @@ function normalizeRoute(payload, requested) {
   const requestedBuy = String(requested.buyToken || "").toLowerCase();
   if (sellToken !== requestedSell || buyToken !== requestedBuy) throw new Error("The routing provider returned a quote for a different token pair.");
   const exactOutput = Boolean(requested.buyAmount);
-  const effectiveSellAmount = exactOutput ? String(payload.maxSellAmount || "") : String(payload.sellAmount || "");
+  const effectiveSellAmount = String(exactOutput ? (payload.maxSellAmount || payload.sellAmount || "") : (payload.sellAmount || ""));
   const effectiveBuyAmount = String(payload.buyAmount || "");
   const effectiveMinBuyAmount = exactOutput ? effectiveBuyAmount : String(payload.minBuyAmount || "");
   if (exactOutput && effectiveBuyAmount !== String(requested.buyAmount)) throw new Error("The routing provider did not return the exact requested USDC output.");
