@@ -29,7 +29,13 @@ export function normalizeKeldrinCheck(payload, expectedAddress, checkedAt = new 
   const counts = Object.fromEntries([...RESULTS].map(result => [result, checks.filter(item => item.result === result).length]));
   const identityResult = checks.find(item => item.id === "identity")?.result || "unknown";
   const providerStatus = STATUSES.has(data.status) ? data.status : "insufficient_information";
-  const status = providerStatus === "all_checks_passed" && identityResult !== "pass" ? "insufficient_information" : providerStatus;
+  // Re-derive the summary from the individual results as a second consistency check.
+  // The provider's aggregate label can never override a failing or missing component check.
+  const status = counts.fail > 0 ? "verification_failed"
+    : counts.unknown > 0 ? "insufficient_information"
+    : counts.review > 0 ? "review_required"
+    : providerStatus === "all_checks_passed" && identityResult === "pass" && checks.length > 0
+      ? "all_checks_passed" : "insufficient_information";
 
   return {
     address, symbol: typeof data.symbol === "string" ? data.symbol : null,
