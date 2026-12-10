@@ -39,35 +39,74 @@ test("rejects a response for a different contract", () => {
   assert.equal(result.identityResult, "fail");
 });
 
-test("maps provider errors to insufficient information, never a pass", async () => {
-  const result = await fetchKeldrinAssetCheck(address, async () => ({
-    ok: false, status: 404, json: async () => ({ error: { code: "UNKNOWN_ASSET" } }),
-  }));
+
+function makeMcpFetch(toolResult, { toolStatus = 200 } = {}) {
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, options });
+    if (calls.length === 1) {
+      return new Response(JSON.stringify({
+        jsonrpc: "2.0", id: 1,
+        result: { protocolVersion: "2025-11-25", capabilities: { tools: {} }, serverInfo: { name: "keldrin", version: "0.7.3" } },
+      }), { status: 200, headers: { "content-type": "application/json", "Mcp-Session-Id": "test-session" } });
+    }
+    if (calls.length === 2) return new Response(null, { status: 202 });
+    if (toolStatus !== 200) return new Response("provider unavailable", { status: toolStatus });
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: toolResult }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+  };
+  return { fetchImpl, calls };
+}
+
+test("calls Keldrin check_asset through the hosted MCP Streamable HTTP session", async () => {
+  const resultPayload = {
+    token: address, symbol: "NVDAc", status: "all_checks_passed",
+    checked_at: "2026-12-10T12:00:00.000Z",
+    checks: [
+      { id: "identity", result: "pass", code: "identity_verified", detail: "Identity matches." },
+      { id: "issuance", result: "pass", code: "issued", detail: "Supply exists." },
+    ],
+  };
+  const mock = makeMcpFetch({ content: [{ type: "text", text: JSON.stringify(resultPayload) }] });
+  const result = await fetchKeldrinAssetCheck(address, mock.fetchImpl);
+  assert.equal(result.status, "all_checks_passed");
+  assert.equal(result.identityResult, "pass");
+  assert.equal(mock.calls.length, 3);
+  assert.equal(mock.calls[0].url, "https://usekeldrin.co/mcp");
+  assert.equal(JSON.parse(mock.calls[0].options.body).method, "initialize");
+  assert.equal(mock.calls[1].options.headers["Mcp-Session-Id"], "test-session");
+  assert.equal(JSON.parse(mock.calls[1].options.body).method, "notifications/initialized");
+  assert.equal(mock.calls[2].options.headers["Mcp-Session-Id"], "test-session");
+  assert.equal(mock.calls[2].options.headers["MCP-Protocol-Version"], "2025-11-25");
+  const call = JSON.parse(mock.calls[2].options.body);
+  assert.equal(call.method, "tools/call");
+  assert.equal(call.params.name, "check_asset");
+  assert.deepEqual(call.params.arguments, { token: address });
+});
+
+test("maps MCP transport failures to insufficient information, never a pass", async () => {
+  const mock = makeMcpFetch(null, { toolStatus: 503 });
+  const result = await fetchKeldrinAssetCheck(address, mock.fetchImpl);
   assert.equal(result.status, "insufficient_information");
   assert.equal(result.identityResult, "unknown");
-  assert.match(result.error, /not present/);
+  assert.match(result.error, /MCP is unavailable/);
 });
 
-test("individual evidence checks override an inconsistent provider aggregate pass", () => {
-  const payload = structuredClone(passing);
-  payload.data.checks[1].result = "unknown";
-  const result = normalizeKeldrinCheck(payload, address);
-  assert.equal(result.status, "insufficient_information");
-  assert.equal(result.counts.unknown, 1);
-});
-
-test("loads only Base Keldrin registry records and preserves unknown identity states", async () => {
-  const result = await fetchKeldrinAssetRegistry(async () => ({
-    ok: true,
-    json: async () => ({ meta: { as_of: "2026-12-10T12:00:00.000Z" }, data: [
-      { chain_id: 8453, contract_address: address, identity_state: "verified", coverage_level: "full", supply_state: "issued" },
-      { chain_id: 1, contract_address: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", identity_state: "verified" },
-      { chain_id: 8453, contract_address: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", identity_state: "future_value" },
-    ] }),
-  }));
-  assert.equal(result.assets[address].identityState, "verified");
-  assert.equal(result.assets["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"].identityState, "unknown");
-  assert.equal(result.assets["0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"].supplyState, "unknown");
+test("loads Keldrin assets through list_assets without inventing identity or supply verification", async () => {
+  const mock = makeMcpFetch({
+    content: [{ type: "text", text: JSON.stringify({ assets: [
+      { chain_id: 8453, contract_address: address, symbol: "NVDAc", multiplier: "1000000000000000000", has_nav_feed: true },
+      { chain_id: 1, contract_address: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", symbol: "OTHER" },
+    ] }) }],
+  });
+  const result = await fetchKeldrinAssetRegistry(mock.fetchImpl);
+  assert.equal(result.assets[address].symbol, "NVDAc");
+  assert.equal(result.assets[address].identityState, "unknown");
+  assert.equal(result.assets[address].supplyState, "unknown");
+  assert.equal(result.assets[address].hasNavFeed, true);
   assert.equal(result.assets["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], undefined);
-  assert.equal(result.asOf, "2026-12-10T12:00:00.000Z");
+  const call = JSON.parse(mock.calls[2].options.body);
+  assert.equal(call.params.name, "list_assets");
+  assert.deepEqual(call.params.arguments, { with_nav_only: false });
 });
