@@ -29,7 +29,7 @@ async function sendWebPush(env,sub,payload){
  const body=join(salt,new Uint8Array([0,0,16,0,65]),asPub,cipher);
  const now=Math.floor(Date.now()/1000),aud=endpoint.origin;
  const jwtHead=b64u(enc.encode(JSON.stringify({typ:"JWT",alg:"ES256"})));
- const jwtBody=b64u(enc.encode(JSON.stringify({aud,exp:now+43200,sub:"https://ppc-portfolio-clarity.vercel.app/"})));
+ const jwtBody=b64u(enc.encode(JSON.stringify({aud,exp:now+43200,sub:getVapidSubject(env)})));
  const unsigned=jwtHead+"."+jwtBody;
  const signingKey=await crypto.subtle.importKey("pkcs8",bytes(env.PPC_VAPID_PRIVATE_KEY_TEXT),{name:"ECDSA",namedCurve:"P-256"},false,["sign"]);
  const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},signingKey,enc.encode(unsigned));
@@ -50,8 +50,17 @@ export async function queuePushNotifications(env,userId,eventKey,payload,created
   await env.DB.prepare("INSERT OR IGNORE INTO alert_push_queue(id,user_id,event_key,endpoint,payload,status,attempts,next_attempt_at,created_at) VALUES(?,?,?,?,?,'queued',0,?,?)").bind(crypto.randomUUID(),userId,eventKey,pushSub.endpoint,JSON.stringify(payload),createdAt,createdAt).run();
  }
 }
+function getVapidSubject(env){
+ if(!env.PPC_APP_BASE_URL)return null;
+ try{
+  const url=new URL(env.PPC_APP_BASE_URL);
+  if(url.protocol!=="https:"||url.username||url.password)return null;
+  return url.origin+"/";
+ }catch{return null}
+}
+
 export async function deliverQueuedPushes(env){
- if(!env.PPC_VAPID_PRIVATE_KEY_TEXT)return;
+ if(!env.PPC_VAPID_PRIVATE_KEY_TEXT||!getVapidSubject(env))return;
  const now=new Date().toISOString();
  const {results:due=[]}=await env.DB.prepare("SELECT * FROM alert_push_queue WHERE status IN ('queued','retry') AND next_attempt_at<=? ORDER BY created_at LIMIT 100").bind(now).all();
  for(const item of due){
