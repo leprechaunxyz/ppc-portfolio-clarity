@@ -669,6 +669,16 @@ export default {
    }
 
    if(path==="/push-public-key"&&request.method==="GET")return json({publicKey:VAPID_PUBLIC_KEY});
+   if(path==="/push-delivery-status"&&request.method==="GET"){
+    const address=(url.searchParams.get("address")||"").toLowerCase();
+    if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
+    await ensurePushQueueTable(env);
+    const {results=[]}=await env.DB.prepare("SELECT status,COUNT(*) AS count FROM alert_push_queue WHERE user_id=? GROUP BY status").bind(address).all();
+    const counts={queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0};
+    for(const row of results)if(Object.prototype.hasOwnProperty.call(counts,row.status))counts[row.status]=Number(row.count)||0;
+    const failures=await env.DB.prepare("SELECT status,last_error,created_at FROM alert_push_queue WHERE user_id=? AND status IN ('failed','expired') ORDER BY created_at DESC LIMIT 3").bind(address).all();
+    return json({counts,providerConfigured:!!env.PPC_VAPID_PRIVATE_KEY_TEXT,recentFailures:(failures.results||[]).map(item=>({status:item.status,error:String(item.last_error||"Delivery failed").slice(0,240),createdAt:item.created_at||null}))});
+   }
    if(path==="/push-subscriptions"&&request.method==="GET"){
     const address=(url.searchParams.get("address")||"").toLowerCase();
     if(!/^0x[0-9a-f]{40}$/.test(address))return json({error:"Invalid account"},400);
