@@ -72,3 +72,21 @@ test("cash reserve remains uninvested and earns zero return", () => {
   });
   assert.equal(result.finalValue, 15000);
 });
+
+test("drift-triggered rebalancing uses the configured allocation threshold", () => {
+  const result = runHistoricalBacktest({
+    constituents: [{ address: a, weight: 50 }, { address: b, weight: 50 }],
+    observations: [
+      { date: "2025-01-01", prices: { [a]: 100, [b]: 100 } },
+      { date: "2025-02-01", prices: { [a]: 150, [b]: 100 } },
+    ],
+    source: "Fixture",
+    rebalance: "drift",
+    driftThreshold: 5,
+    feeBps: 100,
+  });
+  assert.equal(result.assumptions.rebalance, "drift");
+  assert.equal(result.assumptions.driftThreshold, 5);
+  assert.ok(result.grossTurnover > 0);
+  assert.ok(result.estimatedCosts > 0);
+});
