@@ -96,3 +96,66 @@ export function calculateRebalance({ totalValue, targetWeights, currentWeights, 
   const outOfScope = [...currentByAddress.keys()].filter((address) => address !== "cash-reserve" && !targetByAddress.has(address));
   return { totalValue: value, trades, outOfScope, cashAdjustmentUsd, targetCashReserve: targetReserve, currentCashWeight, maxDrift, driftThreshold: threshold, rebalanceRequired, grossTurnoverUsd: trades.reduce((sum, trade) => sum + Math.abs(trade.amountUsd), 0), withinTradeLimit: trades.every((trade) => Math.abs(trade.amountUsd) <= tradeLimit) };
 }
+
+
+// Canonical definitions provide stable, reproducible version comparisons.
+// This FNV-1a fingerprint is an integrity identifier for local version history,
+// not a cryptographic commitment or an onchain registry hash.
+export function canonicalizeIndexDefinition(definition) {
+  const valid = validateProgrammableIndex(definition);
+  return {
+    name: valid.name,
+    constituents: valid.constituents.map((item) => ({
+      address: item.address.toLowerCase(),
+      symbol: String(item.symbol || ""),
+      name: String(item.name || ""),
+      weight: Number(item.weight),
+      maxWeight: Number(item.maxWeight),
+    })).sort((a, b) => a.address.localeCompare(b.address)),
+    cashReserve: valid.cashReserve,
+    maxConcentration: valid.maxConcentration,
+    driftThreshold: valid.driftThreshold,
+  };
+}
+
+export function fingerprintIndexDefinition(definition) {
+  const canonical = canonicalizeIndexDefinition(definition);
+  const input = JSON.stringify(canonical);
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  for (let index = 0; index < input.length; index += 1) {
+    const code = input.charCodeAt(index);
+    hash ^= BigInt(code & 0xff);
+    hash = BigInt.asUintN(64, hash * prime);
+    if (code > 0xff) {
+      hash ^= BigInt(code >>> 8);
+      hash = BigInt.asUintN(64, hash * prime);
+    }
+  }
+  return "fnv1a64:" + hash.toString(16).padStart(16, "0");
+}
+
+export function diffIndexDefinitions(fromDefinition, toDefinition) {
+  const from = canonicalizeIndexDefinition(fromDefinition);
+  const to = canonicalizeIndexDefinition(toDefinition);
+  const changes = [];
+  if (from.name !== to.name) changes.push({ field: "name", before: from.name, after: to.name });
+  for (const field of ["cashReserve", "maxConcentration", "driftThreshold"]) {
+    if (from[field] !== to[field]) changes.push({ field, before: from[field], after: to[field] });
+  }
+  const before = new Map(from.constituents.map((item) => [item.address, item]));
+  const after = new Map(to.constituents.map((item) => [item.address, item]));
+  const addresses = [...new Set([...before.keys(), ...after.keys()])].sort();
+  for (const address of addresses) {
+    const previous = before.get(address);
+    const next = after.get(address);
+    if (!previous) changes.push({ field: "constituent", address, change: "added", after: next });
+    else if (!next) changes.push({ field: "constituent", address, change: "removed", before: previous });
+    else {
+      for (const field of ["symbol", "name", "weight", "maxWeight"]) {
+        if (previous[field] !== next[field]) changes.push({ field: "constituent." + field, address, before: previous[field], after: next[field] });
+      }
+    }
+  }
+  return changes;
+}
