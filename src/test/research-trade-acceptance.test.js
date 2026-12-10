@@ -23,5 +23,5 @@ test("Trade token search presents selectable matches above the comparison form",
   assert.match(trade, /aria-label="Search stock-linked tokens"/);
   assert.match(trade, /role="listbox"/);
   assert.match(trade, /filteredTokens\.slice\(0,10\)\.map/);
-  assert.match(trade, /setAssetAddress\(token\.address\);setTokenSearch\("")/);
+  assert.ok(trade.includes('setAssetAddress(token.address);setTokenSearch("");'));
 });
