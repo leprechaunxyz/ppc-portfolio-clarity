@@ -29,7 +29,7 @@ export default async function handler(req, res) {
     const { bytes, contentType } = await fetchCoinbaseTokenLogo(req.query?.symbol);
     res.setHeader("Content-Type", contentType);
     res.setHeader("Content-Length", String(bytes.byteLength));
-    return res.status(200).send(bytes);
+    return res.status(200).end(bytes);
   } catch (error) {
     return res.status(404).json({ error: error?.message || "Token logo unavailable." });
   }
