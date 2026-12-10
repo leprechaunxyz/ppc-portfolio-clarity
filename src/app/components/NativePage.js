@@ -18,31 +18,74 @@ function readJSON(key, fallback) {
   catch { return fallback; }
 }
 
+const RESEARCH_SESSION_KEY = "ppc:research-session:v1";
+const RESEARCH_SESSION_MAX_AGE_MS = 6 * 60 * 60 * 1000;
+
+function readResearchSession() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(RESEARCH_SESSION_KEY) || "null");
+    const age = Date.now() - Number(saved?.savedAt || 0);
+    if (!saved || saved.version !== 1 || !Number.isFinite(age) || age < 0 || age > RESEARCH_SESSION_MAX_AGE_MS ||
+        typeof saved.query !== "string" || !saved.query.trim() ||
+        !Array.isArray(saved.items) || !Array.isArray(saved.filings)) return null;
+    return {
+      query: saved.query.slice(0, 120),
+      items: saved.items.slice(0, 60),
+      filings: saved.filings.slice(0, 60),
+      researchMeta: saved.researchMeta && typeof saved.researchMeta === "object" ? saved.researchMeta : null,
+      searchedAsset: saved.searchedAsset && typeof saved.searchedAsset === "object" ? saved.searchedAsset : null,
+      selectedSymbol: typeof saved.selectedSymbol === "string" ? saved.selectedSymbol : "",
+      selectedAddress: typeof saved.selectedAddress === "string" ? saved.selectedAddress : "",
+    };
+  } catch { return null; }
+}
+
+function writeResearchSession(snapshot) {
+  try {
+    const value = {
+      version: 1, savedAt: Date.now(),
+      query: String(snapshot.query || "").slice(0, 120),
+      items: Array.isArray(snapshot.items) ? snapshot.items.slice(0, 60) : [],
+      filings: Array.isArray(snapshot.filings) ? snapshot.filings.slice(0, 60) : [],
+      researchMeta: snapshot.researchMeta || null,
+      searchedAsset: snapshot.searchedAsset || null,
+      selectedSymbol: String(snapshot.selectedSymbol || ""),
+      selectedAddress: String(snapshot.selectedAddress || ""),
+    };
+    const serialized = JSON.stringify(value);
+    if (serialized.length <= 1500000) window.sessionStorage.setItem(RESEARCH_SESSION_KEY, serialized);
+  } catch {
+    // Session persistence is best-effort; storage limits must not break Research.
+  }
+}
+
+
 export default function NativePage({ title, eyebrow, description, mode = "saved", initialSearchQuery = "", hideHeader = false }) {
+  const [restoredResearch] = useState(() => mode === "research" ? readResearchSession() : null);
   const [saved,setSaved] = useState([]);
   const [assetRegistry,setAssetRegistry] = useState([]);
   const [assetRegistryComplete,setAssetRegistryComplete] = useState(false);
-  const [items,setItems] = useState([]);
-  const [researchMeta,setResearchMeta] = useState(null);
+  const [items,setItems] = useState(() => restoredResearch?.items || []);
+  const [researchMeta,setResearchMeta] = useState(() => restoredResearch?.researchMeta || null);
   const [agentAnalysis,setAgentAnalysis] = useState(null);
   const [agentAnalysisStatus,setAgentAnalysisStatus] = useState("");
   const [portfolioContext,setPortfolioContext] = useState({positions:[],fetchedAt:null});
   const [portfolioContextEnabled,setPortfolioContextEnabled] = useState(false);
   const [portfolioContextLoaded,setPortfolioContextLoaded] = useState(false);
-  const [filings,setFilings] = useState([]);
-  const [status,setStatus] = useState("Ready");
+  const [filings,setFilings] = useState(() => restoredResearch?.filings || []);
+  const [status,setStatus] = useState(() => restoredResearch ? "Restored your previous Research results from this session." : "Ready");
   const [notes,setNotes] = useState([]);
   const [noteDraft,setNoteDraft] = useState("");
   const [snapshotMessage,setSnapshotMessage] = useState("");
-  const [selectedAddress,setSelectedAddress] = useState("");
-  const [selectedSymbol,setSelectedSymbol] = useState("");
-  const [searchQuery,setSearchQuery] = useState("");
+  const [selectedAddress,setSelectedAddress] = useState(() => restoredResearch?.selectedAddress || "");
+  const [selectedSymbol,setSelectedSymbol] = useState(() => restoredResearch?.selectedSymbol || "");
+  const [searchQuery,setSearchQuery] = useState(() => restoredResearch?.query || "");
   const [searching,setSearching] = useState(false);
   const researchSearchRequest = useRef(0);
   const researchSearchController = useRef(null);
   const initialSearchApplied = useRef("");
   const agentAnalysisKey = useRef("");
-  const [searchedAsset,setSearchedAsset] = useState(null);
+  const [searchedAsset,setSearchedAsset] = useState(() => restoredResearch?.searchedAsset || null);
   const [settingsMessage,setSettingsMessage] = useState("");
   const [theme,setTheme] = useState(() => { try { return localStorage.getItem("ppc:theme")==="dark"?"dark":"light"; } catch { return "light"; } });
   const [targetWallet,setTargetWallet] = useState("");
@@ -319,6 +362,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     const timeout=window.setTimeout(()=>controller.abort(),20000);
     setSearching(true);
     setStatus("Searching company information, official filings and token details…");
+    try { window.sessionStorage.removeItem(RESEARCH_SESSION_KEY); } catch {}
     setItems([]);setFilings([]);setResearchMeta(null);setSearchedAsset(null);setReviewSource(null);
     setIssuerPage(1);setFilingsPage(1);
     try {
@@ -355,6 +399,12 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       const partial=failures.length>0||Boolean(newsPayload.partial);
       setResearchMeta({partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics});
       setStatus(partial?"Partial results: "+(failures.join(", ")||"some information sources")+" unavailable or incomplete.":"Search completed. You do not need to follow a company first.");
+      writeResearchSession({
+        query, items:Array.isArray(newsPayload.items)?newsPayload.items.slice(0,60):[],
+        filings:Array.isArray(newsPayload.filings)?newsPayload.filings.slice(0,60):[],
+        researchMeta:{partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics},
+        searchedAsset:asset, selectedSymbol:asset?.symbol||"", selectedAddress:asset?.address||""
+      });
     } catch(error) {
       if(requestId===researchSearchRequest.current){
         setResearchMeta({partial:true,error:error?.name==="AbortError"?"Research search timed out. Check your connection and try again.":error?.message||"Source request failed",diagnostics:{}});
@@ -374,6 +424,12 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       if(!r.ok)throw new Error("Company information is unavailable");
       const p=await r.json();setItems(Array.isArray(p.items)?p.items.slice(0,20):[]);setFilings(Array.isArray(p.filings)?p.filings.slice(0,30):[]);setResearchMeta({partial:Boolean(p.partial),fetchedAt:p.fetchedAt||null,note:p.note||"",diagnostics:p.diagnostics||{}});
       setStatus(p.partial?"Some company and news sources returned only part of the results.":"Company information checked successfully.");
+      writeResearchSession({
+        query:company.name||company.symbol, items:Array.isArray(p.items)?p.items.slice(0,20):[],
+        filings:Array.isArray(p.filings)?p.filings.slice(0,30):[],
+        researchMeta:{partial:Boolean(p.partial),fetchedAt:p.fetchedAt||null,note:p.note||"",diagnostics:p.diagnostics||{}},
+        searchedAsset:company, selectedSymbol:company.symbol||"", selectedAddress:company.address||""
+      });
     } catch(error) {setResearchMeta({partial:true,error:error?.message||"Source request failed",diagnostics:{}});setStatus("Company information is temporarily unavailable.");}
   }
 
