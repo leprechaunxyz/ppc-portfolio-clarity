@@ -26,7 +26,7 @@ test("AssetIdentity uses secure registry logos, a cached Coinbase image proxy, a
   assert.match(source, /role="img"/);
   assert.match(source, /aria-label=\{label\}/);
   assert.match(source, /initials\(name, symbol\)/);
-  assert.match(source, /api\.coinbase\.com\/v1\/tokenized-stocks\/images\//);
+  assert.match(source, /asset-logo/);
   assert.match(source, /failedLogos/);
   assert.match(source, /onError=\{\(\)=>setFailedLogos/);
 });
