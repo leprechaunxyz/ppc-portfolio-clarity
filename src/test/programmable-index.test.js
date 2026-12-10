@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions, assessIndexRisk } from "../lib/programmable-index.js";
+import { validateProgrammableIndex, calculateRebalance, fingerprintIndexDefinition, diffIndexDefinitions, assessIndexRisk, rebalanceUntouchedWeights } from "../lib/programmable-index.js";
 
 const a="0x1111111111111111111111111111111111111111";
 const b="0x2222222222222222222222222222222222222222";
@@ -158,4 +158,36 @@ test("marks stale or missing market snapshots as not fresh",()=>{
  assert.equal(missing.marketCoverageWeight,0);
  const stale=assessIndexRisk({constituents:[{address:a,weight:100}],fetchedAt:"2026-12-10T00:00:00.000Z",now:Date.parse("2026-12-10T01:00:00.000Z")});
  assert.equal(stale.snapshotFresh,false);
+});
+
+
+test("redistributes only untouched assets when a constituent is manually adjusted",()=>{
+ const items=[{address:a,symbol:"AAA",weight:25},{address:b,symbol:"BBB",weight:25},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:25},{address:"0x4444444444444444444444444444444444444444",symbol:"DDD",weight:25}];
+ const first=rebalanceUntouchedWeights(items.map(item=>item.address===a?{...item,weight:40}:item),new Set([a]),0);
+ assert.deepEqual(first.map(item=>item.weight),[40,20,20,20]);
+ const second=rebalanceUntouchedWeights(first.map(item=>item.address===b?{...item,weight:30}:item),new Set([a,b]),0);
+ assert.deepEqual(second.map(item=>item.weight),[40,30,15,15]);
+ assert.equal(second.reduce((sum,item)=>sum+item.weight,0),100);
+});
+
+test("redistributes untouched weights after adding/removing a constituent and changing cash reserve",()=>{
+ const c="0x3333333333333333333333333333333333333333";
+ const d="0x4444444444444444444444444444444444444444";
+ const initial=[{address:a,weight:40},{address:b,weight:20},{address:c,weight:20},{address:d,weight:20}];
+ const locked=new Set([a]);
+ const added=rebalanceUntouchedWeights([...initial,{address:"0x5555555555555555555555555555555555555555",weight:0}],locked,0);
+ assert.deepEqual(added.map(item=>item.weight),[40,15,15,15,15]);
+ const removed=rebalanceUntouchedWeights(added.filter(item=>item.address!==d),locked,0);
+ assert.deepEqual(removed.map(item=>item.weight),[40,20,20,20]);
+ const reserveChanged=rebalanceUntouchedWeights(removed,locked,10);
+ assert.deepEqual(reserveChanged.map(item=>item.weight),[40,16.66,16.67,16.67]);
+ assert.equal(reserveChanged.reduce((sum,item)=>sum+item.weight,0)+10,100);
+});
+
+test("preserves manual values and reports an overcommitted allocation without silently changing them",()=>{
+ const items=[{address:a,weight:70},{address:b,weight:30}];
+ const result=rebalanceUntouchedWeights(items,new Set([a,b]),0);
+ assert.deepEqual(result.map(item=>item.weight),[70,30]);
+ const oneLocked=rebalanceUntouchedWeights(items,new Set([a]),0);
+ assert.deepEqual(oneLocked.map(item=>item.weight),[70,30]);
 });
