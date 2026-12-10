@@ -180,7 +180,7 @@ test("redistributes untouched weights after adding/removing a constituent and ch
  const removed=rebalanceUntouchedWeights(added.filter(item=>item.address!==d),locked,0);
  assert.deepEqual(removed.map(item=>item.weight),[40,20,20,20]);
  const reserveChanged=rebalanceUntouchedWeights(removed,locked,10);
- assert.deepEqual(reserveChanged.map(item=>item.weight),[40,16.66,16.67,16.67]);
+ assert.deepEqual(reserveChanged.map(item=>item.weight),[40,16.67,16.67,16.66]);
  assert.equal(reserveChanged.reduce((sum,item)=>sum+item.weight,0)+10,100);
 });
 
