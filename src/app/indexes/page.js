@@ -21,7 +21,8 @@ export default function IndexStudioPage(){
  const [registryStatus,setRegistryStatus]=useState("loading");
  const [indexes,setIndexes]=useState([]);
  const [name,setName]=useState("My Base Stock Index");
- const [selected,setSelected]=useState([]);\n const [manuallyAdjusted,setManuallyAdjusted]=useState(()=>new Set());
+ const [selected,setSelected]=useState([]);
+ const [manuallyAdjusted,setManuallyAdjusted]=useState(()=>new Set());
  const [assetSearch,setAssetSearch]=useState("");
  const [cashReserve,setCashReserve]=useState(0);
  const [maxConcentration,setLimitConcentration]=useState(40);
