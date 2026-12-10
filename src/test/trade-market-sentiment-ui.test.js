@@ -35,7 +35,7 @@ test("Buy sentiment is issuer-specific, 30-day, source-aware, and rejects unveri
   assert.match(trade, /buildResearchSentiment\(\{ items, filings, windowDays:30 \}\)/);
   assert.match(newsApi, /companies = resolveCompanies\(await registryResponse\.json\(\), symbols, query\)/);
   assert.match(sentiment, /currentWindow\.count>=3&&signalCount>=2/);
-  assert.match(sentiment, /No directional score is displayed/);
+  assert.match(trade, /No directional score is displayed/);
 });
 
 test("Buy sentiment distinguishes loading, insufficient evidence, and provider failure and aborts stale token requests", () => {
