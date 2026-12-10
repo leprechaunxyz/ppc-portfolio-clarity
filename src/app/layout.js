@@ -3,19 +3,19 @@ import "./type-scale.css";
 import AppShell from "./components/AppShell";
 
 export const metadata = {
-  title: "Indexly — Programmable Portfolios on Base",
+  title: "Baskfolio — Programmable Portfolios on Base",
   description: "Live market observations, verified tokenized-stock discovery and read-only portfolio intelligence on Base.",
-  applicationName: "Indexly",
+  applicationName: "Baskfolio",
   metadataBase: new URL("https://ppc-portfolio-clarity.vercel.app"),
   openGraph: {
     type: "website",
-    siteName: "Indexly",
-    title: "Indexly — Build your stock basket. Choose how it works.",
+    siteName: "Baskfolio",
+    title: "Baskfolio — Build your stock basket. Choose how it works.",
     description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   },
   twitter: {
     card: "summary",
-    title: "Indexly",
+    title: "Baskfolio",
     description: "Evidence-backed tokenized-stock intelligence and user-controlled action on Base."
   }
 };
