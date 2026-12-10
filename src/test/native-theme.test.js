@@ -10,6 +10,9 @@ test("native Next.js workspace honors the saved light or dark theme", async () =
   const appkit = await readFile(new URL("../appkit.js", import.meta.url), "utf8");
 
   assert.match(layout, /<html lang="en" data-theme="light" suppressHydrationWarning>/);
+  assert.match(layout, /localStorage\.getItem\("ppc:theme"\)==="dark"\?"dark":"light"/);
+  assert.match(layout, /root\.style\.colorScheme=theme/);
+  assert.ok(layout.indexOf("<head><script") < layout.indexOf("<body>"), "saved theme bootstrap must execute in the head before the body can paint");
   assert.match(shell, /localStorage\.getItem\("ppc:theme"\)==="dark"\?"dark":"light"/);
   assert.match(shell, /document\.documentElement\.dataset\.theme=theme/);
   assert.match(shell, /appKit\.setThemeMode\?\.\(theme\)/);
