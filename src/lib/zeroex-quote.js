@@ -36,9 +36,14 @@ function normalizeRoute(payload, requested) {
   const requestedSell = String(requested.sellToken || "").toLowerCase();
   const requestedBuy = String(requested.buyToken || "").toLowerCase();
   if (sellToken !== requestedSell || buyToken !== requestedBuy) throw new Error("The routing provider returned a quote for a different token pair.");
-  if (requested.sellAmount && String(payload.sellAmount) !== String(requested.sellAmount)) throw new Error("The routing provider changed the requested sell amount.");
-  if (!positiveInteger(payload.sellAmount) || !positiveInteger(payload.buyAmount) || !positiveInteger(payload.minBuyAmount)) throw new Error("The routing provider returned invalid token amounts.");
-  if (BigInt(payload.minBuyAmount) > BigInt(payload.buyAmount)) throw new Error("The routing provider returned a minimum output above its quoted output.");
+  const exactOutput = Boolean(requested.buyAmount);
+  const effectiveSellAmount = exactOutput ? String(payload.maxSellAmount || "") : String(payload.sellAmount || "");
+  const effectiveBuyAmount = String(payload.buyAmount || "");
+  const effectiveMinBuyAmount = exactOutput ? effectiveBuyAmount : String(payload.minBuyAmount || "");
+  if (exactOutput && effectiveBuyAmount !== String(requested.buyAmount)) throw new Error("The routing provider did not return the exact requested USDC output.");
+  if (!exactOutput && requested.sellAmount && effectiveSellAmount !== String(requested.sellAmount)) throw new Error("The routing provider changed the requested sell amount.");
+  if (!positiveInteger(effectiveSellAmount) || !positiveInteger(effectiveBuyAmount) || !positiveInteger(effectiveMinBuyAmount)) throw new Error("The routing provider returned invalid token amounts.");
+  if (BigInt(effectiveMinBuyAmount) > BigInt(effectiveBuyAmount)) throw new Error("The routing provider returned a minimum output above its quoted output.");
   if (!Array.isArray(payload.route?.fills) || !payload.route.fills.length) throw new Error("The routing provider returned no route details.");
 
   const fills = payload.route.fills.map((fill) => {
@@ -74,8 +79,8 @@ function normalizeRoute(payload, requested) {
   const sources = [...new Set(fills.map((fill) => fill.source))];
   const balanceCheck = normalizeBalanceIssue(payload.issues?.balance);
   if (balanceCheck && balanceCheck.token !== sellToken) throw new Error("The provider balance check refers to a different token than the requested sell asset.");
-  if (balanceCheck && requested.sellAmount && balanceCheck.expected !== String(requested.sellAmount)) throw new Error("The provider balance check refers to a different sell amount than the requested trade.");
-  const outputShortfall = BigInt(payload.buyAmount) - BigInt(payload.minBuyAmount);
+  if (balanceCheck && balanceCheck.expected !== effectiveSellAmount) throw new Error("The provider balance check refers to a different maximum sell amount than the quoted trade.");
+  const outputShortfall = BigInt(effectiveBuyAmount) - BigInt(effectiveMinBuyAmount);
   const minOutputShortfallBps = ((outputShortfall * 10000n + BigInt(payload.buyAmount) - 1n) / BigInt(payload.buyAmount)).toString();
   const gas = positiveInteger(String(payload.gas || "")) ? String(payload.gas) : null;
   const totalNetworkFee = positiveInteger(String(payload.totalNetworkFee || "")) ? String(payload.totalNetworkFee) : null;
@@ -91,9 +96,11 @@ function normalizeRoute(payload, requested) {
     chainId: 8453,
     sellToken,
     buyToken,
-    sellAmount: payload.sellAmount,
-    buyAmount: payload.buyAmount,
-    minBuyAmount: payload.minBuyAmount,
+    sellAmount: effectiveSellAmount,
+    maxSellAmount: exactOutput ? effectiveSellAmount : null,
+    buyAmount: effectiveBuyAmount,
+    minBuyAmount: effectiveMinBuyAmount,
+    exactOutput,
     minOutputShortfallBps,
     gasEstimate: gas,
     gasPriceWei: positiveInteger(String(payload.gasPrice || "")) ? String(payload.gasPrice) : null,
@@ -111,6 +118,7 @@ function normalizeRoute(payload, requested) {
     tokenMetadata,
     fetchedAt: new Date().toISOString(),
     notExecutable: true,
+    executionSupported: !exactOutput,
   };
 }
 
@@ -119,6 +127,7 @@ export function normalizeZeroExPrice(payload, requested) {
 }
 
 export function normalizeZeroExFirmQuote(payload, requested) {
+  if (requested?.buyAmount) throw new Error("Exact-USDC-output sell quotes are indicative only until the maximum-input execution adapter is enabled.");
   const indicative = normalizeRoute(payload, requested);
   if (BigInt(indicative.minOutputShortfallBps) > 100n) throw new Error("The provider's minimum output exceeds the initial 100 bps slippage limit.");
   if (indicative.approvalRequired) throw new Error("A token allowance is still required before a firm quote can be used.");
