@@ -397,3 +397,23 @@ test("asset alert subscriptions forward exact contract identity and remain walle
     address: owner.address.toLowerCase(), symbol: "AAPL", tokenAddress,
   });
 });
+
+test("push delivery status uses the authenticated wallet and read-only Worker route", async () => {
+  const wallet = Wallet.createRandom();
+  const cookie = "ppc_session=" + encodeURIComponent(createSessionToken(wallet.address, ENV.PPC_AUTH_SECRET));
+  let captured;
+  const handler = createCloudSyncApiHandler({
+    env: ENV,
+    fetchImpl: async (url, options) => {
+      captured = { url: String(url), options };
+      return jsonResponse({ counts: { queued: 1, retry: 0, sent: 2, failed: 0 }, providerConfigured: true });
+    },
+  });
+  const res = mockResponse();
+  await handler(request("GET", "/api/reviews?action=push-delivery-status", undefined, cookie), res);
+  assert.equal(res.statusCode, 200);
+  assert.equal(captured.url, ENV.PPC_DATA_WORKER_URL + "/push-delivery-status?address=" + wallet.address.toLowerCase());
+  assert.equal(captured.options.method, "GET");
+  assert.equal(captured.options.headers["x-ppc-service"], ENV.PPC_DATA_WORKER_SECRET);
+  assert.deepEqual(parse(res).counts, { queued: 1, retry: 0, sent: 2, failed: 0 });
+});
