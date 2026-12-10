@@ -164,3 +164,30 @@ test("Markets and Watchlist cards, alerts and actions use semantic theme tokens"
   assert.match(watchlist, /\.row button\{[^}]*color:var\(--brand-contrast, #fff\)/);
   assert.match(watchlist, /\.notice\{background:color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)/);
 });
+
+
+test("Trade stock-linked token selector supports searchable name, ticker and contract filtering", () => {
+  const trade = read("../app/trade/page.js");
+  assert.match(trade, /const \[tokenSearch, setTokenSearch\] = useState\(""\)/);
+  assert.match(trade, /\[item\.name, item\.symbol, item\.address\]/);
+  assert.match(trade, /aria-label="Search stock-linked tokens"/);
+  assert.match(trade, /filteredTokens\.map\(token/);
+});
+
+test("Research searches are bounded, cancel stale requests and expose loading state", () => {
+  const research = read("../app/components/NativePage.js");
+  assert.match(research, /new AbortController\(\)/);
+  assert.match(research, /setTimeout\(\(\)=>controller\.abort\(\),20000\)/);
+  assert.match(research, /researchSearchController\.current\?\.abort\(\)/);
+  assert.match(research, /aria-busy=\{searching\}/);
+});
+
+test("Wallet connection exits on relay errors or a bounded timeout without changing trade eligibility", () => {
+  const wallet = read("../app/components/WalletConnect.js");
+  const trade = read("../app/trade/page.js");
+  assert.match(wallet, /Wallet connection timed out after 60 seconds/);
+  assert.match(wallet, /data\?\.event==="CONNECT_ERROR"/);
+  assert.match(wallet, /browser-injected wallet/);
+  assert.match(trade, /config\?\.tradingEnabled === true/);
+  assert.match(trade, /config\?\.eligibilityPolicyConfigured/);
+});
