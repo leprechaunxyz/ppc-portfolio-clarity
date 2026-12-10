@@ -161,6 +161,25 @@ test("marks stale or missing market snapshots as not fresh",()=>{
 });
 
 
+test("rescales the existing constituent proportions when the cash reserve changes",()=>{
+ const items=[{address:a,weight:40},{address:b,weight:30},{address:"0x3333333333333333333333333333333333333333",weight:15},{address:"0x4444444444444444444444444444444444444444",weight:15}];
+ const half=scaleConstituentWeights(items,50);
+ assert.deepEqual(half.map(item=>item.weight),[20,15,7.5,7.5]);
+ assert.equal(half.reduce((sum,item)=>sum+item.weight,0)+50,100);
+ const quarter=scaleConstituentWeights(half,75);
+ assert.deepEqual(quarter.map(item=>item.weight),[10,7.5,3.75,3.75]);
+ assert.equal(quarter.reduce((sum,item)=>sum+item.weight,0)+75,100);
+});
+test("scales an overcommitted existing basket down to the new investable budget",()=>{
+ const items=[{address:a,weight:70},{address:b,weight:60}];
+ const result=scaleConstituentWeights(items,50);
+ assert.deepEqual(result.map(item=>item.weight),[26.92,23.08]);
+ assert.equal(result.reduce((sum,item)=>sum+item.weight,0)+50,100);
+});
+test("splits an empty allocation evenly when a reserve is set before manual weights",()=>{
+ const result=scaleConstituentWeights([{address:a,weight:0},{address:b,weight:0}],50);
+ assert.deepEqual(result.map(item=>item.weight),[25,25]);
+});
 test("redistributes only untouched assets when a constituent is manually adjusted",()=>{
  const items=[{address:a,symbol:"AAA",weight:25},{address:b,symbol:"BBB",weight:25},{address:"0x3333333333333333333333333333333333333333",symbol:"CCC",weight:25},{address:"0x4444444444444444444444444444444444444444",symbol:"DDD",weight:25}];
  const first=rebalanceUntouchedWeights(items.map(item=>item.address===a?{...item,weight:40}:item),new Set([a]),0);
