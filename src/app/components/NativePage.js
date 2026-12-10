@@ -37,6 +37,9 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
   const [selectedAddress,setSelectedAddress] = useState("");
   const [selectedSymbol,setSelectedSymbol] = useState("");
   const [searchQuery,setSearchQuery] = useState("");
+  const [searching,setSearching] = useState(false);
+  const researchSearchRequest = useRef(0);
+  const researchSearchController = useRef(null);
   const initialSearchApplied = useRef("");
   const agentAnalysisKey = useRef("");
   const [searchedAsset,setSearchedAsset] = useState(null);
@@ -307,18 +310,27 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
     const query=String(overrideQuery ?? searchQuery).trim();
     if(overrideQuery !== undefined) setSearchQuery(query);
     if(!query)return;
+    researchSearchController.current?.abort();
+    const controller=new AbortController();
+    researchSearchController.current=controller;
+    const requestId=++researchSearchRequest.current;
+    const timeout=window.setTimeout(()=>controller.abort(),20000);
+    setSearching(true);
     setStatus("Searching company information, official filings and token details…");
     setItems([]);setFilings([]);setResearchMeta(null);setSearchedAsset(null);setReviewSource(null);
     setIssuerPage(1);setFilingsPage(1);
     try {
       const [newsResult,assetResult]=await Promise.allSettled([
-        fetch("/api/news?q="+encodeURIComponent(query),{cache:"no-store"}),
-        fetch("/api/assets",{cache:"no-store"})
+        fetch("/api/news?q="+encodeURIComponent(query),{cache:"no-store",signal:controller.signal}),
+        fetch("/api/assets",{cache:"no-store",signal:controller.signal})
       ]);
+      if(requestId!==researchSearchRequest.current)return;
+      if(controller.signal.aborted)throw new Error("Research search timed out. Check your connection and try again.");
       const newsResponse=newsResult.status==="fulfilled"?newsResult.value:null;
       const assetResponse=assetResult.status==="fulfilled"?assetResult.value:null;
       const newsPayload=newsResponse?.ok?await newsResponse.json():{items:[],filings:[]};
       const assetPayload=assetResponse?.ok?await assetResponse.json():{tokens:[]};
+      if(requestId!==researchSearchRequest.current)return;
       const tokens=Array.isArray(assetPayload.tokens)?assetPayload.tokens:[];
       const normalized=query.toLowerCase();
       const exact=tokens.filter(token=>[token.name,token.symbol].some(value=>String(value||"").toLowerCase()===normalized));
@@ -342,8 +354,14 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       setResearchMeta({partial,fetchedAt:newsPayload.fetchedAt||null,note:newsPayload.note||"",diagnostics});
       setStatus(partial?"Partial results: "+(failures.join(", ")||"some information sources")+" unavailable or incomplete.":"Search completed. You do not need to follow a company first.");
     } catch(error) {
-      setResearchMeta({partial:true,error:error?.message||"Source request failed",diagnostics:{}});
-      setStatus(error.message||"Search is temporarily unavailable.");
+      if(requestId===researchSearchRequest.current){
+        setResearchMeta({partial:true,error:error?.name==="AbortError"?"Research search timed out. Check your connection and try again.":error?.message||"Source request failed",diagnostics:{}});
+        setStatus(error?.name==="AbortError"?"Research search timed out. Check your connection and try again.":error.message||"Search is temporarily unavailable.");
+      }
+    } finally {
+      window.clearTimeout(timeout);
+      if(requestId===researchSearchRequest.current)setSearching(false);
+      if(researchSearchController.current===controller)researchSearchController.current=null;
     }
   }
 
@@ -378,7 +396,7 @@ export default function NativePage({ title, eyebrow, description, mode = "saved"
       {!hideHeader&&<header style={{padding:"38px 0 20px"}}><div style={{fontSize:9,letterSpacing:".18em",color:"var(--brand)",fontWeight:750,display:"flex",alignItems:"center",gap:6}}>{eyebrow}{/base/i.test(eyebrow||"")&&<BaseMark />}</div><h1 style={{fontSize:34,letterSpacing:"-.04em",fontWeight:600,margin:"8px 0"}}>{title}</h1><p style={{maxWidth:720,color:"var(--muted)",margin:0}}>{description}</p></header>}
       {["signals","research","dossiers","connections","evidence"].includes(mode)&&<form onSubmit={searchIndependently} style={{...panel,display:"flex",gap:10,alignItems:"end",flexWrap:"wrap"}}>
         <label style={{display:"grid",gap:6,flex:"1 1 280px",color:"var(--muted)",fontSize:10,fontWeight:700}}>SEARCH FOR A COMPANY OR STOCK<input value={searchQuery} onChange={event=>setSearchQuery(event.target.value)} placeholder="Company name, stock code (e.g. AAPL), or question…" maxLength={120} style={field}/></label>
-        <button type="submit" disabled={!searchQuery.trim()} style={{...btn,opacity:searchQuery.trim()?1:.5}}>Search</button>
+        <button type="submit" disabled={!searchQuery.trim()||searching} aria-busy={searching} style={{...btn,opacity:searchQuery.trim()&&!searching?1:.5}}>{searching?"Searching…":"Search"}</button>
         <span style={{color:"var(--dim)",fontSize:10}}>You do not need to follow a company first</span>
       </form>}
       {mode==="research"&&<section style={panel} aria-label="Background stock intelligence agent">
