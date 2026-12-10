@@ -51,8 +51,9 @@ function makeMcpFetch(toolResult, { toolStatus = 200 } = {}) {
       }), { status: 200, headers: { "content-type": "application/json", "Mcp-Session-Id": "test-session" } });
     }
     if (calls.length === 2) return new Response(null, { status: 202 });
+    if (calls.length === 3) return new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: { tools: [{ name: "check_asset" }, { name: "list_assets" }] } }), { status: 200, headers: { "content-type": "application/json" } });
     if (toolStatus !== 200) return new Response("provider unavailable", { status: toolStatus });
-    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 2, result: toolResult }), {
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id: 3, result: toolResult }), {
       status: 200, headers: { "content-type": "application/json" },
     });
   };
@@ -72,14 +73,16 @@ test("calls Keldrin check_asset through the hosted MCP Streamable HTTP session",
   const result = await fetchKeldrinAssetCheck(address, mock.fetchImpl);
   assert.equal(result.status, "all_checks_passed");
   assert.equal(result.identityResult, "pass");
-  assert.equal(mock.calls.length, 3);
+  assert.equal(mock.calls.length, 4);
   assert.equal(mock.calls[0].url, "https://usekeldrin.co/mcp");
   assert.equal(JSON.parse(mock.calls[0].options.body).method, "initialize");
   assert.equal(mock.calls[1].options.headers["Mcp-Session-Id"], "test-session");
   assert.equal(JSON.parse(mock.calls[1].options.body).method, "notifications/initialized");
   assert.equal(mock.calls[2].options.headers["Mcp-Session-Id"], "test-session");
   assert.equal(mock.calls[2].options.headers["MCP-Protocol-Version"], "2025-11-25");
-  const call = JSON.parse(mock.calls[2].options.body);
+  const discovery = JSON.parse(mock.calls[2].options.body);
+  assert.equal(discovery.method, "tools/list");
+  const call = JSON.parse(mock.calls[3].options.body);
   assert.equal(call.method, "tools/call");
   assert.equal(call.params.name, "check_asset");
   assert.deepEqual(call.params.arguments, { token: address });
@@ -106,7 +109,9 @@ test("loads Keldrin assets through list_assets without inventing identity or sup
   assert.equal(result.assets[address].supplyState, "unknown");
   assert.equal(result.assets[address].hasNavFeed, true);
   assert.equal(result.assets["0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], undefined);
-  const call = JSON.parse(mock.calls[2].options.body);
+  const discovery = JSON.parse(mock.calls[2].options.body);
+  assert.equal(discovery.method, "tools/list");
+  const call = JSON.parse(mock.calls[3].options.body);
   assert.equal(call.params.name, "list_assets");
   assert.deepEqual(call.params.arguments, { with_nav_only: false });
 });
