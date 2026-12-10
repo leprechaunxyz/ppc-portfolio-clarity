@@ -5,8 +5,9 @@ import { readFile } from "node:fs/promises";
 const worker = await readFile(new URL("../workers/ppc-clarity-data.js", import.meta.url), "utf8");
 
 test("scheduled company monitoring calls the canonical production API", () => {
-  assert.match(worker, /const base="https:\/\/ppc-portfolio-clarity\.vercel\.app"/);
-  assert.doesNotMatch(worker, /ppc-portfolio-clarity-[a-z0-9]+-leprechaunxyz-3113\.vercel\.app/);
+  assert.match(worker, /const base=String\(env\.PPC_APP_BASE_URL\|\|""\)/);
+  assert.match(worker, /if\(hourly&&base\)/);
+  assert.doesNotMatch(worker, /const base="https:\/\/ppc-portfolio-clarity\.vercel\.app"/);
 });
 
 test("scheduled push notifications target the native Research route with the asset preselected", () => {
