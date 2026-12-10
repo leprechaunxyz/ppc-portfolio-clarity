@@ -14,10 +14,10 @@
 .versionMeta{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 9px 0;color:var(--dim);font-size:9px}.versionMeta button{border:0;background:transparent;color:var(--brand);font-size:9px;font-weight:750;padding:4px 0}.versionHistory{border:1px solid var(--line);background:var(--surface2);padding:9px 11px;margin:0 0 10px}.versionItem{padding:8px 0;border-bottom:1px solid var(--line)}.versionItem:last-child{border-bottom:0}.versionItem>div b,.versionItem>div small,.versionItem code{display:block}.versionItem>div b{font-size:10px}.versionItem>div small{font-size:9px;color:var(--dim);margin-top:2px}.versionItem code{font-size:8px;color:var(--dim);overflow-wrap:anywhere;margin-top:4px}.versionItem p,.versionItem ul{font-size:9px;color:var(--muted);line-height:1.5;margin:6px 0 0;padding-left:15px}.versionItem li{margin:2px 0}
 
 
-.riskLab{background:var(--surface);border:1px solid var(--line);padding:19px;min-width:0}
+.riskLab{background:var(--surface);border:1px solid var(--line);padding:19px;min-width:0;margin:0 0 16px;width:100%}
 .riskSource{font-size:9px;color:var(--muted);font-weight:700;border:1px solid var(--line2);padding:5px 7px;white-space:nowrap}
 .riskIntro{font-size:9px;line-height:1.55;color:var(--muted);margin:-5px 0 14px}
-.riskMetrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.riskMetrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .riskMetrics>div{padding:10px;background:var(--surface2);border:1px solid var(--line)}
 .riskMetrics small,.riskMetrics b{display:block}
 .riskMetrics small{font-size:8px;color:var(--dim)}
@@ -29,4 +29,4 @@
 .riskRow span small{font-size:8px;color:var(--dim);margin-top:2px}
 .riskRow strong{font-size:9px;text-align:right;font-variant-numeric:tabular-nums}
 .riskFoot{font-size:9px;line-height:1.6;color:var(--dim);padding:10px;background:var(--surface2);margin-top:12px}
-@media(max-width:620px){.riskLab{padding:14px}.riskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.riskRow{align-items:flex-start;flex-direction:column;gap:4px}.riskRow strong{text-align:left}}
+@media(max-width:900px){.riskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:620px){.riskLab{padding:14px}.riskMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}.riskRow{align-items:flex-start;flex-direction:column;gap:4px}.riskRow strong{text-align:left}}
