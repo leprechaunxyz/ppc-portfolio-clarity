@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const trade = readFileSync(new URL("../app/trade/page.js", import.meta.url), "utf8");
+const research = readFileSync(new URL("../app/components/NativePage.js", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const newsApi = readFileSync(new URL("../api/news.js", import.meta.url), "utf8");
 const sentiment = readFileSync(new URL("../lib/research-sentiment.js", import.meta.url), "utf8");
