@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
-import IndexlyMark from "./IndexlyMark";
+import BaskfolioMark from "./BaskfolioMark";
 import DemoModeToggle from "./DemoModeToggle";
 import PlainLanguageHelp from "./PlainLanguageHelp";
 
@@ -153,8 +153,8 @@ export default function AppShell({ title, children }) {
   if(!isWorkspace)return children;
   return <div className="app">
     <aside ref={sidebarRef} className="sidebar desktop-sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
-      <Link className="brand home-link" href="/" scroll={false} aria-label="Indexly home" onClick={rememberNavPosition}>
-        <span className="mark"><IndexlyMark /></span><span className="brandname">INDEXLY</span>
+      <Link className="brand home-link" href="/" scroll={false} aria-label="Baskfolio home" onClick={rememberNavPosition}>
+        <span className="mark"><BaskfolioMark /></span><span className="brandname">BASKFOLIO</span>
       </Link>
       <div className="navgroup"><div className="navlabel">Workspace</div>
         {NAV.map(([label,href,glyph])=><Link key={href} className={`navitem${href===pathname?" active":""}`} href={href} scroll={false} onClick={rememberNavPosition}><span className="navicon"><NavIcon name={href==="/overview"?"home":href==="/portfolio"?"portfolio":href==="/indexes"?"index":href==="/trade"?"trade":href==="/watchlist"?"watchlist":href==="/intelligence"?"intelligence":href==="/investigations"?"intelligence":"settings"}/></span>{label}</Link>)}
@@ -164,7 +164,7 @@ export default function AppShell({ title, children }) {
     <button type="button" aria-label="Close navigation" className={`mobileoverlay${menuOpen?" show":""}`} onClick={()=>setMenuOpen(false)}/>
     <main className="main">
       <div className="topbar">
-        <Link className="topbrand" href="/" scroll={false} aria-label="Indexly home"><span className="mark"><IndexlyMark /></span></Link>
+        <Link className="topbrand" href="/" scroll={false} aria-label="Baskfolio home"><span className="mark"><BaskfolioMark /></span></Link>
         <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content" key={pathname}><PlainLanguageHelp />{children}</div>
