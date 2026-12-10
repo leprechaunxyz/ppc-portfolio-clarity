@@ -104,15 +104,33 @@ export default function TradePage() {
   useEffect(() => {
     let active = true;
     let unsubscribe;
+    const storageKey = "ppc:connected-wallet-address";
+    const isWalletAddress = value => /^0x[a-fA-F0-9]{40}$/.test(String(value || ""));
+    const syncWalletAddress = value => setWalletAddress(isWalletAddress(value) ? String(value) : "");
+    // The shell's WalletConnect control owns the account subscription and publishes
+    // account changes. Read its persisted snapshot first so Trade does not miss an
+    // account event that fired just before this page mounted.
+    try { syncWalletAddress(window.localStorage.getItem(storageKey)); } catch {}
+    const onWalletAccountChanged = event => syncWalletAddress(event?.detail?.address);
+    const onWalletStorageChanged = event => {
+      if (event.key === storageKey) syncWalletAddress(event.newValue);
+    };
+    window.addEventListener("ppc:wallet-account-changed", onWalletAccountChanged);
+    window.addEventListener("storage", onWalletStorageChanged);
     import("../../appkit.js").then(({ appKit }) => {
       if (!active) return;
       try {
         unsubscribe = appKit.subscribeAccount(state => {
-          setWalletAddress(state?.isConnected && state?.address ? state.address : "");
+          syncWalletAddress(state?.isConnected && state?.address ? state.address : "");
         });
       } catch {}
     }).catch(() => {});
-    return () => { active = false; if (typeof unsubscribe === "function") unsubscribe(); };
+    return () => {
+      active = false;
+      window.removeEventListener("ppc:wallet-account-changed", onWalletAccountChanged);
+      window.removeEventListener("storage", onWalletStorageChanged);
+      if (typeof unsubscribe === "function") unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
