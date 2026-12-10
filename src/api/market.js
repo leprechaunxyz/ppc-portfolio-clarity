@@ -20,13 +20,41 @@ export default async function handler(req, res) {
   });
 
   try {
-    const response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","), { signal: AbortSignal.timeout(10000) });
-    if (!response.ok) {
-      const error = new Error("DexScreener returned HTTP " + response.status);
-      error.upstreamStatus = response.status;
-      error.retryAfter = response.headers.get("retry-after");
-      throw error;
+    // Retry only transient upstream failures. A bounded retry prevents one
+    // short provider/network wobble from blanking an entire 30-token batch.
+    // Long Retry-After values are returned rather than holding a serverless
+    // request open while the provider is explicitly throttling us.
+    let response;
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        response = await fetch("https://api.dexscreener.com/latest/dex/tokens/" + requested.join(","), {
+          signal: AbortSignal.timeout(10000),
+          headers: { Accept: "application/json" },
+        });
+        if (response.ok) break;
+        const upstreamError = new Error("DexScreener returned HTTP " + response.status);
+        upstreamError.upstreamStatus = response.status;
+        upstreamError.retryAfter = response.headers.get("retry-after");
+        const retryable = response.status === 429 || [500, 502, 503, 504].includes(response.status);
+        if (!retryable || attempt === 2) throw upstreamError;
+        const retrySeconds = Number(upstreamError.retryAfter);
+        const delay = response.status === 429
+          ? (Number.isFinite(retrySeconds) && retrySeconds >= 0 && retrySeconds <= 1 ? Math.max(250, retrySeconds * 1000) : 0)
+          : 250 * (attempt + 1);
+        if (!delay) throw upstreamError;
+        await new Promise(resolve => setTimeout(resolve, delay));
+        lastError = upstreamError;
+      } catch (error) {
+        lastError = error;
+        const retryable = !Number.isInteger(error?.upstreamStatus)
+          || error.upstreamStatus === 429
+          || [500, 502, 503, 504].includes(error.upstreamStatus);
+        if (!retryable || attempt === 2 || error?.upstreamStatus === 429) throw error;
+        await new Promise(resolve => setTimeout(resolve, 250 * (attempt + 1)));
+      }
     }
+    if (!response?.ok) throw lastError || new Error("DexScreener request failed");
     const payload = await response.json();
     const fetchedAt = new Date().toISOString();
     const pairs = normalizeMarketPairs(payload.pairs || [], requested, fetchedAt);
