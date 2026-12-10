@@ -3535,18 +3535,26 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 
 /* Trade actions must outrank the dark-theme generic .content button reset.
    Keep the semantic colors on both tabs, not only the currently selected tab. */
-.content .trade-side-button.trade-side-buy{
+/* Only the active side receives its semantic highlight. The inactive side
+   stays neutral so the selected action is unambiguous in either theme. */
+.content .trade-side-button.trade-side-buy[aria-pressed="true"]{
   background:#245bd6!important;
   color:#fff!important;
   border:1px solid #245bd6!important;
+  opacity:1!important;
 }
-.content .trade-side-button.trade-side-sell{
+.content .trade-side-button.trade-side-sell[aria-pressed="true"]{
   background:#c43d4b!important;
   color:#fff!important;
   border:1px solid #c43d4b!important;
+  opacity:1!important;
 }
-.content .trade-side-button[aria-pressed="false"]{opacity:.72}
-.content .trade-side-button[aria-pressed="true"]{opacity:1}
+.content .trade-side-button[aria-pressed="false"]{
+  background:var(--surface2)!important;
+  color:var(--muted)!important;
+  border:1px solid var(--line2)!important;
+  opacity:1!important;
+}
 .content .trade-side-button:hover:not(:disabled){filter:brightness(1.08)}
 .content .trade-side-button:focus-visible{outline:2px solid var(--text)!important;outline-offset:3px}
 .content .trade-side-button:disabled{opacity:.45!important;cursor:not-allowed}
