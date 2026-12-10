@@ -1,7 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "baskfolio-data-production",
-  "main": "workers/ppc-clarity-data.js",
+  "main": "src/workers/ppc-clarity-data.js",
   "account_id": "2ee4edcffeec7bb0bfd5d6d48f36dccf",
   "compatibility_date": "2026-12-10",
   "compatibility_flags": ["nodejs_compat"],
