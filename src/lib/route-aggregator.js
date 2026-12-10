@@ -64,12 +64,17 @@ export function compareIndicativeRoutes(quotes) {
       Number(quote.chainId) === Number(first.chainId) &&
       String(quote.sellToken).toLowerCase() === String(first.sellToken).toLowerCase() &&
       String(quote.buyToken).toLowerCase() === String(first.buyToken).toLowerCase() &&
-      String(quote.sellAmount) === String(first.sellAmount)
+      Boolean(quote.exactOutput) === Boolean(first.exactOutput) &&
+      (first.exactOutput ? String(quote.buyAmount) === String(first.buyAmount) : String(quote.sellAmount) === String(first.sellAmount))
     );
     valid.splice(0, valid.length, ...consistent);
   }
   const netComparable=valid.length>0&&valid.every((quote)=>quote.routeEconomics?.netOutputComparable===true&&/^\d+$/.test(String(quote.routeEconomics.netOutputAmount||"")));
   return valid.sort((a, b) => {
+    if (a.exactOutput && b.exactOutput) {
+      const leftInput=BigInt(a.sellAmount), rightInput=BigInt(b.sellAmount);
+      if(leftInput!==rightInput)return leftInput<rightInput?-1:1;
+    }
     if(netComparable){const leftNet=BigInt(a.routeEconomics.netOutputAmount);const rightNet=BigInt(b.routeEconomics.netOutputAmount);if(leftNet!==rightNet)return leftNet>rightNet?-1:1;}
     const left = BigInt(a.buyAmount);
     const right = BigInt(b.buyAmount);
