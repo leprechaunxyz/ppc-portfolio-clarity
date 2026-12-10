@@ -589,7 +589,9 @@ export default {
     if(!/^0x[0-9a-f]{40}$/.test(address)||!/^[A-Z0-9.]{1,12}$/.test(symbol)||(tokenAddress&&!/^0x[0-9a-f]{40}$/.test(tokenAddress)))return json({error:"Invalid alert subscription"},400);
     await ensureAlertSubscriptionAddressColumn(env);
     if(tokenAddress){
-     const registryResponse=await fetch("https://ppc-portfolio-clarity.vercel.app/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
+     const appBase=String(env.PPC_APP_BASE_URL||"").replace(/\/+$/,"");
+     if(!appBase)return json({error:"Verified token registry is not configured",code:"TOKEN_REGISTRY_UNAVAILABLE"},503);
+     const registryResponse=await fetch(appBase+"/api/assets",{headers:{"accept":"application/json"},cf:{cacheTtl:0}});
      if(!registryResponse.ok)return json({error:"Verified token registry is unavailable",code:"TOKEN_REGISTRY_UNAVAILABLE"},503);
      const registryPayload=await registryResponse.json();
      const verification=validateAssetSubscription({symbol,tokenAddress,registryPayload});
