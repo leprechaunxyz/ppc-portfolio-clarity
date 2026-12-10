@@ -3558,3 +3558,9 @@ html[data-theme="dark"] .mobile-nav-safearea{box-shadow:0 -8px 18px rgba(0,0,0,.
 .content .trade-side-button:hover:not(:disabled){filter:brightness(1.08)}
 .content .trade-side-button:focus-visible{outline:2px solid var(--text)!important;outline-offset:3px}
 .content .trade-side-button:disabled{opacity:.45!important;cursor:not-allowed}
+
+
+/* Indexly identity: shared vector mark, preserving the existing theme brand color. */
+.mark{background:transparent!important;color:var(--brand);display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:none!important}
+.mark svg{display:block;width:100%;height:100%}
+.main>.topbar>.topbrand .mark{background:transparent!important;color:var(--brand);}
