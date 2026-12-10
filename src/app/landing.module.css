@@ -269,3 +269,8 @@
 .glossaryNote{margin:22px auto 0;max-width:75ch}
 @media(max-width:1000px){.glossaryGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.glossary{padding:65px 0}.glossaryGrid{grid-template-columns:1fr}.glossaryGrid article{min-height:0;padding:17px}}
+
+
+/* Indexly identity: keep the established blue accent and use the shared vector mark. */
+.mark{background:transparent!important;color:var(--accent);display:inline-flex;align-items:center;justify-content:center;padding:0;box-shadow:none!important}
+.mark svg{display:block;width:100%;height:100%}
