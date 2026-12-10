@@ -44,6 +44,7 @@ function makeMcpFetch(toolResult, { toolStatus = 200 } = {}) {
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, options });
+    if (options.method === "DELETE") return new Response(null, { status: 405 });
     if (calls.length === 1) {
       return new Response(JSON.stringify({
         jsonrpc: "2.0", id: 1,
@@ -73,7 +74,7 @@ test("calls Keldrin check_asset through the hosted MCP Streamable HTTP session",
   const result = await fetchKeldrinAssetCheck(address, mock.fetchImpl);
   assert.equal(result.status, "all_checks_passed");
   assert.equal(result.identityResult, "pass");
-  assert.equal(mock.calls.length, 4);
+  assert.equal(mock.calls.length, 5);
   assert.equal(mock.calls[0].url, "https://usekeldrin.co/mcp");
   assert.equal(JSON.parse(mock.calls[0].options.body).method, "initialize");
   assert.equal(mock.calls[1].options.headers["Mcp-Session-Id"], "test-session");
@@ -86,6 +87,8 @@ test("calls Keldrin check_asset through the hosted MCP Streamable HTTP session",
   assert.equal(call.method, "tools/call");
   assert.equal(call.params.name, "check_asset");
   assert.deepEqual(call.params.arguments, { token: address });
+  assert.equal(mock.calls[4].options.method, "DELETE");
+  assert.equal(mock.calls[4].options.headers["Mcp-Session-Id"], "test-session");
 });
 
 test("maps MCP transport failures to insufficient information, never a pass", async () => {
