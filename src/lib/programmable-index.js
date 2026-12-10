@@ -1,5 +1,29 @@
 const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 
+/**
+ * Keep manually edited constituent weights fixed and split the remaining
+ * investable allocation equally across every untouched constituent.
+ * Hundredths of a percentage point are used so the generated split sums
+ * exactly to the available budget.
+ */
+export function rebalanceUntouchedWeights(constituents, manuallyAdjusted = new Set(), cashReserve = 0) {
+  const items = Array.isArray(constituents) ? constituents : [];
+  const locked = manuallyAdjusted instanceof Set ? manuallyAdjusted : new Set(manuallyAdjusted || []);
+  const budgetCents = Math.round((100 - Number(cashReserve || 0)) * 100);
+  const fixedCents = items.reduce((sum, item) => locked.has(String(item.address).toLowerCase())
+    ? sum + Math.round(Number(item.weight || 0) * 100) : sum, 0);
+  const untouched = items.filter(item => !locked.has(String(item.address).toLowerCase()));
+  const availableCents = Math.max(0, budgetCents - fixedCents);
+  const baseCents = untouched.length ? Math.floor(availableCents / untouched.length) : 0;
+  let remainderCents = untouched.length ? availableCents - baseCents * untouched.length : 0;
+  return items.map(item => {
+    if (locked.has(String(item.address).toLowerCase())) return item;
+    const extra = remainderCents > 0 ? 1 : 0;
+    if (remainderCents > 0) remainderCents -= 1;
+    return { ...item, weight: (baseCents + extra) / 100 };
+  });
+}
+
 export function normalizeIndexConstituents(items) {
   if (!Array.isArray(items)) throw new Error("Choose at least one supported asset.");
   const seen = new Set();
