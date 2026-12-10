@@ -27,7 +27,7 @@ export default function CloudSync({ compact = false }) {
   const consentOpenRef=useRef(false);
   const consentRef=useRef(false);
   const [account,setAccount]=useState(null);
-  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],emailPreferences:{email:"",enabled:false,counts:{queued:0,retry:0,sent:0,failed:0}},pushDeliveryStatus:{counts:{queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0},providerConfigured:false,recentFailures:[]},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
+  const [sync,setSync]=useState({authenticated:false,cloudReviews:{},alertSubscriptions:{},alertEvents:[],notificationPreferences:{notifyElevated:true,notifyStandard:true},emailPreferences:{email:"",enabled:false,cadence:"immediate",counts:{queued:0,retry:0,sent:0,failed:0}},pushDeliveryStatus:{counts:{queued:0,retry:0,sent:0,failed:0,expired:0,cancelled:0},providerConfigured:false,recentFailures:[]},monitoringStatus:[],monitoringIntervalHours:1,transferMonitoringIntervalMinutes:5});
   const [message,setMessage]=useState("Checking wallet connection…");
   const [busy,setBusy]=useState(false);
   const [consent,setConsent]=useState(false);
@@ -218,7 +218,19 @@ export default function CloudSync({ compact = false }) {
     setEmailEnabled(!!sync.emailPreferences?.enabled);
     setEmailCadence(sync.emailPreferences?.cadence||"immediate");
     const requestedAccount=accountRef.current;
-    cloudRequest("/api/reviews?action=push-subscription")
+    cloudRequest("/api/reviews?action=notification-preferences",{},requestedAccount)
+      .then(payload=>{if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,notificationPreferences:payload.preferences||current.notificationPreferences}));})
+      .catch(()=>{});
+    cloudRequest("/api/reviews?action=email-preferences",{},requestedAccount)
+      .then(payload=>{
+        if(!payload||accountRef.current!==requestedAccount)return;
+        const preferences={...(payload.preferences||{}),providerConfigured:!!payload.providerConfigured};
+        setSync(current=>({...current,emailPreferences:{...current.emailPreferences,...preferences}}));
+        setEmailDraft(preferences.email||"");setEmailEnabled(!!preferences.enabled);setEmailCadence(preferences.cadence||"immediate");
+      })
+      .catch(()=>{});
+    refreshEmailDeliveryStatus(requestedAccount);
+    cloudRequest("/api/reviews?action=push-subscription",{},requestedAccount)
       .then(payload=>{if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,pushEnabled:!!payload.enabled}));})
       .catch(()=>{});
     refreshPushDeliveryStatus(requestedAccount);
@@ -286,9 +298,17 @@ export default function CloudSync({ compact = false }) {
       setMessage(emailEnabled
         ?payload.providerConfigured?"Email alerts enabled. Delivery provider is configured.":"Email preferences saved, but delivery is not active because the email provider is not configured. Your alerts will remain queued."
         :"Email alerts disabled.");
+      refreshEmailDeliveryStatus(accountRef.current);
     }catch(error){setMessage(error?.message||"Could not save email settings.");}
     finally{setPreferenceBusy(false);}
   }
+  async function refreshEmailDeliveryStatus(requestedAccount=accountRef.current) {
+    try{
+      const payload=await cloudRequest("/api/reviews?action=email-delivery-status",{},requestedAccount);
+      if(payload&&accountRef.current===requestedAccount)setSync(current=>({...current,emailPreferences:{...current.emailPreferences,counts:payload.counts||current.emailPreferences?.counts||{},providerConfigured:!!payload.providerConfigured}}));
+    }catch{}
+  }
+
   async function refreshPushDeliveryStatus(requestedAccount=accountRef.current) {
     try{
       const payload=await cloudRequest("/api/reviews?action=push-delivery-status",{},requestedAccount);
