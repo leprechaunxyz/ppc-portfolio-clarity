@@ -66,6 +66,11 @@ try {
     process.stdout.write("PASS " + path + "\n");
   }
 
+  const verificationRoute = await fetch(origin + "/api/verification?addresses=invalid");
+  assert.equal(verificationRoute.status, 400, "Keldrin verification route should reject malformed contract addresses");
+  const verificationPayload = await verificationRoute.json();
+  assert.match(verificationPayload.error || "", /valid Base contract addresses/i);
+
   const tradeStatus = await fetch(origin + "/api/trade-quote");
   assert.equal(tradeStatus.status, 200, "trade quote endpoint should expose its safe configuration status");
   const tradeStatusPayload = await tradeStatus.json();
