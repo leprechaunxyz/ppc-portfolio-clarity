@@ -45,8 +45,19 @@ jobs:
       - name: Install dependencies and validate
         run: npm install --no-audit --no-fund && npm run check && npm test
 
-      - name: Apply production D1 migrations
-        run: npx --yes wrangler d1 migrations apply baskfolio-production --remote --config wrangler.data-production.jsonc
+      - name: Guard against un-applied production D1 migration changes
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          CURRENT_SHA: ${{ github.sha }}
+        run: |
+          if [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            changed="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA" -- ':(top)migrations/data')"
+            if [ -n "$changed" ]; then
+              echo "::error::D1 migration files changed. Apply and record them through Cloudflare D1 before deploying the Worker."
+              echo "$changed"
+              exit 1
+            fi
+          fi
 
       - name: Deploy isolated Baskfolio production data Worker
         run: npx --yes wrangler deploy --config wrangler.data-production.jsonc
