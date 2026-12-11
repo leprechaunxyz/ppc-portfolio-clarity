@@ -19,7 +19,7 @@ function money(value) {
 function holdingKey(item) {
   return String(item?.address || item?.tokenAddress || item?.symbol || item?.name || "").toLowerCase();
 }
-function logoForHolding(holding, assetIcons, registryAssets) {
+function logoForHolding(holding, assetIcons) {
   const address = String(holding?.address || holding?.tokenAddress || "").toLowerCase();
   const symbol = String(holding?.symbol || "").trim().toUpperCase();
   const direct = holding?.icon || assetIcons[address] || assetIcons[symbol];
@@ -270,11 +270,11 @@ export default function PortfolioPage() {
       {holdings.length? <><div className={styles.tableTools}><label className={styles.searchBox}><span aria-hidden="true">⌕</span><input type="search" value={holdingSearch} onChange={e=>setHoldingSearch(e.target.value)} placeholder="Search holdings…" aria-label="Search portfolio holdings"/></label><span className={styles.resultCount}>{displayedHoldings.length} of {holdings.length} holdings</span></div>
       {activeHolding?<section className={styles.assetDetail} aria-label="Selected portfolio asset">
         <div className={styles.assetDetailHeader}>
-          <div className={styles.assetDetailIdentity}><AssetIdentity name={activeHolding.name||activeHolding.symbol||"Unknown asset"} symbol={activeHolding.symbol||"—"} logoUrl={logoForHolding(activeHolding,assetIcons,registryAssets)} size={48}/><div><h3>{activeHolding.name||activeHolding.symbol||"Unknown asset"}</h3><small>{activeHolding.symbol||"—"}</small></div></div>
+          <div className={styles.assetDetailIdentity}><AssetIdentity name={activeHolding.name||activeHolding.symbol||"Unknown asset"} symbol={activeHolding.symbol||"—"} logoUrl={logoForHolding(activeHolding,assetIcons)} size={48}/><div><h3>{activeHolding.name||activeHolding.symbol||"Unknown asset"}</h3><small>{activeHolding.symbol||"—"}</small></div></div>
           <div className={styles.assetDetailValue}><small>Estimated holding value</small><b>{activeHoldingValue!==null?money(activeHoldingValue):activeHolding.referenceValue!==null&&activeHolding.referenceValue!==undefined?money(activeHolding.referenceValue):"Unavailable"}</b><span>{activeHoldingValue!==null?"Recent trading-pool price":activeHolding.referenceValue!==null&&activeHolding.referenceValue!==undefined?"Company reference value":"No usable valuation"}</span></div>
         </div>
         <div className={styles.assetTabs} role="tablist" aria-label="Portfolio assets">
-          {displayedHoldings.map(item=>{const key=holdingKey(item);const active=key===String(activeHoldingAddress||holdingKey(activeHolding));return <button type="button" role="tab" aria-selected={active} key={key||item.symbol} className={active?styles.assetTabActive:styles.assetTab} onClick={()=>setActiveHoldingAddress(key)}><AssetIdentity name={item.name||item.symbol||"Unknown asset"} symbol={item.symbol||"—"} logoUrl={logoForHolding(item,assetIcons,registryAssets)} size={25}/><span>{item.name||item.symbol||"Unknown asset"}</span></button>;})}
+          {displayedHoldings.map(item=>{const key=holdingKey(item);const active=key===String(activeHoldingAddress||holdingKey(activeHolding));return <button type="button" role="tab" aria-selected={active} key={key||item.symbol} className={active?styles.assetTabActive:styles.assetTab} onClick={()=>setActiveHoldingAddress(key)}><AssetIdentity name={item.name||item.symbol||"Unknown asset"} symbol={item.symbol||"—"} logoUrl={logoForHolding(item,assetIcons)} size={25}/><span>{item.name||item.symbol||"Unknown asset"}</span></button>;})}
         </div>
         <div className={styles.assetMetrics}>
           <div><small>Tokens held</small><b>{quantity(activeHolding.balanceExact,activeHolding.balance)}</b></div>
