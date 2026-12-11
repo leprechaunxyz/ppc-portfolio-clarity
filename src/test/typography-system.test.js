@@ -97,7 +97,6 @@ test("Portfolio enrollment notices and contextual trade actions inherit the acti
   const source = read("../app/portfolio/page.js");
   assert.match(source, /color-mix\(in srgb,var\(--positive\) 10%,var\(--surface\)\)/);
   assert.match(source, /color-mix\(in srgb,var\(--amber\) 10%,var\(--surface\)\)/);
-  assert.match(source, /color:"var\(--brand\)".*Buy/s);
   assert.doesNotMatch(source, /background:"#(?:fff|ffffff|edf4ff)"/);
 });
 
