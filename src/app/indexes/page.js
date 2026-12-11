@@ -10,12 +10,6 @@ import { filterBasketAssets } from "../../lib/basket-asset-search.js";
 import { PROGRAMMABLE_INDEX_STORAGE_KEY, readSavedIndexes, upsertSavedIndex, removeSavedIndex, writeSavedIndexes, createVersionedIndex, compareIndexVersions } from "../../lib/programmable-index-storage.js";
 import styles from "./indexes.module.css";
 
-const DEMO_ASSETS = [
- {address:"0x1111111111111111111111111111111111111111",symbol:"AAPLx",name:"Apple",decimals:18,icon:null},
- {address:"0x2222222222222222222222222222222222222222",symbol:"NVDAx",name:"NVIDIA",decimals:18,icon:null},
- {address:"0x3333333333333333333333333333333333333333",symbol:"TSLAx",name:"Tesla",decimals:18,icon:null},
- {address:"0x4444444444444444444444444444444444444444",symbol:"AMZNx",name:"Amazon",decimals:18,icon:null}
-];
 const money=(value)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Number(value)||0);
 
 export default function IndexStudioPage(){
@@ -69,7 +63,7 @@ export default function IndexStudioPage(){
  useEffect(()=>{
   setIndexes(readSavedIndexes(localStorage,PROGRAMMABLE_INDEX_STORAGE_KEY));
   let active=true;
-  fetch("/api/assets",{cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Registry unavailable");const payload=await response.json();if(!payload.paginationComplete||!Array.isArray(payload.tokens)||!payload.tokens.length)throw new Error("Registry could not be fully verified");if(active){setAssets(payload.tokens.map(token=>({address:token.address||token.contract_address,symbol:token.symbol,name:token.name,icon:token.icon,decimals:token.decimals,keldrinIdentityState:token.keldrinIdentityState||"unknown",keldrinCoverageLevel:token.keldrinCoverageLevel||null,keldrinSupplyState:token.keldrinSupplyState||"unknown"})).filter(token=>/^0x[a-f0-9]{40}$/i.test(token.address||"")));setRegistryStatus("live");}}).catch(()=>{if(active){setAssets(DEMO_ASSETS);setRegistryStatus("demo");}});
+  fetch("/api/assets",{cache:"no-store"}).then(async response=>{if(!response.ok)throw new Error("Registry unavailable");const payload=await response.json();if(!payload.paginationComplete||!Array.isArray(payload.tokens)||!payload.tokens.length)throw new Error("Registry could not be fully verified");if(active){setAssets(payload.tokens.map(token=>({address:token.address||token.contract_address,symbol:token.symbol,name:token.name,icon:token.icon,decimals:token.decimals,keldrinIdentityState:token.keldrinIdentityState||"unknown",keldrinCoverageLevel:token.keldrinCoverageLevel||null,keldrinSupplyState:token.keldrinSupplyState||"unknown"})).filter(token=>/^0x[a-f0-9]{40}$/i.test(token.address||"")));setRegistryStatus("live");}}).catch(()=>{if(active){setAssets([]);setRegistryStatus("unavailable");}});
   return()=>{active=false;};
  },[]);
 
@@ -189,7 +183,7 @@ export default function IndexStudioPage(){
  const setAllCurrentToYourSplit=()=>{const next={};selected.forEach(item=>next[item.address.toLowerCase()]=item.weight*(100-cashReserve)/100);setCurrentWeights(next);setCurrentCashWeight(cashReserve);setHasImportedCurrentPortfolio(true);setImportedWalletAddress("");setSimulated(false);};
  const prepareIndexManifest=async()=>{
   try{
-   if(registryStatus!=="live")throw new Error("Onchain manifests require assets from the complete verified Base registry; demo fixtures are not eligible.");
+   if(registryStatus!=="live")throw new Error("Onchain manifests require assets from the complete verified Base registry; unverified assets are not eligible.");
    if(!activeId)throw new Error("Save this basket first so the onchain definition has a stable versioned ID.");
    if(!walletAddress)throw new Error("Connect the publisher wallet before preparing an onchain definition.");
    if(!validation)throw new Error("Fix the basket allocation before preparing its onchain definition.");
@@ -199,7 +193,7 @@ export default function IndexStudioPage(){
  };
  const runBacktestFromCsv=()=>{
   try{
-   if(registryStatus!=="live")throw new Error("Historical backtests require assets from the complete verified Base registry; demo fixtures are not supported.");
+   if(registryStatus!=="live")throw new Error("Historical backtests require assets from the complete verified Base registry; unverified assets are not supported.");
    if(!validation)throw new Error("Fix the basket allocation before running a backtest.");
    const rows=backtestCsv.trim().split(/\\r?\\n/).filter(Boolean);
    if(rows.length<3)throw new Error("Paste a header and at least two dated price observations.");
@@ -223,7 +217,7 @@ export default function IndexStudioPage(){
  const deleteIndex=(id)=>{try{const next=removeSavedIndex(indexes,id);writeSavedIndexes(localStorage,next,PROGRAMMABLE_INDEX_STORAGE_KEY);setIndexes(next);if(activeId===id){setActiveId("");setName("My Base Stock Index");setSelected([]);setManuallyAdjusted(new Set());setCashReserve(0);setDriftThreshold(5);}setNotice("Saved index removed from this device.");setError("");}catch(cause){setError(cause.message||"Could not remove the saved basket.");}};
 
  return <main className={styles.page}>
-  <header className={styles.header}><div><div className={styles.kicker}>BUILD A STOCK-LINKED BASKET · BASE</div><h1>Index Studio</h1><p>Build a Base stock index, inspect concentration and liquidity risk, and preview possible portfolio changes.</p></div><div className={styles.status}><span className={registryStatus==="live"?styles.liveDot:styles.demoDot}/>{registryStatus==="loading"?"Checking asset registry":registryStatus==="live"?"Verified Base registry":"Illustrative demo assets"}</div></header>
+  <header className={styles.header}><div><div className={styles.kicker}>BUILD A STOCK-LINKED BASKET · BASE</div><h1>Index Studio</h1><p>Build a Base stock index, inspect concentration and liquidity risk, and preview possible portfolio changes.</p></div><div className={styles.status}><span className={registryStatus==="live"?styles.liveDot:styles.demoDot}/>{registryStatus==="loading"?"Checking asset registry":registryStatus==="live"?"Verified Base registry":registryStatus==="unavailable"?"Registry unavailable":"Checking asset registry"}</div></header>
   <section className={styles.riskLab}><div className={styles.sectionHead}><div><span>RISK & LIQUIDITY LAB</span><h2>Index risk and liquidity diagnostics</h2></div><b className={styles.riskSource}>{marketSnapshot.status==="loading"?"Refreshing":marketSnapshot.status==="ready"?"DEX snapshot":marketSnapshot.status==="error"?"Unavailable":"Waiting"}</b></div>
    <p className={styles.riskIntro}>Concentration is calculated from your target weights. Liquidity figures use the deepest observed Base DEX pool per asset; they are not executable quotes or guaranteed exit capacity.</p>
    <div className={styles.riskMetrics}>
@@ -235,7 +229,6 @@ export default function IndexStudioPage(){
    <div className={styles.riskRows}>{(riskAssessment?.assets||[]).map(item=><div className={styles.riskRow} key={item.address}><span><b>{item.symbol||item.address.slice(0,8)}</b><small>{item.weight.toFixed(1)}% target weight</small></span><strong>{item.liquidityUsd==null?"No pool data":money(item.liquidityUsd)+" pool liquidity"}</strong></div>)}</div>
    <div className={styles.riskFoot}>{marketSnapshot.status==="loading"?"Fetching current Base DEX pool observations…":marketSnapshot.status==="error"?"Liquidity provider unavailable. No liquidity estimate is shown.":marketSnapshot.status==="ready"?riskAssessment?.snapshotFresh?"Market snapshot is recent. Pool liquidity is a screening signal only; price impact and executable depth require a live route quote.":"Market observations are stale or undated. Treat liquidity coverage as unavailable until refreshed.":"Select constituents to request market observations."}{riskAssessment?.sectorCoverageWeight>0?" Sector classification is available for "+riskAssessment.sectorCoverageWeight.toFixed(1)+"% of the target weight.":" Sector exposure is not scored because verified sector metadata is not available for these assets."}</div>
   </section>
-  {registryStatus==="demo"&&<div className={styles.demoNotice}><b>DEMO ASSETS · NOT LIVE REGISTRY DATA</b><span>The verified token registry could not be loaded. Sample assets are shown to demonstrate index construction; their contract addresses are fixtures and cannot be traded.</span></div>}
   {error&&<div className={styles.error} role="alert">{error}</div>}{notice&&<div className={styles.notice} role="status">{notice}</div>}
   <div className={styles.layout}>
    <section className={styles.builder}>

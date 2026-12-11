@@ -6,8 +6,7 @@ function normalizeAddress(value) {
   return ADDRESS.test(address) ? address : "";
 }
 
-export function buildPortfolioMonitoringPlan({ walletAddress, session, holdings, registryAssets, registryComplete, scanComplete, demoMode }) {
-  if (demoMode) return { eligible:false, reason:"demo-mode", wallet:null, symbols:[], assets:[] };
+export function buildPortfolioMonitoringPlan({ walletAddress, session, holdings, registryAssets, registryComplete, scanComplete }) {
   if (scanComplete !== true) return { eligible:false, reason:"incomplete-scan", wallet:null, symbols:[], assets:[] };
   if (registryComplete !== true) return { eligible:false, reason:"registry-incomplete", wallet:null, symbols:[], assets:[] };
   const wallet = normalizeAddress(walletAddress);

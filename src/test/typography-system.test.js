@@ -93,12 +93,10 @@ test("Overview coverage chart and tracked quote rows inherit Light/Dark theme to
   assert.match(source, /var\(--negative, #c34b58\)/);
 });
 
-test("Portfolio enrollment notices, demo banners and contextual trade actions inherit the active theme", () => {
+test("Portfolio enrollment notices and contextual trade actions inherit the active theme", () => {
   const source = read("../app/portfolio/page.js");
   assert.match(source, /color-mix\(in srgb,var\(--positive\) 10%,var\(--surface\)\)/);
   assert.match(source, /color-mix\(in srgb,var\(--amber\) 10%,var\(--surface\)\)/);
-  assert.match(source, /background:"color-mix\(in srgb,var\(--brand\) 10%,var\(--surface\)\)"/);
-  assert.match(source, /color:"var\(--brand\)".*Buy/s);
   assert.doesNotMatch(source, /background:"#(?:fff|ffffff|edf4ff)"/);
 });
 

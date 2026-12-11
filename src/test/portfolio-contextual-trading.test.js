@@ -28,12 +28,12 @@ test("optional Research portfolio context persists contract identity without bal
 });
 
 
-test("Portfolio holdings open Research using company names in demo and stock codes for live data", () => {
+test("Portfolio holdings open Research using the actual holding symbol or name", () => {
   const portfolio = read("../app/portfolio/page.js");
   const researchRoute = read("../app/intelligence/page.js");
   const workspace = read("../app/components/IntelligenceWorkspace.js");
   assert.match(portfolio, /\/intelligence\?tab=research&q=/);
-  assert.match(portfolio, /encodeURIComponent\(demoMode\?\(activeHolding\.name\|\|activeHolding\.symbol\|\|""\):\(activeHolding\.symbol\|\|activeHolding\.name\|\|""\)\)/);
+  assert.match(portfolio, /encodeURIComponent\(activeHolding\.symbol\|\|activeHolding\.name\|\|""\)/);
   assert.match(researchRoute, /params\?\.q/);
   assert.match(workspace, /initialSearchQuery=\{active\.id === "research" \? initialSearchQuery : ""\}/);
 });

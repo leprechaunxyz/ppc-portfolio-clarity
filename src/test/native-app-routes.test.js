@@ -142,9 +142,9 @@ test("asset logo matching prefers verified contract addresses and avoids ambiguo
   assert.match(nativePage, /symbolMatches\.length===1\?symbolMatches\[0\]:null/);
   assert.match(overview, /function assetForSymbol\(symbol\)/);
   assert.match(overview, /matches\.length===1\?matches\[0\]:null/);
-  assert.match(portfolio, /function logoForHolding\(holding, assetIcons, registryAssets\)/);
-  assert.match(portfolio, /registryMatch\?\.icon/);
-  assert.match(portfolio, /logoUrl=\{logoForHolding\(h,assetIcons,registryAssets\)\}/);
+  assert.match(portfolio, /function logoForHolding\(holding, assetIcons\)/);
+  assert.match(portfolio, /holding\?\.icon \|\| assetIcons\[address\] \|\| assetIcons\[symbol\]/);
+  assert.match(portfolio, /logoUrl=\{logoForHolding\(h,assetIcons\)\}/);
 });
 
 
