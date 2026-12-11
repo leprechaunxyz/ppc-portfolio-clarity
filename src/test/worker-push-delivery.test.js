@@ -66,7 +66,7 @@ function makeEnv({ subscriptions = [], queue = [], vapidKey = null } = {}) {
       return statement;
     },
   };
-  return { env: { DB, ...(vapidKey ? { PPC_VAPID_PRIVATE_KEY_TEXT: vapidKey } : {}) }, state };
+  return { env: { DB, PPC_APP_BASE_URL: "https://app.example.test", ...(vapidKey ? { PPC_VAPID_PRIVATE_KEY_TEXT: vapidKey } : {}) }, state };
 }
 
 async function makeVapidPrivateKey() {
