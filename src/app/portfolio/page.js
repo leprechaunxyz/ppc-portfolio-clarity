@@ -124,7 +124,7 @@ export default function PortfolioPage() {
         const sessionResponse=await fetch("/api/reviews?action=session",{credentials:"include",cache:"no-store"});
         const session=await sessionResponse.json().catch(()=>({}));
         if(!sessionResponse.ok)throw new Error(session.error||"Cloud Sync session is unavailable.");
-        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,registryComplete,scanComplete:data.scanComplete,demoMode:false});
+        const plan=buildPortfolioMonitoringPlan({walletAddress:wallet,session,holdings,registryAssets,registryComplete,scanComplete:data.scanComplete});
         if(!plan.eligible){
           const messages={
             "cloud-sync-not-authenticated":"Connect this wallet to Cloud Sync to turn on automatic checks for its holdings.",
