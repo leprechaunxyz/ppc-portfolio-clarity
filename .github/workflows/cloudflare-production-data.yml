@@ -1,0 +1,72 @@
+name: Baskfolio production data Worker
+
+on:
+  push:
+    branches:
+      - release/baskfolio-production
+    paths:
+      - "src/workers/**"
+      - "src/lib/**"
+      - "src/wrangler.data-production.jsonc"
+      - "migrations/data/**"
+      - ".github/workflows/cloudflare-production-data.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: baskfolio-production-data
+  cancel-in-progress: false
+
+jobs:
+  deploy-production-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: 2ee4edcffeec7bb0bfd5d6d48f36dccf
+    defaults:
+      run:
+        working-directory: src
+    steps:
+      - name: Check out production release
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Require deployment credentials
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::CLOUDFLARE_API_TOKEN is missing."; exit 1; }
+
+      - name: Install dependencies and validate
+        run: npm install --no-audit --no-fund && npm run check && npm test
+
+      - name: Deploy isolated Baskfolio production data Worker
+        run: npx --yes wrangler deploy --config wrangler.data-production.jsonc
+
+      - name: Verify production Worker configuration
+        run: |
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/baskfolio-data-production/settings" \
+            -o /tmp/baskfolio-production-settings.json
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const payload = JSON.parse(fs.readFileSync("/tmp/baskfolio-production-settings.json", "utf8"));
+          const bindings = payload.result?.settings?.bindings || payload.result?.bindings || [];
+          const d1 = bindings.find(x => x.name === "DB" && x.type === "d1");
+          const ai = bindings.some(x => x.name === "AI" && x.type === "ai");
+          const vars = Object.fromEntries(bindings.filter(x => x.type === "plain_text").map(x => [x.name, x.text]));
+          const ok = payload.success && d1?.database_id === "569ad390-fd8f-4fcb-8d6c-6ef9974219c4" &&
+            ai && vars.PPC_AI_ENABLED === "true" && vars.PPC_AI_FREE_TIER_CONFIRMED === "true" &&
+            vars.PPC_APP_BASE_URL === "https://ppc-portfolio-clarity.vercel.app";
+          if (!ok) {
+            console.error("Production Worker binding verification failed.", {success: payload.success, d1, ai, vars});
+            process.exit(1);
+          }
+          console.log("PASS isolated production D1, AI binding, Free-tier gates and app origin.");
+          NODE
