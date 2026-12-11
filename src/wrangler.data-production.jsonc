@@ -22,7 +22,7 @@
   "vars": {
     "PPC_AI_ENABLED": "true",
     "PPC_AI_FREE_TIER_CONFIRMED": "true",
-    "PPC_APP_BASE_URL": "https://ppc-portfolio-clarity.vercel.app"
+    "PPC_APP_BASE_URL": "https://baskfolio-frontend-production.leprechaunxyz.workers.dev"
   },
   "triggers": {
     "crons": [
