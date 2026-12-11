@@ -62,6 +62,17 @@ export default function AppShell({ title, children }) {
   const isWorkspace = pathname !== "/";
   const pageTitle = title || PAGE_TITLES[pathname] || "Workspace";
   const [menuOpen,setMenuOpen] = useState(false);
+  const [mobileAccess,setMobileAccess] = useState(null);
+  useEffect(()=>{
+    const checkDevice=()=>{
+      const narrow=window.matchMedia("(max-width: 720px)").matches;
+      const mobileUA=/Android|iPhone|iPad|iPod|Mobile|Windows Phone/i.test(navigator.userAgent||"");
+      setMobileAccess(narrow||mobileUA);
+    };
+    checkDevice();
+    window.addEventListener("resize",checkDevice);
+    return ()=>window.removeEventListener("resize",checkDevice);
+  },[]);
   const sidebarRef = useRef(null);
   const mobilePanelRef = useRef(null);
   const mobileMenuScroll = useRef(0);
@@ -150,6 +161,7 @@ export default function AppShell({ title, children }) {
     if(menuOpen && mobilePanelRef.current) mobileMenuScroll.current=mobilePanelRef.current.scrollTop;
     setMenuOpen(value=>!value);
   }
+  if(mobileAccess!==false)return <main style={{minHeight:"100vh",display:"grid",placeItems:"center",padding:"28px 20px",background:"#080f20",color:"#f7f9fc",fontFamily:"Inter,ui-sans-serif,system-ui,sans-serif",textAlign:"center"}}><section style={{width:"100%",maxWidth:440}}><div style={{width:54,height:54,margin:"0 auto 28px",display:"grid",placeItems:"center",borderRadius:14,background:"#245bd6",fontSize:22,fontWeight:850,letterSpacing:"-2px"}}>B</div><div style={{fontSize:10,fontWeight:800,letterSpacing:".2em",color:"#8fb0ff",marginBottom:14}}>BASKFOLIO · BUILT ON BASE</div><h1 style={{fontSize:"clamp(30px,7vw,42px)",lineHeight:1.08,letterSpacing:"-.04em",margin:"0 0 16px"}}>Please open Baskfolio on a computer.</h1><p style={{fontSize:15,lineHeight:1.7,color:"#b9c5d8",margin:"0 auto 24px",maxWidth:390}}>Wallet connection is temporarily available on desktop only while we prepare the mobile experience. Open <strong style={{color:"#fff"}}>baskfolio.vercel.app</strong> on your PC or Mac to continue.</p><div style={{display:"inline-flex",alignItems:"center",gap:8,padding:"10px 14px",border:"1px solid #33445f",borderRadius:999,color:"#cbd7e9",fontSize:12}}> <span style={{width:7,height:7,borderRadius:"50%",background:"#6e9cff"}}/> Desktop access available</div><p style={{fontSize:11,color:"#74839b",marginTop:34}}>Mobile access will return after wallet support is ready.</p></section></main>;
   if(!isWorkspace)return children;
   return <div className="app">
     <aside ref={sidebarRef} className="sidebar desktop-sidebar" onScroll={event=>writeSidebarScroll(event.currentTarget)}>
