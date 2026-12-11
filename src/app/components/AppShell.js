@@ -7,7 +7,6 @@ import WalletConnect from "./WalletConnect";
 import CloudSync from "./CloudSync";
 import BaseMark from "./BaseMark";
 import BaskfolioMark from "./BaskfolioMark";
-import DemoModeToggle from "./DemoModeToggle";
 import PlainLanguageHelp from "./PlainLanguageHelp";
 
 let rememberedSidebarScroll = 0;
@@ -177,7 +176,7 @@ export default function AppShell({ title, children }) {
     <main className="main">
       <div className="topbar">
         <Link className="topbrand" href="/" scroll={false} aria-label="Baskfolio home"><span className="mark"><BaskfolioMark /></span></Link>
-        <div className="topactions"><DemoModeToggle/><WalletConnect/><CloudSync compact/></div>
+        <div className="topactions"><WalletConnect/><CloudSync compact/></div>
       </div>
       <div className="content" key={pathname}><PlainLanguageHelp />{children}</div>
     </main>
@@ -187,7 +186,7 @@ export default function AppShell({ title, children }) {
     </button>
     <div className={`mobile-nav-backdrop${menuOpen?" show":""}`} aria-hidden={!menuOpen} onClick={()=>setMenuOpen(false)}>
       <section id="mobile-workspace-navigation" ref={mobilePanelRef} className="mobile-nav-panel" role="dialog" aria-modal={menuOpen?"true":undefined} aria-label="Workspace navigation" onClick={event=>event.stopPropagation()} onScroll={event=>{mobileMenuScroll.current=event.currentTarget.scrollTop;}} onWheel={event=>event.stopPropagation()}>
-        <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div><div className="mobile-nav-mode"><span>Data mode</span><DemoModeToggle/></div>
+        <div className="mobile-nav-cardframe"><div className="mobile-nav-handle" aria-hidden="true"/><div className="mobile-nav-head"><div><b>Workspace</b><small>Choose where to go</small></div><button type="button" aria-label="Close workspace navigation" onClick={()=>setMenuOpen(false)}>×</button></div>
         <div className="mobile-nav-sections">{[
           {title:"Home",items:NAV.slice(0,1)},
           {title:"Portfolio",items:NAV.slice(1,6)},
