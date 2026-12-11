@@ -28,10 +28,10 @@ const appKit = createAppKit({
   showWallets: true,
   projectId,
   metadata: {
-    name: "PPC — Portfolio Clarity",
-    description: "Tokenized-equity DEX aggregation, non-custodial trading and AI portfolio intelligence on Base",
+    name: "Baskfolio",
+    description: "Build your stock basket. Choose how it works. User-controlled portfolio tools on Base.",
     url: window.location.origin,
-    icons: [new URL("/favicon.svg", window.location.origin).toString()],
+    icons: [new URL("/baskfolio-mark.svg", window.location.origin).toString()],
   },
   // Initialize from the saved app preference; AppShell keeps later changes synchronized.
   themeMode: initialThemeMode,
