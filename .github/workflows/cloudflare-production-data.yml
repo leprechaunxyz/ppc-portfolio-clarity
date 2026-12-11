@@ -45,6 +45,9 @@ jobs:
       - name: Install dependencies and validate
         run: npm install --no-audit --no-fund && npm run check && npm test
 
+      - name: Apply production D1 migrations
+        run: npx --yes wrangler d1 migrations apply baskfolio-production --remote --config wrangler.data-production.jsonc
+
       - name: Deploy isolated Baskfolio production data Worker
         run: npx --yes wrangler deploy --config wrangler.data-production.jsonc
 
