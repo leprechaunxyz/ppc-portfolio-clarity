@@ -123,9 +123,9 @@ function send(res, status, data, headers = {}) {
 }
 
 function getWorkerConfig(env) {
-  const base = String(env.PPC_DATA_WORKER_URL || "").replace(/\/$/, "");
-  const serviceSecret = String(env.PPC_DATA_WORKER_SECRET || "");
-  const authSecret = String(env.PPC_AUTH_SECRET || "");
+  const base = String(env.PPC_DATA_WORKER_URL_PRODUCTION || env.PPC_DATA_WORKER_URL || "").replace(/\/$/, "");
+  const serviceSecret = String(env.PPC_DATA_WORKER_SECRET_PRODUCTION || env.PPC_DATA_WORKER_SECRET || "");
+  const authSecret = String(env.PPC_AUTH_SECRET_PRODUCTION || env.PPC_AUTH_SECRET || "");
   if (!base || !serviceSecret || !authSecret) return null;
   let parsed;
   try { parsed = new URL(base); } catch { return null; }
