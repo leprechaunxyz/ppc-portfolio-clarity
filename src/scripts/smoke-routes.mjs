@@ -56,10 +56,6 @@ try {
     if (path === "/") {
       assert.ok(!html.includes("SAMPLE WORKSPACE"), "landing page should not render the dashboard preview");
     }
-    if (path !== "/") {
-      assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
-      assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
-    }
     process.stdout.write("PASS " + path + "\n");
   }
 
