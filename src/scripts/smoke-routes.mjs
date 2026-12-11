@@ -58,7 +58,12 @@ try {
       assert.ok(html.includes("HOW IT WORKS"), "landing page should explain the product workflow");
       assert.ok(html.includes("WHAT BASKFOLIO SHOWS YOU"), "landing page should explain its evidence standard");
       assert.ok(!html.includes("SAMPLE WORKSPACE"), "landing page should not render the dashboard preview");
-    } else {
+    }
+    if (path === "/portfolio") {
+      assert.ok(html.includes("Public wallet address to scan"), "portfolio should request a real public wallet address");
+      assert.ok(!html.includes("SIMULATED SAMPLE"), "portfolio should not render simulated sample holdings");
+    }
+    if (path !== "/") {
       assert.ok(html.includes("Connect wallet"), path + " should expose the shared wallet control");
       assert.ok(html.includes("Cloud Sync"), path + " should expose the shared Cloud Sync panel");
     }
