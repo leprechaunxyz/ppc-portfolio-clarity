@@ -84,10 +84,10 @@ test("Cloud Sync nested wallet consent keeps its own modal focus scope", () => {
   assert.match(cloudSync, /if\(walletModalOpen\(\)\)return/);
 });
 
-test("mobile top bar contains only brand and wallet/Cloud Sync actions while Demo mode remains in navigation", () => {
-  assert.match(shell, /<div className="topactions"><DemoModeToggle\/><WalletConnect\/><CloudSync compact\/><\/div>/);
-  assert.match(shell, /<div className="mobile-nav-mode"><span>Data mode<\/span><DemoModeToggle\/><\/div>/);
-  assert.match(styles, /\.topactions>\.demo-mode-toggle\{display:none!important\}/);
+test("workspace top bar exposes wallet and Cloud Sync controls without Demo Mode", () => {
+  assert.match(shell, /<div className="topactions"><WalletConnect\/><CloudSync compact\/><\/div>/);
+  assert.doesNotMatch(shell, /DemoModeToggle|mobile-nav-mode|ppc:demo-mode/);
+  assert.doesNotMatch(styles, /demo-mode-toggle|mobile-nav-mode/);
 });
 
 test("mobile workspace launcher reserves a safe area instead of covering financial rows", () => {
