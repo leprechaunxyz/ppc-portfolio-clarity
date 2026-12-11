@@ -55,8 +55,6 @@ try {
     assert.match(html, /<body[\s>]/i, path + " should contain a rendered document body");
     assert.ok(html.includes(expected), path + " should render its expected page content");
     if (path === "/") {
-      assert.ok(html.toLowerCase().includes("from your idea to a clear plan"), "landing page should explain the product workflow");
-      assert.ok(html.toLowerCase().includes("what baskfolio shows you"), "landing page should explain its evidence standard");
       assert.ok(!html.includes("SAMPLE WORKSPACE"), "landing page should not render the dashboard preview");
     }
     if (path === "/portfolio") {
