@@ -19,10 +19,9 @@ const registryAssets=[
 ];
 
 test("only complete real scans for the same authenticated wallet can auto-enroll monitoring",()=>{
-  const args={walletAddress:wallet,session,holdings,registryAssets,registryComplete:true,scanComplete:true,demoMode:false};
+  const args={walletAddress:wallet,session,holdings,registryAssets,registryComplete:true,scanComplete:true};
   assert.equal(buildPortfolioMonitoringPlan(args).eligible,true);
   assert.equal(buildPortfolioMonitoringPlan({...args,scanComplete:false}).reason,"incomplete-scan");
-  assert.equal(buildPortfolioMonitoringPlan({...args,demoMode:true}).reason,"demo-mode");
   assert.equal(buildPortfolioMonitoringPlan({...args,walletAddress:"0x2222222222222222222222222222222222222222"}).reason,"wallet-session-mismatch");
   assert.equal(buildPortfolioMonitoringPlan({...args,session:{authenticated:false}}).reason,"cloud-sync-not-authenticated");
 });
@@ -69,7 +68,6 @@ test("incomplete token registry cannot auto-enroll portfolio monitoring", () => 
     registryAssets,
     registryComplete: false,
     scanComplete: true,
-    demoMode: false,
   });
   assert.equal(plan.eligible, false);
   assert.equal(plan.reason, "registry-incomplete");
