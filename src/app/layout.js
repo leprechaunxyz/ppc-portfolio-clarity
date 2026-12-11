@@ -6,7 +6,7 @@ export const metadata = {
   title: "Baskfolio — Programmable Portfolios on Base",
   description: "Live market observations, verified tokenized-stock discovery and read-only portfolio intelligence on Base.",
   applicationName: "Baskfolio",
-  metadataBase: new URL("https://ppc-portfolio-clarity.vercel.app"),
+  metadataBase: new URL("https://baskfolio.vercel.app"),
   openGraph: {
     type: "website",
     siteName: "Baskfolio",
