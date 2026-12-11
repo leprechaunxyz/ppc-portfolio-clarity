@@ -66,12 +66,11 @@ test("Research, Dossier and Evidence rows fall back to the active issuer identit
   assert.match(source, /!item\.symbol&&selectedSymbol&&<AssetIdentity/);
 });
 
-test("Portfolio demo fixture tickers resolve logos from matching verified Coinbase Base registry assets", () => {
+test("Portfolio asset logos use only the actual holding identity and verified icon data", () => {
   const source = readFileSync(new URL("../app/portfolio/page.js", import.meta.url), "utf8");
-  assert.match(source, /function logoForHolding\(holding, assetIcons, registryAssets\)/);
-  assert.match(source, /symbol\.endsWith\("X"\)/);
-  assert.match(source, /baseSymbol \+ "C"/);
-  assert.match(source, /registryMatch\?\.icon/);
-  assert.match(source, /logoUrl=\{logoForHolding\(activeHolding,assetIcons,registryAssets\)\}/);
-  assert.match(source, /logoUrl=\{logoForHolding\(item,assetIcons,registryAssets\)\}/);
+  assert.match(source, /function logoForHolding\(holding, assetIcons\)/);
+  assert.match(source, /holding\?\.icon \|\| assetIcons\[address\] \|\| assetIcons\[symbol\]/);
+  assert.match(source, /logoUrl=\{logoForHolding\(activeHolding,assetIcons\)\}/);
+  assert.match(source, /logoUrl=\{logoForHolding\(item,assetIcons\)\}/);
+  assert.doesNotMatch(source, /DEMO_WALLET|DEMO_RESULT|AAPLx|NVDAx|TSLAx/);
 });
