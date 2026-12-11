@@ -79,7 +79,7 @@ jobs:
           const vars = Object.fromEntries(bindings.filter(x => x.type === "plain_text").map(x => [x.name, x.text]));
           const ok = payload.success && d1?.database_id === "569ad390-fd8f-4fcb-8d6c-6ef9974219c4" &&
             ai && vars.PPC_AI_ENABLED === "true" && vars.PPC_AI_FREE_TIER_CONFIRMED === "true" &&
-            vars.PPC_APP_BASE_URL === "https://ppc-portfolio-clarity.vercel.app";
+            vars.PPC_APP_BASE_URL === "https://baskfolio-frontend-production.leprechaunxyz.workers.dev";
           if (!ok) {
             console.error("Production Worker binding verification failed.", {success: payload.success, d1, ai, vars});
             process.exit(1);
