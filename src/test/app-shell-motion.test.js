@@ -60,16 +60,15 @@ test("mobile top bar contains the logo on the left and account/connect controls 
   const shell = read("../app/components/AppShell.js");
   const topbar = shell.slice(shell.indexOf('<div className="topbar">'), shell.indexOf('<div className="content"'));
   assert.ok(topbar.indexOf('className="topbrand"') < topbar.indexOf('className="topactions"'));
-  assert.match(topbar, /<div className="topactions"><DemoModeToggle\/><WalletConnect\/><CloudSync compact\/><\/div>/);
+  assert.match(topbar, /<div className="topactions"><WalletConnect\/><CloudSync compact\/><\/div>/);
+  assert.doesNotMatch(topbar, /DemoModeToggle/);
   assert.doesNotMatch(topbar, /mobile-nav-fab/);
 });
 
 
-test("narrow mobile command bar keeps navigation, demo, wallet and Cloud Sync controls compact", () => {
-  const demo = read("../app/components/DemoModeToggle.js");
+test("narrow mobile command bar keeps wallet and Cloud Sync controls compact", () => {
   const wallet = read("../app/components/WalletConnect.js");
   const styles = read("../app/globals.css");
-  assert.match(demo, /className="demo-mode-toggle"/);
   assert.match(wallet, /className="wallet-connect-wrap"/);
   assert.match(wallet, /className="wallet-connect-trigger"/);
   assert.match(styles, /@media\(max-width:420px\)\{[\s\S]*?\.main>\.topbar>\.topactions\{gap:3px!important;min-width:0!important;flex:1 1 auto!important;flex-shrink:1!important\}/);
